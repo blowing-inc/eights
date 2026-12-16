@@ -8,6 +8,7 @@ const run = (args, options = {}) => (execFileSync('docker', args, { encoding: 'u
 const sql = readFileSync(new URL('../supabase/migrations/20261216000000_baseline.sql', import.meta.url), 'utf8')
 const revisions = readFileSync(new URL('../supabase/migrations/20261216000001_room_revisions.sql', import.meta.url), 'utf8')
 const identities = readFileSync(new URL('../supabase/migrations/20261216000002_identity_foundation.sql', import.meta.url), 'utf8')
+const sessions = readFileSync(new URL('../supabase/migrations/20261216000003_session_lifecycle.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -28,6 +29,7 @@ try {
   run(psql, { input: sql })
   run(psql, { input: revisions })
   run(psql, { input: identities })
+  run(psql, { input: sessions })
   const checks = `
     DO $$
     BEGIN
@@ -78,6 +80,13 @@ try {
       logged_in := public.eights_login('test player', '12345');
       IF logged_in->>'id' IS DISTINCT FROM guest->>'id' OR logged_in->>'token' IS NULL THEN
         RAISE EXCEPTION 'Account login failed';
+      END IF;
+      IF public.eights_session(logged_in->>'token')->>'id' IS DISTINCT FROM guest->>'id' THEN
+        RAISE EXCEPTION 'Session did not verify';
+      END IF;
+      PERFORM public.eights_revoke_session(logged_in->>'token');
+      IF public.eights_session(logged_in->>'token') IS NOT NULL THEN
+        RAISE EXCEPTION 'Revoked session still works';
       END IF;
       IF has_schema_privilege('anon', 'eights_private', 'USAGE') THEN
         RAISE EXCEPTION 'Private identity schema is exposed';
