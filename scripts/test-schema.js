@@ -15,6 +15,7 @@ const adminPin = readFileSync(new URL('../supabase/migrations/20261216000006_adm
 const removeLegacyPin = readFileSync(new URL('../supabase/migrations/20261216000007_remove_legacy_pin.sql', import.meta.url), 'utf8')
 const profileAuth = readFileSync(new URL('../supabase/migrations/20261216000008_profile_authorization.sql', import.meta.url), 'utf8')
 const reactionAuth = readFileSync(new URL('../supabase/migrations/20261216000009_reaction_authorization.sql', import.meta.url), 'utf8')
+const hostContinuity = readFileSync(new URL('../supabase/migrations/20261216000010_host_continuity.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -42,6 +43,7 @@ try {
   run(psql, { input: removeLegacyPin })
   run(psql, { input: profileAuth })
   run(psql, { input: reactionAuth })
+  run(psql, { input: hostContinuity })
   const checks = `
     DO $$
     BEGIN
@@ -212,6 +214,44 @@ try {
       IF public.eights_login('Test Player', '12345')->>'error' IS NULL THEN
         RAISE EXCEPTION 'Old PIN still works';
       END IF;
+    END $$;
+  ` })
+  run(psql, { input: `
+    DO $$
+    DECLARE host jsonb; helper jsonb; other jsonb; player jsonb; result jsonb; room_data jsonb;
+    BEGIN
+      host := public.eights_guest_session(); helper := public.eights_guest_session();
+      other := public.eights_guest_session(); player := public.eights_guest_session();
+      PERFORM public.eights_register(helper->>'token', 'Helper One', '12345');
+      PERFORM public.eights_register(other->>'token', 'Helper Two', '12345');
+      UPDATE public.users SET is_super_host = true WHERE id IN (helper->>'id', other->>'id');
+      room_data := jsonb_build_object('id','HOSTTEST','host',host->>'id','phase','battle','players',
+        jsonb_build_array(jsonb_build_object('id',host->>'id'), jsonb_build_object('id',helper->>'id'),
+          jsonb_build_object('id',other->>'id'), jsonb_build_object('id',player->>'id')));
+      PERFORM public.save_room('HOSTTEST', room_data, NULL);
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',host->>'token')::text, true);
+      PERFORM public.eights_room_heartbeat('HOSTTEST');
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',helper->>'token')::text, true);
+      PERFORM public.eights_room_heartbeat('HOSTTEST');
+      result := public.eights_claim_host_assistance('HOSTTEST');
+      IF result->>'error' IS NULL THEN RAISE EXCEPTION 'Claim succeeded while host online'; END IF;
+      UPDATE eights_private.room_presence SET last_seen = now() - interval '61 seconds'
+        WHERE room_id = 'HOSTTEST' AND identity_id = host->>'id';
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',player->>'token')::text, true);
+      PERFORM public.eights_room_heartbeat('HOSTTEST');
+      IF public.eights_claim_host_assistance('HOSTTEST')->>'error' IS NULL THEN RAISE EXCEPTION 'Ordinary player claimed host'; END IF;
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',helper->>'token')::text, true);
+      IF public.eights_claim_host_assistance('HOSTTEST')->>'acting_host_id' IS DISTINCT FROM helper->>'id' THEN
+        RAISE EXCEPTION 'Super Host could not claim';
+      END IF;
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',other->>'token')::text, true);
+      PERFORM public.eights_room_heartbeat('HOSTTEST');
+      IF public.eights_claim_host_assistance('HOSTTEST')->>'error' IS NULL THEN RAISE EXCEPTION 'Second Super Host claimed'; END IF;
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',host->>'token')::text, true);
+      PERFORM public.eights_room_heartbeat('HOSTTEST');
+      IF EXISTS (SELECT 1 FROM eights_private.host_assists WHERE room_id = 'HOSTTEST') THEN RAISE EXCEPTION 'Host return did not end assistance'; END IF;
+      IF public.eights_transfer_game_host('HOSTTEST',player->>'id',0)->>'ok' <> 'true' THEN RAISE EXCEPTION 'Host transfer failed'; END IF;
+      IF (SELECT data->>'host' FROM public.rooms WHERE id = 'HOSTTEST') IS DISTINCT FROM player->>'id' THEN RAISE EXCEPTION 'Host transfer not persisted'; END IF;
     END $$;
   ` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
