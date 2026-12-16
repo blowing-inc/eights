@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { createSessionFetch } from './sessionFetch.js'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -9,7 +10,9 @@ if (!supabaseUrl || !supabaseKey) {
 
 // Keep module loading safe so the setup message in main.jsx can render.
 // The application is not mounted when either value is missing.
-export const supabase = createClient(supabaseUrl || 'http://127.0.0.1:54321', supabaseKey || 'missing-configuration')
+const clientUrl = supabaseUrl || 'http://127.0.0.1:54321'
+export const supabase = createClient(clientUrl, supabaseKey || 'missing-configuration',
+  typeof window === 'undefined' ? {} : { global: { fetch: createSessionFetch(clientUrl, window.localStorage) } })
 
 export async function issueGuestRecovery(roomId, guestId) {
   const { data, error } = await supabase.rpc('eights_issue_guest_recovery', {

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
+import { createSessionFetch } from '../src/sessionFetch.js'
 
 const url = process.env.SUPABASE_URL
 const key = process.env.SUPABASE_ANON_KEY
@@ -21,6 +22,15 @@ const guest = await call('eights_guest_session')
 const username = `test-${suffix}`
 const profile = await call('eights_register', { p_token: host.token, p_username: username, p_pin: '12345' })
 assert.equal(profile.id, host.id)
+const hostClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => host.token }) }, auth: { persistSession: false } })
+const ownUpdate = await hostClient.from('users').update({ favorite_combatant_name: 'test' }).eq('id', host.id).select('id')
+assert.ifError(ownUpdate.error)
+assert.equal(ownUpdate.data.length, 1)
+const roleUpdate = await hostClient.from('users').update({ is_super_host: true }).eq('id', host.id)
+assert.ok(roleUpdate.error)
+const anonymousUpdate = await client.from('users').update({ favorite_combatant_name: 'bad' }).eq('id', host.id).select('id')
+assert.ifError(anonymousUpdate.error)
+assert.equal(anonymousUpdate.data.length, 0)
 const login = await call('eights_login', { p_username: username, p_pin: '12345' })
 assert.equal(login.id, host.id)
 assert.equal((await call('eights_session', { p_token: login.token })).id, host.id)

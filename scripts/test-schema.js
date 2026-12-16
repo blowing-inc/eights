@@ -13,6 +13,7 @@ const profiles = readFileSync(new URL('../supabase/migrations/20261216000004_ide
 const recovery = readFileSync(new URL('../supabase/migrations/20261216000005_guest_recovery.sql', import.meta.url), 'utf8')
 const adminPin = readFileSync(new URL('../supabase/migrations/20261216000006_admin_pin_reset.sql', import.meta.url), 'utf8')
 const removeLegacyPin = readFileSync(new URL('../supabase/migrations/20261216000007_remove_legacy_pin.sql', import.meta.url), 'utf8')
+const profileAuth = readFileSync(new URL('../supabase/migrations/20261216000008_profile_authorization.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -38,6 +39,7 @@ try {
   run(psql, { input: recovery })
   run(psql, { input: adminPin })
   run(psql, { input: removeLegacyPin })
+  run(psql, { input: profileAuth })
   const checks = `
     DO $$
     BEGIN
@@ -137,6 +139,27 @@ try {
       IF result->>'error' NOT LIKE 'Too many%' THEN
         RAISE EXCEPTION 'Login rate limit did not persist';
       END IF;
+    END $$;
+  ` })
+  run(psql, { input: `
+    SET ROLE anon;
+    DO $$
+    DECLARE first_actor jsonb; second_actor jsonb;
+    BEGIN
+      first_actor := public.eights_guest_session();
+      second_actor := public.eights_guest_session();
+      PERFORM public.eights_register(first_actor->>'token', 'Profile One', '12345');
+      PERFORM public.eights_register(second_actor->>'token', 'Profile Two', '12345');
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', first_actor->>'token')::text, true);
+      UPDATE public.users SET favorite_combatant_name = 'mine' WHERE id = first_actor->>'id';
+      IF NOT FOUND THEN RAISE EXCEPTION 'Owner could not update profile'; END IF;
+      UPDATE public.users SET favorite_combatant_name = 'theirs' WHERE id = second_actor->>'id';
+      IF FOUND THEN RAISE EXCEPTION 'Another profile was updated'; END IF;
+      BEGIN
+        UPDATE public.users SET is_super_host = true WHERE id = first_actor->>'id';
+        RAISE EXCEPTION 'Actor changed privileged role';
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
     END $$;
   ` })
   run(psql, { input: `
