@@ -9,6 +9,7 @@ const sql = readFileSync(new URL('../supabase/migrations/20261216000000_baseline
 const revisions = readFileSync(new URL('../supabase/migrations/20261216000001_room_revisions.sql', import.meta.url), 'utf8')
 const identities = readFileSync(new URL('../supabase/migrations/20261216000002_identity_foundation.sql', import.meta.url), 'utf8')
 const sessions = readFileSync(new URL('../supabase/migrations/20261216000003_session_lifecycle.sql', import.meta.url), 'utf8')
+const profiles = readFileSync(new URL('../supabase/migrations/20261216000004_identity_profiles.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -30,6 +31,7 @@ try {
   run(psql, { input: revisions })
   run(psql, { input: identities })
   run(psql, { input: sessions })
+  run(psql, { input: profiles })
   const checks = `
     DO $$
     BEGIN
@@ -76,6 +78,9 @@ try {
       registered := public.eights_register(guest->>'token', 'Test Player', '12345');
       IF registered->>'id' IS DISTINCT FROM guest->>'id' THEN
         RAISE EXCEPTION 'Guest registration changed identity';
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM public.users WHERE id = guest->>'id' AND pin = '!') THEN
+        RAISE EXCEPTION 'Public profile was not created without the PIN';
       END IF;
       logged_in := public.eights_login('test player', '12345');
       IF logged_in->>'id' IS DISTINCT FROM guest->>'id' OR logged_in->>'token' IS NULL THEN
