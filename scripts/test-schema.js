@@ -18,6 +18,7 @@ const reactionAuth = readFileSync(new URL('../supabase/migrations/20261216000009
 const hostContinuity = readFileSync(new URL('../supabase/migrations/20261216000010_host_continuity.sql', import.meta.url), 'utf8')
 const layerAuth = readFileSync(new URL('../supabase/migrations/20261216000011_season_league_authorization.sql', import.meta.url), 'utf8')
 const groupAuth = readFileSync(new URL('../supabase/migrations/20261216000012_group_authorization.sql', import.meta.url), 'utf8')
+const guestLink = readFileSync(new URL('../supabase/migrations/20261216000013_admin_guest_link.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -48,6 +49,7 @@ try {
   run(psql, { input: hostContinuity })
   run(psql, { input: layerAuth })
   run(psql, { input: groupAuth })
+  run(psql, { input: guestLink })
   const checks = `
     DO $$
     BEGIN
@@ -333,6 +335,37 @@ try {
       IF EXISTS (SELECT 1 FROM eights_private.host_assists WHERE room_id = 'HOSTTEST') THEN RAISE EXCEPTION 'Host return did not end assistance'; END IF;
       IF public.eights_transfer_game_host('HOSTTEST',player->>'id',0)->>'ok' <> 'true' THEN RAISE EXCEPTION 'Host transfer failed'; END IF;
       IF (SELECT data->>'host' FROM public.rooms WHERE id = 'HOSTTEST') IS DISTINCT FROM player->>'id' THEN RAISE EXCEPTION 'Host transfer not persisted'; END IF;
+    END $$;
+  ` })
+  run(psql, { input: `
+    DO $$
+    DECLARE guest jsonb; account jsonb; room_data jsonb; updates jsonb;
+    BEGIN
+      guest := public.eights_guest_session(); account := public.eights_guest_session();
+      PERFORM public.eights_register(account->>'token', 'Link Target', '12345');
+      room_data := jsonb_build_object('id','LINKTEST','host',guest->>'id','players',jsonb_build_array(jsonb_build_object('id',guest->>'id')));
+      PERFORM public.save_room('LINKTEST', room_data, NULL);
+      INSERT INTO public.seasons (id,name,owner_id,owner_name,series_count) VALUES ('LINK-SEASON','Season',guest->>'id','Guest',2);
+      SELECT data INTO room_data FROM public.rooms WHERE id = 'LINKTEST';
+      updates := jsonb_build_array(jsonb_build_object('id','LINKTEST','data',jsonb_set(room_data,'{host}',to_jsonb(account->>'id'))));
+      PERFORM public.save_room('LINKTEST', room_data, 0);
+      BEGIN
+        PERFORM public.eights_admin_link_guest(guest->>'id',account->>'id','Link Target',updates);
+        RAISE EXCEPTION 'Stale guest link succeeded';
+      EXCEPTION WHEN serialization_failure THEN NULL;
+      END;
+      IF public.eights_session(guest->>'token') IS NULL OR (SELECT owner_id FROM public.seasons WHERE id = 'LINK-SEASON') IS DISTINCT FROM guest->>'id' THEN
+        RAISE EXCEPTION 'Failed link changed data';
+      END IF;
+      SELECT data INTO room_data FROM public.rooms WHERE id = 'LINKTEST';
+      updates := jsonb_build_array(jsonb_build_object('id','LINKTEST','data',jsonb_set(room_data,'{host}',to_jsonb(account->>'id'))));
+      PERFORM public.eights_admin_link_guest(guest->>'id',account->>'id','Link Target',updates);
+      IF public.eights_session(guest->>'token') IS NOT NULL OR (SELECT owner_id FROM public.seasons WHERE id = 'LINK-SEASON') IS DISTINCT FROM account->>'id' THEN
+        RAISE EXCEPTION 'Guest link did not transfer ownership or revoke session';
+      END IF;
+      IF has_function_privilege('anon', 'public.eights_admin_link_guest(text,text,text,jsonb)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Guest link exposed to anon';
+      END IF;
     END $$;
   ` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')

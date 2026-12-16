@@ -168,23 +168,16 @@ Deno.serve(async (req: Request) => {
       }
 
       case 'link-guest': {
-        // Client pre-computes room transforms via replacePlayerIdInRoom (pure fn).
         const { roomUpdates, guestId, userId, ownerName } = params as {
           roomUpdates: { id: string; data: unknown }[]
           guestId: string
           userId: string
           ownerName: string
         }
-        for (const { id, data } of roomUpdates) {
-          const { error } = await db.from('rooms')
-            .update({ data, updated_at: new Date().toISOString() })
-            .eq('id', id)
-          if (error) throw error
-        }
-        const { error: cErr } = await db.from('combatants')
-          .update({ owner_id: userId, owner_name: ownerName, updated_at: new Date().toISOString() })
-          .eq('owner_id', guestId)
-        if (cErr) throw cErr
+        const { error } = await db.rpc('eights_admin_link_guest', {
+          p_guest_id: guestId, p_user_id: userId, p_owner_name: ownerName, p_room_updates: roomUpdates,
+        })
+        if (error) throw error
         return ok()
       }
 

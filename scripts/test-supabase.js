@@ -81,6 +81,16 @@ if (process.env.EIGHTS_TEST_ADMIN_PIN) {
   const merged = await client.functions.invoke('admin-action', { body: { action: 'merge-tags', token: auth.data.token, params: { oldTag, newTag } } })
   assert.ifError(merged.error)
   assert.ok(merged.data.count >= 1)
+  const guestToLink = await call('eights_guest_session')
+  const linkRoomId = `LINK${suffix}`
+  const linkRoom = { id: linkRoomId, host: guestToLink.id, players: [{ id: guestToLink.id, isGuest: true }] }
+  await call('save_room', { p_id: linkRoomId, p_data: linkRoom, p_expected_revision: null })
+  const linkedRoom = { ...linkRoom, host: host.id, players: [{ id: host.id, isGuest: false }], _revision: 0 }
+  const linked = await client.functions.invoke('admin-action', { body: { action: 'link-guest', token: auth.data.token, params: {
+    guestId: guestToLink.id, userId: host.id, ownerName: username, roomUpdates: [{ id: linkRoomId, data: linkedRoom }],
+  } } })
+  assert.ifError(linked.error)
+  assert.equal(await call('eights_session', { p_token: guestToLink.token }), null)
   const unauthorized = await client.functions.invoke('admin-action', { body: { action: 'reset-user-pin', token: 'invalid', params: { username, pin: '67890' } } })
   assert.ok(unauthorized.error)
   const reset = await client.functions.invoke('admin-action', { body: { action: 'reset-user-pin', token: auth.data.token, params: { username, pin: '67890' } } })
