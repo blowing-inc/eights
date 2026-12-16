@@ -10,6 +10,7 @@ const revisions = readFileSync(new URL('../supabase/migrations/20261216000001_ro
 const identities = readFileSync(new URL('../supabase/migrations/20261216000002_identity_foundation.sql', import.meta.url), 'utf8')
 const sessions = readFileSync(new URL('../supabase/migrations/20261216000003_session_lifecycle.sql', import.meta.url), 'utf8')
 const profiles = readFileSync(new URL('../supabase/migrations/20261216000004_identity_profiles.sql', import.meta.url), 'utf8')
+const recovery = readFileSync(new URL('../supabase/migrations/20261216000005_guest_recovery.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -32,6 +33,7 @@ try {
   run(psql, { input: identities })
   run(psql, { input: sessions })
   run(psql, { input: profiles })
+  run(psql, { input: recovery })
   const checks = `
     DO $$
     BEGIN
@@ -67,6 +69,32 @@ try {
       IF (SELECT data->>'value' FROM public.rooms WHERE id = 'TEST') <> '2' THEN
         RAISE EXCEPTION 'Stale write overwrote the room';
       END IF;
+    END $$;
+  ` })
+  run(psql, { input: `
+    SET ROLE anon;
+    DO $$
+    DECLARE host jsonb; guest jsonb; link jsonb; restored jsonb; denied jsonb;
+    BEGIN
+      host := public.eights_guest_session();
+      guest := public.eights_guest_session();
+      PERFORM public.save_room('REJOIN', jsonb_build_object('id', 'REJOIN', 'host', host->>'id',
+        'players', jsonb_build_array(jsonb_build_object('id', host->>'id'), jsonb_build_object('id', guest->>'id'))), NULL);
+      denied := public.eights_issue_guest_recovery(guest->>'token', 'REJOIN', guest->>'id');
+      IF denied->>'error' IS NULL THEN RAISE EXCEPTION 'Non-host issued recovery link'; END IF;
+      link := public.eights_issue_guest_recovery(host->>'token', 'REJOIN', guest->>'id');
+      restored := public.eights_redeem_guest_recovery('REJOIN', link->>'token');
+      IF restored->>'id' IS DISTINCT FROM guest->>'id' OR restored->>'token' IS NULL THEN
+        RAISE EXCEPTION 'Guest recovery failed';
+      END IF;
+      denied := public.eights_redeem_guest_recovery('REJOIN', link->>'token');
+      IF denied->>'error' IS NULL THEN RAISE EXCEPTION 'Recovery link was reused'; END IF;
+      link := public.eights_issue_guest_recovery(host->>'token', 'REJOIN', guest->>'id');
+      IF NOT public.eights_revoke_guest_recovery(host->>'token', 'REJOIN', guest->>'id') THEN
+        RAISE EXCEPTION 'Host could not revoke recovery link';
+      END IF;
+      denied := public.eights_redeem_guest_recovery('REJOIN', link->>'token');
+      IF denied->>'error' IS NULL THEN RAISE EXCEPTION 'Revoked recovery link worked'; END IF;
     END $$;
   ` })
   run(psql, { input: `
