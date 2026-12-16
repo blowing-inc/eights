@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 const run = (args, options = {}) => (execFileSync('docker', args, { encoding: 'utf8', ...options }) ?? '').trim()
 const sql = readFileSync(new URL('../supabase/migrations/20261216000000_baseline.sql', import.meta.url), 'utf8')
 const revisions = readFileSync(new URL('../supabase/migrations/20261216000001_room_revisions.sql', import.meta.url), 'utf8')
+const identities = readFileSync(new URL('../supabase/migrations/20261216000002_identity_foundation.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -26,6 +27,7 @@ try {
   run(psql, { input: 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE PUBLICATION supabase_realtime;' })
   run(psql, { input: sql })
   run(psql, { input: revisions })
+  run(psql, { input: identities })
   const checks = `
     DO $$
     BEGIN
@@ -60,6 +62,32 @@ try {
       END;
       IF (SELECT data->>'value' FROM public.rooms WHERE id = 'TEST') <> '2' THEN
         RAISE EXCEPTION 'Stale write overwrote the room';
+      END IF;
+    END $$;
+  ` })
+  run(psql, { input: `
+    SET ROLE anon;
+    DO $$
+    DECLARE guest jsonb; registered jsonb; logged_in jsonb; result jsonb;
+    BEGIN
+      guest := public.eights_guest_session();
+      registered := public.eights_register(guest->>'token', 'Test Player', '12345');
+      IF registered->>'id' IS DISTINCT FROM guest->>'id' THEN
+        RAISE EXCEPTION 'Guest registration changed identity';
+      END IF;
+      logged_in := public.eights_login('test player', '12345');
+      IF logged_in->>'id' IS DISTINCT FROM guest->>'id' OR logged_in->>'token' IS NULL THEN
+        RAISE EXCEPTION 'Account login failed';
+      END IF;
+      IF has_schema_privilege('anon', 'eights_private', 'USAGE') THEN
+        RAISE EXCEPTION 'Private identity schema is exposed';
+      END IF;
+      FOR i IN 1..5 LOOP
+        result := public.eights_login('Test Player', '00000');
+      END LOOP;
+      result := public.eights_login('Test Player', '12345');
+      IF result->>'error' NOT LIKE 'Too many%' THEN
+        RAISE EXCEPTION 'Login rate limit did not persist';
       END IF;
     END $$;
   ` })
