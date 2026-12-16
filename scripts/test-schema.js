@@ -14,6 +14,7 @@ const recovery = readFileSync(new URL('../supabase/migrations/20261216000005_gue
 const adminPin = readFileSync(new URL('../supabase/migrations/20261216000006_admin_pin_reset.sql', import.meta.url), 'utf8')
 const removeLegacyPin = readFileSync(new URL('../supabase/migrations/20261216000007_remove_legacy_pin.sql', import.meta.url), 'utf8')
 const profileAuth = readFileSync(new URL('../supabase/migrations/20261216000008_profile_authorization.sql', import.meta.url), 'utf8')
+const reactionAuth = readFileSync(new URL('../supabase/migrations/20261216000009_reaction_authorization.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -40,6 +41,7 @@ try {
   run(psql, { input: adminPin })
   run(psql, { input: removeLegacyPin })
   run(psql, { input: profileAuth })
+  run(psql, { input: reactionAuth })
   const checks = `
     DO $$
     BEGIN
@@ -158,6 +160,37 @@ try {
       BEGIN
         UPDATE public.users SET is_super_host = true WHERE id = first_actor->>'id';
         RAISE EXCEPTION 'Actor changed privileged role';
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+    END $$;
+  ` })
+  run(psql, { input: `
+    SET ROLE anon;
+    DO $$
+    DECLARE first_actor jsonb; second_actor jsonb; third_actor jsonb;
+    BEGIN
+      first_actor := public.eights_guest_session();
+      second_actor := public.eights_guest_session();
+      third_actor := public.eights_guest_session();
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', first_actor->>'token')::text, true);
+      INSERT INTO public.arenas (id, name, owner_id, owner_name) VALUES ('REACTION-TEST', 'Arena', first_actor->>'id', 'Guest');
+      INSERT INTO public.arena_reactions (arena_id, user_id, reaction) VALUES ('REACTION-TEST', first_actor->>'id', 'like');
+      UPDATE public.arena_reactions SET reaction = 'like' WHERE arena_id = 'REACTION-TEST';
+      IF (SELECT likes FROM public.arenas WHERE id = 'REACTION-TEST') <> 1 OR
+         (SELECT dislikes FROM public.arenas WHERE id = 'REACTION-TEST') <> 0 THEN
+        RAISE EXCEPTION 'Repeated reaction changed counters';
+      END IF;
+      UPDATE public.arena_reactions SET reaction = 'dislike' WHERE arena_id = 'REACTION-TEST';
+      IF (SELECT likes FROM public.arenas WHERE id = 'REACTION-TEST') <> 0 OR
+         (SELECT dislikes FROM public.arenas WHERE id = 'REACTION-TEST') <> 1 THEN
+        RAISE EXCEPTION 'Changed reaction did not update counters';
+      END IF;
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', second_actor->>'token')::text, true);
+      DELETE FROM public.arena_reactions WHERE arena_id = 'REACTION-TEST';
+      IF FOUND THEN RAISE EXCEPTION 'Player deleted another player reaction'; END IF;
+      BEGIN
+        INSERT INTO public.arena_reactions (arena_id, user_id, reaction) VALUES ('REACTION-TEST', third_actor->>'id', 'dislike');
+        RAISE EXCEPTION 'Player inserted a reaction for someone else';
       EXCEPTION WHEN insufficient_privilege THEN NULL;
       END;
     END $$;
