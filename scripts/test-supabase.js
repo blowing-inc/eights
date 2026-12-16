@@ -52,6 +52,13 @@ assert.ok((await call('eights_redeem_guest_recovery', { p_room_id: id, p_recover
 assert.equal(await call('save_room', { p_id: id, p_data: room, p_expected_revision: 0 }), 1)
 await assert.rejects(call('save_room', { p_id: id, p_data: room, p_expected_revision: 0 }))
 const guestClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => guest.token }) }, auth: { persistSession: false } })
+const playlist = await hostClient.from('arena_playlists').insert({ name: 'Test playlist', owner_id: host.id, owner_name: username }).select('id').single()
+assert.ifError(playlist.error)
+const slot = await hostClient.from('arena_playlist_slots').insert({ playlist_id: playlist.data.id, arena_id: arenaId, position: 1 })
+assert.ifError(slot.error)
+const otherSlotDelete = await guestClient.from('arena_playlist_slots').delete().eq('playlist_id', playlist.data.id).select('id')
+assert.ifError(otherSlotDelete.error)
+assert.equal(otherSlotDelete.data.length, 0)
 const groupId = `GROUP${suffix}`
 const oldTag = `old-${suffix}`
 const newTag = `new-${suffix}`

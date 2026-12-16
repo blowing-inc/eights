@@ -19,6 +19,7 @@ const hostContinuity = readFileSync(new URL('../supabase/migrations/202612160000
 const layerAuth = readFileSync(new URL('../supabase/migrations/20261216000011_season_league_authorization.sql', import.meta.url), 'utf8')
 const groupAuth = readFileSync(new URL('../supabase/migrations/20261216000012_group_authorization.sql', import.meta.url), 'utf8')
 const guestLink = readFileSync(new URL('../supabase/migrations/20261216000013_admin_guest_link.sql', import.meta.url), 'utf8')
+const playlistAuth = readFileSync(new URL('../supabase/migrations/20261216000014_playlist_authorization.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -50,6 +51,7 @@ try {
   run(psql, { input: layerAuth })
   run(psql, { input: groupAuth })
   run(psql, { input: guestLink })
+  run(psql, { input: playlistAuth })
   const checks = `
     DO $$
     BEGIN
@@ -196,6 +198,26 @@ try {
         RAISE EXCEPTION 'League ownership changed';
       EXCEPTION WHEN insufficient_privilege THEN NULL;
       END;
+    END $$;
+  ` })
+  run(psql, { input: `
+    SET ROLE anon;
+    DO $$
+    DECLARE creator jsonb; other_actor jsonb; v_playlist uuid;
+    BEGIN
+      creator := public.eights_guest_session(); other_actor := public.eights_guest_session();
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',creator->>'token')::text, true);
+      INSERT INTO public.arena_playlists (name,owner_id,owner_name) VALUES ('Playlist',creator->>'id','Creator') RETURNING id INTO v_playlist;
+      INSERT INTO public.arena_playlist_slots (playlist_id,arena_id,position) VALUES (v_playlist,'arena',1);
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',other_actor->>'token')::text, true);
+      DELETE FROM public.arena_playlist_slots WHERE playlist_id = v_playlist;
+      IF FOUND THEN RAISE EXCEPTION 'Non-owner deleted playlist slot'; END IF;
+      UPDATE public.arena_playlists SET name = 'Wrong' WHERE id = v_playlist;
+      IF FOUND THEN RAISE EXCEPTION 'Non-owner changed playlist'; END IF;
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',creator->>'token')::text, true);
+      UPDATE public.arena_playlists SET status = 'published' WHERE id = v_playlist;
+      DELETE FROM public.arena_playlists WHERE id = v_playlist;
+      IF FOUND THEN RAISE EXCEPTION 'Published playlist was deleted'; END IF;
     END $$;
   ` })
   run(psql, { input: `
