@@ -1409,10 +1409,7 @@ export async function getPlaylistWithSlots(playlistId) {
 // Replaces all slots for a playlist with the given ordered arenaIds (1-based positions).
 export async function setPlaylistSlots(playlistId, arenaIds) {
   try {
-    await supabase.from('arena_playlist_slots').delete().eq('playlist_id', playlistId)
-    if (!arenaIds.length) return true
-    const rows = arenaIds.map((arenaId, i) => ({ playlist_id: playlistId, arena_id: arenaId, position: i + 1 }))
-    const { error } = await supabase.from('arena_playlist_slots').insert(rows)
+    const { error } = await supabase.rpc('eights_replace_playlist_slots', { p_playlist_id: playlistId, p_arena_ids: arenaIds })
     if (error) console.error('setPlaylistSlots error', error)
     return !error
   } catch (e) { console.error('setPlaylistSlots exception', e); return false }

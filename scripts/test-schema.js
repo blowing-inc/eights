@@ -20,6 +20,7 @@ const layerAuth = readFileSync(new URL('../supabase/migrations/20261216000011_se
 const groupAuth = readFileSync(new URL('../supabase/migrations/20261216000012_group_authorization.sql', import.meta.url), 'utf8')
 const guestLink = readFileSync(new URL('../supabase/migrations/20261216000013_admin_guest_link.sql', import.meta.url), 'utf8')
 const playlistAuth = readFileSync(new URL('../supabase/migrations/20261216000014_playlist_authorization.sql', import.meta.url), 'utf8')
+const playlistSlots = readFileSync(new URL('../supabase/migrations/20261216000015_atomic_playlist_slots.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -52,6 +53,7 @@ try {
   run(psql, { input: groupAuth })
   run(psql, { input: guestLink })
   run(psql, { input: playlistAuth })
+  run(psql, { input: playlistSlots })
   const checks = `
     DO $$
     BEGIN
@@ -209,7 +211,20 @@ try {
       PERFORM set_config('request.headers', json_build_object('x-eights-session',creator->>'token')::text, true);
       INSERT INTO public.arena_playlists (name,owner_id,owner_name) VALUES ('Playlist',creator->>'id','Creator') RETURNING id INTO v_playlist;
       INSERT INTO public.arena_playlist_slots (playlist_id,arena_id,position) VALUES (v_playlist,'arena',1);
+      BEGIN
+        PERFORM public.eights_replace_playlist_slots(v_playlist, ARRAY['replacement',NULL]::text[]);
+        RAISE EXCEPTION 'Invalid slot replacement succeeded';
+      EXCEPTION WHEN not_null_violation THEN NULL;
+      END;
+      IF (SELECT count(*) FROM public.arena_playlist_slots WHERE playlist_id = v_playlist AND arena_id = 'arena') <> 1 THEN
+        RAISE EXCEPTION 'Failed replacement erased playlist slots';
+      END IF;
       PERFORM set_config('request.headers', json_build_object('x-eights-session',other_actor->>'token')::text, true);
+      BEGIN
+        PERFORM public.eights_replace_playlist_slots(v_playlist, ARRAY['other']);
+        RAISE EXCEPTION 'Non-owner replaced playlist slots';
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
       DELETE FROM public.arena_playlist_slots WHERE playlist_id = v_playlist;
       IF FOUND THEN RAISE EXCEPTION 'Non-owner deleted playlist slot'; END IF;
       UPDATE public.arena_playlists SET name = 'Wrong' WHERE id = v_playlist;

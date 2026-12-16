@@ -705,7 +705,7 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
     } else {
       const id = await createWorkshopPlaylist({ name: name.trim(), tags, ownerId: currentUser.id, ownerName: currentUser.username, status })
       if (!id) { setError('Save failed. Try again.'); setSaving(false); return }
-      if (arenaIds.length) await setPlaylistSlots(id, arenaIds)
+      if (arenaIds.length && !await setPlaylistSlots(id, arenaIds)) { setError('Playlist was created, but its slots could not be saved. Open it to retry.'); setSaving(false); return }
       onSave({ id, name: name.trim(), tags, status, slot_count: arenaIds.length, owner_id: currentUser.id, owner_name: currentUser.username })
     }
     setSaving(false)
