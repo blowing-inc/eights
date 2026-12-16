@@ -89,18 +89,18 @@ function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }
       // Auto-close when last series has ended
       if (
         season.status === 'active' &&
-        season.series_played >= season.series_count &&
+        playerId === season.owner_id && season.series_played >= season.series_count &&
         rooms.length > 0 &&
         rooms.every(r => r.phase === 'ended')
       ) {
         updateSeason(season.id, { status: 'ended' }).then(updated => setSeason(updated))
       }
     })
-  }, [season.id, season.status, season.series_played, season.series_count])
+  }, [season.id, season.status, season.series_played, season.series_count, season.owner_id, playerId])
 
   // Auto-create the three season award rows the moment the season closes.
   useEffect(() => {
-    if (season.status !== 'ended') return
+    if (season.status !== 'ended' || playerId !== season.owner_id) return
     if (season.votes) return
     if (!seasonRooms) return
     if (awardCreationRef.current) return
@@ -120,7 +120,7 @@ function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }
       .then(() => updateSeason(season.id, { votes: { favoriteCombatantAwardId: favId, mostCreativeAwardId: mccId, bestEvolutionAwardId: bestId } }))
       .then(updated => setSeason(updated))
       .catch(e => console.error('createSeasonAwards', e))
-  }, [season.status, season.id, season.votes, seasonRooms])
+  }, [season.status, season.id, season.votes, season.owner_id, seasonRooms, playerId])
 
   // Compute and store automatic season awards once (idempotent guard via autoAwardRef).
   useEffect(() => {

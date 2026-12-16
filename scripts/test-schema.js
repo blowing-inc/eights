@@ -16,6 +16,7 @@ const removeLegacyPin = readFileSync(new URL('../supabase/migrations/20261216000
 const profileAuth = readFileSync(new URL('../supabase/migrations/20261216000008_profile_authorization.sql', import.meta.url), 'utf8')
 const reactionAuth = readFileSync(new URL('../supabase/migrations/20261216000009_reaction_authorization.sql', import.meta.url), 'utf8')
 const hostContinuity = readFileSync(new URL('../supabase/migrations/20261216000010_host_continuity.sql', import.meta.url), 'utf8')
+const layerAuth = readFileSync(new URL('../supabase/migrations/20261216000011_season_league_authorization.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -44,6 +45,7 @@ try {
   run(psql, { input: profileAuth })
   run(psql, { input: reactionAuth })
   run(psql, { input: hostContinuity })
+  run(psql, { input: layerAuth })
   const checks = `
     DO $$
     BEGIN
@@ -162,6 +164,32 @@ try {
       BEGIN
         UPDATE public.users SET is_super_host = true WHERE id = first_actor->>'id';
         RAISE EXCEPTION 'Actor changed privileged role';
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+    END $$;
+  ` })
+  run(psql, { input: `
+    SET ROLE anon;
+    DO $$
+    DECLARE creator jsonb; other_actor jsonb;
+    BEGIN
+      creator := public.eights_guest_session(); other_actor := public.eights_guest_session();
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',creator->>'token')::text, true);
+      INSERT INTO public.seasons (id, name, owner_id, owner_name, series_count)
+        VALUES ('SEASON-TEST', 'Season', creator->>'id', 'Creator', 2);
+      INSERT INTO public.leagues (id, name, owner_id, owner_name, season_count)
+        VALUES ('LEAGUE-TEST', 'League', creator->>'id', 'Creator', 2);
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',other_actor->>'token')::text, true);
+      UPDATE public.seasons SET status = 'ended' WHERE id = 'SEASON-TEST';
+      IF FOUND THEN RAISE EXCEPTION 'Non-owner closed season'; END IF;
+      UPDATE public.leagues SET status = 'ended' WHERE id = 'LEAGUE-TEST';
+      IF FOUND THEN RAISE EXCEPTION 'Non-owner closed league'; END IF;
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',creator->>'token')::text, true);
+      UPDATE public.seasons SET status = 'ended' WHERE id = 'SEASON-TEST';
+      IF NOT FOUND THEN RAISE EXCEPTION 'Owner could not close season'; END IF;
+      BEGIN
+        UPDATE public.leagues SET owner_id = other_actor->>'id' WHERE id = 'LEAGUE-TEST';
+        RAISE EXCEPTION 'League ownership changed';
       EXCEPTION WHEN insufficient_privilege THEN NULL;
       END;
     END $$;

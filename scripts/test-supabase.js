@@ -52,6 +52,12 @@ assert.ok((await call('eights_redeem_guest_recovery', { p_room_id: id, p_recover
 assert.equal(await call('save_room', { p_id: id, p_data: room, p_expected_revision: 0 }), 1)
 await assert.rejects(call('save_room', { p_id: id, p_data: room, p_expected_revision: 0 }))
 const guestClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => guest.token }) }, auth: { persistSession: false } })
+const seasonId = `SEASON${suffix}`
+const season = await hostClient.from('seasons').insert({ id: seasonId, name: 'Test season', owner_id: host.id, owner_name: username, series_count: 2 })
+assert.ifError(season.error)
+const unauthorizedClose = await guestClient.from('seasons').update({ status: 'ended' }).eq('id', seasonId).select('id')
+assert.ifError(unauthorizedClose.error)
+assert.equal(unauthorizedClose.data.length, 0)
 const unauthorizedTransfer = await guestClient.rpc('eights_transfer_game_host', { p_room_id: id, p_new_host: guest.id, p_expected_revision: 1 })
 assert.ok(unauthorizedTransfer.data?.error)
 const transfer = await hostClient.rpc('eights_transfer_game_host', { p_room_id: id, p_new_host: guest.id, p_expected_revision: 1 })
