@@ -184,7 +184,7 @@ export default function LobbyScreen({ room: init, playerId, setRoom, isGuest, on
     return trackRoomPresence(room.id, playerId, isHost ? 'host' : 'player', {
       onPresenceChange: setPresentIds,
     })
-  }, [room.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [room.id, room.host, playerId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load season for tone inheritance (if this game belongs to a season)
   useEffect(() => {

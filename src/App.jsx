@@ -26,6 +26,7 @@ import WorkshopScreen from './screens/WorkshopScreen.jsx'
 import SuperHostScreen from './screens/SuperHostScreen.jsx'
 import SeasonScreen from './screens/SeasonScreen.jsx'
 import HelpModal from './components/HelpModal.jsx'
+import RoomAuthority from './components/RoomAuthority.jsx'
 
 function UserPill({ currentUser, isGuest, effectiveName, onLogout, onLogin }) {
   const [open, setOpen] = useState(false)
@@ -354,5 +355,5 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'vote')
     content = <VoteScreen room={room} playerId={playerId} setRoom={setRoom} onResult={() => nav('round')} onViewPlayer={setViewPlayerProfile} onHome={goHome} isGuest={isGuest} onLogin={() => goAuth('vote')} />
 
-  return <>{userPill}{content}{viewHelp && <HelpModal onClose={() => setViewHelp(false)} />}{viewRoomSummary && <GameSummaryScreen room={viewRoomSummary} onClose={() => setViewRoomSummary(null)} />}</>
+  return <>{userPill}{room && ['lobby', 'draft', 'round', 'vote'].includes(screen) && <RoomAuthority room={room} playerId={playerId} setRoom={setRoom} />}{content}{viewHelp && <HelpModal onClose={() => setViewHelp(false)} />}{viewRoomSummary && <GameSummaryScreen room={viewRoomSummary} onClose={() => setViewRoomSummary(null)} />}</>
 }

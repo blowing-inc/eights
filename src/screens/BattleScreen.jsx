@@ -124,7 +124,7 @@ export default function BattleScreen({ room: init, playerId, setRoom, onVote, on
       onHostStatusChange: setHostOnline,
       onPresenceChange:   setPresentIds,
     })
-  }, [room.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [room.id, room.host, playerId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const isHost = room.host === playerId
   const round = room.rounds[room.currentRound - 1]

@@ -166,7 +166,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, onResult, on
       onHostStatusChange: setHostOnline,
       onPresenceChange:   setPresentIds,
     })
-  }, [room.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [room.id, room.host, playerId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const arenaId = round?.arena?.id
 
