@@ -155,7 +155,7 @@ function CombatantForm({ existing, onSave, onCancel, currentUser }) {
         updatedAt: new Date().toISOString(),
         updatedBy: currentUser.username,
       }
-      const [ok] = await Promise.all([
+      const [ok, membersOk] = await Promise.all([
         updateWorkshopCombatant(
           existing.id,
           { name: name.trim(), bio: bio.trim(), tags },
@@ -164,7 +164,7 @@ function CombatantForm({ existing, onSave, onCancel, currentUser }) {
         ),
         setCombatantGroups(existing.id, groupIds, currentUser.id),
       ])
-      if (!ok) { setError('Save failed. Try again.'); setSaving(false); return }
+      if (!ok || !membersOk) { setError('Save failed. Try again.'); setSaving(false); return }
       onSave({ ...existing, name: name.trim(), bio: bio.trim(), tags, groupIds, bio_history: [...(existing.bio_history || []), bioHistoryEntry].slice(-20) })
     } else {
       const id  = uid()
@@ -1001,11 +1001,11 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
     setSaving(true); setError('')
     const memberIds = members.map(m => m.combatant_id)
     if (isEdit) {
-      const [ok] = await Promise.all([
+      const [ok, membersOk] = await Promise.all([
         updateWorkshopGroup(existing.id, { name: name.trim(), description: description.trim(), tags }),
         setGroupCombatants(existing.id, memberIds, currentUser.id),
       ])
-      if (!ok) { setError('Save failed. Try again.'); setSaving(false); return }
+      if (!ok || !membersOk) { setError('Save failed. Try again.'); setSaving(false); return }
       onSave({ ...existing, name: name.trim(), description: description.trim(), tags, member_count: memberIds.length })
     } else {
       const id = uid()
@@ -1015,7 +1015,7 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
         status,
       })
       if (!ok) { setError('Save failed. Try again.'); setSaving(false); return }
-      if (memberIds.length) await setGroupCombatants(id, memberIds, currentUser.id)
+      if (memberIds.length && !await setGroupCombatants(id, memberIds, currentUser.id)) { setError('Group was created, but its members could not be saved. Open it to retry.'); setSaving(false); return }
       onSave({ id, name: name.trim(), description: description.trim(), tags, status, member_count: memberIds.length, owner_id: currentUser.id, owner_name: currentUser.username })
     }
     setSaving(false)

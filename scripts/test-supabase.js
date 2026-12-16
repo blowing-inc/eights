@@ -68,6 +68,13 @@ const oldTag = `old-${suffix}`
 const newTag = `new-${suffix}`
 const group = await hostClient.from('groups').insert({ id: groupId, name: 'Test group', owner_id: host.id, owner_name: username, tags: [oldTag] })
 assert.ifError(group.error)
+const fighterId = `FIGHTER${suffix}`
+const fighter = await hostClient.from('combatants').insert({ id: fighterId, name: 'Test fighter', owner_id: host.id, owner_name: username })
+assert.ifError(fighter.error)
+const members = await hostClient.rpc('eights_replace_group_combatants', { p_group_id: groupId, p_combatant_ids: [fighterId] })
+assert.ifError(members.error)
+const forbiddenMembers = await guestClient.rpc('eights_replace_group_combatants', { p_group_id: groupId, p_combatant_ids: [] })
+assert.ok(forbiddenMembers.error)
 const forbiddenGroupUpdate = await guestClient.from('groups').update({ name: 'Not mine' }).eq('id', groupId).select('id')
 assert.ifError(forbiddenGroupUpdate.error)
 assert.equal(forbiddenGroupUpdate.data.length, 0)

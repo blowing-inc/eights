@@ -21,6 +21,7 @@ const groupAuth = readFileSync(new URL('../supabase/migrations/20261216000012_gr
 const guestLink = readFileSync(new URL('../supabase/migrations/20261216000013_admin_guest_link.sql', import.meta.url), 'utf8')
 const playlistAuth = readFileSync(new URL('../supabase/migrations/20261216000014_playlist_authorization.sql', import.meta.url), 'utf8')
 const playlistSlots = readFileSync(new URL('../supabase/migrations/20261216000015_atomic_playlist_slots.sql', import.meta.url), 'utf8')
+const groupMemberships = readFileSync(new URL('../supabase/migrations/20261216000016_atomic_group_memberships.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -54,6 +55,7 @@ try {
   run(psql, { input: guestLink })
   run(psql, { input: playlistAuth })
   run(psql, { input: playlistSlots })
+  run(psql, { input: groupMemberships })
   const checks = `
     DO $$
     BEGIN
@@ -233,6 +235,32 @@ try {
       UPDATE public.arena_playlists SET status = 'published' WHERE id = v_playlist;
       DELETE FROM public.arena_playlists WHERE id = v_playlist;
       IF FOUND THEN RAISE EXCEPTION 'Published playlist was deleted'; END IF;
+    END $$;
+  ` })
+  run(psql, { input: `
+    SET ROLE anon;
+    DO $$
+    DECLARE creator jsonb; other_actor jsonb;
+    BEGIN
+      creator := public.eights_guest_session(); other_actor := public.eights_guest_session();
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',creator->>'token')::text, true);
+      INSERT INTO public.groups (id,name,owner_id,owner_name) VALUES ('ATOMIC-GROUP','Group',creator->>'id','Creator');
+      INSERT INTO public.combatants (id,name,owner_id,owner_name) VALUES ('ATOMIC-FIGHTER','Fighter',creator->>'id','Creator');
+      PERFORM public.eights_replace_group_combatants('ATOMIC-GROUP', ARRAY['ATOMIC-FIGHTER']);
+      BEGIN
+        PERFORM public.eights_replace_group_combatants('ATOMIC-GROUP', ARRAY['MISSING']);
+        RAISE EXCEPTION 'Missing combatant was accepted';
+      EXCEPTION WHEN invalid_parameter_value THEN NULL;
+      END;
+      IF NOT EXISTS (SELECT 1 FROM public.combatant_groups WHERE group_id = 'ATOMIC-GROUP' AND combatant_id = 'ATOMIC-FIGHTER') THEN
+        RAISE EXCEPTION 'Failed group save erased membership';
+      END IF;
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',other_actor->>'token')::text, true);
+      BEGIN
+        PERFORM public.eights_replace_combatant_groups('ATOMIC-FIGHTER', ARRAY[]::text[]);
+        RAISE EXCEPTION 'Non-owner changed memberships';
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
     END $$;
   ` })
   run(psql, { input: `

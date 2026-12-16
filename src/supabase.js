@@ -917,19 +917,12 @@ export async function getCombatantGroupIds(combatantId) {
 
 // Replace all group memberships for a combatant.
 // Deletes existing rows, then inserts the new set. addedBy is the userId.
-export async function setCombatantGroups(combatantId, groupIds, addedBy) {
+export async function setCombatantGroups(combatantId, groupIds) {
   try {
-    const { error: delErr } = await supabase
-      .from('combatant_groups')
-      .delete()
-      .eq('combatant_id', combatantId)
-    if (delErr) { console.error('setCombatantGroups delete error', delErr); return false }
-    if (!groupIds.length) { bustCache('published_groups'); return true }
-    const rows = groupIds.map(group_id => ({ combatant_id: combatantId, group_id, added_by: addedBy }))
-    const { error: insErr } = await supabase.from('combatant_groups').insert(rows)
-    if (insErr) console.error('setCombatantGroups insert error', insErr)
+    const { error } = await supabase.rpc('eights_replace_combatant_groups', { p_combatant_id: combatantId, p_group_ids: groupIds })
+    if (error) console.error('setCombatantGroups error', error)
     bustCache('published_groups')
-    return !insErr
+    return !error
   } catch (e) { console.error('setCombatantGroups exception', e); return false }
 }
 
@@ -1031,16 +1024,12 @@ export async function deleteWorkshopGroup(id) {
 
 // Replace all combatant memberships for a group (from the group side).
 // Mirrors setCombatantGroups but keyed on group_id instead of combatant_id.
-export async function setGroupCombatants(groupId, combatantIds, addedBy) {
+export async function setGroupCombatants(groupId, combatantIds) {
   try {
-    const { error: delErr } = await supabase.from('combatant_groups').delete().eq('group_id', groupId)
-    if (delErr) { console.error('setGroupCombatants delete error', delErr); return false }
-    if (!combatantIds.length) { bustCache('published_groups'); return true }
-    const rows = combatantIds.map(combatant_id => ({ combatant_id, group_id: groupId, added_by: addedBy }))
-    const { error: insErr } = await supabase.from('combatant_groups').insert(rows)
-    if (insErr) console.error('setGroupCombatants insert error', insErr)
+    const { error } = await supabase.rpc('eights_replace_group_combatants', { p_group_id: groupId, p_combatant_ids: combatantIds })
+    if (error) console.error('setGroupCombatants error', error)
     bustCache('published_groups')
-    return !insErr
+    return !error
   } catch (e) { console.error('setGroupCombatants exception', e); return false }
 }
 
