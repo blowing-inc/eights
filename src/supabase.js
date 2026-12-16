@@ -284,13 +284,10 @@ export async function setFavoriteCombatant(userId, combatantId, combatantName) {
   } catch (e) { console.error('setFavoriteCombatant exception', e) }
 }
 
-// Admin: grant or revoke Super Host role. Direct update — same pattern as setUserPin.
+// Admin: grant or revoke Super Host role through the authenticated admin action.
 export async function adminSetSuperHost(userId, isSuperHost) {
   try {
-    const { error } = await supabase.from('users')
-      .update({ is_super_host: isSuperHost, updated_at: new Date().toISOString() })
-      .eq('id', userId)
-    if (error) throw new Error(error.message)
+    await callAdminAction('set-super-host', { userId, isSuperHost })
   } catch (e) { console.error('adminSetSuperHost error', e); throw e }
 }
 

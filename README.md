@@ -16,6 +16,13 @@ Each player secretly drafts a roster of combatants — fictional characters, ins
 
 ## Local setup
 
+The database is being rebuilt for a fresh launch. The existing `schema.sql` and
+older migrations do not provide the planned ownership protections. The
+reconstructed `supabase/baseline.draft.sql` is for local testing only and must
+not be deployed. Run `npm run test:schema` with Docker running to check that the
+draft loads into a new PostgreSQL database; this does not test authorization or
+Supabase services.
+
 ### 1. Clone and install
 
 ```bash
