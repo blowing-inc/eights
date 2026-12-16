@@ -10,7 +10,7 @@
 // POST { action: string, token: string, params: object }
 //
 // Actions:
-//   reset-user-pin    { username }
+//   reset-user-pin    { username, pin }
 //   set-super-host    { userId, isSuperHost }
 //   merge-users       { roomUpdates, dropUserId, keepId }
 //   link-guest        { roomUpdates, guestId, userId, ownerName }
@@ -109,11 +109,13 @@ Deno.serve(async (req: Request) => {
       // ── Users ──────────────────────────────────────────────────────────────
 
       case 'reset-user-pin': {
-        const { username } = params as { username: string }
-        const { error } = await db.from('users')
-          .update({ needs_reset: true, updated_at: new Date().toISOString() })
-          .ilike('username', username)
+        const { username, pin } = params as { username: unknown; pin: unknown }
+        if (typeof username !== 'string' || !username.trim() || typeof pin !== 'string' || !/^\d{5}$/.test(pin)) {
+          return err('Enter a username and five-digit PIN.')
+        }
+        const { data, error } = await db.rpc('eights_admin_reset_pin', { p_username: username, p_pin: pin })
         if (error) throw error
+        if (!data) return err('User not found.', 404)
         return ok()
       }
 

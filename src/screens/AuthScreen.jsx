@@ -2,13 +2,12 @@ import { useState, useEffect } from 'react'
 import Screen from '../components/Screen.jsx'
 import PinKeypad from '../components/PinKeypad.jsx'
 import { btn, inp, lbl } from '../styles.js'
-import { lookupUser, verifyUser, registerUser, setUserPin } from '../supabase.js'
+import { lookupUser } from '../supabase.js'
 
-export default function AuthScreen({ onLogin, onBack }) {
+export default function AuthScreen({ identity, onLogin, onBack }) {
   const [username, setUsername] = useState('')
-  const [mode, setMode] = useState('lookup') // lookup | login | register | set_pin
+  const [mode, setMode] = useState('lookup') // lookup | login | register
   const [pin, setPin] = useState('')
-  const [userRecord, setUserRecord] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -19,10 +18,8 @@ export default function AuthScreen({ onLogin, onBack }) {
     setLoading(false)
     if (!user) {
       setMode('register')
-    } else if (user.needs_reset) {
-      setUserRecord(user); setMode('set_pin')
     } else {
-      setUserRecord(user); setMode('login')
+      setMode('login')
     }
   }
 
@@ -30,17 +27,16 @@ export default function AuthScreen({ onLogin, onBack }) {
     if (pin.length < 5) return
     ;(async () => {
       setLoading(true); setError('')
-      if (mode === 'register') {
-        const result = await registerUser(username.trim(), pin)
-        if (result.error) { setError(result.error); setPin(''); setLoading(false); return }
-        setLoading(false); onLogin({ id: result.id, username: result.username })
-      } else if (mode === 'login') {
-        const result = await verifyUser(username.trim(), pin)
-        if (!result) { setError('Wrong PIN — try again.'); setPin(''); setLoading(false); return }
-        setLoading(false); onLogin({ id: result.id, username: result.username })
-      } else if (mode === 'set_pin') {
-        await setUserPin(username.trim(), pin)
-        setLoading(false); onLogin({ id: userRecord.id, username: userRecord.username })
+      try {
+        const user = mode === 'register'
+          ? await identity.register(username.trim(), pin)
+          : await identity.login(username.trim(), pin)
+        onLogin(user)
+      } catch (reason) {
+        setError(reason.message || 'Could not sign in. Try again.')
+        setPin('')
+      } finally {
+        setLoading(false)
       }
     })()
   }, [pin]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -57,11 +53,10 @@ export default function AuthScreen({ onLogin, onBack }) {
     )
   }
 
-  const headings  = { login: 'Enter your PIN', register: 'Choose a PIN', set_pin: 'Set new PIN' }
+  const headings  = { login: 'Enter your PIN', register: 'Choose a PIN' }
   const subtexts  = {
     login:    'Enter your 5-digit PIN.',
     register: `Creating "${username.trim()}". Choose a 5-digit PIN.`,
-    set_pin:  'An admin reset your PIN. Set a new one to continue.',
   }
 
   return (

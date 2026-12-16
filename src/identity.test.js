@@ -30,4 +30,12 @@ describe('identity sessions', () => {
     await expect(h.identity.login('name', '00000')).rejects.toThrow('Invalid username or PIN')
     expect(h.token()).toBe('guest-token')
   })
+
+  it('restores a guest identity from a one-use recovery link', async () => {
+    const h = harness('different-guest')
+    h.client.rpc.mockResolvedValue({ data: { id: 'original-guest', token: 'recovered-token' }, error: null })
+    expect(await h.identity.recover('ROOM', 'one-use')).toEqual({ id: 'original-guest', username: null, is_super_host: false })
+    expect(h.client.rpc).toHaveBeenCalledWith('eights_redeem_guest_recovery', { p_room_id: 'ROOM', p_recovery_token: 'one-use' })
+    expect(h.token()).toBe('recovered-token')
+  })
 })

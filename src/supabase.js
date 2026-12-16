@@ -11,6 +11,22 @@ if (!supabaseUrl || !supabaseKey) {
 // The application is not mounted when either value is missing.
 export const supabase = createClient(supabaseUrl || 'http://127.0.0.1:54321', supabaseKey || 'missing-configuration')
 
+export async function issueGuestRecovery(roomId, guestId) {
+  const { data, error } = await supabase.rpc('eights_issue_guest_recovery', {
+    p_token: localStorage.getItem('eights_session_token'), p_room_id: roomId, p_guest_id: guestId,
+  })
+  if (error || data?.error) throw new Error(error?.message || data.error)
+  return data.token
+}
+
+export async function revokeGuestRecovery(roomId, guestId) {
+  const { data, error } = await supabase.rpc('eights_revoke_guest_recovery', {
+    p_token: localStorage.getItem('eights_session_token'), p_room_id: roomId, p_guest_id: guestId,
+  })
+  if (error) throw new Error(error.message)
+  return data
+}
+
 // ─── In-memory cache ──────────────────────────────────────────────────────────
 const _cache = {}
 const CACHE_TTL = 5 * 60 * 1000 // 5 minutes
@@ -209,42 +225,11 @@ export async function lookupUser(username) {
   } catch (e) { console.error('lookupUser exception', e); return null }
 }
 
-// Verifies pin; returns user record on match, null on mismatch
-export async function verifyUser(username, pin) {
+// Admin: assign a new PIN through the authenticated admin action.
+export async function adminResetUser(username, pin) {
   try {
-    const { data, error } = await supabase
-      .from('users').select('id, username, needs_reset, is_super_host')
-      .ilike('username', username).eq('pin', pin).maybeSingle()
-    if (error) { console.error('verifyUser error', error); return null }
-    return data ?? null
-  } catch (e) { console.error('verifyUser exception', e); return null }
-}
-
-// Creates a new account; returns user record or { error }
-export async function registerUser(username, pin) {
-  try {
-    const id = genId()
-    const { error } = await supabase.from('users').insert({ id, username, pin })
-    if (error) return { error: error.code === '23505' ? 'Username already taken.' : error.message }
-    return { id, username, needs_reset: false }
-  } catch (e) { console.error('registerUser exception', e); return { error: 'Registration failed.' } }
-}
-
-// Updates pin and clears needs_reset — used after admin reset
-export async function setUserPin(username, pin) {
-  try {
-    const { error } = await supabase
-      .from('users').update({ pin, needs_reset: false, updated_at: new Date().toISOString() })
-      .ilike('username', username)
-    if (error) console.error('setUserPin error', error)
-  } catch (e) { console.error('setUserPin exception', e) }
-}
-
-// Admin: flag a user's PIN for reset
-export async function adminResetUser(username) {
-  try {
-    await callAdminAction('reset-user-pin', { username })
-  } catch (e) { console.error('adminResetUser error', e) }
+    await callAdminAction('reset-user-pin', { username, pin })
+  } catch (e) { console.error('adminResetUser error', e); throw e }
 }
 
 // Admin: list all users (no pins)

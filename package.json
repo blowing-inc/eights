@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:schema": "node scripts/test-schema.js",
+    "test:supabase": "node scripts/test-supabase.js",
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
     "lint": "eslint .",

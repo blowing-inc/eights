@@ -42,5 +42,11 @@ export function createIdentityService(client, storage) {
     return start()
   }
 
-  return { start, register, login, logout }
+  async function recover(roomId, recoveryToken) {
+    const actor = await call('eights_redeem_guest_recovery', { p_room_id: roomId, p_recovery_token: recoveryToken })
+    storage.setItem(key, actor.token)
+    return { id: actor.id, username: null, is_super_host: false }
+  }
+
+  return { start, register, login, logout, recover }
 }

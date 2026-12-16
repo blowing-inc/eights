@@ -1,7 +1,39 @@
 import { StrictMode, Component, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import App from './App.jsx'
+import App, { recoveryLink } from './App.jsx'
+import { supabase } from './supabase.js'
+import { createIdentityService } from './identity.js'
+
+const identity = createIdentityService(supabase, window.localStorage)
+let initialIdentityRequest
+let ignoreRecoveryLink = false
+
+function startIdentity() {
+  if (!initialIdentityRequest) {
+    initialIdentityRequest = (async () => {
+      const actor = await identity.start()
+      if (!recoveryLink || ignoreRecoveryLink) return actor
+      if (actor.username) throw new Error('Log out before using a guest rejoin link.')
+      return identity.recover(recoveryLink.roomId, recoveryLink.token)
+    })().catch(error => { initialIdentityRequest = null; throw error })
+  }
+  return initialIdentityRequest
+}
+
+function SessionBootstrap() {
+  const [actor, setActor] = useState(null)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let active = true
+    startIdentity().then(value => { if (active) setActor(value) }).catch(reason => { if (active) setError(reason.message) })
+    return () => { active = false }
+  }, [attempt])
+  if (error) return <div role="alert" style={{ padding: 24 }}><p>Could not start your session: {error}</p><button onClick={() => { setError(''); setAttempt(value => value + 1) }}>Try again</button>{recoveryLink && <button onClick={() => { ignoreRecoveryLink = true; setError(''); setAttempt(value => value + 1) }}>Continue without rejoining</button>}</div>
+  if (!actor) return <p style={{ padding: 24 }}>Connecting to Eights…</p>
+  return <App initialActor={actor} identity={identity} />
+}
 
 function SaveFailureNotice() {
   const [failed, setFailed] = useState(false)
@@ -43,7 +75,7 @@ const configured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ErrorBoundary>
-      {configured ? <><App /><SaveFailureNotice /></> : (
+      {configured ? <><SessionBootstrap /><SaveFailureNotice /></> : (
         <div role="alert" style={{ padding: 24, fontFamily: 'system-ui, sans-serif' }}>
           <h1>Setup needed</h1>
           <p>Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY before starting Eights.</p>

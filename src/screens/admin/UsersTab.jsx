@@ -11,15 +11,21 @@ function PinResetSection() {
   const [search,    setSearch]    = useState('')
   const [resetting, setResetting] = useState(null)
   const [msg,       setMsg]       = useState('')
+  const [resetTarget, setResetTarget] = useState(null)
+  const [newPin, setNewPin] = useState('')
 
   useEffect(() => { listUsers().then(setUsers) }, [])
 
   async function doReset(username) {
     setResetting(username); setMsg('')
-    await adminResetUser(username)
-    setMsg(`PIN reset for ${username} — they'll be prompted to set a new one on next login.`)
-    setResetting(null)
-    listUsers().then(setUsers)
+    try {
+      await adminResetUser(username, newPin)
+      setMsg(`PIN updated for ${username}. Share the new PIN with them privately.`)
+      setNewPin(''); setResetTarget(null)
+      listUsers().then(setUsers)
+    } catch (error) {
+      setMsg(`Could not reset PIN: ${error.message}`)
+    } finally { setResetting(null) }
   }
 
   const filtered = users.filter(u =>
@@ -44,13 +50,12 @@ function PinResetSection() {
       {filtered.map(u => (
         <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8 }}>
           <span style={{ flex: 1, fontSize: 15, color: 'var(--color-text-primary)' }}>{u.username}</span>
-          {u.needs_reset && (
-            <span style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', borderRadius: 99, border: '0.5px solid var(--color-border-warning)' }}>pending reset</span>
-          )}
-          <button onClick={() => doReset(u.username)} disabled={!!resetting || u.needs_reset}
+          {resetTarget === u.id && <input aria-label={`New PIN for ${u.username}`} type="password" inputMode="numeric" maxLength={5} value={newPin} onChange={e => setNewPin(e.target.value.replace(/\D/g, ''))} placeholder="5-digit PIN" style={{ ...inp(), width: 110, margin: 0 }} />}
+          <button onClick={() => resetTarget === u.id ? doReset(u.username) : (setResetTarget(u.id), setNewPin(''))} disabled={!!resetting || (resetTarget === u.id && newPin.length !== 5)}
             style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }}>
-            {resetting === u.username ? '…' : 'Reset PIN'}
+            {resetting === u.username ? '…' : resetTarget === u.id ? 'Set PIN' : 'Reset PIN'}
           </button>
+          {resetTarget === u.id && <button onClick={() => { setResetTarget(null); setNewPin('') }} disabled={!!resetting} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }}>Cancel</button>}
         </div>
       ))}
     </>

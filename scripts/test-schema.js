@@ -11,6 +11,8 @@ const identities = readFileSync(new URL('../supabase/migrations/20261216000002_i
 const sessions = readFileSync(new URL('../supabase/migrations/20261216000003_session_lifecycle.sql', import.meta.url), 'utf8')
 const profiles = readFileSync(new URL('../supabase/migrations/20261216000004_identity_profiles.sql', import.meta.url), 'utf8')
 const recovery = readFileSync(new URL('../supabase/migrations/20261216000005_guest_recovery.sql', import.meta.url), 'utf8')
+const adminPin = readFileSync(new URL('../supabase/migrations/20261216000006_admin_pin_reset.sql', import.meta.url), 'utf8')
+const removeLegacyPin = readFileSync(new URL('../supabase/migrations/20261216000007_remove_legacy_pin.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -27,13 +29,15 @@ try {
   }
   if (!ready) throw new Error('PostgreSQL did not start within 30 seconds')
   const psql = ['exec', '-i', container, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q']
-  run(psql, { input: 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE PUBLICATION supabase_realtime;' })
+  run(psql, { input: 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE PUBLICATION supabase_realtime;' })
   run(psql, { input: sql })
   run(psql, { input: revisions })
   run(psql, { input: identities })
   run(psql, { input: sessions })
   run(psql, { input: profiles })
   run(psql, { input: recovery })
+  run(psql, { input: adminPin })
+  run(psql, { input: removeLegacyPin })
   const checks = `
     DO $$
     BEGIN
@@ -107,8 +111,10 @@ try {
       IF registered->>'id' IS DISTINCT FROM guest->>'id' THEN
         RAISE EXCEPTION 'Guest registration changed identity';
       END IF;
-      IF NOT EXISTS (SELECT 1 FROM public.users WHERE id = guest->>'id' AND pin = '!') THEN
-        RAISE EXCEPTION 'Public profile was not created without the PIN';
+      IF NOT EXISTS (SELECT 1 FROM public.users WHERE id = guest->>'id') OR EXISTS (
+        SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'pin'
+      ) THEN
+        RAISE EXCEPTION 'Public profile is missing or exposes a PIN column';
       END IF;
       logged_in := public.eights_login('test player', '12345');
       IF logged_in->>'id' IS DISTINCT FROM guest->>'id' OR logged_in->>'token' IS NULL THEN
@@ -130,6 +136,25 @@ try {
       result := public.eights_login('Test Player', '12345');
       IF result->>'error' NOT LIKE 'Too many%' THEN
         RAISE EXCEPTION 'Login rate limit did not persist';
+      END IF;
+    END $$;
+  ` })
+  run(psql, { input: `
+    DO $$
+    DECLARE signed_in jsonb;
+    BEGIN
+      IF has_function_privilege('anon', 'public.eights_admin_reset_pin(text,text)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'PIN reset is exposed to anon';
+      END IF;
+      IF NOT public.eights_admin_reset_pin('Test Player', '54321') THEN
+        RAISE EXCEPTION 'Admin PIN reset failed';
+      END IF;
+      signed_in := public.eights_login('Test Player', '54321');
+      IF signed_in->>'id' IS NULL THEN RAISE EXCEPTION 'Reset PIN does not work'; END IF;
+      IF NOT public.eights_admin_reset_pin('Test Player', '67890') THEN RAISE EXCEPTION 'Second PIN reset failed'; END IF;
+      IF public.eights_session(signed_in->>'token') IS NOT NULL THEN RAISE EXCEPTION 'PIN reset did not revoke existing sessions'; END IF;
+      IF public.eights_login('Test Player', '12345')->>'error' IS NULL THEN
+        RAISE EXCEPTION 'Old PIN still works';
       END IF;
     END $$;
   ` })

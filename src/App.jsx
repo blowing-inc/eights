@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { getRoomsByIds, getActiveRoomsForPlayer, sget, sset, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
-import { uid, makeBots, makeBotCombatants, playerColor, prepareNextGame, replacePlayerIdInRoom } from './gameLogic.js'
+import { makeBots, makeBotCombatants, playerColor, prepareNextGame, replacePlayerIdInRoom } from './gameLogic.js'
 
 // Screens
 import HomeScreen from './screens/HomeScreen.jsx'
@@ -68,30 +68,18 @@ function UserPill({ currentUser, isGuest, effectiveName, onLogout, onLogin }) {
 const _params          = new URLSearchParams(window.location.search)
 const _urlJoinCode     = _params.get('join')?.toUpperCase()     || ''
 const _urlSpectateCode = _params.get('spectate')?.toUpperCase() || ''
-const _urlPid          = _params.get('pid')                     || ''
 const _urlCode         = _params.get('code')?.toUpperCase()     || ''
 const _urlRoomCode     = _params.get('room')?.toUpperCase()     || ''
-if (_urlJoinCode || _urlSpectateCode || _urlPid || _urlCode || _urlRoomCode) window.history.replaceState(null, '', window.location.pathname)
+export const recoveryLink = _params.get('recover') && _urlCode ? { roomId: _urlCode, token: _params.get('recover') } : null
+if (_urlJoinCode || _urlSpectateCode || _params.has('pid') || _urlCode || _urlRoomCode || _params.has('recover')) window.history.replaceState(null, '', window.location.pathname)
 
-export default function App() {
+export default function App({ initialActor, identity }) {
   const [screen, setScreen] = useState(_urlJoinCode || _urlSpectateCode || _urlCode ? 'join' : 'home')
 
-  // Guest ID — stable across sessions (localStorage). If a host-generated rejoin
-  // link includes ?pid=, that value takes priority so the guest reclaims their identity.
-  const [guestId] = useState(() => {
-    if (_urlPid) {
-      localStorage.setItem('eights_pid', _urlPid)
-      return _urlPid
-    }
-    const s = localStorage.getItem('eights_pid') || uid()
-    localStorage.setItem('eights_pid', s)
-    return s
-  })
+  const [guestId, setGuestId] = useState(initialActor.id)
 
   // Logged-in user persists via localStorage until explicit logout
-  const [currentUser, setCurrentUser] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('eights_user') || 'null') } catch { return null }
-  })
+  const [currentUser, setCurrentUser] = useState(initialActor.username ? initialActor : null)
   const playerId    = currentUser?.id   || guestId
   const isGuest     = !currentUser
   const [playerName, setPlayerName] = useState(() => sessionStorage.getItem('eights_pname') || '')
@@ -182,7 +170,9 @@ export default function App() {
     localStorage.setItem('eights_user', JSON.stringify(user))
     setCurrentUser(user)
   }
-  function logout() {
+  async function logout() {
+    const guest = await identity.logout()
+    setGuestId(guest.id)
     localStorage.removeItem('eights_user')
     setCurrentUser(null)
     goHome()
@@ -193,12 +183,13 @@ export default function App() {
   useEffect(() => {
     if (!currentUser || !room) return
     const guestInRoom = (room.players || []).some(p => p.id === guestId)
-    if (!guestInRoom || guestId === currentUser.id) return
+    if (!guestInRoom) return
     ;(async () => {
       const r = await sget('room:' + room.id)
       if (!r) return
       if (!(r.players || []).some(p => p.id === guestId)) return
-      const updated = replacePlayerIdInRoom(r, guestId, currentUser.id)
+      const migrated = replacePlayerIdInRoom(r, guestId, currentUser.id)
+      const updated = { ...migrated, players: (migrated.players || []).map(p => p.id === currentUser.id ? { ...p, isGuest: false } : p) }
       await sset('room:' + r.id, updated)
       setRoom(updated)
     })()
@@ -343,7 +334,7 @@ export default function App() {
   else if (viewCombatant)
     content = <CombatantScreen room={room} combatant={viewCombatant} playerId={playerId} onBack={() => setViewCombatant(null)} onViewCombatant={setViewCombatant} />
   else if (screen === 'auth')
-    content = <AuthScreen onLogin={u => { login(u); nav(afterAuth || 'home'); setAfterAuth(null) }} onBack={() => { nav(afterAuth || 'home'); setAfterAuth(null) }} />
+    content = <AuthScreen identity={identity} onLogin={u => { login(u); nav(afterAuth || 'home'); setAfterAuth(null) }} onBack={() => { nav(afterAuth || 'home'); setAfterAuth(null) }} />
   else if (screen === 'admin')
     content = <AdminScreen onBack={() => nav('home')} />
   else if (screen === 'home')

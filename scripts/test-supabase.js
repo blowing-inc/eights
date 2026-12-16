@@ -1,0 +1,37 @@
+// Smoke-test the real local API. This deliberately refuses non-local URLs.
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { createClient } from '@supabase/supabase-js'
+
+const url = process.env.SUPABASE_URL
+const key = process.env.SUPABASE_ANON_KEY
+if (!url || !key || !['localhost', '127.0.0.1', '::1'].includes(new URL(url).hostname)) {
+  throw new Error('Set SUPABASE_URL and SUPABASE_ANON_KEY for the local Supabase stack')
+}
+const client = createClient(url, key, { auth: { persistSession: false } })
+async function call(name, params = {}) {
+  const { data, error } = await client.rpc(name, params)
+  if (error) throw error
+  return data
+}
+
+const suffix = randomUUID().replaceAll('-', '').slice(0, 12)
+const host = await call('eights_guest_session')
+const guest = await call('eights_guest_session')
+const username = `test-${suffix}`
+const profile = await call('eights_register', { p_token: host.token, p_username: username, p_pin: '12345' })
+assert.equal(profile.id, host.id)
+const login = await call('eights_login', { p_username: username, p_pin: '12345' })
+assert.equal(login.id, host.id)
+assert.equal((await call('eights_session', { p_token: login.token })).id, host.id)
+
+const id = `TEST${suffix}`
+const room = { id, host: host.id, players: [{ id: host.id }, { id: guest.id, isGuest: true }] }
+assert.equal(await call('save_room', { p_id: id, p_data: room, p_expected_revision: null }), 0)
+const link = await call('eights_issue_guest_recovery', { p_token: host.token, p_room_id: id, p_guest_id: guest.id })
+assert.ok(link.token)
+assert.equal((await call('eights_redeem_guest_recovery', { p_room_id: id, p_recovery_token: link.token })).id, guest.id)
+assert.ok((await call('eights_redeem_guest_recovery', { p_room_id: id, p_recovery_token: link.token })).error)
+assert.equal(await call('save_room', { p_id: id, p_data: room, p_expected_revision: 0 }), 1)
+await assert.rejects(call('save_room', { p_id: id, p_data: room, p_expected_revision: 0 }))
+process.stdout.write('Local Supabase identity, recovery, and room concurrency checks passed.\n')
