@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { btn, inp } from '../../styles.js'
-import { adminSearchAllCombatants, adminDeleteCombatant, updateGlobalCombatant, mergeTagsGlobal } from '../../supabase.js'
+import { adminSearchAllCombatants, adminDeleteCombatant, updateGlobalCombatant, adminMergeTagsGlobal } from '../../supabase.js'
 
 export default function CombatantsTab() {
   const [query,      setQuery]      = useState('')
@@ -148,10 +148,12 @@ function TagMerge() {
     const into = newTag.trim().toLowerCase()
     if (!from || !into || from === into) return
     setMerging(true); setResult(null)
-    const count = await mergeTagsGlobal(from, into)
-    setResult({ count })
-    setMerging(false)
-    if (count > 0) { setOldTag(''); setNewTag('') }
+    try {
+      const count = await adminMergeTagsGlobal(from, into)
+      setResult({ count })
+      if (count > 0) { setOldTag(''); setNewTag('') }
+    } catch (error) { setResult({ error: error.message || 'Tag merge failed.' }) }
+    finally { setMerging(false) }
   }
 
   return (

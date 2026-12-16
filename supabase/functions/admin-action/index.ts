@@ -134,6 +134,16 @@ Deno.serve(async (req: Request) => {
         return ok()
       }
 
+      case 'merge-tags': {
+        const { oldTag, newTag } = params as { oldTag: unknown; newTag: unknown }
+        if (typeof oldTag !== 'string' || typeof newTag !== 'string' || !oldTag.trim() || !newTag.trim()) {
+          return err('Both tags are required.')
+        }
+        const { data, error } = await db.rpc('eights_admin_merge_tags', { p_old: oldTag, p_new: newTag })
+        if (error) throw error
+        return new Response(JSON.stringify({ count: data }), { headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } })
+      }
+
       case 'merge-users': {
         // Client pre-computes room transforms via applyMergeToRoom (pure fn).
         // We receive the finished payloads and only execute the writes here.

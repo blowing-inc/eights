@@ -52,6 +52,14 @@ assert.ok((await call('eights_redeem_guest_recovery', { p_room_id: id, p_recover
 assert.equal(await call('save_room', { p_id: id, p_data: room, p_expected_revision: 0 }), 1)
 await assert.rejects(call('save_room', { p_id: id, p_data: room, p_expected_revision: 0 }))
 const guestClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => guest.token }) }, auth: { persistSession: false } })
+const groupId = `GROUP${suffix}`
+const oldTag = `old-${suffix}`
+const newTag = `new-${suffix}`
+const group = await hostClient.from('groups').insert({ id: groupId, name: 'Test group', owner_id: host.id, owner_name: username, tags: [oldTag] })
+assert.ifError(group.error)
+const forbiddenGroupUpdate = await guestClient.from('groups').update({ name: 'Not mine' }).eq('id', groupId).select('id')
+assert.ifError(forbiddenGroupUpdate.error)
+assert.equal(forbiddenGroupUpdate.data.length, 0)
 const seasonId = `SEASON${suffix}`
 const season = await hostClient.from('seasons').insert({ id: seasonId, name: 'Test season', owner_id: host.id, owner_name: username, series_count: 2 })
 assert.ifError(season.error)
@@ -70,6 +78,9 @@ if (process.env.EIGHTS_TEST_ADMIN_PIN) {
   const auth = await client.functions.invoke('verify-admin-pin', { body: { pin: process.env.EIGHTS_TEST_ADMIN_PIN } })
   assert.ifError(auth.error)
   assert.ok(auth.data.token)
+  const merged = await client.functions.invoke('admin-action', { body: { action: 'merge-tags', token: auth.data.token, params: { oldTag, newTag } } })
+  assert.ifError(merged.error)
+  assert.ok(merged.data.count >= 1)
   const unauthorized = await client.functions.invoke('admin-action', { body: { action: 'reset-user-pin', token: 'invalid', params: { username, pin: '67890' } } })
   assert.ok(unauthorized.error)
   const reset = await client.functions.invoke('admin-action', { body: { action: 'reset-user-pin', token: auth.data.token, params: { username, pin: '67890' } } })

@@ -844,6 +844,12 @@ export async function mergeTagsGlobal(oldTag, newTag) {
   } catch (e) { console.error('mergeTagsGlobal exception', e); return 0 }
 }
 
+export async function adminMergeTagsGlobal(oldTag, newTag) {
+  const result = await callAdminAction('merge-tags', { oldTag, newTag })
+  bustCache('all_distinct_tags'); bustCache('published_groups')
+  return result.count
+}
+
 // Past games for a player — used on the profile screen to show game history.
 // Returns a summarized record per room rather than the full blob.
 // NOTE: Full table scan — see getPlayerRoomStats note for scale caveat.

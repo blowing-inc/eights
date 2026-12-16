@@ -17,6 +17,7 @@ const profileAuth = readFileSync(new URL('../supabase/migrations/20261216000008_
 const reactionAuth = readFileSync(new URL('../supabase/migrations/20261216000009_reaction_authorization.sql', import.meta.url), 'utf8')
 const hostContinuity = readFileSync(new URL('../supabase/migrations/20261216000010_host_continuity.sql', import.meta.url), 'utf8')
 const layerAuth = readFileSync(new URL('../supabase/migrations/20261216000011_season_league_authorization.sql', import.meta.url), 'utf8')
+const groupAuth = readFileSync(new URL('../supabase/migrations/20261216000012_group_authorization.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -46,6 +47,7 @@ try {
   run(psql, { input: reactionAuth })
   run(psql, { input: hostContinuity })
   run(psql, { input: layerAuth })
+  run(psql, { input: groupAuth })
   const checks = `
     DO $$
     BEGIN
@@ -192,6 +194,57 @@ try {
         RAISE EXCEPTION 'League ownership changed';
       EXCEPTION WHEN insufficient_privilege THEN NULL;
       END;
+    END $$;
+  ` })
+  run(psql, { input: `
+    SET ROLE anon;
+    DO $$
+    DECLARE creator jsonb; other_actor jsonb;
+    BEGIN
+      creator := public.eights_guest_session(); other_actor := public.eights_guest_session();
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',creator->>'token')::text, true);
+      INSERT INTO public.groups (id, name, owner_id, owner_name, tags) VALUES ('GROUP-TEST','Group',creator->>'id','Creator',ARRAY['old']);
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',other_actor->>'token')::text, true);
+      UPDATE public.groups SET name = 'Changed' WHERE id = 'GROUP-TEST';
+      IF FOUND THEN RAISE EXCEPTION 'Non-owner changed group'; END IF;
+      DELETE FROM public.groups WHERE id = 'GROUP-TEST';
+      IF FOUND THEN RAISE EXCEPTION 'Non-owner deleted group'; END IF;
+      BEGIN
+        PERFORM public.merge_tags('old','new');
+        RAISE EXCEPTION 'Non-Super Host merged tags';
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',creator->>'token')::text, true);
+      UPDATE public.groups SET name = 'Edited' WHERE id = 'GROUP-TEST';
+      IF NOT FOUND THEN RAISE EXCEPTION 'Owner could not edit group'; END IF;
+      UPDATE public.groups SET status = 'published' WHERE id = 'GROUP-TEST';
+      DELETE FROM public.groups WHERE id = 'GROUP-TEST';
+      IF FOUND THEN RAISE EXCEPTION 'Published group was deleted'; END IF;
+    END $$;
+  ` })
+  run(psql, { input: `
+    DO $$
+    DECLARE curator jsonb; count_changed integer;
+    BEGIN
+      curator := public.eights_guest_session();
+      PERFORM public.eights_register(curator->>'token','Tag Curator','12345');
+      UPDATE public.users SET is_super_host = true WHERE id = curator->>'id';
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',curator->>'token')::text, true);
+      EXECUTE 'SET LOCAL ROLE anon';
+      UPDATE public.groups SET tags = ARRAY['old'] WHERE id = 'GROUP-TEST';
+      IF NOT FOUND THEN RAISE EXCEPTION 'Super Host could not curate published group'; END IF;
+      BEGIN
+        UPDATE public.groups SET name = 'Unwanted' WHERE id = 'GROUP-TEST';
+        RAISE EXCEPTION 'Super Host changed group name';
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+      count_changed := public.merge_tags('old','new');
+      IF count_changed < 1 OR (SELECT 'new' = ANY(tags) FROM public.groups WHERE id = 'GROUP-TEST') IS DISTINCT FROM true THEN
+        RAISE EXCEPTION 'Super Host tag merge failed';
+      END IF;
+      IF has_function_privilege('anon', 'public.eights_admin_merge_tags(text,text)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Admin tag merge exposed to anon';
+      END IF;
     END $$;
   ` })
   run(psql, { input: `
