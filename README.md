@@ -18,7 +18,7 @@ Each player secretly drafts a roster of combatants — fictional characters, ins
 
 The database is being rebuilt for a fresh launch. The existing `schema.sql` and
 older migrations do not provide the planned ownership protections. The
-reconstructed `supabase/baseline.draft.sql` is for local testing only and must
+reconstructed `supabase/migrations/20261216000000_baseline.sql` is for local testing only and must
 not be deployed. Run `npm run test:schema` with Docker running to check that the
 draft loads into a new PostgreSQL database; this does not test authorization or
 Supabase services.
@@ -34,7 +34,7 @@ npm install
 ### 2. Create a Supabase project
 
 1. Go to [supabase.com](https://supabase.com) and create a free project
-2. In the **SQL Editor**, paste and run the contents of `supabase/schema.sql`
+2. The database security redesign is not complete; do not deploy the draft baseline yet.
 3. Go to **Project Settings → API** and copy:
    - **Project URL** (looks like `https://xxxx.supabase.co`)
    - **anon/public key** (the long `eyJ...` string)

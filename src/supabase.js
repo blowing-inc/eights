@@ -7,7 +7,9 @@ if (!supabaseUrl || !supabaseKey) {
   console.error('⚠️  Missing Supabase env vars. Copy .env.example to .env and fill in your project credentials.')
 }
 
-export const supabase = createClient(supabaseUrl, supabaseKey)
+// Keep module loading safe so the setup message in main.jsx can render.
+// The application is not mounted when either value is missing.
+export const supabase = createClient(supabaseUrl || 'http://127.0.0.1:54321', supabaseKey || 'missing-configuration')
 
 // ─── In-memory cache ──────────────────────────────────────────────────────────
 const _cache = {}
@@ -35,8 +37,12 @@ export async function sset(key, val) {
   try {
     const id = key.replace(/^room:/, '')
     const { error } = await supabase.from('rooms').upsert({ id, data: val, updated_at: new Date().toISOString() }, { onConflict: 'id' })
-    if (error) console.error('sset error', error)
-  } catch (e) { console.error('sset exception', e) }
+    if (error) throw error
+  } catch (error) {
+    console.error('sset error', error)
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
+    throw error
+  }
 }
 
 export async function sdelete(roomId) {
