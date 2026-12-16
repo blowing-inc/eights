@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const upsert = vi.fn()
+const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }))
 vi.mock('@supabase/supabase-js', () => ({
-  createClient: () => ({ from: () => ({ upsert }) }),
+  createClient: () => ({ rpc }),
 }))
 
 import { sset } from './supabase.js'
@@ -10,14 +10,16 @@ import { sset } from './supabase.js'
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
-  upsert.mockReset()
+  rpc.mockReset()
 })
 
 describe('room saving', () => {
   it('resolves after a successful write', async () => {
-    upsert.mockResolvedValue({ error: null })
-    await expect(sset('room:ABC', { id: 'ABC' })).resolves.toBeUndefined()
-    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ id: 'ABC' }), { onConflict: 'id' })
+    rpc.mockResolvedValue({ data: 1, error: null })
+    const room = { id: 'ABC', _revision: 0 }
+    await expect(sset('room:ABC', room)).resolves.toBeUndefined()
+    expect(rpc).toHaveBeenCalledWith('save_room', expect.objectContaining({ p_id: 'ABC', p_expected_revision: 0 }))
+    expect(room._revision).toBe(1)
   })
 
   it('signals and rejects a failed write so callers cannot continue as if it succeeded', async () => {
@@ -25,7 +27,7 @@ describe('room saving', () => {
     const dispatchEvent = vi.fn()
     vi.stubGlobal('window', { dispatchEvent })
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    upsert.mockResolvedValue({ error: failure })
+    rpc.mockResolvedValue({ error: failure })
     await expect(sset('room:ABC', { id: 'ABC' })).rejects.toBe(failure)
     expect(dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'eights:room-save-failed' }))
   })

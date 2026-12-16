@@ -36,8 +36,11 @@ export async function sget(key) {
 export async function sset(key, val) {
   try {
     const id = key.replace(/^room:/, '')
-    const { error } = await supabase.from('rooms').upsert({ id, data: val, updated_at: new Date().toISOString() }, { onConflict: 'id' })
+    const { data: revision, error } = await supabase.rpc('save_room', {
+      p_id: id, p_data: val, p_expected_revision: val._revision ?? null,
+    })
     if (error) throw error
+    val._revision = revision
   } catch (error) {
     console.error('sset error', error)
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))

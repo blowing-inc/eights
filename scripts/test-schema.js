@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 
 const run = (args, options = {}) => (execFileSync('docker', args, { encoding: 'utf8', ...options }) ?? '').trim()
 const sql = readFileSync(new URL('../supabase/migrations/20261216000000_baseline.sql', import.meta.url), 'utf8')
+const revisions = readFileSync(new URL('../supabase/migrations/20261216000001_room_revisions.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -24,6 +25,7 @@ try {
   const psql = ['exec', '-i', container, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q']
   run(psql, { input: 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE PUBLICATION supabase_realtime;' })
   run(psql, { input: sql })
+  run(psql, { input: revisions })
   const checks = `
     DO $$
     BEGIN
@@ -41,6 +43,26 @@ try {
     END $$;
   `
   run(psql, { input: checks })
+  run(psql, { input: `
+    SET ROLE anon;
+    DO $$
+    BEGIN
+      IF public.save_room('TEST', '{"id":"TEST","value":1}'::jsonb, NULL) <> 0 THEN
+        RAISE EXCEPTION 'Initial revision is wrong';
+      END IF;
+      IF public.save_room('TEST', '{"id":"TEST","value":2}'::jsonb, 0) <> 1 THEN
+        RAISE EXCEPTION 'Updated revision is wrong';
+      END IF;
+      BEGIN
+        PERFORM public.save_room('TEST', '{"id":"TEST","value":3}'::jsonb, 0);
+        RAISE EXCEPTION 'Stale write was accepted';
+      EXCEPTION WHEN serialization_failure THEN NULL;
+      END;
+      IF (SELECT data->>'value' FROM public.rooms WHERE id = 'TEST') <> '2' THEN
+        RAISE EXCEPTION 'Stale write overwrote the room';
+      END IF;
+    END $$;
+  ` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
 } finally {
   if (container) run(['rm', '-f', container], { stdio: 'ignore' })
