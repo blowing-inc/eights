@@ -312,13 +312,41 @@ assert.equal(closedPrevious.data.data.nextRoomId, undefined)
 const verifiedGuest = await call('eights_guest_session')
 const verifiedGuestClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => verifiedGuest.token }) }, auth: { persistSession: false } })
 const verifyId = `VERIFY${suffix}`
-const verifyRoom = { id: verifyId, code: verifyId, host: verifiedGuest.id, phase: 'lobby', players: [{ id: verifiedGuest.id, isGuest: true }], combatants: {}, rounds: [] }
+const linkedFighterId = `LINKFIGHTER${suffix}`
+const unrelatedFighterId = `UNLINKED${suffix}`
+const linkedEvolutionId = `LINKEVOLUTION${suffix}`
+const linkedMergeId = `LINKMERGE${suffix}`
+for (const id of [linkedFighterId, unrelatedFighterId, linkedEvolutionId, linkedMergeId]) {
+  assert.equal((await verifiedGuestClient.rpc('eights_upsert_own_draft_combatant', { p_id: id, p_name: id, p_bio: '', p_owner_id: verifiedGuest.id, p_owner_name: 'Guest' })).data, true)
+}
+const linkedArenaId = `LINKARENA${suffix}`
+const linkedArenaVariantId = `LINKARENAVARIANT${suffix}`
+const unrelatedArenaId = `UNLINKARENA${suffix}`
+assert.ifError((await verifiedGuestClient.from('arenas').insert([
+  { id: linkedArenaId, name: 'Game arena', owner_id: verifiedGuest.id, owner_name: 'Guest' },
+  { id: linkedArenaVariantId, name: 'Evolved arena', owner_id: verifiedGuest.id, owner_name: 'Guest' },
+  { id: unrelatedArenaId, name: 'Other arena', owner_id: verifiedGuest.id, owner_name: 'Guest' },
+])).error)
+const verifyRoom = { id: verifyId, code: verifyId, host: verifiedGuest.id, phase: 'lobby', players: [{ id: verifiedGuest.id, isGuest: true }],
+  combatants: { [verifiedGuest.id]: [{ id: linkedFighterId, ownerId: verifiedGuest.id }, { id: thirdFighterId, ownerId: verifiedGuest.id }] },
+  rounds: [{ arena: { id: linkedArenaId }, arenaEvolution: { variantId: linkedArenaVariantId },
+    evolution: { toId: linkedEvolutionId, ownerId: verifiedGuest.id }, merge: { toId: linkedMergeId, primaryOwnerId: verifiedGuest.id } }] }
 const verifyCreate = await verifiedGuestClient.rpc('eights_save_room_authorized', { p_id: verifyId, p_data: verifyRoom, p_expected_revision: null })
 assert.ifError(verifyCreate.error)
+assert.ok((await hostClient.rpc('eights_link_room_identity', { p_room_id: verifyId, p_guest_token: guest.token, p_expected_revision: 0 })).error)
+assert.equal((await client.from('combatants').select('owner_id').eq('id', linkedFighterId).single()).data.owner_id, verifiedGuest.id)
 const linkedIdentity = await hostClient.rpc('eights_link_room_identity', { p_room_id: verifyId, p_guest_token: verifiedGuest.token, p_expected_revision: 0 })
 assert.ifError(linkedIdentity.error)
 assert.equal(linkedIdentity.data.host, host.id)
 assert.equal(linkedIdentity.data.players[0].isGuest, false)
+assert.equal((await client.from('combatants').select('owner_id').eq('id', linkedFighterId).single()).data.owner_id, host.id)
+assert.equal((await client.from('combatants').select('owner_id').eq('id', linkedEvolutionId).single()).data.owner_id, host.id)
+assert.equal((await client.from('combatants').select('owner_id').eq('id', linkedMergeId).single()).data.owner_id, host.id)
+assert.equal((await client.from('combatants').select('owner_id').eq('id', unrelatedFighterId).single()).data.owner_id, verifiedGuest.id)
+assert.equal((await client.from('combatants').select('owner_id').eq('id', thirdFighterId).single()).data.owner_id, guest.id)
+assert.equal((await client.from('arenas').select('owner_id').eq('id', linkedArenaId).single()).data.owner_id, host.id)
+assert.equal((await client.from('arenas').select('owner_id').eq('id', linkedArenaVariantId).single()).data.owner_id, host.id)
+assert.equal((await client.from('arenas').select('owner_id').eq('id', unrelatedArenaId).single()).data.owner_id, verifiedGuest.id)
 if (process.env.EIGHTS_TEST_ADMIN_PIN) {
   const auth = await client.functions.invoke('verify-admin-pin', { body: { pin: process.env.EIGHTS_TEST_ADMIN_PIN } })
   assert.ifError(auth.error)
