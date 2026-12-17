@@ -110,8 +110,7 @@ function MergeForm({ parents, primaryOwnerName, hostIsOwner, error, submitting, 
   )
 }
 
-export default function VoteScreen({ room: init, playerId, setRoom, isAssistant, onResult, onViewPlayer, onHome, isGuest, onLogin }) {
-  const [room, setLocal] = useState(init)
+export default function VoteScreen({ room, playerId, setRoom, isAssistant, onResult, onViewPlayer, onHome, isGuest, onLogin }) {
   const [editingId, setEditingId] = useState(null)
   const [editName, setEditName] = useState('')
   const [editBio,  setEditBio]  = useState('')
@@ -151,11 +150,12 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
 
   useEffect(() => {
     return subscribeToRoom(room.id, r => {
+      if (r.phase === 'ended') return onHome()
       const rd = r.rounds[r.currentRound - 1]
       if (rd?.winner || rd?.draw) {
         setRoom(r); onResult(); return
       }
-      setLocal(r); setRoom(r)
+      setRoom(r)
     })
   }, [room.id, room.currentRound]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -215,7 +215,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
     const rounds = [...r.rounds]; rounds[r.currentRound - 1] = rd
     const updated = { ...r, rounds }
     await sset('room:' + r.id, updated)
-    setLocal(updated); setRoom(updated)
+    setRoom(updated)
   }
 
   async function castPick(combatantId) {
@@ -224,7 +224,6 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
     setPickError('')
     try {
       const updated = await pickRound(room.id, round.id, combatantId)
-      setLocal(current => current._revision > updated._revision ? current : updated)
       setRoom(current => current?._revision > updated._revision ? current : updated)
     } catch (error) {
       setPickError(error.message || 'Could not confirm your pick. Please retry.')
@@ -274,7 +273,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
     rounds[rdIdx] = { ...r.rounds[rdIdx], evolutionPending: { winnerId, requestedFrom: ownerId } }
     const updated = { ...r, rounds }
     await sset('room:' + r.id, updated)
-    setLocal(updated); setRoom(updated)
+    setRoom(updated)
     setEvolveFlow(null)
   }
 
@@ -346,7 +345,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
     const updated = { ...r, rounds }
     await sset('room:' + r.id, updated)
     setDrawFlow(null)
-    setLocal(updated); setRoom(updated)
+    setRoom(updated)
   }
 
   // Clears mergePending and falls back to a plain all_advance draw (no merged combatant).
@@ -569,7 +568,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
     }))
     const updated = { ...r, combatants, rounds }
     await sset('room:' + r.id, updated)
-    setLocal(updated); setRoom(updated); setEditingId(null); setSaving(false)
+    setRoom(updated); setEditingId(null); setSaving(false)
   }
 
   // ── Dev helper ────────────────────────────────────────────────────────────
@@ -580,7 +579,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
     if (!r) { setSimulating(false); return }
     const updated = simulateGameToEnd(r)
     await sset('room:' + r.id, updated)
-    setLocal(updated); setRoom(updated); setSimulating(false); onResult()
+    setRoom(updated); setSimulating(false); onResult()
   }
 
   async function sendChat(text) {
@@ -592,7 +591,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
     const rounds = [...r.rounds]; rounds[r.currentRound - 1] = rd
     const updated = { ...r, rounds }
     await sset('room:' + r.id, updated)
-    setLocal(updated); setRoom(updated)
+    setRoom(updated)
   }
 
   // ── Derived values ────────────────────────────────────────────────────────
@@ -692,7 +691,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
         </div>
       )}
       <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, margin: '0 0 1rem' }}>
-        {isHost ? 'Pick the winner, then confirm to lock it in.' : 'Tap your pick — the host will confirm the final call.'}
+        {isHost || isAssistant ? 'Pick the winner, then confirm to lock it in.' : 'Tap your pick — the host will confirm the final call.'}
       </p>
 
       {/* ── Arena context ────────────────────────────────────────────── */}

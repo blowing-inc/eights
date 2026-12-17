@@ -122,7 +122,7 @@ export default function App({ initialActor, identity }) {
 
   const [afterAuth, setAfterAuth] = useState(null)
   const [room, setRoom] = useState(null)
-  const isAssistant = assistance?.roomId === room?.id && assistance?.actingHostId === playerId
+  const isAssistant = !!room && room.host !== playerId && assistance?.roomId === room.id && assistance.hostId === room.host && assistance.actingHostId === playerId
   const [viewCombatant, setViewCombatant] = useState(null)
   const [viewChronicles, setViewChronicles] = useState(false)
   const [viewArchive, setViewArchive] = useState(false)
@@ -350,5 +350,5 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'vote')
     content = <VoteScreen room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={setViewPlayerProfile} onHome={goHome} isGuest={isGuest} onLogin={() => goAuth('vote')} />
 
-  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote'].includes(screen) && <RoomAuthority room={room} playerId={playerId} setRoom={setRoom} isSuperHost={!!currentUser?.is_super_host} onAuthorityChange={setAssistance} />}{content}{viewHelp && <HelpModal onClose={() => setViewHelp(false)} />}{viewRoomSummary && <GameSummaryScreen room={viewRoomSummary} onClose={() => setViewRoomSummary(null)} />}</>
+  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={setAssistance} />}{content}{viewHelp && <HelpModal onClose={() => setViewHelp(false)} />}{viewRoomSummary && <GameSummaryScreen room={viewRoomSummary} onClose={() => setViewRoomSummary(null)} />}</>
 }

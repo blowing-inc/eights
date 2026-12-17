@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { roomScreen } from '../roomNavigation.js'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { sget, supabase } from '../supabase.js'
 
-export default function RoomAuthority({ room, playerId, setRoom, isSuperHost, onAuthorityChange }) {
+export default function RoomAuthority({ room, playerId, setRoom, spectating, onNavigate, onLeave, onAuthorityChange }) {
   const [open, setOpen] = useState(false)
   const [target, setTarget] = useState('')
   const [error, setError] = useState('')
@@ -11,48 +12,100 @@ export default function RoomAuthority({ room, playerId, setRoom, isSuperHost, on
   const isPlayer = (room.players || []).some(player => player.id === playerId && !player.isBot)
   const isHost = room.host === playerId
 
+  const leave = useEffectEvent(onLeave)
+  const request = useRef(0)
+  const [offline, setOffline] = useState(false)
+  const revision = useRef(room._revision)
+  useEffect(() => { revision.current = room._revision }, [room._revision])
+
   useEffect(() => {
-    if (!isPlayer || room.phase === 'ended') return
+    if ((!isPlayer && !spectating) || room.phase === 'ended') return
     let active = true
     const heartbeat = async () => {
+      const check = ++request.current
+      const current = () => active && check === request.current
       try {
-        const { data, error: requestError } = await supabase.rpc('eights_room_heartbeat', { p_room_id: room.id })
-        if (active) setSessionEnded(data?.error === 'Invalid session')
-        if (requestError || data?.error) throw requestError || new Error(data.error)
-        if (active) { setStatus(data); onAuthorityChange({ roomId: room.id, actingHostId: data.acting_host_id }) }
+        const { data, error: requestError } = await supabase.rpc(
+          spectating ? 'eights_spectator_host_status' : 'eights_room_heartbeat', { p_room_id: room.id })
+        if (!current()) return
+        if (requestError || !data) throw new Error('Host status unavailable')
+        setSessionEnded(data.error === 'Invalid session')
+        if (data.error === 'Invalid session') throw new Error(data.error)
+
+        // If the socket missed a handoff or phase change, recover from the
+        // committed room without remounting an in-progress draft.
+        if (!spectating && (data.error || data.revision > revision.current)) {
+          const latest = await sget('room:' + room.id)
+          if (!current()) return
+          if (!latest) throw new Error('Game unavailable')
+          if (!latest.players.some(p => p.id === playerId) || !roomScreen(latest.phase)) {
+            leave()
+            return
+          }
+          if (latest._revision > revision.current) {
+            setRoom(latest)
+            onNavigate(roomScreen(latest.phase))
+          }
+        }
+        if (data.error) throw new Error(data.error)
+        setOffline(false)
+        setStatus(data)
+        onAuthorityChange({ roomId: room.id, hostId: data.host_id, actingHostId: data.acting_host_id })
       } catch {
-        if (active) { setStatus(null); onAuthorityChange({ roomId: room.id, actingHostId: null }) }
+        if (current()) {
+          setOffline(true)
+          setStatus(null)
+          onAuthorityChange(null)
+        }
       }
+    }
+    const disconnected = () => {
+      request.current++
+      setOffline(true)
+      setStatus(null)
+      onAuthorityChange(null)
     }
     heartbeat()
     const timer = setInterval(heartbeat, 10000)
-    return () => { active = false; clearInterval(timer) }
-  }, [room.id, room.phase, isPlayer, playerId, onAuthorityChange])
+    window.addEventListener('online', heartbeat)
+    window.addEventListener('offline', disconnected)
+    window.addEventListener('focus', heartbeat)
+    return () => {
+      active = false
+      clearInterval(timer)
+      window.removeEventListener('online', heartbeat)
+      window.removeEventListener('offline', disconnected)
+      window.removeEventListener('focus', heartbeat)
+    }
+  }, [room.id, room.host, room.phase, isPlayer, playerId, spectating, onAuthorityChange, setRoom, onNavigate])
 
   const candidates = (room.players || []).filter(player => player.id !== playerId && !player.isBot)
 
   async function claim() {
     setBusy(true); setError('')
+    const check = ++request.current
     try {
       const { data, error: requestError } = await supabase.rpc('eights_claim_host_assistance', { p_room_id: room.id })
       if (requestError || data?.error) throw new Error(requestError?.message || data.error)
-      setStatus(previous => ({ ...previous, acting_host_id: data.acting_host_id }))
-      onAuthorityChange({ roomId: room.id, actingHostId: data.acting_host_id })
+      if (check !== request.current) return
+      setStatus(data)
+      onAuthorityChange({ roomId: room.id, hostId: data.host_id, actingHostId: data.acting_host_id })
     } catch (reason) { setError(reason.message || 'Could not assist the host.') }
     finally { setBusy(false) }
   }
 
-  if (!isPlayer || room.phase === 'ended') return null
+  if ((!isPlayer && !spectating) || room.phase === 'ended') return null
   if (sessionEnded) return <div role="alert" style={{ padding: 12 }}>
     This session ended. Reload to sign in or ask the host for a new guest link. <button onClick={() => window.location.reload()}>Reload</button>
   </div>
+  if (offline) return <div role="status">Checking the host connection…</div>
   const actingHost = (room.players || []).find(player => player.id === status?.acting_host_id)
-  const canClaim = !isHost && isSuperHost && status?.host_offline && !status.acting_host_id
-  if (!actingHost && !canClaim && !(isHost && candidates.length)) return null
+  const canClaim = !spectating && !isHost && status?.can_claim && status.host_id === room.host
+  if (!actingHost && !canClaim && !(isHost && candidates.length) && !error) return null
 
   async function transfer() {
     const player = candidates.find(candidate => candidate.id === target)
-    if (!player || !window.confirm(`Transfer host for this game to ${player.name}?`)) return
+    if (!player || !window.confirm(`Transfer host for this game to ${player.name}? Series, season and league ownership will stay the same.`)) return
     setBusy(true); setError('')
     try {
       const { data, error: requestError } = await supabase.rpc('eights_transfer_game_host', {
@@ -60,22 +113,23 @@ export default function RoomAuthority({ room, playerId, setRoom, isSuperHost, on
       })
       if (requestError || data?.error) throw new Error(requestError?.message || data.error)
       const updated = await sget('room:' + room.id)
-      if (updated) setRoom(updated)
-      setOpen(false)
+      if (!updated) throw new Error('Transfer saved. Reload to see the new host.')
+      setRoom(previous => previous?.id === updated.id && previous._revision <= updated._revision ? updated : previous)
+      setOpen(false); setTarget('')
     } catch (reason) { setError(reason.message || 'Could not transfer host.') }
     finally { setBusy(false) }
   }
 
   return (
     <div style={{ position: 'fixed', bottom: 12, right: 12, zIndex: 900, padding: 10, borderRadius: 8, background: 'var(--color-background-secondary)', border: '1px solid var(--color-border-tertiary)' }}>
-      {actingHost && <p role="status">{actingHost.name} is temporarily assisting the absent host.</p>}
+      {actingHost && <p role="status">{actingHost.name} is temporarily acting for {room.players.find(p => p.id === room.host)?.name || 'the absent host'}.</p>}
       {canClaim && <button disabled={busy} onClick={claim}>Assist absent host</button>}
       {isHost && candidates.length > 0 && (!open ? <button onClick={() => setOpen(true)}>Transfer game host</button> : <>
         <label>New game host <select value={target} onChange={event => setTarget(event.target.value)}><option value="">Choose a player</option>{candidates.map(player => <option key={player.id} value={player.id}>{player.name}</option>)}</select></label>
         <button disabled={!target || busy} onClick={transfer}>Transfer</button>
         <button disabled={busy} onClick={() => { setOpen(false); setError('') }}>Cancel</button>
       </>)}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{error} <button onClick={() => setError('')}>Dismiss</button></p>}
     </div>
   )
 }

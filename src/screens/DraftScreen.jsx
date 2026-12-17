@@ -1,3 +1,4 @@
+import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
 import AvatarWithHover from '../components/AvatarWithHover.jsx'
@@ -7,7 +8,7 @@ import ContextStrip from '../components/ContextStrip.jsx'
 import FighterAutocomplete from '../components/FighterAutocomplete.jsx'
 import CombatantStatsPill from '../components/CombatantStatsPill.jsx'
 import { btn, inp } from '../styles.js'
-import { sget, sset, removeDraftPlayer, upsertGlobalCombatant, subscribeToRoom, getHeritageChain, getCombatantsByIds, getPlayerStashedCombatants, createWorkshopCombatant, openRoomBallot } from '../supabase.js'
+import { sget, sset, trackRoomPresence, removeDraftPlayer, upsertGlobalCombatant, subscribeToRoom, getHeritageChain, getCombatantsByIds, getPlayerStashedCombatants, createWorkshopCombatant, openRoomBallot } from '../supabase.js'
 import VotingPanel from '../components/VotingPanel.jsx'
 import {
   uid, ownerLabel, slotMatchesPrevWinner, areAllPrevWinnersPlaced,
@@ -18,9 +19,8 @@ import {
 import { getSeriesEvolutionNominees } from '../awards.js'
 import { buildActiveFormMap } from '../lineage.js'
 
-export default function DraftScreen({ room: init, playerId, setRoom, onDone, isGuest, onLogin, onBack, onEndSeries }) {
-  const [room, setLocal] = useState(init)
-  const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(init.settings)
+export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, onLogin, onBack, onEndSeries }) {
+  const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(room.settings)
   // substitutions: { [originalId]: combatant } — active-form overrides for heritage games
   const [substitutions, setSubstitutions] = useState({})
   // stashedCombatants: logged-in player's private stash — shown only in their own autocomplete
@@ -49,6 +49,11 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
   const [bestCombatantStarting, setBestCombatantStarting] = useState(false)
   const [bestEvolutionStarting, setBestEvolutionStarting] = useState(false)
   const isHost = room.host === playerId
+  const [presentIds, setPresentIds] = useState(null)
+  useEffect(() => trackRoomPresence(room.id, playerId, isHost ? 'host' : 'player', {
+    onPresenceChange: setPresentIds,
+  }), [room.id, playerId, isHost])
+  const connections = <ConnectionStatus players={room.players} presentIds={presentIds} isHost={isHost} roomCode={room.id} />
   const isSeries = !!room.prevRoomId
   const isSeriesOwner = (room.seriesOwnerId || room.host) === playerId
   const canClose = isSeries ? isSeriesOwner : isHost
@@ -76,22 +81,25 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
     saveTimer.current = setTimeout(async () => {
       setSaveStatus('saving')
       const r = await sget('room:' + room.id)
-      if (!r) { setSaveStatus(null); return }
+      if (!r || r.phase !== 'draft' || r.combatants?.[playerId]?.length) { setSaveStatus('failed'); return }
       const updated = { ...r, drafts: { ...(r.drafts || {}), [playerId]: { names, bios, globalIds, traps, stashSourceIds } } }
-      await sset('room:' + r.id, updated)
-      setLocal(updated); setRoom(updated)
-      setSaveStatus('saved')
+      try {
+        await sset('room:' + r.id, updated)
+        setRoom(updated)
+        setSaveStatus('saved')
+      } catch { setSaveStatus('failed') }
     }, 2000)
     return () => clearTimeout(saveTimer.current)
   }, [names, bios, globalIds, traps, stashSourceIds, submitted]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     return subscribeToRoom(room.id, r => {
+      if (r.phase === 'ended') return onBack()
       if (!(r.players || []).some(p => p.id === playerId)) {
         localStorage.setItem('eights_kicked', JSON.stringify({ code: r.code, at: Date.now() }))
         onBack(); return
       }
-      setLocal(r); setRoom(r)
+      setRoom(r)
       if (r.phase === 'battle') onDone()
     })
   }, [room.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -101,8 +109,8 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
   // Variant data is fetched from the DB — variants are not in room.combatants
   // (draft is immutable; variant only enters play in the next game).
   useEffect(() => {
-    if (!init.prevRoomId) return
-    getHeritageChain(init.prevRoomId).then(async chain => {
+    if (!room.prevRoomId) return
+    getHeritageChain(room.prevRoomId).then(async chain => {
       setSeriesChain(chain)
       const activeFormMap = buildActiveFormMap(chain)
       if (!Object.keys(activeFormMap).length) return
@@ -119,7 +127,7 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
       }
       setSubstitutions(subs)
     })
-  }, [init.prevRoomId])
+  }, [room.prevRoomId])
 
   // Fetch the player's stashed combatants so they appear in their own autocomplete.
   // Guests have no stash, so skip if isGuest.
@@ -182,7 +190,7 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
     const updated = { ...room, combatants: { ...room.combatants, [playerId]: myList }, drafts: remainingDrafts }
     if (isDraftComplete(room.players, updated.combatants, rosterSize)) updated.phase = 'battle'
     await sset('room:' + room.id, updated)
-    setLocal(updated); setRoom(updated); setSubmitted(true)
+    setRoom(updated); setSubmitted(true)
     if (updated.phase === 'battle') onDone()
   }
 
@@ -192,7 +200,7 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
     if (!r) { setForceStarting(false); return }
     const updated = { ...r, phase: 'battle' }
     await sset('room:' + r.id, updated)
-    setLocal(updated); setRoom(updated); setForceStarting(false); onDone()
+    setRoom(updated); setForceStarting(false); onDone()
   }
 
   async function enterSeriesAwards() {
@@ -201,19 +209,19 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
     if (!r) return
     const updated = { ...r, seriesVotes: {} }
     await sset('room:' + r.id, updated)
-    setLocal(updated); setRoom(updated)
+    setRoom(updated)
   }
 
   const [awardError, setAwardError] = useState('')
-  const [combatantPending, setCombatantPending] = useState(Boolean(init.seriesVotes?.bestCombatantAwardId))
-  const [evolutionPending, setEvolutionPending] = useState(Boolean(init.seriesVotes?.bestEvolutionAwardId))
+  const [combatantPending, setCombatantPending] = useState(Boolean(room.seriesVotes?.bestCombatantAwardId))
+  const [evolutionPending, setEvolutionPending] = useState(Boolean(room.seriesVotes?.bestEvolutionAwardId))
   async function startSeriesVote(kind) {
     const setStarting = kind === 'best_evolution' ? setBestEvolutionStarting : setBestCombatantStarting
     setStarting(true)
     setAwardError('')
     try {
       const updated = await openRoomBallot(room, kind)
-      setLocal(updated); setRoom(updated)
+      setRoom(updated)
     } catch (error) {
       setAwardError(error.message || 'Could not open this ballot.')
     } finally { setStarting(false) }
@@ -221,7 +229,7 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
 
   async function kickPlayer(kickedId) {
     const updated = await removeDraftPlayer(room.id, kickedId, room._revision)
-    setLocal(updated); setRoom(updated); setConfirmKick(null)
+    setRoom(updated); setConfirmKick(null)
   }
 
   // ── Series awards section ─────────────────────────────────────────────────
@@ -234,6 +242,7 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
     return (
       <Screen title="Series wrap-up" onBack={null}>
         {room.devMode && <DevBanner />}
+        {connections}
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, margin: '0 0 1.5rem' }}>
           The series is over. Run any votes before closing it out.
         </p>
@@ -316,6 +325,7 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
     return (
       <Screen title="Draft submitted!" onBack={onBack}>
         {room.devMode && <DevBanner />}
+        {connections}
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 15, margin: '0 0 1rem' }}>Your combatants are locked in. Waiting for others…</p>
         {isGuest && (
           <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 1.5rem' }}>
@@ -392,12 +402,14 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
   return (
     <div style={{ padding: '1rem', maxWidth: 500, margin: '0 auto' }}>
       {room.devMode && <DevBanner />}
+      {connections}
       <button onClick={onBack} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13, marginBottom: '1rem' }}>← Back</button>
       <ContextStrip room={room} currentArena={arenaMode === 'single' ? arenaConfig?.arenaSnapshot : null} />
       <p style={{ fontSize: 11, fontWeight: 500, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.08em', margin: '0 0 4px' }}>The Fight Card</p>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: '0.25rem' }}>
         <h2 style={{ fontSize: 22, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>Your {rosterSize} combatants</h2>
         {saveStatus === 'saving'   && <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)' }}>Saving…</span>}
+        {saveStatus === 'failed' && <span role="alert">Draft not saved. Edit to retry.</span>}
         {saveStatus === 'saved'    && <span style={{ fontSize: 11, color: 'var(--color-text-success)' }}>Draft saved ✓</span>}
         {saveStatus === 'restored' && <span style={{ fontSize: 11, color: 'var(--color-text-info)' }}>Draft restored ↩</span>}
       </div>

@@ -139,8 +139,7 @@ function ArenaModeDisplay({ settings }) {
   )
 }
 
-export default function LobbyScreen({ room: init, playerId, setRoom, isGuest, isAssistant, onLogin, onStart, onBack, onViewPlayer }) {
-  const [room, setLocal]           = useState(init)
+export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssistant, onLogin, onStart, onBack, onViewPlayer }) {
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [presentIds, setPresentIds] = useState([])
   // 'idle' | 'confirming' — guest-host gate before starting the game
@@ -150,9 +149,9 @@ export default function LobbyScreen({ room: init, playerId, setRoom, isGuest, is
 
   // Tone state — null = off (inherit from season at draft start), object = host-set
   const [season, setSeason]           = useState(null)
-  const [toneEnabled, setToneEnabled] = useState(() => !!init.settings?.tone)
-  const [toneTags, setToneTags]       = useState(() => init.settings?.tone?.tags || [])
-  const [tonePremise, setTonePremise] = useState(() => init.settings?.tone?.premise || '')
+  const [toneEnabled, setToneEnabled] = useState(() => !!room.settings?.tone)
+  const [toneTags, setToneTags]       = useState(() => room.settings?.tone?.tags || [])
+  const [tonePremise, setTonePremise] = useState(() => room.settings?.tone?.premise || '')
 
   // Pending invitations (host-only view)
   const [pendingInvitees, setPendingInvitees] = useState([])
@@ -174,7 +173,7 @@ export default function LobbyScreen({ room: init, playerId, setRoom, isGuest, is
         localStorage.setItem('eights_kicked', JSON.stringify({ code: r.code, at: Date.now() }))
         onBack(); return
       }
-      setLocal(r); setRoom(r)
+      setRoom(r)
       if (r.phase === 'draft') onStart()
       if (r.phase === 'ended') onBack()
     })
@@ -228,7 +227,7 @@ export default function LobbyScreen({ room: init, playerId, setRoom, isGuest, is
     const resolved = resolveTone(gameWithTone, season)
     const updated = { ...room, phase: 'draft', tone: resolved }
     await sset('room:' + room.id, updated)
-    setLocal(updated); setRoom(updated); onStart()
+    setRoom(updated); onStart()
   }
 
   function handleStartClick() {
@@ -248,7 +247,7 @@ export default function LobbyScreen({ room: init, playerId, setRoom, isGuest, is
   async function kickPlayer(kickedId) {
     const { room: updated } = kickPlayerFromRoom(room, kickedId)
     await sset('room:' + room.id, updated)
-    setLocal(updated); setRoom(updated); setConfirmKick(null)
+    setRoom(updated); setConfirmKick(null)
   }
 
   async function sendInvite(user) {

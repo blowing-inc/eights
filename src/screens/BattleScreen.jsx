@@ -63,8 +63,7 @@ function ArenaEvolveForm({ currentArena, onSubmit, onCancel, error, submitting }
   )
 }
 
-export default function BattleScreen({ room: init, playerId, setRoom, isAssistant, onVote, onChronicles, onHome, onNextGame, onRejoinNextGame }) {
-  const [room, setLocal] = useState(init)
+export default function BattleScreen({ room, playerId, setRoom, isAssistant, onVote, onChronicles, onHome, onNextGame, onRejoinNextGame }) {
   const [confirmUndo, setConfirmUndo] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [sheetCombatant, setSheetCombatant] = useState(null) // { id, inRoom }
@@ -78,15 +77,16 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
   // MVP vote: 'winners' | 'full' — pool selection before vote starts
   const [mvpPoolMode, setMvpPoolMode] = useState('winners')
   const [mvpStarting, setMvpStarting] = useState(false)
-  const prevRoundRef = useRef(init.currentRound)
+  const prevRoundRef = useRef(room.currentRound)
   const undoTimerRef = useRef(null)
 
   useEffect(() => {
     return subscribeToRoom(room.id, async r => {
       if (r.nextRoomId) {
         const nextRoom = await sget('room:' + r.nextRoomId)
-        if (nextRoom) { setRoom(nextRoom); onRejoinNextGame(nextRoom); return }
+        if (nextRoom) { onRejoinNextGame(nextRoom); return }
       }
+      if (r.phase === 'ended') return onHome()
       // Detect undo for non-hosts: currentRound decreased
       if (r.host !== playerId && r.currentRound < prevRoundRef.current) {
         const undoneRound = prevRoundRef.current
@@ -95,8 +95,8 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
         undoTimerRef.current = setTimeout(() => setUndoNotice(null), 4000)
       }
       prevRoundRef.current = r.currentRound
-      setLocal(r); setRoom(r)
-      if (r.phase === 'voting') onVote()
+      setRoom(r)
+      if (r.phase === 'voting' || r.phase === 'vote') onVote()
     })
   }, [room.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -143,7 +143,7 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
     const newRound = { id: uid(), number: roundNum, combatants: matchup, picks: {}, winner: null, createdAt: Date.now(), arena }
     const updated = { ...room, phase: 'voting', currentRound: roundNum, rounds: [...room.rounds, newRound] }
     await sset('room:' + room.id, updated)
-    setLocal(updated); setRoom(updated); onVote()
+    setRoom(updated); onVote()
   }
 
   async function endGameEarly() {
@@ -151,7 +151,7 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
     if (!r) return
     const updated = { ...r, phase: 'ended', endedEarly: true }
     await sset('room:' + r.id, updated)
-    setLocal(updated); setRoom(updated); setConfirmEnd(false)
+    setRoom(updated); setConfirmEnd(false)
     onHome()
   }
 
@@ -160,11 +160,11 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
     if (!r) return
     const updated = { ...r, phase: 'ended' }
     await sset('room:' + r.id, updated)
-    setLocal(updated); setRoom(updated)
+    setRoom(updated)
     onHome()
   }
 
-  const [mvpPending, setMvpPending] = useState(Boolean(init.mvpVote))
+  const [mvpPending, setMvpPending] = useState(Boolean(room.mvpVote))
   const [mvpError, setMvpError] = useState('')
   async function startMvpVote() {
     setMvpStarting(true)
@@ -172,7 +172,7 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
     try {
       const updated = await openRoomBallot(room, 'mvp', mvpPoolMode)
       setMvpPending(true)
-      setLocal(updated); setRoom(updated)
+      setRoom(updated)
     } catch (error) {
       setMvpError(error.message || 'Could not start the vote.')
     } finally { setMvpStarting(false) }
@@ -205,7 +205,7 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
     }
 
     await sset('room:' + r.id, updated)
-    setLocal(updated); setRoom(updated); setConfirmUndo(false)
+    setRoom(updated); setConfirmUndo(false)
     setMvpPending(false)
     setMvpError('')
 
@@ -267,7 +267,7 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
     // it's now a DB record with an id.
 
     await saveArenaVariant(updated, variant)
-    setLocal(updated); setRoom(updated)
+    setRoom(updated)
     setArenaEvolveFlow(null)
     setArenaEvolving(false)
   }
@@ -345,7 +345,7 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
             ↩ Undo last round
           </button>
         )}
-        {confirmUndo && (
+        {isHost && confirmUndo && (
           <div style={{ padding: '12px 14px', background: 'var(--color-background-danger)', border: '0.5px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)', marginBottom: 12 }}>
             <p style={{ fontSize: 13, color: 'var(--color-text-danger)', margin: '0 0 10px' }}>
               Undo Round {room.currentRound}? This will reverse {round?.draw ? 'the draw' : `${round?.winner?.name}'s win`} and remove that round from the record.
@@ -391,7 +391,7 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
             End game early
           </button>
         )}
-        {confirmEnd && (
+        {isHost && confirmEnd && (
           <div style={{ padding: '12px 14px', background: 'var(--color-background-danger)', border: '0.5px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)', marginTop: 12 }}>
             <p style={{ fontSize: 13, color: 'var(--color-text-danger)', margin: '0 0 4px', fontWeight: 500 }}>End the game early?</p>
             <p style={{ fontSize: 12, color: 'var(--color-text-danger)', margin: '0 0 10px' }}>
