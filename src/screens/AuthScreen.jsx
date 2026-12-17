@@ -31,7 +31,7 @@ export default function AuthScreen({ identity, onLogin, onBack }) {
         const user = mode === 'register'
           ? await identity.register(username.trim(), pin)
           : await identity.login(username.trim(), pin)
-        onLogin(user)
+        await onLogin(user)
       } catch (reason) {
         setError(reason.message || 'Could not sign in. Try again.')
         setPin('')

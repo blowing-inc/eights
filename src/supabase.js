@@ -1,3 +1,4 @@
+import { activeSeat } from './roomNavigation.js'
 import { createClient } from '@supabase/supabase-js'
 import { createSessionFetch } from './sessionFetch.js'
 
@@ -169,18 +170,13 @@ export async function slist() {
   } catch (e) { console.error('slist exception', e); return [] }
 }
 
-// Active rooms for a logged-in player — queries DB directly so it works across devices
-// Fetches all rooms and filters client-side (acceptable at small scale)
+// Restored guests also need their seats on a device without saved codes.
 export async function getActiveRoomsForPlayer(playerId) {
   if (!playerId) return []
-  const ACTIVE_PHASES = ['lobby', 'draft', 'battle', 'vote']
-  try {
-    const { data, error } = await supabase.from('rooms').select('data').order('updated_at', { ascending: false })
-    if (error) { console.error('getActiveRoomsForPlayer error', error); return [] }
-    return (data || [])
-      .map(row => row.data)
-      .filter(r => r && !r.devMode && !r.nextRoomId && ACTIVE_PHASES.includes(r.phase) && (r.players || []).some(p => p.id === playerId && !p.isBot))
-  } catch (e) { console.error('getActiveRoomsForPlayer exception', e); return [] }
+  const { data, error } = await supabase.from('rooms').select('data')
+    .contains('data', { players: [{ id: playerId }] }).order('updated_at', { ascending: false })
+  if (error) throw error
+  return data.map(row => row.data).filter(r => !r.devMode && activeSeat(r, playerId))
 }
 
 // Public lobbies for the join screen browser.

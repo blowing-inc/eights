@@ -1,3 +1,4 @@
+import { roomScreen } from '../roomNavigation.js'
 import Screen from '../components/Screen.jsx'
 import { btn } from '../styles.js'
 import { normalizeRoomSettings } from '../gameLogic.js'
@@ -15,7 +16,7 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
         const { rosterSize } = normalizeRoomSettings(r.settings)
         const submitted = realPlayers.filter(p => (r.combatants[p.id] || []).length === rosterSize)
         const isMyTurn  = !isInvite && r.phase === 'draft' && (r.combatants[playerId] || []).length < rosterSize
-        const phaseLabel = r.phase === 'lobby' ? 'Waiting to start' : r.phase === 'draft' ? 'Drafting combatants' : r.phase === 'vote' ? 'Voting in progress' : 'Rounds in progress'
+        const phaseLabel = r.phase === 'lobby' ? 'Waiting to start' : r.phase === 'draft' ? 'Drafting combatants' : roomScreen(r.phase) === 'vote' ? 'Voting in progress' : 'Rounds in progress'
 
         const borderStyle = isInvite
           ? '1.5px solid var(--color-border-warning)'
@@ -52,7 +53,7 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
                         {p.name}{isMe ? ' (you)' : ''}{p.id === r.host ? ' · host' : ''}
                       </span>
                       <span style={{ marginLeft: 'auto', fontSize: 11, color: ready ? 'var(--color-text-success)' : 'var(--color-text-tertiary)' }}>
-                        {r.phase === 'lobby' ? 'waiting' : r.phase === 'battle' || r.phase === 'vote' ? 'in game' : ready ? 'ready ✓' : 'working…'}
+                        {r.phase === 'lobby' ? 'waiting' : r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'in game' : ready ? 'ready ✓' : 'working…'}
                       </span>
                     </div>
                   )
@@ -71,8 +72,8 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
                 </button>
               </div>
             ) : (
-              <button onClick={() => onEnter(r)} style={{ ...btn(isMyTurn || r.phase === 'battle' || r.phase === 'vote' ? 'primary' : 'ghost'), padding: '8px 14px', fontSize: 13 }}>
-                {isMyTurn ? 'Rejoin — your turn ⚔️' : r.phase === 'battle' || r.phase === 'vote' ? 'Rejoin battle ⚔️' : 'Rejoin'}
+              <button onClick={() => onEnter(r)} style={{ ...btn(isMyTurn || r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'primary' : 'ghost'), padding: '8px 14px', fontSize: 13 }}>
+                {isMyTurn ? 'Rejoin — your turn ⚔️' : r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'Rejoin battle ⚔️' : 'Rejoin'}
               </button>
             )}
           </div>

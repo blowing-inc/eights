@@ -1,3 +1,4 @@
+import { roomScreen } from '../roomNavigation.js'
 import { useState, useEffect } from 'react'
 import Screen from '../components/Screen.jsx'
 import { btn, inp, lbl } from '../styles.js'
@@ -49,26 +50,33 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
   const sortedLobbies = sortLobbies(publicLobbies, sort)
 
   async function join() {
-    if (!name.trim() || !code.trim()) return
+    if (!code.trim()) return
     setLoading(true); setError(''); setSpectateRoom(null)
     const room = await sget('room:' + code.toUpperCase())
     if (!room) { setError('Room not found. Check the code and try again.'); setLoading(false); return }
 
+    if (!roomScreen(room.phase) || room.nextRoomId) {
+      setError('This game has ended. Check your open games for a continuation.')
+      setLoading(false); return
+    }
     const alreadyPlayer    = room.players.find(p => p.id === playerId)
     const alreadySpectator = (room.spectators || []).find(s => s.id === playerId)
 
     // Already in as spectator — just route them in
     if (alreadySpectator) {
-      sessionStorage.setItem('eights_pname', name.trim()); setPlayerName(name.trim())
+      const restoredName = alreadySpectator.name || name.trim()
+      sessionStorage.setItem('eights_pname', restoredName); setPlayerName(restoredName)
       setLoading(false); onSpectated(room); return
     }
 
     // Already a player — rejoin as player (even on spectate links)
     if (alreadyPlayer) {
-      sessionStorage.setItem('eights_pname', name.trim()); setPlayerName(name.trim())
+      const restoredName = alreadyPlayer.name || name.trim()
+      sessionStorage.setItem('eights_pname', restoredName); setPlayerName(restoredName)
       setLoading(false); onJoined(room); return
     }
 
+    if (!name.trim()) { setError('Enter a name to join.'); setLoading(false); return }
     // Spectate link — skip player join, go straight to spectate
     if (spectateMode) {
       if (room.settings?.spectatorsAllowed === false) {
@@ -146,7 +154,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
           <button style={btn()} onClick={() => setSpectateRoom(null)} disabled={loading}>Back</button>
         </div>
       ) : (
-        <button style={{ ...btn('primary'), marginTop: 8 }} onClick={join} disabled={!name.trim() || !code.trim() || loading}>
+        <button style={{ ...btn('primary'), marginTop: 8 }} onClick={join} disabled={!code.trim() || loading}>
           {loading ? 'Joining…' : 'Join room'}
         </button>
       )}

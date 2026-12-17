@@ -1,3 +1,4 @@
+import { activeSeat, roomScreen } from './roomNavigation.js'
 import { useState, useEffect } from 'react'
 import { getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
@@ -88,28 +89,15 @@ export default function App({ initialActor, identity }) {
   const [playerName, setPlayerName] = useState(() => sessionStorage.getItem('eights_pname') || '')
   const effectiveName = currentUser?.username || playerName
 
-  // ── Persistent lobby tracking ──────────────────────────────────────────────
-  function loadLobbyCodes() {
-    try { return JSON.parse(localStorage.getItem('eights_lobbies') || '[]') } catch { return [] }
-  }
-  function saveLobbyCodes(codes) {
-    localStorage.setItem('eights_lobbies', JSON.stringify([...new Set(codes)]))
-  }
-  function addLobbyCode(code) { saveLobbyCodes([...loadLobbyCodes(), code]) }
-  function removeLobbyCode(code) { saveLobbyCodes(loadLobbyCodes().filter(c => c !== code)) }
-
   const [openLobbies, setOpenLobbies] = useState([])
   const [viewLobbies, setViewLobbies] = useState(false)
 
   async function refreshLobbies() {
-    if (currentUser) {
-      const ACTIVE_PHASES = ['lobby', 'draft', 'battle', 'vote']
+    try {
       const [rooms, invitations] = await Promise.all([
         getActiveRoomsForPlayer(playerId),
-        getPendingInvitationsForPlayer(playerId),
+        currentUser ? getPendingInvitationsForPlayer(playerId) : [],
       ])
-      saveLobbyCodes(rooms.map(r => r.id))
-
       let inviteEntries = []
       if (invitations.length) {
         const inviteRooms = await getRoomsByIds(invitations.map(inv => inv.room_id))
@@ -117,7 +105,7 @@ export default function App({ initialActor, identity }) {
           .map(inv => {
             const room = inviteRooms.find(r => r?.id === inv.room_id)
             // Skip if room is gone, ended, or the player already joined
-            if (!room || !ACTIVE_PHASES.includes(room.phase)) return null
+            if (!room || !roomScreen(room.phase)) return null
             if ((room.players || []).some(p => p.id === playerId)) return null
             return { ...room, isInvitation: true, invitation: inv }
           })
@@ -125,20 +113,12 @@ export default function App({ initialActor, identity }) {
       }
 
       setOpenLobbies([...rooms, ...inviteEntries])
-    } else {
-      const codes = loadLobbyCodes()
-      if (!codes.length) { setOpenLobbies([]); return }
-      const rooms = await getRoomsByIds(codes)
-      const ACTIVE_PHASES = ['lobby', 'draft', 'battle', 'vote']
-      const active = rooms.filter(r =>
-        r && !r.nextRoomId && ACTIVE_PHASES.includes(r.phase) && (r.players || []).some(p => p.id === playerId)
-      )
-      saveLobbyCodes(active.map(r => r.id))
-      setOpenLobbies(active)
+    } catch {
+      setIdentityError('Could not refresh your open games. Reopen the game list or enter a room code.')
     }
   }
 
-  useEffect(() => { refreshLobbies() }, [currentUser?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { refreshLobbies() }, [playerId, currentUser?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [afterAuth, setAfterAuth] = useState(null)
   const [room, setRoom] = useState(null)
@@ -170,33 +150,47 @@ export default function App({ initialActor, identity }) {
     openRoomSummary(_urlRoomCode)
   }, [])
 
-  function login(user) {
+  async function login(user) {
     localStorage.setItem('eights_user', JSON.stringify(user))
     setCurrentUser(user)
+    setIdentityError('')
+    setAfterAuth(null)
+    if (!room || !activeSeat(room, guestId)) {
+      nav(afterAuth || 'home')
+      return
+    }
+    await linkSeat()
   }
+
+  // Keep the game unmounted until the verified account has a matching seat.
+  // A failed link retains the previous credential in memory for a retry.
+  const [retryRoom, setRetryRoom] = useState(null)
+  async function linkSeat(game = room) {
+    try {
+      const latest = await sget('room:' + game.id)
+      if (!activeSeat(latest, guestId)) throw new Error('Could not find your active guest seat.')
+      const linked = await identity.linkRoom(latest.id, latest._revision)
+      setRetryRoom(null)
+      setIdentityError('')
+      setRoom(linked)
+      nav(roomScreen(linked.phase))
+    } catch (error) {
+      setRoom(null)
+      nav('home')
+      setRetryRoom(game)
+      setIdentityError(error.message || 'Could not link your guest game.')
+    }
+  }
+
   async function logout() {
     const guest = await identity.logout()
+    setRetryRoom(null)
+    setOpenLobbies([])
     setGuestId(guest.id)
     localStorage.removeItem('eights_user')
     setCurrentUser(null)
-    goHome()
+    setRoom(null); nav('home')
   }
-
-  // When a guest logs in while inside a game, migrate the room blob so the
-  // new account id replaces the guest id everywhere it appears.
-  useEffect(() => {
-    if (!currentUser || !room) return
-    const guestInRoom = (room.players || []).some(p => p.id === guestId)
-    if (!guestInRoom) return
-    ;(async () => {
-      try {
-        const r = await sget('room:' + room.id)
-        if (!r || !(r.players || []).some(p => p.id === guestId)) return
-        const updated = await identity.linkRoom(r.id, r._revision)
-        setRoom(updated)
-      } catch (error) { setIdentityError(error.message || 'Could not link your guest game.') }
-    })()
-  }, [currentUser?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const nav = s => setScreen(s)
 
@@ -234,15 +228,13 @@ export default function App({ initialActor, identity }) {
     isGuest={isGuest}
     effectiveName={effectiveName}
     onLogout={logout}
-    onLogin={() => goAuth('home')}
+    onLogin={() => goAuth(room ? screen : 'home')}
   />
 
   async function handleHostNextGame(completedRoom) {
     const roomCode = Math.random().toString(36).slice(2, 6).toUpperCase()
     const { newRoom } = prepareNextGame(completedRoom, { newRoomCode: roomCode, hostId: playerId })
     const savedRoom = await continueSeries(completedRoom.id, completedRoom._revision, newRoom)
-    removeLobbyCode(completedRoom.id)
-    addLobbyCode(roomCode)
     setRoom(savedRoom)
     nav('draft')
   }
@@ -251,8 +243,21 @@ export default function App({ initialActor, identity }) {
     if (!room) { goHome(); return }
     if (room.prevRoomId) await endSeriesDraft(room.id, room._revision)
     else await sset('room:' + room.id, { ...room, phase: 'ended', cancelledAt: Date.now() })
-    removeLobbyCode(room.id)
     goHome()
+  }
+
+  async function resumeRoom(entry) {
+    const latest = await sget('room:' + entry.id)
+    const seat = activeSeat(latest, playerId)
+    if (!seat) {
+      setIdentityError('Could not rejoin this game. Check your connection or refresh the list.')
+      await refreshLobbies()
+      return
+    }
+    if (!currentUser) setPlayerName(seat.name)
+    setRoom(latest)
+    setViewLobbies(false)
+    nav(roomScreen(latest.phase))
   }
 
   async function handleAcceptInvitation(roomEntry, invitation) {
@@ -268,7 +273,6 @@ export default function App({ initialActor, identity }) {
     const updated = { ...r, players: [...(r.players || []), newPlayer] }
     await sset('room:' + r.id, updated)
     await updateRoomInvitationStatus(invitation.id, 'accepted')
-    addLobbyCode(r.id)
     setRoom(updated)
     setViewLobbies(false)
     nav('lobby')
@@ -279,7 +283,7 @@ export default function App({ initialActor, identity }) {
     await refreshLobbies()
   }
 
-  function goHome() { setRoom(null); refreshLobbies(); nav('home') }
+  function goHome() { setAssistance(null); setRoom(null); refreshLobbies(); nav('home') }
 
   function handleSeasonStartSeries(season) {
     setPendingSeason(season)
@@ -288,7 +292,6 @@ export default function App({ initialActor, identity }) {
   }
 
   async function handleSeasonRoomCreated(r) {
-    addLobbyCode(r.id)
     setRoom(r)
     if (pendingSeason) {
       try {
@@ -309,7 +312,7 @@ export default function App({ initialActor, identity }) {
   else if (viewWorkshop)
     content = <WorkshopScreen currentUser={currentUser} onBack={() => setViewWorkshop(false)} onLogin={() => goAuth('home')} />
   else if (viewLobbies)
-    content = <MyLobbiesScreen lobbies={openLobbies} playerId={playerId} onBack={() => { setViewLobbies(false); refreshLobbies() }} onEnter={r => { setRoom(r); setViewLobbies(false); nav(r.phase === 'lobby' ? 'lobby' : r.phase === 'draft' ? 'draft' : r.phase === 'vote' ? 'vote' : 'round') }} onAcceptInvitation={handleAcceptInvitation} onDeclineInvitation={handleDeclineInvitation} />
+    content = <MyLobbiesScreen lobbies={openLobbies} playerId={playerId} onBack={() => { setViewLobbies(false); refreshLobbies() }} onEnter={resumeRoom} onAcceptInvitation={handleAcceptInvitation} onDeclineInvitation={handleDeclineInvitation} />
   else if (viewPlayers && viewPlayerProfile)
     content = <PlayerProfile profileId={viewPlayerProfile} playerId={playerId} onBack={() => setViewPlayerProfile(null)} onViewCombatant={c => setViewGlobalCombatant(c)} onViewRoom={openRoomSummary} />
   else if (viewPlayers)
@@ -327,25 +330,25 @@ export default function App({ initialActor, identity }) {
   else if (viewCombatant)
     content = <CombatantScreen room={room} combatant={viewCombatant} playerId={playerId} onBack={() => setViewCombatant(null)} onViewCombatant={setViewCombatant} />
   else if (screen === 'auth')
-    content = <AuthScreen identity={identity} onLogin={u => { login(u); nav(afterAuth || 'home'); setAfterAuth(null) }} onBack={() => { nav(afterAuth || 'home'); setAfterAuth(null) }} />
+    content = <AuthScreen identity={identity} onLogin={login} onBack={() => { nav(afterAuth || 'home'); setAfterAuth(null) }} />
   else if (screen === 'admin')
     content = <AdminScreen onBack={() => nav('home')} />
   else if (screen === 'home')
     content = <HomeScreen onCreate={() => nav('create')} onJoin={() => nav('join')} onChronicles={() => setViewChronicles(true)} onArchive={() => setViewArchive(true)} onPlayers={() => setViewPlayers(true)} onWorkshop={() => setViewWorkshop(true)} onSuperHost={() => setViewSuperHost(true)} onDev={startDevMode} currentUser={currentUser} onLogin={() => nav('auth')} onLogout={logout} onAdmin={() => nav('admin')} openLobbies={openLobbies} onLobbies={() => setViewLobbies(true)} onHelp={() => setViewHelp(true)} />
   else if (screen === 'create')
-    content = <CreateRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} onLogin={() => goAuth('create')} onCreated={pendingSeason ? handleSeasonRoomCreated : r => { addLobbyCode(r.id); setRoom(r); nav('lobby') }} onBack={pendingSeason ? () => { setPendingSeason(null); setViewSeasons(true) } : () => nav('home')} seasonId={pendingSeason?.id} />
+    content = <CreateRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} onLogin={() => goAuth('create')} onCreated={pendingSeason ? handleSeasonRoomCreated : r => { setRoom(r); nav('lobby') }} onBack={pendingSeason ? () => { setPendingSeason(null); setViewSeasons(true) } : () => nav('home')} seasonId={pendingSeason?.id} />
   else if (screen === 'join')
-    content = <JoinRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} initialCode={_urlJoinCode || _urlSpectateCode || _urlCode} spectateMode={!!_urlSpectateCode} onJoined={r => { addLobbyCode(r.id); setRoom(r); nav(r.phase === 'draft' ? 'draft' : r.phase === 'battle' ? 'round' : r.phase === 'vote' ? 'vote' : 'lobby') }} onSpectated={r => { setRoom(r); nav('spectate') }} onBack={() => nav('home')} onLogin={() => goAuth('join')} openLobbies={openLobbies} onLobbies={() => setViewLobbies(true)} />
+    content = <JoinRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} initialCode={_urlJoinCode || _urlSpectateCode || _urlCode} spectateMode={!!_urlSpectateCode} onJoined={r => { setRoom(r); nav(roomScreen(r.phase)) }} onSpectated={r => { setRoom(r); nav('spectate') }} onBack={() => nav('home')} onLogin={() => goAuth('join')} openLobbies={openLobbies} onLobbies={() => setViewLobbies(true)} />
   else if (screen === 'spectate')
     content = <SpectateScreen room={room} playerId={playerId} setRoom={setRoom} onHome={goHome} />
   else if (screen === 'lobby')
-    content = <LobbyScreen room={room} playerId={playerId} setRoom={setRoom} isGuest={isGuest} isAssistant={isAssistant} onLogin={() => goAuth('lobby')} onStart={() => nav('draft')} onBack={() => { removeLobbyCode(room?.id); goHome() }} onViewPlayer={setViewPlayerProfile} />
+    content = <LobbyScreen room={room} playerId={playerId} setRoom={setRoom} isGuest={isGuest} isAssistant={isAssistant} onLogin={() => goAuth('lobby')} onStart={() => nav('draft')} onBack={goHome} onViewPlayer={setViewPlayerProfile} />
   else if (screen === 'draft')
-    content = <DraftScreen room={room} playerId={playerId} setRoom={setRoom} onDone={() => { removeLobbyCode(room?.id); nav('round') }} isGuest={isGuest} onLogin={() => goAuth('draft')} onBack={goHome} onEndSeries={handleEndSeries} />
+    content = <DraftScreen room={room} playerId={playerId} setRoom={setRoom} onDone={() => nav('round')} isGuest={isGuest} onLogin={() => goAuth('draft')} onBack={goHome} onEndSeries={handleEndSeries} />
   else if (screen === 'round')
-    content = <BattleScreen room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onVote={() => nav('vote')} onChronicles={() => setViewChronicles(true)} onHome={goHome} onNextGame={handleHostNextGame} onRejoinNextGame={r => { addLobbyCode(r.id); setRoom(r); nav('draft') }} />
+    content = <BattleScreen room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onVote={() => nav('vote')} onChronicles={() => setViewChronicles(true)} onHome={goHome} onNextGame={handleHostNextGame} onRejoinNextGame={resumeRoom} />
   else if (screen === 'vote')
     content = <VoteScreen room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={setViewPlayerProfile} onHome={goHome} isGuest={isGuest} onLogin={() => goAuth('vote')} />
 
-  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote'].includes(screen) && <RoomAuthority room={room} playerId={playerId} setRoom={setRoom} isSuperHost={!!currentUser?.is_super_host} onAuthorityChange={setAssistance} />}{content}{viewHelp && <HelpModal onClose={() => setViewHelp(false)} />}{viewRoomSummary && <GameSummaryScreen room={viewRoomSummary} onClose={() => setViewRoomSummary(null)} />}</>
+  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote'].includes(screen) && <RoomAuthority room={room} playerId={playerId} setRoom={setRoom} isSuperHost={!!currentUser?.is_super_host} onAuthorityChange={setAssistance} />}{content}{viewHelp && <HelpModal onClose={() => setViewHelp(false)} />}{viewRoomSummary && <GameSummaryScreen room={viewRoomSummary} onClose={() => setViewRoomSummary(null)} />}</>
 }
