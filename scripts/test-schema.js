@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
+import { applyDraw, applyWinner } from '../src/gameLogic.js'
 
 const run = (args, options = {}) => (execFileSync('docker', args, { encoding: 'utf8', ...options }) ?? '').trim()
 const sql = readFileSync(new URL('../supabase/migrations/20261216000000_baseline.sql', import.meta.url), 'utf8')
@@ -27,6 +28,7 @@ const guardGuestLink = readFileSync(new URL('../supabase/migrations/202612160000
 const playerRoomValidation = readFileSync(new URL('../supabase/migrations/20261216000019_player_room_validation.sql', import.meta.url), 'utf8')
 const joinRoomValidation = readFileSync(new URL('../supabase/migrations/20261216000020_join_room_validation.sql', import.meta.url), 'utf8')
 const assistantRoomValidation = readFileSync(new URL('../supabase/migrations/20261216000021_assistant_room_validation.sql', import.meta.url), 'utf8')
+const assistantResultValidation = readFileSync(new URL('../supabase/migrations/20261216000022_assistant_result_validation.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -66,6 +68,7 @@ try {
   run(psql, { input: playerRoomValidation })
   run(psql, { input: joinRoomValidation })
   run(psql, { input: assistantRoomValidation })
+  run(psql, { input: assistantResultValidation })
   const checks = `
     DO $$
     BEGIN
@@ -541,8 +544,48 @@ try {
       new_room := new_room #- '{rounds,0,winner}';
       new_room := jsonb_set(new_room, '{rounds,0,combatants,0,id}', '"forged"'::jsonb, true);
       IF eights_private.assistant_room_change_allowed(old_room,new_room) THEN RAISE EXCEPTION 'Assistant started round with altered roster'; END IF;
+      old_room := '{"id":"RESULT","host":"host","phase":"voting","currentRound":1,"players":[{"id":"host"},{"id":"helper"}],"settings":{"allowDraws":true},"combatants":{"host":[{"id":"one","name":"One","ownerId":"host","wins":0,"losses":0,"draws":0}],"helper":[{"id":"two","name":"Two","ownerId":"helper","wins":0,"losses":0,"draws":0}]},"rounds":[{"id":"r1","number":1,"combatants":[{"id":"one","name":"One","ownerId":"host","wins":0,"losses":0,"draws":0},{"id":"two","name":"Two","ownerId":"helper","wins":0,"losses":0,"draws":0}],"winner":null,"picks":{}}]}'::jsonb;
+      new_room := jsonb_set(old_room,'{phase}','"battle"'::jsonb,true);
+      new_room := jsonb_set(new_room,'{rounds,0,winner}',old_room->'rounds'->0->'combatants'->0,true);
+      new_room := jsonb_set(new_room,'{rounds,0,resolvedAt}','123'::jsonb,true);
+      new_room := jsonb_set(new_room,'{rounds,0,picks,helper}','"one"'::jsonb,true);
+      new_room := jsonb_set(new_room,'{combatants}', '{"host":[{"id":"one","name":"One","ownerId":"host","wins":1,"losses":0,"draws":0,"battles":[{"roundId":"r1","opponent":"Two","result":"win"}]}],"helper":[{"id":"two","name":"Two","ownerId":"helper","wins":0,"losses":1,"draws":0,"battles":[{"roundId":"r1","opponent":"One","result":"loss"}]}]}'::jsonb,true);
+      IF NOT eights_private.assistant_result_allowed(old_room,new_room,'helper') THEN RAISE EXCEPTION 'Valid assistant winner was rejected'; END IF;
+      draft := jsonb_set(new_room,'{combatants,host,0,wins}','99'::jsonb,true);
+      IF eights_private.assistant_result_allowed(old_room,draft,'helper') THEN RAISE EXCEPTION 'Forged winner stats were accepted'; END IF;
+      draft := jsonb_set(new_room,'{phase}','"ended"'::jsonb,true);
+      IF eights_private.assistant_result_allowed(old_room,draft,'helper') THEN RAISE EXCEPTION 'Assistant ended game while resolving'; END IF;
+      draft := jsonb_set(new_room,'{rounds,0,winner,id}','"unknown"'::jsonb,true);
+      IF eights_private.assistant_result_allowed(old_room,draft,'helper') THEN RAISE EXCEPTION 'Unknown winner was accepted'; END IF;
+      draft := jsonb_set(new_room,'{rounds,0,resolvedAt}','null'::jsonb,true);
+      IF eights_private.assistant_result_allowed(old_room,draft,'helper') THEN RAISE EXCEPTION 'Missing result time was accepted'; END IF;
+      new_room := jsonb_set(old_room,'{phase}','"battle"'::jsonb,true);
+      new_room := jsonb_set(new_room,'{rounds,0,draw}','{"combatantIds":["one","two"]}'::jsonb,true);
+      new_room := jsonb_set(new_room,'{rounds,0,resolvedAt}','123'::jsonb,true);
+      new_room := jsonb_set(new_room,'{combatants}', '{"host":[{"id":"one","name":"One","ownerId":"host","wins":0,"losses":0,"draws":1,"battles":[{"roundId":"r1","opponent":"Two","result":"draw"}]}],"helper":[{"id":"two","name":"Two","ownerId":"helper","wins":0,"losses":0,"draws":1,"battles":[{"roundId":"r1","opponent":"One","result":"draw"}]}]}'::jsonb,true);
+      IF NOT eights_private.assistant_result_allowed(old_room,new_room,'helper') THEN RAISE EXCEPTION 'Valid assistant draw was rejected'; END IF;
+      draft := jsonb_set(new_room,'{rounds,0,winner}','{"name":"fake"}'::jsonb,true);
+      IF eights_private.assistant_result_allowed(old_room,draft,'helper') THEN RAISE EXCEPTION 'A draw with a forged winner was accepted'; END IF;
     END $$;
   ` })
+  const hostFighter = { id: 'winner', name: 'Winner', ownerId: 'host', wins: 0, losses: 0, draws: 0, trapTarget: { targetId: 'loser' } }
+  const helperFighter = { id: 'loser', name: 'Loser', ownerId: 'helper', wins: 0, losses: 0, draws: 0 }
+  const round = { id: 'actual-round', number: 1, combatants: [hostFighter, helperFighter], winner: null, picks: {} }
+  const game = { id: 'actual-game', host: 'host', phase: 'voting', currentRound: 1, players: [{ id: 'host' }, { id: 'helper' }], settings: { allowDraws: true }, combatants: { host: [hostFighter], helper: [helperFighter] }, rounds: [round] }
+  const winRound = { ...round, winner: hostFighter, resolvedAt: 123, picks: { helper: hostFighter.id } }
+  const winGame = { ...game, phase: 'battle', combatants: applyWinner(game, winRound, hostFighter.id), rounds: [winRound] }
+  const drawRound = { ...round, draw: { combatantIds: [hostFighter.id, helperFighter.id] }, resolvedAt: 123 }
+  const drawGame = { ...game, phase: 'battle', combatants: applyDraw(game, drawRound), rounds: [drawRound] }
+  const thirdFighter = { id: 'third', name: 'Third', ownerId: 'third-player', wins: 0, losses: 0, draws: 0 }
+  const partialRound = { ...round, combatants: [...round.combatants, thirdFighter], draw: { combatantIds: [hostFighter.id, helperFighter.id] }, drawOutcome: 'all_advance', resolvedAt: 123 }
+  const partialGame = { ...game, players: [...game.players, { id: 'third-player' }], combatants: { ...game.combatants, 'third-player': [thirdFighter] }, rounds: [{ ...round, combatants: partialRound.combatants }] }
+  const partialResult = { ...partialGame, phase: 'battle', combatants: applyDraw(partialGame, partialRound), rounds: [partialRound] }
+  const literal = value => `'${JSON.stringify(value).replaceAll("'", "''")}'::jsonb`
+  run(psql, { input: `DO $$ BEGIN
+    IF NOT eights_private.assistant_result_allowed(${literal(game)}, ${literal(winGame)}, 'helper') THEN RAISE EXCEPTION 'Actual winner transition rejected'; END IF;
+    IF NOT eights_private.assistant_result_allowed(${literal(game)}, ${literal(drawGame)}, 'helper') THEN RAISE EXCEPTION 'Actual draw transition rejected'; END IF;
+    IF NOT eights_private.assistant_result_allowed(${literal(partialGame)}, ${literal(partialResult)}, 'helper') THEN RAISE EXCEPTION 'Actual partial draw transition rejected'; END IF;
+  END $$;` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
 } finally {
   if (container) run(['rm', '-f', container], { stdio: 'ignore' })
