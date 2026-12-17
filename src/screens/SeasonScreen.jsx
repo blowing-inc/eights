@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import Screen from '../components/Screen.jsx'
 import TagInput from '../components/TagInput.jsx'
 import { btn, inp, lbl } from '../styles.js'
-import { createSeason, getSeasons, updateSeason, getSeasonRooms, createPendingAward, getAwardsForScope, createAutoAwards } from '../supabase.js'
+import { createSeason, getSeasons, updateSeason, getSeasonRooms, getAwardsForScope } from '../supabase.js'
 import { uid, computeSeriesStandings, groupRoomsForHistory, computeSeasonToneDisplay } from '../gameLogic.js'
-import { getSeasonCombatantNominees, getSeasonEvolutionNominees, computeSeasonAutoAwards, AWARD_TYPE_LABELS } from '../awards.js'
+import { AWARD_TYPE_LABELS } from '../awards.js'
 import VotingPanel from '../components/VotingPanel.jsx'
 
 function ToggleRow({ label, description, value, onToggle }) {
@@ -74,8 +74,7 @@ function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }
   const [closing, setClosing] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
   const [seasonAwards, setSeasonAwards] = useState(null)
-  const awardCreationRef = useRef(false)
-  const autoAwardRef    = useRef(false)
+  const [awardError, setAwardError] = useState('')
 
   // Tone edit state (season creator only, between games)
   const [toneEnabled,  setToneEnabled]  = useState(() => !!initialSeason.tone)
@@ -93,64 +92,15 @@ function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }
         rooms.length > 0 &&
         rooms.every(r => r.phase === 'ended')
       ) {
-        updateSeason(season.id, { status: 'ended' }).then(updated => setSeason(updated))
+        updateSeason(season.id, { status: 'ended' }).then(setSeason).catch(error => setAwardError(error.message))
       }
     })
   }, [season.id, season.status, season.series_played, season.series_count, season.owner_id, playerId])
 
-  // Auto-create the three season award rows the moment the season closes.
-  useEffect(() => {
-    if (season.status !== 'ended' || playerId !== season.owner_id) return
-    if (season.votes) return
-    if (!seasonRooms) return
-    if (awardCreationRef.current) return
-    awardCreationRef.current = true
-
-    const now = new Date().toISOString()
-    const favId  = uid()
-    const mccId  = uid()
-    const bestId = uid()
-    const pending = { ballot_state: { phase: 'nomination', lockedVoterIds: [], runoffPool: null }, created_at: now, updated_at: now }
-
-    Promise.all([
-      createPendingAward({ id: favId,  type: 'favorite_combatant',     layer: 'season', scope_id: season.id, scope_type: 'season', recipient_type: 'combatant', ...pending }),
-      createPendingAward({ id: mccId,  type: 'most_creative_combatant', layer: 'season', scope_id: season.id, scope_type: 'season', recipient_type: 'combatant', ...pending }),
-      createPendingAward({ id: bestId, type: 'best_evolution',          layer: 'season', scope_id: season.id, scope_type: 'season', recipient_type: 'combatant', ...pending }),
-    ])
-      .then(() => updateSeason(season.id, { votes: { favoriteCombatantAwardId: favId, mostCreativeAwardId: mccId, bestEvolutionAwardId: bestId } }))
-      .then(updated => setSeason(updated))
-      .catch(e => console.error('createSeasonAwards', e))
-  }, [season.status, season.id, season.votes, season.owner_id, seasonRooms, playerId])
-
-  // Compute and store automatic season awards once (idempotent guard via autoAwardRef).
   useEffect(() => {
     if (season.status !== 'ended') return
-    if (!seasonRooms || seasonRooms.length === 0) return
-    if (autoAwardRef.current) return
-    autoAwardRef.current = true
-
-    getAwardsForScope(season.id).then(existing => {
-      const hasAuto = existing.some(a => a.type === 'most_wins' || a.type === 'most_evolutions')
-      if (hasAuto) {
-        setSeasonAwards(existing)
-        return
-      }
-      const autoAwards = computeSeasonAutoAwards(seasonRooms, season.id)
-      if (autoAwards.length === 0) {
-        setSeasonAwards(existing)
-        return
-      }
-      createAutoAwards(autoAwards)
-        .then(() => getAwardsForScope(season.id).then(setSeasonAwards))
-        .catch(e => { console.error('createAutoAwards season', e); setSeasonAwards(existing) })
-    })
-  }, [season.status, season.id, seasonRooms])
-
-  // Refresh resolved awards list when ballot votes are cast (season.votes changes).
-  useEffect(() => {
-    if (season.status !== 'ended') return
-    getAwardsForScope(season.id).then(setSeasonAwards)
-  }, [season.votes, season.id, season.status])
+    getAwardsForScope(season.id, 'season').then(setSeasonAwards).catch(() => setAwardError('Could not load season awards. Reopen the season to retry.'))
+  }, [season.id, season.status])
 
   async function handleSaveTone() {
     setSavingTone(true)
@@ -170,6 +120,8 @@ function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }
     try {
       const updated = await updateSeason(season.id, { status: 'ended' })
       setSeason(updated)
+    } catch (error) {
+      setAwardError(error.message)
     } finally {
       setClosing(false)
       setConfirmClose(false)
@@ -195,6 +147,7 @@ function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }
 
   return (
     <Screen title={season.name} onBack={onBack}>
+      {awardError && <p role="alert">{awardError}</p>}
       {/* Header meta */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: '1rem', flexWrap: 'wrap' }}>
         <StatusBadge status={season.status} />
@@ -403,8 +356,6 @@ function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }
           return result
         })()
 
-        const seasonCombatantNominees = seasonRooms ? getSeasonCombatantNominees(seasonRooms) : []
-        const seasonEvolutionNominees = seasonRooms ? getSeasonEvolutionNominees(seasonRooms)  : []
 
         const AUTO_AWARD_TYPES = ['most_wins', 'most_evolutions']
         const resolvedAutoAwards = (seasonAwards || []).filter(a => a.awarded_at && AUTO_AWARD_TYPES.includes(a.type))
@@ -439,38 +390,32 @@ function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }
               <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0 }}>Opening ballots…</p>
             )}
 
-            {season.votes && (
+            {season.votes?.favoriteCombatantAwardId && (
               <>
                 <VotingPanel
                   key={season.votes.favoriteCombatantAwardId}
                   awardId={season.votes.favoriteCombatantAwardId}
                   label="Favorite combatant of the season"
-                  nominees={seasonCombatantNominees}
                   voters={seasonVoters}
                   playerId={playerId}
                   isHost={isCreator}
-                  onResolved={() => getAwardsForScope(season.id).then(setSeasonAwards)}
                 />
                 <VotingPanel
                   key={season.votes.mostCreativeAwardId}
                   awardId={season.votes.mostCreativeAwardId}
                   label="Most creative combatant"
-                  nominees={seasonCombatantNominees}
                   voters={seasonVoters}
                   playerId={playerId}
                   isHost={isCreator}
-                  onResolved={() => getAwardsForScope(season.id).then(setSeasonAwards)}
                 />
-                {seasonEvolutionNominees.length > 0 && (
+                {season.votes.bestEvolutionAwardId && (
                   <VotingPanel
                     key={season.votes.bestEvolutionAwardId}
                     awardId={season.votes.bestEvolutionAwardId}
                     label="Best evolution of the season"
-                    nominees={seasonEvolutionNominees}
                     voters={seasonVoters}
                     playerId={playerId}
                     isHost={isCreator}
-                    onResolved={() => getAwardsForScope(season.id).then(setSeasonAwards)}
                   />
                 )}
               </>

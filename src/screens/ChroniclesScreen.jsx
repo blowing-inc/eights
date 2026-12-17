@@ -3,8 +3,8 @@ import RoundChat from '../components/RoundChat.jsx'
 import CombatantSheet from '../components/CombatantSheet.jsx'
 import { btn, tab } from '../styles.js'
 import { tallyReactions, groupRoomsForHistory, computeSeriesStandings, computeSeasonToneDisplay } from '../gameLogic.js'
-import { computeSeriesAutoAwards, AWARD_TYPE_LABELS } from '../awards.js'
-import { slist, getAwardsForScope, createAutoAwards } from '../supabase.js'
+import { AWARD_TYPE_LABELS } from '../awards.js'
+import { slist, getAwardsForScope } from '../supabase.js'
 import { downloadFile, formatRoomAsText, formatSeriesAsText } from '../export.js'
 
 // NOTE: The round display logic in ChroniclesRoomDetail is partially duplicated with RoundCard
@@ -408,20 +408,8 @@ function SeriesRow({ item, onSelect, playerId }) {
 
   useEffect(() => {
     if (!expanded) return
-    getAwardsForScope(seriesId).then(scopeAwards => {
-      setAwards(scopeAwards)
-      const allEnded = rooms.every(r => r.phase === 'ended')
-      const hasAuto  = scopeAwards.some(a => a.type === 'most_wins' || a.type === 'most_evolutions')
-      if (allEnded && !hasAuto) {
-        const autoAwards = computeSeriesAutoAwards(rooms, seriesId)
-        if (autoAwards.length > 0) {
-          createAutoAwards(autoAwards)
-            .then(() => getAwardsForScope(seriesId).then(setAwards))
-            .catch(e => console.error('createAutoAwards series', e))
-        }
-      }
-    })
-  }, [expanded, seriesId]) // eslint-disable-line react-hooks/exhaustive-deps
+    getAwardsForScope(seriesId, 'series').then(setAwards).catch(() => setAwards(false))
+  }, [expanded, seriesId])
 
   function exportSeries() {
     const sorted = [...rooms].sort((a, b) => (a.seriesIndex || 0) - (b.seriesIndex || 0))
@@ -458,6 +446,7 @@ function SeriesRow({ item, onSelect, playerId }) {
       {expanded && (
         <div style={{ background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-info)', borderTop: 'none', borderRadius: '0 0 var(--border-radius-lg) var(--border-radius-lg)', overflow: 'hidden' }}>
           <StandingsTable rooms={rooms} />
+          {awards === false && <p role="alert">Could not load awards. Reopen this series to retry.</p>}
           {resolvedAwards.length > 0 && (
             <div style={{ padding: '12px 16px', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
               <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-tertiary)', marginBottom: 8 }}>Series awards</div>

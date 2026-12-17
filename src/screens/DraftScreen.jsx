@@ -7,7 +7,7 @@ import ContextStrip from '../components/ContextStrip.jsx'
 import FighterAutocomplete from '../components/FighterAutocomplete.jsx'
 import CombatantStatsPill from '../components/CombatantStatsPill.jsx'
 import { btn, inp } from '../styles.js'
-import { sget, sset, removeDraftPlayer, upsertGlobalCombatant, subscribeToRoom, getHeritageChain, getCombatantsByIds, getPlayerStashedCombatants, createWorkshopCombatant, createPendingAward } from '../supabase.js'
+import { sget, sset, removeDraftPlayer, upsertGlobalCombatant, subscribeToRoom, getHeritageChain, getCombatantsByIds, getPlayerStashedCombatants, createWorkshopCombatant, openRoomBallot } from '../supabase.js'
 import VotingPanel from '../components/VotingPanel.jsx'
 import {
   uid, ownerLabel, slotMatchesPrevWinner, areAllPrevWinnersPlaced,
@@ -15,7 +15,7 @@ import {
   getReadyPlayerCount, canForceStart, DEV_ROSTER_NAMES, DEV_ROSTER_BIOS,
   normalizeRoomSettings,
 } from '../gameLogic.js'
-import { getSeriesCombatantNominees, getSeriesEvolutionNominees } from '../awards.js'
+import { getSeriesEvolutionNominees } from '../awards.js'
 import { buildActiveFormMap } from '../lineage.js'
 
 export default function DraftScreen({ room: init, playerId, setRoom, onDone, isGuest, onLogin, onBack, onEndSeries }) {
@@ -204,50 +204,19 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
     setLocal(updated); setRoom(updated)
   }
 
-  async function startBestCombatantVote() {
-    setBestCombatantStarting(true)
-    const r = await sget('room:' + room.id)
-    if (!r || r.seriesVotes?.bestCombatantAwardId) { setBestCombatantStarting(false); return }
-    const awardId = uid()
-    const now = new Date().toISOString()
-    await createPendingAward({
-      id:             awardId,
-      type:           'favorite_combatant',
-      layer:          'series',
-      scope_id:       r.seriesId || r.prevRoomId,
-      scope_type:     'series',
-      recipient_type: 'combatant',
-      ballot_state:   { phase: 'nomination', lockedVoterIds: [], runoffPool: null },
-      created_at:     now,
-      updated_at:     now,
-    })
-    const updated = { ...r, seriesVotes: { ...r.seriesVotes, bestCombatantAwardId: awardId } }
-    await sset('room:' + r.id, updated)
-    setLocal(updated); setRoom(updated)
-    setBestCombatantStarting(false)
-  }
-
-  async function startBestEvolutionVote() {
-    setBestEvolutionStarting(true)
-    const r = await sget('room:' + room.id)
-    if (!r || r.seriesVotes?.bestEvolutionAwardId) { setBestEvolutionStarting(false); return }
-    const awardId = uid()
-    const now = new Date().toISOString()
-    await createPendingAward({
-      id:             awardId,
-      type:           'best_evolution',
-      layer:          'series',
-      scope_id:       r.seriesId || r.prevRoomId,
-      scope_type:     'series',
-      recipient_type: 'combatant',
-      ballot_state:   { phase: 'nomination', lockedVoterIds: [], runoffPool: null },
-      created_at:     now,
-      updated_at:     now,
-    })
-    const updated = { ...r, seriesVotes: { ...r.seriesVotes, bestEvolutionAwardId: awardId } }
-    await sset('room:' + r.id, updated)
-    setLocal(updated); setRoom(updated)
-    setBestEvolutionStarting(false)
+  const [awardError, setAwardError] = useState('')
+  const [combatantPending, setCombatantPending] = useState(Boolean(init.seriesVotes?.bestCombatantAwardId))
+  const [evolutionPending, setEvolutionPending] = useState(Boolean(init.seriesVotes?.bestEvolutionAwardId))
+  async function startSeriesVote(kind) {
+    const setStarting = kind === 'best_evolution' ? setBestEvolutionStarting : setBestCombatantStarting
+    setStarting(true)
+    setAwardError('')
+    try {
+      const updated = await openRoomBallot(room, kind)
+      setLocal(updated); setRoom(updated)
+    } catch (error) {
+      setAwardError(error.message || 'Could not open this ballot.')
+    } finally { setStarting(false) }
   }
 
   async function kickPlayer(kickedId) {
@@ -260,7 +229,6 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
   // seriesVotes on the room is the shared truth — set by the host via enterSeriesAwards().
   const inSeriesAwardsPhase = isSeries && room.seriesVotes !== undefined
   const seriesVoters = room.players.filter(p => !p.isBot).map(p => ({ id: p.id, name: p.name }))
-  const seriesCombatantNominees = seriesChain ? getSeriesCombatantNominees(seriesChain) : []
   const seriesEvolutionNominees = seriesChain ? getSeriesEvolutionNominees(seriesChain) : []
 
   if (inSeriesAwardsPhase) {
@@ -271,6 +239,7 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
           The series is over. Run any votes before closing it out.
         </p>
 
+        {awardError && <p role="alert">{awardError}</p>}
         {/* ── Best combatant of the series ── */}
         {room.seriesVotes.bestCombatantAwardId
           ? (
@@ -278,11 +247,10 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
                 key={room.seriesVotes.bestCombatantAwardId}
                 awardId={room.seriesVotes.bestCombatantAwardId}
                 label="Best combatant of the series"
-                nominees={seriesCombatantNominees}
+                onPendingChange={setCombatantPending}
                 voters={seriesVoters}
                 playerId={playerId}
                 isHost={isSeriesOwner}
-                onResolved={() => {}}
               />
             )
           : isSeriesOwner && (
@@ -290,7 +258,7 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
                 <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Best combatant of the series (optional)</div>
                 {seriesChain
                   ? <button
-                      onClick={startBestCombatantVote}
+                      onClick={() => startSeriesVote('favorite_combatant')}
                       disabled={bestCombatantStarting}
                       style={{ ...btn('ghost'), width: '100%', fontSize: 13 }}
                     >
@@ -310,18 +278,17 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
                   key={room.seriesVotes.bestEvolutionAwardId}
                   awardId={room.seriesVotes.bestEvolutionAwardId}
                   label="Best evolution"
-                  nominees={seriesEvolutionNominees}
+                  onPendingChange={setEvolutionPending}
                   voters={seriesVoters}
                   playerId={playerId}
                   isHost={isSeriesOwner}
-                  onResolved={() => {}}
                 />
               )
             : isSeriesOwner && seriesChain && seriesEvolutionNominees.length > 0 && (
                 <div style={{ marginBottom: 12, padding: '12px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
                   <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Best evolution (optional)</div>
                   <button
-                    onClick={startBestEvolutionVote}
+                    onClick={() => startSeriesVote('best_evolution')}
                     disabled={bestEvolutionStarting}
                     style={{ ...btn('ghost'), width: '100%', fontSize: 13 }}
                   >
@@ -333,7 +300,7 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
 
         <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {isSeriesOwner
-            ? <button style={btn('primary')} onClick={onEndSeries}>Close series →</button>
+            ? <button style={btn('primary')} disabled={combatantPending || evolutionPending || bestCombatantStarting || bestEvolutionStarting} onClick={onEndSeries}>Close series →</button>
             : <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0, textAlign: 'center' }}>
                 Waiting for the series owner to close the series…
               </p>

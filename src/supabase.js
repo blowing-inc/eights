@@ -283,7 +283,6 @@ export function trackRoomPresence(roomId, userId, role, callbacks) {
 
 // ─── User accounts ───────────────────────────────────────────────────────────
 
-function genId() { return Math.random().toString(36).slice(2, 9) }
 
 // Returns { id, username, needs_reset } or null — does NOT return pin
 export async function lookupUser(username) {
@@ -1750,24 +1749,27 @@ export async function getSeasonRooms(seasonId) {
 
 // ─── Awards & votes ───────────────────────────────────────────────────────────
 
-// Insert a pending award row. ballot_state should be initialized by the caller:
-//   { phase: 'nomination', lockedVoterIds: [], runoffPool: null }
-export async function createPendingAward(award) {
-  const { data, error } = await supabase.from('awards').insert(award).select().single()
+export async function openRoomBallot(room, kind, pool = 'full') {
+  const { data, error } = await supabase.rpc('eights_open_room_ballot', {
+    p_room_id: room.id, p_revision: room._revision, p_kind: kind, p_pool: pool,
+  })
   if (error) throw error
   return data
 }
 
 export async function getAwardWithBallot(awardId) {
-  const { data, error } = await supabase.from('awards').select('*').eq('id', awardId).single()
-  if (error) { console.error('getAwardWithBallot error', error); return null }
+  const { data, error } = await supabase.from('awards')
+    .select('*, votes(voter_id,nominee_name,phase)').eq('id', awardId).single()
+  if (error) throw error
   return data
 }
 
-export async function getVotesForAward(awardId) {
-  const { data, error } = await supabase.from('votes').select('*').eq('award_id', awardId)
-  if (error) { console.error('getVotesForAward error', error); return [] }
-  return data || []
+export async function submitBallot(awardId, phase, nomineeId, close = false) {
+  const { data, error } = await supabase.rpc('eights_submit_ballot', {
+    p_award_id: awardId, p_phase: phase, p_nominee_id: nomineeId, p_close: close,
+  })
+  if (error) throw error
+  return data
 }
 
 // Subscribe to updates on an award row (ballot_state changes, resolution).
@@ -1780,108 +1782,19 @@ export function subscribeToAward(awardId, onUpdate) {
       { event: 'UPDATE', schema: 'public', table: 'awards', filter: `id=eq.${awardId}` },
       payload => { if (payload.new) onUpdate(payload.new) }
     )
-    .subscribe()
+    .subscribe(status => { if (status === 'SUBSCRIBED') onUpdate() })
   return () => supabase.removeChannel(channel)
-}
-
-// Lock in a nomination. Inserts a vote record and appends voterId to ballot_state.lockedVoterIds.
-export async function lockInVote({ awardId, voterId, voterName, nomineeId, nomineeType, nomineeName, phase }) {
-  await supabase.from('votes').insert({
-    id: genId(), award_id: awardId, voter_id: voterId, voter_name: voterName,
-    nominee_id: nomineeId, nominee_type: nomineeType, nominee_name: nomineeName,
-    phase, cast_at: new Date().toISOString(),
-  })
-  const award = await getAwardWithBallot(awardId)
-  if (!award) return
-  const bs = award.ballot_state || { phase, lockedVoterIds: [], runoffPool: null }
-  const lockedVoterIds = [...new Set([...(bs.lockedVoterIds || []), voterId])]
-  await supabase.from('awards').update({
-    ballot_state: { ...bs, lockedVoterIds },
-    updated_at: new Date().toISOString(),
-  }).eq('id', awardId)
-}
-
-// Record an abstain — adds voterId to lockedVoterIds without inserting a vote record.
-export async function lockInAbstain(awardId, voterId) {
-  const award = await getAwardWithBallot(awardId)
-  if (!award) return
-  const bs = award.ballot_state || { phase: 'nomination', lockedVoterIds: [], runoffPool: null }
-  const lockedVoterIds = [...new Set([...(bs.lockedVoterIds || []), voterId])]
-  await supabase.from('awards').update({
-    ballot_state: { ...bs, lockedVoterIds },
-    updated_at: new Date().toISOString(),
-  }).eq('id', awardId)
-}
-
-// Transition a ballot from nomination to runoff.
-// runoffPool is [{ id, name, type }] — the tied nominees who advance to runoff.
-export async function advanceToRunoff(awardId, runoffPool) {
-  await supabase.from('awards').update({
-    ballot_state: { phase: 'runoff', lockedVoterIds: [], runoffPool },
-    updated_at: new Date().toISOString(),
-  }).eq('id', awardId)
-}
-
-// Resolve an award. Updates the pending row with the first winner and inserts
-// additional rows for co-winners. Clears ballot_state on all rows.
-//
-// winners is [{ id, name, type }] — the resolved recipients.
-// coAward is true when more than one recipient shares the award.
-export async function resolveAward({ awardId, winners, coAward }) {
-  const award = await getAwardWithBallot(awardId)
-  if (!award) return
-  const now = new Date().toISOString()
-  const isCoAward = coAward || winners.length > 1
-
-  await supabase.from('awards').update({
-    recipient_id:   winners[0].id,
-    recipient_name: winners[0].name,
-    co_award:       isCoAward,
-    awarded_at:     now,
-    ballot_state:   null,
-    updated_at:     now,
-  }).eq('id', awardId)
-
-  for (let i = 1; i < winners.length; i++) {
-    await supabase.from('awards').insert({
-      id:             genId(),
-      type:           award.type,
-      layer:          award.layer,
-      scope_id:       award.scope_id,
-      scope_type:     award.scope_type,
-      recipient_type: award.recipient_type,
-      recipient_id:   winners[i].id,
-      recipient_name: winners[i].name,
-      co_award:       true,
-      awarded_at:     now,
-      ballot_state:   null,
-      created_at:     now,
-      updated_at:     now,
-    })
-  }
-}
-
-// Append a single entry to a combatant's mvp_record.
-export async function appendMvpRecord(roomId, awardId, combatantId) {
-  const { data, error } = await supabase.rpc('eights_record_game_mvp', {
-    p_room_id: roomId, p_award_id: awardId, p_combatant_id: combatantId,
-  })
-  if (error) {
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
-    throw error
-  }
-  return data
 }
 
 // Fetch all awards for a given scope (game / series / season / league).
 // Returns resolved + pending awards, ordered by awarded_at ASC (nulls last).
-export async function getAwardsForScope(scopeId) {
+export async function getAwardsForScope(scopeId, layer) {
   const { data, error } = await supabase
     .from('awards')
     .select('*')
-    .eq('scope_id', scopeId)
+    .eq('scope_id', scopeId).eq('layer', layer)
     .order('awarded_at', { ascending: true, nullsFirst: false })
-  if (error) { console.error('getAwardsForScope error', error); return [] }
+  if (error) throw error
   return data || []
 }
 
@@ -1909,30 +1822,6 @@ export async function getAwardsForPlayer(playerId) {
     .order('awarded_at', { ascending: true })
   if (error) { console.error('getAwardsForPlayer error', error); return [] }
   return data || []
-}
-
-// Bulk-insert auto-resolved award rows. Sets awarded_at to now for each row.
-export async function createAutoAwards(awards) {
-  if (!awards || awards.length === 0) return
-  const now = new Date().toISOString()
-  const rows = awards.map(a => ({
-    id:             genId(),
-    type:           a.type,
-    layer:          a.layer,
-    scope_id:       a.scope_id,
-    scope_type:     a.scope_type,
-    recipient_id:   a.recipient_id,
-    recipient_name: a.recipient_name,
-    recipient_type: a.recipient_type,
-    value:          a.value ?? null,
-    co_award:       a.co_award ?? false,
-    awarded_at:     now,
-    ballot_state:   null,
-    created_at:     now,
-    updated_at:     now,
-  }))
-  const { error } = await supabase.from('awards').insert(rows)
-  if (error) throw error
 }
 
 // ─── Tags ─────────────────────────────────────────────────────────────────────

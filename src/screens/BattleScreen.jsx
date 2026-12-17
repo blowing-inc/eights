@@ -3,11 +3,10 @@ import DevBanner from '../components/DevBanner.jsx'
 import CombatantSheet from '../components/CombatantSheet.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { btn, inp } from '../styles.js'
-import { sget, sset, saveArenaVariant, subscribeToRoom, trackRoomPresence, getRandomArenaFromPool, getHeritageChain, getArena, getPlaylistForDelivery, createPendingAward, appendMvpRecord, createAutoAwards } from '../supabase.js'
+import { sget, sset, saveArenaVariant, subscribeToRoom, trackRoomPresence, getRandomArenaFromPool, getHeritageChain, getArena, getPlaylistForDelivery, openRoomBallot } from '../supabase.js'
 import VotingPanel from '../components/VotingPanel.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
 import { uid, canUndoLastRound, undoRound, normalizeRoomSettings } from '../gameLogic.js'
-import { computeGameAutoAwards } from '../awards.js'
 
 // Inline form for evolving the current arena after a round resolves.
 // Pre-fills house rules from the parent arena; name and description start blank.
@@ -62,24 +61,6 @@ function ArenaEvolveForm({ currentArena, onSubmit, onCancel, error, submitting }
       </div>
     </div>
   )
-}
-
-function getMvpNominees(room, pool) {
-  if (pool === 'full') {
-    const seen = new Set()
-    return Object.values(room.combatants).flat()
-      .filter(c => { if (seen.has(c.id)) return false; seen.add(c.id); return true })
-      .map(c => ({ id: c.id, name: c.name, type: 'combatant' }))
-  }
-  const seen = new Set()
-  const winners = []
-  for (const rd of room.rounds) {
-    if (rd.winner && !seen.has(rd.winner.id)) {
-      seen.add(rd.winner.id)
-      winners.push({ id: rd.winner.id, name: rd.winner.name, type: 'combatant' })
-    }
-  }
-  return winners
 }
 
 export default function BattleScreen({ room: init, playerId, setRoom, isAssistant, onVote, onChronicles, onHome, onNextGame, onRejoinNextGame }) {
@@ -179,40 +160,22 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
     if (!r) return
     const updated = { ...r, phase: 'ended' }
     await sset('room:' + r.id, updated)
-    const autoAwards = computeGameAutoAwards(updated)
-    if (autoAwards.length > 0) createAutoAwards(autoAwards).catch(e => console.error('createAutoAwards game', e))
     setLocal(updated); setRoom(updated)
     onHome()
   }
 
+  const [mvpPending, setMvpPending] = useState(Boolean(init.mvpVote))
+  const [mvpError, setMvpError] = useState('')
   async function startMvpVote() {
     setMvpStarting(true)
-    const r = await sget('room:' + room.id)
-    if (!r || r.mvpVote) { setMvpStarting(false); return }
-    const awardId = uid()
-    const now = new Date().toISOString()
-    await createPendingAward({
-      id:             awardId,
-      type:           'mvp',
-      layer:          'game',
-      scope_id:       r.id,
-      scope_type:     'game',
-      recipient_type: 'combatant',
-      ballot_state:   { phase: 'nomination', lockedVoterIds: [], runoffPool: null },
-      created_at:     now,
-      updated_at:     now,
-    })
-    const updated = { ...r, mvpVote: { awardId, pool: mvpPoolMode } }
-    await sset('room:' + r.id, updated)
-    setLocal(updated); setRoom(updated)
-    setMvpStarting(false)
-  }
-
-  async function handleMvpResolved({ outcome, winners }) {
-    if (outcome === 'no_votes' || !winners.length) return
-    for (const winner of winners) {
-      await appendMvpRecord(room.id, room.mvpVote.awardId, winner.id)
-    }
+    setMvpError('')
+    try {
+      const updated = await openRoomBallot(room, 'mvp', mvpPoolMode)
+      setMvpPending(true)
+      setLocal(updated); setRoom(updated)
+    } catch (error) {
+      setMvpError(error.message || 'Could not start the vote.')
+    } finally { setMvpStarting(false) }
   }
 
   async function undoLastRound() {
@@ -461,20 +424,19 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
 
               {/* ── MVP voting panel (all players once vote is open) ─────── */}
+              {mvpError && <p role="alert">{mvpError}</p>}
               {room.mvpVote && (() => {
-                const { awardId, pool } = room.mvpVote
-                const nominees = getMvpNominees(room, pool)
+                const { awardId } = room.mvpVote
                 const voters   = room.players.filter(p => !p.isBot).map(p => ({ id: p.id, name: p.name }))
                 return (
                   <VotingPanel
                     key={awardId}
                     awardId={awardId}
                     label="MVP"
-                    nominees={nominees}
                     voters={voters}
                     playerId={playerId}
-                    isHost={isHost}
-                    onResolved={handleMvpResolved}
+                    isHost={isHost || isAssistant}
+                    onPendingChange={setMvpPending}
                   />
                 )
               })()}
@@ -527,7 +489,8 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
                       </button>
                     </div>
                   )}
-                  {!arenaEvolveFlow && (
+                  {mvpPending && <p>Finish the MVP ballot or close it early to continue.</p>}
+                  {!arenaEvolveFlow && !mvpPending && !mvpStarting && (
                     <>
                       <button style={btn('primary')} onClick={completeGame}>Complete game ✓</button>
                       <div style={{ display: 'flex', gap: 8 }}>
