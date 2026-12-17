@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { btn, inp } from '../../styles.js'
 import { listUsers, adminResetUser, adminSetSuperHost, slist, adminMergeUsers, getCombatantsByOwnerId, adminLinkGuestToUser } from '../../supabase.js'
 import { planMerge, applyMergeToRoom } from '../../adminLogic.js'
-import { replacePlayerIdInRoom } from '../../gameLogic.js'
+import { guestHistoryRooms } from '../../supabase.js'
 
 // ─── Pin Reset section ────────────────────────────────────────────────────────
 
@@ -197,20 +197,19 @@ function GuestSection() {
     if (!id) { setError('Enter a guest ID.'); return }
     if (!destId) { setError('Select a destination account.'); return }
     setLoading(true); setError(''); setPreview(null); setMsg('')
-    const [combatants, rooms] = await Promise.all([
-      getCombatantsByOwnerId(id),
-      slist(),
-    ])
-    const affectedRooms = rooms.filter(r => (r.players || []).some(p => p.id === id))
-    setPreview({ combatants, affectedRooms, rooms })
-    setLoading(false)
+    try {
+      const [combatants, affectedRooms] = await Promise.all([getCombatantsByOwnerId(id), guestHistoryRooms(id)])
+      setPreview({ combatants, affectedRooms })
+    } catch (reason) {
+      setError(reason.message || 'Could not load guest history.')
+    } finally { setLoading(false) }
   }
 
   async function doLink() {
     if (!preview || !destUser) return
     setLinking(true); setError(''); setMsg('')
     try {
-      await adminLinkGuestToUser(guestId.trim(), destUser.id, destUser.username, preview.rooms, replacePlayerIdInRoom)
+      await adminLinkGuestToUser(guestId.trim(), destUser.id, destUser.username, preview.affectedRooms)
       setMsg(`Done. ${preview.combatants.length} combatant${preview.combatants.length !== 1 ? 's' : ''} and ${preview.affectedRooms.length} room${preview.affectedRooms.length !== 1 ? 's' : ''} moved to "${destUser.username}".`)
       setPreview(null); setGuestId(''); setDestId('')
     } catch (reason) {
@@ -223,7 +222,7 @@ function GuestSection() {
     <div style={{ borderTop: '0.5px solid var(--color-border-tertiary)', marginTop: '1.5rem', paddingTop: '1.5rem' }}>
       <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 4px' }}>Re-attribute guest history</h3>
       <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
-        Find the guest's player ID in the Inspector tab, then assign their combatants and room history to a registered account.
+        Find the guest's player ID in Inspector. Confirming transfers game history, combatants, arenas, groups, playlists, seasons and leagues, then retires the guest. Repeat for each guest ID belonging to the same account.
       </p>
 
       {msg   && <Notice msg={msg} />}
@@ -236,6 +235,7 @@ function GuestSection() {
             style={{ ...inp(), margin: 0, fontSize: 13, fontFamily: 'monospace' }}
             placeholder="e.g. abc1234"
             value={guestId}
+            disabled={loading || linking}
             onChange={e => { setGuestId(e.target.value); setPreview(null) }}
           />
         </div>
@@ -243,6 +243,7 @@ function GuestSection() {
           <label style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 4 }}>Destination account</label>
           <select
             value={destId}
+            disabled={loading || linking}
             onChange={e => { setDestId(e.target.value); setPreview(null) }}
             style={{ ...inp(), margin: 0, fontSize: 14 }}
           >

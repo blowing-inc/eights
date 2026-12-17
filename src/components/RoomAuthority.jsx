@@ -7,6 +7,7 @@ export default function RoomAuthority({ room, playerId, setRoom, isSuperHost, on
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState(null)
+  const [sessionEnded, setSessionEnded] = useState(false)
   const isPlayer = (room.players || []).some(player => player.id === playerId && !player.isBot)
   const isHost = room.host === playerId
 
@@ -16,6 +17,7 @@ export default function RoomAuthority({ room, playerId, setRoom, isSuperHost, on
     const heartbeat = async () => {
       try {
         const { data, error: requestError } = await supabase.rpc('eights_room_heartbeat', { p_room_id: room.id })
+        if (active) setSessionEnded(data?.error === 'Invalid session')
         if (requestError || data?.error) throw requestError || new Error(data.error)
         if (active) { setStatus(data); onAuthorityChange({ roomId: room.id, actingHostId: data.acting_host_id }) }
       } catch {
@@ -41,6 +43,9 @@ export default function RoomAuthority({ room, playerId, setRoom, isSuperHost, on
   }
 
   if (!isPlayer || room.phase === 'ended') return null
+  if (sessionEnded) return <div role="alert" style={{ padding: 12 }}>
+    This session ended. Reload to sign in or ask the host for a new guest link. <button onClick={() => window.location.reload()}>Reload</button>
+  </div>
   const actingHost = (room.players || []).find(player => player.id === status?.acting_host_id)
   const canClaim = !isHost && isSuperHost && status?.host_offline && !status.acting_host_id
   if (!actingHost && !canClaim && !(isHost && candidates.length)) return null

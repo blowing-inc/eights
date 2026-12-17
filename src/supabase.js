@@ -837,13 +837,19 @@ export async function getCombatantsByOwnerId(ownerId) {
 
 // Re-attribute all history from a guest ID to a registered user account.
 // Parallel to adminMergeUsers but the source is a raw guest ID (no user row to delete).
-// replacePlayerIdInRoomFn must be replacePlayerIdInRoom from gameLogic.js.
-// Client computes the room transforms; Edge Function applies all writes via service role.
-export async function adminLinkGuestToUser(guestId, userId, ownerName, rooms, replacePlayerIdInRoomFn) {
-  const affected = rooms.filter(r => (r.players || []).some(p => p.id === guestId))
-  const roomUpdates = affected.map(room => ({
+export async function guestHistoryRooms(guestId) {
+  const { data, error, count } = await supabase.from('rooms').select('id,revision', { count: 'exact' })
+    .contains('data', { players: [{ id: guestId }] })
+  if (error) throw error
+  if (data.length !== count) throw new Error('The room preview is incomplete. No changes were made.')
+  return data
+}
+
+// The database rebuilds the history from locked room rows.
+export async function adminLinkGuestToUser(guestId, userId, ownerName, rooms) {
+  const roomUpdates = rooms.map(room => ({
     id: room.id,
-    data: replacePlayerIdInRoomFn(room, guestId, userId),
+    data: { id: room.id, _revision: room.revision },
   }))
   await callAdminAction('link-guest', { roomUpdates, guestId, userId, ownerName })
 }

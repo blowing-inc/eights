@@ -6,6 +6,12 @@ Canonical terminology: [docs/glossary.md](glossary.md). The glossary wins over a
 
 ---
 
+## Future upgrade — room-scoped guest recovery
+
+For a larger group, consider limiting a host-issued recovery to the guest's seat in that game. Preserve drafting, voting, delegated evolution and merges. Check the room on every write, including creation and account linking, and keep revocation effective after redemption. Leave full history consolidation with the admin.
+
+For the friends-only game, the host deliberately restores the full guest identity. A room identifies which recovery sessions the host can revoke.
+
 ## Draw + Merge Design
 
 Full implementation spec. Not yet started. Builds on current draw logic with backward compatibility preserved throughout.

@@ -5,8 +5,7 @@ import { issueGuestRecovery, revokeGuestRecovery } from '../supabase.js'
 // Always-visible strip showing who is connected to the room.
 //
 // For all users: colored dot per player — solid = connected, faded = disconnected.
-// For the host only: tapping a disconnected player opens an action sheet with a
-// "Share rejoin link" option that issues a short-lived guest recovery link.
+// Hosts can also revoke a recovery after the guest reconnects.
 //
 // Props:
 //   players    — room.players array
@@ -16,6 +15,7 @@ import { issueGuestRecovery, revokeGuestRecovery } from '../supabase.js'
 
 export default function ConnectionStatus({ players, presentIds, isHost, roomCode }) {
   const [activePlayerId, setActivePlayerId] = useState(null)
+  const [busy, setBusy] = useState(false)
   const [copied, setCopied]                 = useState(false)
   const [recoveryError, setRecoveryError]   = useState('')
 
@@ -26,25 +26,40 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
   if (!humans.length) return null
 
   function handleDotClick(player) {
-    if (!isHost) return
+    if (!isHost || busy) return
     const online = presentIds.includes(player.id)
-    if (online) return               // nothing to do for connected players
+    if (online && !player.isGuest) return
     setActivePlayerId(p => p === player.id ? null : player.id)
     setCopied(false)
     setRecoveryError('')
   }
 
-  async function copyRejoínLink(player) {
+  async function copyRejoinLink(player) {
+    setBusy(true)
+    setCopied(false)
+    setRecoveryError('')
     try {
       const url = new URL(window.location.pathname, window.location.origin)
       url.searchParams.set('code', roomCode)
       if (player.isGuest) url.searchParams.set('recover', await issueGuestRecovery(roomCode, player.id))
       await navigator.clipboard.writeText(url.toString())
       setCopied(true)
-      setTimeout(() => { setCopied(false); setActivePlayerId(null) }, 2000)
     } catch (error) { setRecoveryError(error.message || 'Could not create a rejoin link.') }
+    finally { setBusy(false) }
   }
 
+  async function revoke(player) {
+    setBusy(true)
+    setCopied(false)
+    try {
+      const revoked = await revokeGuestRecovery(roomCode, player.id)
+      setRecoveryError(revoked ? 'Recovery links and sessions from this game revoked.' : 'No recovery access was revoked. Check your host status.')
+    } catch (error) {
+      setRecoveryError(error.message || 'Could not revoke recovery access.')
+    } finally { setBusy(false) }
+  }
+
+  const activeOnline = presentIds.includes(activePlayerId)
   const activePlayer = humans.find(p => p.id === activePlayerId)
 
   return (
@@ -63,7 +78,7 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
               title={online ? player.name + ' — connected' : player.name + ' — disconnected'}
               style={{
                 display: 'flex', alignItems: 'center', gap: 5,
-                cursor: isHost && !online ? 'pointer' : 'default',
+                cursor: isHost && (!online || player.isGuest) ? 'pointer' : 'default',
               }}
             >
               {/* Dot */}
@@ -88,7 +103,7 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
         })}
       </div>
 
-      {/* Host action sheet for a disconnected player */}
+      {/* Host action sheet for guest recovery or a player rejoin link */}
       {isHost && activePlayer && (
         <div style={{
           position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 50,
@@ -100,11 +115,16 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
           boxShadow: '0 4px 16px rgba(0,0,0,0.18)',
         }}>
           <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 8px' }}>
-            {activePlayer.name} is not connected
+            {activePlayer.name} is {activeOnline ? 'connected' : 'offline'}
           </p>
           {recoveryError && <p role="alert">{recoveryError}</p>}
-          <button
-            onClick={() => copyRejoínLink(activePlayer)}
+          {activePlayer.isGuest && <p style={{ fontSize: 12 }}>
+            Share privately. This one-use link expires in an hour and restores the full guest identity across games, including creations, for up to 30 days.
+            Revoking ends pending links and guest sessions from this game. It leaves the original device and other games' links alone.
+          </p>}
+          {!activeOnline && <button
+            disabled={busy}
+            onClick={() => copyRejoinLink(activePlayer)}
             style={{
               display: 'block', width: '100%', textAlign: 'left',
               padding: '7px 10px', fontSize: 13,
@@ -117,14 +137,12 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
             }}
           >
             {copied ? 'Link copied!' : 'Copy rejoin link'}
-          </button>
-          {activePlayer.isGuest && <button onClick={async () => {
-            try { await revokeGuestRecovery(roomCode, activePlayer.id); setRecoveryError('Rejoin links revoked.') }
-            catch (error) { setRecoveryError(error.message || 'Could not revoke rejoin links.') }
-          }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '5px 10px', fontSize: 12 }}>
-            Revoke guest rejoin link
+          </button>}
+          {activePlayer.isGuest && <button disabled={busy} onClick={() => revoke(activePlayer)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '5px 10px', fontSize: 12 }}>
+            Revoke recovery access
           </button>}
           <button
+            disabled={busy}
             onClick={() => setActivePlayerId(null)}
             style={{
               display: 'block', width: '100%', textAlign: 'left',

@@ -20,7 +20,17 @@ You can play as a guest by just entering a name. Guests work fine for a single s
 
 If you create an account (tap the user icon in the top-right corner), your history, open lobbies, and combatants are tied to that identity. You can pick up a game from any device by logging in. Logged-in accounts are the preferred state — particularly for the host.
 
-Guest sessions use browser storage and can be lost on a hard refresh or when switching between devices.
+Guest sessions survive refreshes in the same browser for up to 30 days. Clearing site data or switching devices loses access. A username and five-digit PIN let you sign in again.
+
+### Recovering a guest
+
+If the guest has already connected as a player, the game host can tap their offline name in the connection strip and choose **Copy rejoin link**. Send it privately. Anyone who opens it can act as that guest across games, manage their creations and register the identity. It replaces the receiving browser's guest session. Use a spectator link for someone who only wants to watch.
+
+The link works once within an hour. Copying a new link replaces the unused one. To cancel pending links and end guest sessions restored through this game, tap the guest's name even if online and choose **Revoke recovery access**. The original browser and sessions restored through other games keep working. Revocation cannot undo saved actions.
+
+Registering closes other guest sessions and cancels unused links. The device that registered stays signed in. Hosts cannot recover or revoke a registered account.
+
+If you played under several guest identities, an admin can link them to one registered account one at a time. This transfers creations and updates game history. If both identities played in the same game, the admin must review the separate rosters before combining anything.
 
 ### Creating a Room
 

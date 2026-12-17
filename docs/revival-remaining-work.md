@@ -15,7 +15,7 @@ Verify voter identity and game or layer authority, and make ballot locking, voti
 
 ## 3. Complete authority and recovery review
 
-Test guest registration, reconnect, verified guest-to-account linking and admin recovery across a complete game and series. A guest recovery link is bound to one room, but redeeming it currently creates a general guest session; limit the redeemed session to its intended scope and make revocation effective before calling recovery complete. Verify host return, competing Super Host claims, the 60-second absence threshold, helper restrictions, and deliberate game-host transfer without transferring series, season, or league ownership.
+Test guest registration, reconnect, verified guest-to-account linking and admin recovery across a complete game and series. Host-issued links intentionally restore a full guest identity. [Room-scoped recovery](backlog.md#future-upgrade--room-scoped-guest-recovery) is a future upgrade. On two devices, revoke an already redeemed link and confirm the recovered device loses write access while the original browser can still play. Verify host return, competing Super Host claims, the 60-second absence threshold, helper restrictions, and deliberate game-host transfer without transferring series, season, or league ownership.
 
 ## 4. Finish fresh installation and upgrades
 

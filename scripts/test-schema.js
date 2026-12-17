@@ -963,6 +963,8 @@ try {
   run(psql, { input: fixWorkshopGroups })
   run(psql, { input: linkRoomCreations })
   run(psql, { input: guardVariantResolution })
+  run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000052_revocable_guest_recovery.sql', import.meta.url), 'utf8') })
+  run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000053_complete_guest_history.sql', import.meta.url), 'utf8') })
   run(psql, { input: `
     INSERT INTO public.groups (id,name,owner_id,owner_name,status) VALUES ('curated-group','Group','host','Host','published');
     SELECT set_config('test.helper_token',eights_private.new_session('helper'),false);

@@ -46,15 +46,65 @@ assert.equal((await call('eights_session', { p_token: login.token })).id, host.i
 const id = `TEST${suffix}`
 const room = { id, host: host.id, players: [{ id: host.id }, { id: guest.id, isGuest: true }] }
 assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: id, p_data: room, p_expected_revision: null })).data, 0)
-const link = await call('eights_issue_guest_recovery', { p_token: host.token, p_room_id: id, p_guest_id: guest.id })
+const guestClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => guest.token }) }, auth: { persistSession: false } })
+const recoveryArgs = { p_token: host.token, p_room_id: id, p_guest_id: guest.id }
+const issue = (args = recoveryArgs) => call('eights_issue_guest_recovery', args)
+const redeem = (link, roomId = id) => call('eights_redeem_guest_recovery', { p_room_id: roomId, p_recovery_token: link.token })
+const revoke = (args = recoveryArgs) => call('eights_revoke_guest_recovery', args)
+const session = actor => call('eights_session', { p_token: actor.token })
+assert.ok((await issue()).error, 'A roster entry alone cannot authorize guest recovery')
+assert.equal((await guestClient.rpc('eights_room_heartbeat', { p_room_id: id })).data.host_id, host.id)
+assert.ok((await issue({ ...recoveryArgs, p_token: guest.token })).error)
+const link = await issue()
 assert.ok(link.token)
-assert.equal((await call('eights_redeem_guest_recovery', { p_room_id: id, p_recovery_token: link.token })).id, guest.id)
-assert.ok((await call('eights_redeem_guest_recovery', { p_room_id: id, p_recovery_token: link.token })).error)
+assert.ok((await redeem(link, 'wrong-room')).error)
+const restored = await redeem(link)
+assert.equal(restored.id, guest.id)
+assert.ok((await redeem(link)).error)
+assert.equal(await revoke({ ...recoveryArgs, p_token: guest.token }), false)
+assert.equal((await session(restored)).id, guest.id)
+const secondRoom = 'SECOND' + suffix
+assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: secondRoom, p_data: { ...room, id: secondRoom }, p_expected_revision: null })).error)
+assert.equal((await guestClient.rpc('eights_room_heartbeat', { p_room_id: secondRoom })).data.host_id, host.id)
+const other = await redeem(await issue({ ...recoveryArgs, p_room_id: secondRoom }), secondRoom)
+const alsoRestored = await redeem(await issue())
+const pending = await issue()
+assert.equal(await revoke(), true)
+assert.ok((await redeem(pending)).error)
+assert.equal(await session(restored), null)
+assert.equal(await session(alsoRestored), null)
+assert.equal((await session(other)).id, guest.id)
+assert.equal((await session(guest)).id, guest.id)
+assert.equal(await revoke(), false)
+const raceLink = await issue()
+const [raced, revoked] = await Promise.all([redeem(raceLink), revoke()])
+assert.equal(revoked, true)
+if (raced.token) assert.equal(await session(raced), null)
+assert.ok((await redeem(raceLink)).error)
+const secondArgs = { ...recoveryArgs, p_room_id: secondRoom }
+assert.equal(await revoke(secondArgs), true)
+assert.equal(await session(other), null)
+const converting = await call('eights_guest_session')
+const conversionId = 'CONVERT' + suffix
+const conversionRoom = { id: conversionId, host: host.id, players: [{ id: host.id }, { id: converting.id, isGuest: true }] }
+assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: conversionId, p_data: conversionRoom, p_expected_revision: null })).error)
+const convertingClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => converting.token }) }, auth: { persistSession: false } })
+assert.equal((await convertingClient.rpc('eights_room_heartbeat', { p_room_id: conversionId })).data.host_id, host.id)
+const conversionArgs = { ...recoveryArgs, p_room_id: conversionId, p_guest_id: converting.id }
+const recoveredDevice = await redeem(await issue(conversionArgs), conversionId)
+assert.equal(recoveredDevice.id, converting.id)
+const unused = await issue(conversionArgs)
+assert.ok(unused.token)
+assert.equal((await call('eights_register', { p_token: recoveredDevice.token, p_username: conversionId, p_pin: '12345' })).id, converting.id)
+assert.equal(await session(converting), null)
+assert.ok((await redeem(unused, conversionId)).error)
+assert.ok((await issue(conversionArgs)).error)
+assert.equal(await revoke(conversionArgs), false)
+assert.equal((await session(recoveredDevice)).username, conversionId)
 assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: id, p_data: room, p_expected_revision: 0 })).data, 1)
 assert.ok((await hostClient.rpc('eights_save_room_authorized', { p_id: id, p_data: room, p_expected_revision: 0 })).error)
 assert.ok((await client.rpc('save_room', { p_id: id, p_data: room, p_expected_revision: 1 })).error)
 assert.ok((await client.from('rooms').update({ data: room }).eq('id', id)).error)
-const guestClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => guest.token }) }, auth: { persistSession: false } })
 const forgedArena = await guestClient.from('arenas').insert({ id: `${arenaId}-forged`, name: 'Forged', owner_id: host.id, owner_name: username })
 assert.ok(forgedArena.error)
 const otherArenaEdit = await guestClient.from('arenas').update({ name: 'Not mine' }).eq('id', arenaId).select('id')
@@ -379,17 +429,38 @@ if (process.env.EIGHTS_TEST_ADMIN_PIN) {
   const merged = await client.functions.invoke('admin-action', { body: { action: 'merge-tags', token: auth.data.token, params: { oldTag, newTag } } })
   assert.ifError(merged.error)
   assert.ok(merged.data.count >= 1)
-  const guestToLink = await call('eights_guest_session')
-  const linkRoomId = `LINK${suffix}`
-  const linkRoom = { id: linkRoomId, host: guestToLink.id, players: [{ id: guestToLink.id, isGuest: true }] }
-  const linkGuestClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => guestToLink.token }) }, auth: { persistSession: false } })
-  assert.ifError((await linkGuestClient.rpc('eights_save_room_authorized', { p_id: linkRoomId, p_data: linkRoom, p_expected_revision: null })).error)
-  const linkedRoom = { ...linkRoom, host: host.id, players: [{ id: host.id, isGuest: false }], _revision: 0 }
-  const linked = await client.functions.invoke('admin-action', { body: { action: 'link-guest', token: auth.data.token, params: {
-    guestId: guestToLink.id, userId: host.id, ownerName: username, roomUpdates: [{ id: linkRoomId, data: linkedRoom }],
-  } } })
-  assert.ifError(linked.error)
-  assert.equal(await call('eights_session', { p_token: guestToLink.token }), null)
+  const histories = []
+  for (const prefix of ['LINKONE', 'LINKTWO']) {
+    const guestToLink = await call('eights_guest_session')
+    const linkRoomId = prefix + suffix
+    const linkRoom = { id: linkRoomId, host: guestToLink.id, players: [{ id: guestToLink.id, isGuest: true }] }
+    const linkGuestClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => guestToLink.token }) }, auth: { persistSession: false } })
+    assert.ifError((await linkGuestClient.rpc('eights_save_room_authorized', { p_id: linkRoomId, p_data: linkRoom, p_expected_revision: null })).error)
+    const creationId = 'HISTORY' + linkRoomId
+    assert.ifError((await linkGuestClient.from('combatants').insert({ id: creationId, name: prefix, owner_id: guestToLink.id, owner_name: 'Guest' })).error)
+    histories.push({ linkRoomId, creationId })
+    const incomplete = await client.functions.invoke('admin-action', { body: { action: 'link-guest', token: auth.data.token, params: {
+      guestId: guestToLink.id, userId: host.id, ownerName: username, roomUpdates: [],
+    } } })
+    assert.ok(incomplete.error)
+    assert.equal((await session(guestToLink)).id, guestToLink.id)
+    assert.equal((await client.from('combatants').select('owner_id').eq('id', creationId).single()).data.owner_id, guestToLink.id)
+    const preview = await client.from('rooms').select('id,revision', { count: 'exact' }).contains('data', { players: [{ id: guestToLink.id }] })
+    assert.ifError(preview.error)
+    assert.equal(preview.count, 1)
+    const linkedRoom = { id: preview.data[0].id, _revision: preview.data[0].revision }
+    const linked = await client.functions.invoke('admin-action', { body: { action: 'link-guest', token: auth.data.token, params: {
+      guestId: guestToLink.id, userId: host.id, ownerName: username, roomUpdates: [{ id: linkRoomId, data: linkedRoom }],
+    } } })
+    assert.ifError(linked.error)
+    assert.equal(await call('eights_session', { p_token: guestToLink.token }), null)
+  }
+  for (const { linkRoomId, creationId } of histories) {
+    const history = (await client.from('rooms').select('data').eq('id', linkRoomId).single()).data.data
+    assert.equal(history.host, host.id)
+    assert.equal(history.players[0].id, host.id)
+    assert.equal((await client.from('combatants').select('owner_id').eq('id', creationId).single()).data.owner_id, host.id)
+  }
   const staleEnd = await client.functions.invoke('admin-action', { body: { action: 'end-game', token: auth.data.token, params: { roomId: authRoomId, revision: 0 } } })
   assert.ok(staleEnd.error)
   const end = await client.functions.invoke('admin-action', { body: { action: 'end-game', token: auth.data.token, params: { roomId: authRoomId, revision: 1 } } })
