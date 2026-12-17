@@ -557,8 +557,12 @@ export async function createVariantCombatant({ id, name, bio, ownerId, ownerName
       id, name, bio: bio || '', owner_id: ownerId, owner_name: ownerName,
       lineage, status: 'stashed', updated_at: new Date().toISOString(),
     })
-    if (error) console.error('createVariantCombatant error', error)
-  } catch (e) { console.error('createVariantCombatant exception', e) }
+    if (error) throw error
+  } catch (error) {
+    console.error('createVariantCombatant error', error)
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
+    throw error
+  }
 }
 
 // Returns the full lineage tree for a character: root + all variants, oldest first.

@@ -150,12 +150,10 @@ export default function VoteScreen({ room: init, playerId, setRoom, onResult, on
   const { allowEvolutions, allowDraws, allowMerges } = normalizeRoomSettings(room.settings)
 
   useEffect(() => {
-    return subscribeToRoom(room.id, async r => {
+    return subscribeToRoom(room.id, r => {
       const rd = r.rounds[r.currentRound - 1]
       if (rd?.winner || rd?.draw) {
-        const updated = { ...r, phase: 'battle' }
-        await sset('room:' + r.id, updated)
-        setRoom(updated); onResult(); return
+        setRoom(r); onResult(); return
       }
       setLocal(r); setRoom(r)
     })
