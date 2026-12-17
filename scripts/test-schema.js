@@ -41,6 +41,7 @@ const authorizedCombatantEdits = readFileSync(new URL('../supabase/migrations/20
 const seriesOwnership = readFileSync(new URL('../supabase/migrations/20261216000032_series_ownership.sql', import.meta.url), 'utf8')
 const continueSeries = readFileSync(new URL('../supabase/migrations/20261216000033_atomic_series_continuation.sql', import.meta.url), 'utf8')
 const atomicVariant = readFileSync(new URL('../supabase/migrations/20261216000034_atomic_room_variant.sql', import.meta.url), 'utf8')
+const linkSeriesOwner = readFileSync(new URL('../supabase/migrations/20261216000035_link_series_owner.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -93,6 +94,7 @@ try {
   run(psql, { input: seriesOwnership })
   run(psql, { input: continueSeries })
   run(psql, { input: atomicVariant })
+  run(psql, { input: linkSeriesOwner })
   const checks = `
     DO $$
     BEGIN
@@ -871,6 +873,24 @@ try {
          (SELECT data->>'phase' FROM public.rooms WHERE id='atomic-game') <> 'battle' THEN
         RAISE EXCEPTION 'Variant and round were not saved together';
       END IF;
+    END $$;` })
+  run(psql, { input: `DO $$
+    DECLARE guest jsonb; account jsonb; linked jsonb;
+    BEGIN
+      guest := public.eights_guest_session();
+      account := public.eights_guest_session();
+      PERFORM public.eights_register(account->>'token','Series Link Account','12345');
+      INSERT INTO public.rooms (id,data) VALUES
+        ('link-series-first',jsonb_build_object('id','link-series-first','phase','ended','host',guest->>'id','seriesOwnerId',guest->>'id','seriesId','link-series-first','nextRoomId','link-series-current','players',jsonb_build_array(jsonb_build_object('id',guest->>'id')))),
+        ('link-series-current',jsonb_build_object('id','link-series-current','phase','draft','host',guest->>'id','seriesOwnerId',guest->>'id','seriesId','link-series-first','prevRoomId','link-series-first','players',jsonb_build_array(jsonb_build_object('id',guest->>'id'))));
+      PERFORM set_config('request.headers',json_build_object('x-eights-session',account->>'token')::text,true);
+      linked := public.eights_link_room_identity('link-series-current',guest->>'token',0);
+      IF linked->>'seriesOwnerId' IS DISTINCT FROM account->>'id' OR
+         (SELECT data->>'seriesOwnerId' FROM public.rooms WHERE id='link-series-first') IS DISTINCT FROM account->>'id' OR
+         (SELECT data->'players'->0->>'id' FROM public.rooms WHERE id='link-series-first') IS DISTINCT FROM guest->>'id' THEN
+        RAISE EXCEPTION 'Guest account link did not preserve series ownership and historical players';
+      END IF;
+      PERFORM public.eights_end_series_draft('link-series-current',(linked->>'_revision')::bigint);
     END $$;` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
 } finally {
