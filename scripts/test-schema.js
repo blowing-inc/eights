@@ -46,6 +46,7 @@ const enforceRoomAuth = readFileSync(new URL('../supabase/migrations/20261216000
 const assistantEscape = readFileSync(new URL('../supabase/migrations/20261216000037_assistant_escape_hatch.sql', import.meta.url), 'utf8')
 const arenaOwnership = readFileSync(new URL('../supabase/migrations/20261216000038_arena_ownership.sql', import.meta.url), 'utf8')
 const atomicArena = readFileSync(new URL('../supabase/migrations/20261216000039_atomic_arena_evolution.sql', import.meta.url), 'utf8')
+const combatantPublication = readFileSync(new URL('../supabase/migrations/20261216000040_game_combatant_publication.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -102,6 +103,7 @@ try {
   run(psql, { input: assistantEscape })
   run(psql, { input: arenaOwnership })
   run(psql, { input: atomicArena })
+  run(psql, { input: combatantPublication })
   const checks = `
     DO $$
     BEGIN

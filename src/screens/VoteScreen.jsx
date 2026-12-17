@@ -245,7 +245,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
       }
       if (isFinalRound(r)) {
         const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(r.settings)
-        await publishCombatants(getCombatantsToPublish(combatants, rounds, rosterSize))
+        await publishCombatants(getCombatantsToPublish(combatants, rounds, rosterSize), r.id)
         // Publish every arena snapshotted into a round (handles single, random-pool, playlist modes)
         const arenaIds = [...new Set(rounds.filter(rd => rd.arena?.id).map(rd => rd.arena.id))]
         if (arenaIds.length) await publishArenas(arenaIds, r.id)
@@ -300,7 +300,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
       }
       if (isFinalRound(r)) {
         const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(r.settings)
-        await publishCombatants(getCombatantsToPublish(combatants, rounds, rosterSize))
+        await publishCombatants(getCombatantsToPublish(combatants, rounds, rosterSize), r.id)
         // Publish every arena snapshotted into a round (handles single, random-pool, playlist modes)
         const arenaIds = [...new Set(rounds.filter(rd => rd.arena?.id).map(rd => rd.arena.id))]
         if (arenaIds.length) await publishArenas(arenaIds, r.id)
@@ -440,7 +440,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
       }
       if (isFinalRound(r)) {
         const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(r.settings)
-        await publishCombatants(getCombatantsToPublish(combatants, rounds, rosterSize))
+        await publishCombatants(getCombatantsToPublish(combatants, rounds, rosterSize), r.id)
         // Publish every arena snapshotted into a round (handles single, random-pool, playlist modes)
         const arenaIds = [...new Set(rounds.filter(rd => rd.arena?.id).map(rd => rd.arena.id))]
         if (arenaIds.length) await publishArenas(arenaIds, r.id)
@@ -549,7 +549,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
       }
       if (isFinalRound(r)) {
         const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(r.settings)
-        await publishCombatants(getCombatantsToPublish(finalCombatants, rounds, rosterSize))
+        await publishCombatants(getCombatantsToPublish(finalCombatants, rounds, rosterSize), r.id)
         // Publish every arena snapshotted into a round (handles single, random-pool, playlist modes)
         const arenaIds = [...new Set(rounds.filter(rd => rd.arena?.id).map(rd => rd.arena.id))]
         if (arenaIds.length) await publishArenas(arenaIds, r.id)

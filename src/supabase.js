@@ -1216,12 +1216,10 @@ export async function deleteWorkshopCombatant(id) {
 }
 
 // Called once when the last round of a game is confirmed
-export async function publishCombatants(ids) {
+export async function publishCombatants(ids, roomId) {
   if (!ids.length) return
   try {
-    const { error } = await supabase
-      .from('combatants').update({ status: 'published', updated_at: new Date().toISOString() })
-      .in('id', ids)
+    const { error } = await supabase.rpc('eights_publish_game_combatants', { p_room_id: roomId, p_ids: ids })
     if (error) console.error('publishCombatants error', error)
   } catch (e) { console.error('publishCombatants exception', e) }
 }
