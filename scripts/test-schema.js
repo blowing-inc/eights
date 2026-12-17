@@ -65,7 +65,8 @@ try {
   let ready = false
   for (let attempt = 0; attempt < 30; attempt++) {
     try {
-      run(['exec', container, 'pg_isready', '-U', 'postgres'], { stdio: 'ignore' })
+      // The image's temporary initialization server also accepts socket connections.
+      run(['exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres'], { stdio: 'ignore' })
       ready = true
       break
     } catch {
@@ -967,6 +968,7 @@ try {
   run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000053_complete_guest_history.sql', import.meta.url), 'utf8') })
   run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000054_award_ballots.sql', import.meta.url), 'utf8') })
   run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000055_automatic_awards.sql', import.meta.url), 'utf8') })
+  run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000056_round_picks.sql', import.meta.url), 'utf8') })
   run(psql, { input: `
     INSERT INTO public.groups (id,name,owner_id,owner_name,status) VALUES ('curated-group','Group','host','Host','published');
     SELECT set_config('test.helper_token',eights_private.new_session('helper'),false);
@@ -980,6 +982,12 @@ try {
     END $$;
   ` })
   run(psql, { input: `DO $$ BEGIN
+    IF has_table_privilege('anon','public.awards','INSERT,UPDATE,DELETE') OR
+       has_table_privilege('authenticated','public.awards','INSERT,UPDATE,DELETE') OR
+       has_table_privilege('anon','public.votes','INSERT,UPDATE,DELETE') OR
+       has_table_privilege('authenticated','public.votes','INSERT,UPDATE,DELETE') THEN
+      RAISE EXCEPTION 'Direct award or vote writes remain available';
+    END IF;
     IF has_function_privilege('anon','public.save_room(text,jsonb,bigint)','EXECUTE') OR
        has_table_privilege('anon','public.rooms','INSERT') OR has_table_privilege('anon','public.rooms','UPDATE') OR
        has_table_privilege('authenticated','public.rooms','DELETE') THEN

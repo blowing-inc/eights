@@ -1749,6 +1749,14 @@ export async function getSeasonRooms(seasonId) {
 
 // ─── Awards & votes ───────────────────────────────────────────────────────────
 
+export async function pickRound(roomId, roundId, fighterId) {
+  const { data, error } = await supabase.rpc('eights_pick_round', {
+    p_room_id: roomId, p_round_id: roundId, p_fighter_id: fighterId,
+  })
+  if (error) throw error
+  return data
+}
+
 export async function openRoomBallot(room, kind, pool = 'full') {
   const { data, error } = await supabase.rpc('eights_open_room_ballot', {
     p_room_id: room.id, p_revision: room._revision, p_kind: kind, p_pool: pool,

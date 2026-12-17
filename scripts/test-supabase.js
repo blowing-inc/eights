@@ -211,6 +211,9 @@ for (const response of nominations) assert.ifError(response.error)
 assert.ok(nominations.some(r => r.data.ballot_state.phase === 'runoff'))
 assert.equal((await picks(client, mvpAwardId)).length, 0)
 assert.deepEqual((await picks(guestClient, mvpAwardId)).map(v => v.voter_id), [guest.id])
+const nested = await guestClient.from('awards').select('*, votes(voter_id,nominee_name,phase)').eq('id', mvpAwardId).single()
+assert.ifError(nested.error)
+assert.deepEqual(nested.data.votes.map(v => v.voter_id), [guest.id])
 assert.ok((await submit(hostClient, mvpAwardId, fighterId)).error)
 const duplicate = await Promise.all([1,2].map(() => submit(guestClient, mvpAwardId, fighterId, 'runoff')))
 assert.equal(duplicate.filter(r => !r.error).length, 1)
@@ -229,6 +232,23 @@ const statsRound = { id: `ROUND${suffix}`, combatants: [{ id: fighterId }, { id:
   playerReactions: { [host.id]: { [guestFighterId]: 'heart' } } }
 const statsRoom = { id: statsRoomId, host: host.id, phase: 'voting', currentRound: 1, players: [{ id: host.id }, { id: guest.id }], rounds: [statsRound], combatants: {} }
 assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: statsRoom, p_expected_revision: null })).error)
+const pickId = 'PICK' + suffix
+const pickRoom = { ...statsRoom, id: pickId }
+assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: pickId, p_data: pickRoom, p_expected_revision: null })).error)
+const pick = (db, fighter, roundId = statsRound.id) => db.rpc('eights_pick_round', {
+  p_room_id: pickId, p_round_id: roundId, p_fighter_id: fighter,
+})
+assert.ok((await pick(client, fighterId)).error)
+assert.ok((await pick(guestClient, fighterId, 'old-round')).error)
+assert.ok((await pick(guestClient, 'not-playing')).error)
+const simultaneous = await Promise.all([pick(hostClient, fighterId), pick(guestClient, guestFighterId)])
+for (const response of simultaneous) assert.ifError(response.error)
+const latestPick = simultaneous.find(r => r.data._revision === 2).data
+assert.deepEqual(latestPick.rounds[0].picks, { [host.id]: fighterId, [guest.id]: guestFighterId })
+const forgedPick = { ...latestPick, rounds: [{ ...statsRound, picks: { [host.id]: fighterId, [guest.id]: fighterId } }] }
+assert.ok((await hostClient.rpc('eights_save_room_authorized', { p_id: pickId, p_data: forgedPick, p_expected_revision: 2 })).error)
+assert.ok((await guestClient.rpc('eights_save_room_authorized', { p_id: pickId, p_data: pickRoom, p_expected_revision: 2 })).error)
+assert.ifError((await pick(guestClient, fighterId)).error)
 const resolvedStatsRoom = { ...statsRoom, phase: 'battle', rounds: [{ ...statsRound, winner: { id: guestFighterId } }] }
 assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: resolvedStatsRoom, p_expected_revision: 0 })).data, 1)
 const statsWinner = await client.from('combatants').select('wins,reactions_heart').eq('id', guestFighterId).single()
