@@ -228,7 +228,6 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
   // Rendered for all players when the host has entered the series awards phase.
   // seriesVotes on the room is the shared truth — set by the host via enterSeriesAwards().
   const inSeriesAwardsPhase = isSeries && room.seriesVotes !== undefined
-  const seriesVoters = room.players.filter(p => !p.isBot).map(p => ({ id: p.id, name: p.name }))
   const seriesEvolutionNominees = seriesChain ? getSeriesEvolutionNominees(seriesChain) : []
 
   if (inSeriesAwardsPhase) {
@@ -248,7 +247,6 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
                 awardId={room.seriesVotes.bestCombatantAwardId}
                 label="Best combatant of the series"
                 onPendingChange={setCombatantPending}
-                voters={seriesVoters}
                 playerId={playerId}
                 isHost={isSeriesOwner}
               />
@@ -279,7 +277,6 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
                   awardId={room.seriesVotes.bestEvolutionAwardId}
                   label="Best evolution"
                   onPendingChange={setEvolutionPending}
-                  voters={seriesVoters}
                   playerId={playerId}
                   isHost={isSeriesOwner}
                 />

@@ -425,7 +425,10 @@ Voting Engine
   and eventually league awards. Built once in 1.3.x, reused at every layer.
   Core mechanics:
     Any eligible voter may nominate one entry from the nomination pool, or abstain.
-    Votes are secret until resolution.
+    The database fixes the voter list when the ballot opens. A verified guest
+    link moves the existing seat and its lock to the registered account.
+    Individual award picks are private until the ballot resolves. Ordinary
+    matchup picks use the room's blind voting display setting.
     Live status visible to all: count of players who have locked in, names
       shown, picks hidden. Mirrors ConnectionStatus pattern.
     Resolution paths:
@@ -435,8 +438,9 @@ Voting Engine
       Host closes nominations early → resolve with current votes, ties auto co-award
     Co-awards are valid at every layer — no special distinction, each recipient
       gets full credit.
-    Host close is available at any point once nominations open — cannot cancel,
-      only resolve early.
+    The game host or active Super Host can close an MVP ballot early. The
+    series or season owner can close that layer's ballots early. If everyone
+    abstains, the ballot closes without naming a recipient.
 
 MVP
   A voted award at the game level. Recognizes the most valuable or memorable
@@ -444,7 +448,8 @@ MVP
   nominates. Nomination pool: round winners by default, full game roster
   available as secondary for memorable losers. Recorded on the combatant's
   mvp_record with game code, vote share percentage, and co-MVP flag. Displayed
-  on combatant detail page in The Cast.
+  on combatant detail page in The Cast. Undoing the last round also removes
+  that game's MVP ballot and credit.
 
 Hall of Fame
   A permanent distinction available to any published combatant, independent of

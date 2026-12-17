@@ -179,7 +179,9 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
   }
 
   async function undoLastRound() {
-    const r = await sget('room:' + room.id)
+    // Submit the revision the host confirmed. A refetch here could undo a
+    // different round or remove a ballot opened on another device.
+    const r = room
     if (!r || r.currentRound === 0) return
     const last = r.rounds[r.currentRound - 1]
     if (!last?.winner && !last?.draw) return
@@ -188,6 +190,7 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
     const combatants = undoRound(r, last)
     const remainingRounds = r.rounds.slice(0, r.currentRound - 1)
     const updated = { ...r, rounds: remainingRounds, combatants, currentRound: r.currentRound - 1, phase: 'battle' }
+    delete updated.mvpVote
 
     // Restore arena evolution override: if the undone round carried an evolution,
     // scan remaining rounds for the most recent prior evolution and restore that,
@@ -203,6 +206,8 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
 
     await sset('room:' + r.id, updated)
     setLocal(updated); setRoom(updated); setConfirmUndo(false)
+    setMvpPending(false)
+    setMvpError('')
 
   }
 
@@ -344,6 +349,7 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
           <div style={{ padding: '12px 14px', background: 'var(--color-background-danger)', border: '0.5px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)', marginBottom: 12 }}>
             <p style={{ fontSize: 13, color: 'var(--color-text-danger)', margin: '0 0 10px' }}>
               Undo Round {room.currentRound}? This will reverse {round?.draw ? 'the draw' : `${round?.winner?.name}'s win`} and remove that round from the record.
+              {room.mvpVote && ' This also removes the MVP ballot, votes and any MVP credit for this game.'}
             </p>
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={undoLastRound} style={{ ...btn('primary'), flex: 1, background: 'var(--color-text-danger)', fontSize: 13, padding: '8px' }}>Yes, undo it</button>
@@ -425,21 +431,16 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
 
               {/* ── MVP voting panel (all players once vote is open) ─────── */}
               {mvpError && <p role="alert">{mvpError}</p>}
-              {room.mvpVote && (() => {
-                const { awardId } = room.mvpVote
-                const voters   = room.players.filter(p => !p.isBot).map(p => ({ id: p.id, name: p.name }))
-                return (
-                  <VotingPanel
-                    key={awardId}
-                    awardId={awardId}
-                    label="MVP"
-                    voters={voters}
-                    playerId={playerId}
-                    isHost={isHost || isAssistant}
-                    onPendingChange={setMvpPending}
-                  />
-                )
-              })()}
+              {room.mvpVote && (
+                <VotingPanel
+                  key={room.mvpVote.awardId}
+                  awardId={room.mvpVote.awardId}
+                  label="MVP"
+                  playerId={playerId}
+                  isHost={isHost || isAssistant}
+                  onPendingChange={setMvpPending}
+                />
+              )}
 
               {isHost && (
                 <>

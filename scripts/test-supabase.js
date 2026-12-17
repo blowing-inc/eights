@@ -181,7 +181,8 @@ assert.equal((await guestClient.rpc('eights_delete_stashed_combatant', { p_id: d
 assert.equal((await client.from('combatant_groups').select('combatant_id').eq('combatant_id', disposableId)).data.length, 0)
 const mvpRoomId = `MVPROOM${suffix}`
 const mvpRoom = { id: mvpRoomId, code: mvpRoomId, host: host.id, phase: 'battle', players: [{ id: host.id }, { id: guest.id }],
-  combatants: { [guest.id]: [{ id: guestFighterId, name: 'Guest fighter' }], [host.id]: [{ id: fighterId, name: 'Test fighter' }] }, rounds: [] }
+  combatants: { [guest.id]: [{ id: guestFighterId, name: 'Guest fighter' }], [host.id]: [{ id: fighterId, name: 'Test fighter' }] },
+  currentRound: 1, rounds: [{ id: 'draw', draw: { combatantIds: [guestFighterId, fighterId] } }] }
 assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: mvpRoomId, p_data: mvpRoom, p_expected_revision: null })).error)
 const openBallot = (db, roomId = mvpRoomId, revision = 0, kind = 'mvp', pool = 'full') =>
   db.rpc('eights_open_room_ballot', { p_room_id: roomId, p_revision: revision, p_kind: kind, p_pool: pool })
@@ -227,6 +228,14 @@ const coAwards = await client.from('awards').select('*').eq('scope_id', mvpRoomI
 assert.deepEqual(coAwards.data.map(a => a.recipient_id).sort(), [guestFighterId, fighterId].sort())
 const mvpFighter = await client.from('combatants').select('mvp_record').eq('id', guestFighterId).single()
 assert.deepEqual(mvpFighter.data.mvp_record, [{ gameCode: mvpRoomId, voteShare: 50, coMvp: true }])
+const undoMvp = { ...opened, currentRound: 0, rounds: [] }
+delete undoMvp.mvpVote
+assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: mvpRoomId, p_data: undoMvp, p_expected_revision: 1 })).error)
+assert.deepEqual((await client.from('awards').select('id').eq('scope_id', mvpRoomId)).data, [])
+assert.deepEqual(await picks(hostClient, mvpAwardId), [])
+for (const fid of [guestFighterId, fighterId]) {
+  assert.deepEqual((await client.from('combatants').select('mvp_record').eq('id', fid).single()).data.mvp_record, [])
+}
 const statsRoomId = `STATS${suffix}`
 const statsRound = { id: `ROUND${suffix}`, combatants: [{ id: fighterId }, { id: guestFighterId }], winner: null,
   playerReactions: { [host.id]: { [guestFighterId]: 'heart' } } }
@@ -452,6 +461,10 @@ const closeSeason = () => hostClient.from('seasons').update({ status: 'ended' })
 const closedSeason = await closeSeason()
 assert.ifError(closedSeason.error)
 const ballots = closedSeason.data.votes
+const lateRoom = { ...conversionRoom, id: 'LATE' + suffix, seasonId, phase: 'battle' }
+assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: lateRoom.id, p_data: lateRoom, p_expected_revision: null })).error)
+const accountClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => recoveredDevice.token }) }, auth: { persistSession: false } })
+assert.ok((await submit(accountClient, ballots.favoriteCombatantAwardId, fighterId)).error)
 assert.deepEqual((await closeSeason()).data.votes, ballots)
 await checkAuto('season', seasonId, computeSeasonAutoAwards([endedGame], seasonId))
 assert.ok((await submit(guestClient, ballots.bestEvolutionAwardId, fighterId)).error)
@@ -461,6 +474,16 @@ assert.equal((await submit(hostClient, ballots.bestEvolutionAwardId, null, 'nomi
 assert.ifError((await submit(guestClient, ballots.favoriteCombatantAwardId, fighterId)).error)
 assert.equal((await submit(hostClient, ballots.favoriteCombatantAwardId, guestFighterId)).data.ballot_state.phase, 'runoff')
 assert.equal((await submit(hostClient, ballots.favoriteCombatantAwardId, null, 'runoff', true)).data.result.length, 2)
+const seatRoom = { ...mvpRoom, id: 'SEAT' + suffix, code: 'SEAT' + suffix }
+assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: seatRoom.id, p_data: seatRoom, p_expected_revision: null })).error)
+const seatBallot = (await openBallot(hostClient, seatRoom.id)).data.mvpVote.awardId
+assert.ifError((await submit(guestClient, seatBallot, fighterId)).error)
+const rekey = await accountClient.rpc('eights_link_room_identity', { p_room_id: seatRoom.id, p_guest_token: guest.token, p_expected_revision: 1 })
+assert.ifError(rekey.error)
+assert.equal((await picks(accountClient, seatBallot))[0].voter_id, converting.id)
+assert.ok((await submit(accountClient, seatBallot, guestFighterId)).error)
+assert.ok((await submit(guestClient, seatBallot, guestFighterId)).error)
+assert.equal((await submit(hostClient, seatBallot)).data.recipient_id, fighterId)
 
 const closedPrevious = await client.from('rooms').select('data').eq('id', seriesFirstId).single()
 assert.equal(closedPrevious.data.data.nextRoomId, undefined)

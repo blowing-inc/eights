@@ -4,7 +4,7 @@ import { getAwardWithBallot, subscribeToAward, submitBallot } from '../supabase.
 
 // Each panel is keyed by award ID. Realtime is a signal to fetch a consistent
 // snapshot, including the current player's pick, never a client-side tally.
-export default function VotingPanel({ awardId, label, voters, playerId, isHost, onPendingChange }) {
+export default function VotingPanel({ awardId, label, playerId, isHost, onPendingChange }) {
   const [award, setAward] = useState(null)
   const [selection, setSelection] = useState(null)
   const [submitting, setSubmitting] = useState(false)
@@ -39,6 +39,7 @@ export default function VotingPanel({ awardId, label, voters, playerId, isHost, 
   if (resolved) return <VotingResult award={award} label={label} />
 
   const { phase, lockedVoterIds, runoffPool, nominees } = award.ballot_state
+  const voters = Object.entries(award.ballot_state.voters).map(([id, name]) => ({ id, name }))
   const activeNominees = runoffPool || nominees
   const myNomineeId = selection?.phase === phase ? selection.id : null
   const isLockedIn = lockedVoterIds.includes(playerId)

@@ -11,7 +11,15 @@ This is the handoff for the friends-only revival. Existing hosted data can be le
 
 ## 2. Make awards and voting reliable
 
-Verify voter identity and game or layer authority, and make ballot locking, voting, resolution, and related writes safe under concurrency and failures. Preserve existing awards and voting behavior, including draws, delegated outcomes, and undo. Test unauthorized actions and simultaneous votes.
+Implemented locally. The database opens room ballots with a revision check, opens season ballots on closure, and derives automatic awards from completed games. Verified participants can lock one pick or abstention per phase. The last submission or an authorized early close resolves the phase in the same transaction. Game hosts and active assistants manage MVP ballots. Series and season votes stay with the corresponding owner. Opening the Chronicles only reads awards.
+
+Live check with two devices
+
+- Link a guest who has voted to an existing account. Check that the lock follows the guest and prevents another pick. A later game must not add voters to an open season ballot.
+- Pick different fighters simultaneously and confirm both choices survive. Resolve a draw and try a delegated evolution or merge.
+- Tie an MVP nomination, reconnect during the runoff, and check that only lock status and your own choice appear. Tie again and check both winners in The Cast. Undo the round and confirm both MVP credits disappear.
+- Try an early close and an all-abstention ballot. Transfer game host and verify that series and season controls stay with their owners. Check that repeat visits to the Chronicles show the same awards.
+- Interrupt a submission, restore connectivity and refresh. Verify the saved lock status before retrying. Ordinary blind round picks remain hidden in the UI only. Individual award picks are protected by database policies until resolution.
 
 ## 3. Complete authority and recovery review
 
@@ -31,13 +39,13 @@ Run fresh schema and local Supabase integration checks with distinct identities,
 
 ## Checkpoint
 
-Room saves use verified sessions and revision checks; temporary assistance, series ownership, atomic series transitions, arena ownership, and atomic evolution/merge saves have initial implementations and tests. Combatant owner-only writes are now enforced, but the wider authority review and award/vote authorization remain unfinished, so this is not yet ready to deploy. Coverage currently measures the configured game-logic files, not the entire app.
+Room saves use verified sessions and revision checks. Temporary assistance, series ownership, atomic series transitions, arena ownership, and atomic evolution/merge saves have initial implementations and tests. Combatant ownership and award write restrictions are enforced. The wider authority review and live checks still precede deployment. Coverage measures the configured game-logic files.
 
 Draft-player removal verifies the host and room revision and saves eligible registered players' submitted combatants in the same transaction. Existing combatants belonging to another player are not reattributed by this recovery operation.
 
 Draft submission uses a verified owner-aware upsert: selecting another player's published combatant leaves its global owner and details unchanged.
 
-Game MVP history is now recorded by a host-verified, game-scoped operation and duplicate retries do not append the same award twice. Ballot and award authorization remain part of item 2; this operation does not by itself secure those tables.
+MVP history is recorded during ballot resolution, including co-winners and final-phase vote shares. Undoing the final round removes that game's ballot and MVP credits. Round picks merge into the current matchup under a row lock.
 
 Super Host combatant tags and Hall of Fame curation now use scoped, server-verified actions; they do not require unrestricted editing of someone else's combatant.
 

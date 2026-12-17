@@ -969,6 +969,8 @@ try {
   run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000054_award_ballots.sql', import.meta.url), 'utf8') })
   run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000055_automatic_awards.sql', import.meta.url), 'utf8') })
   run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000056_round_picks.sql', import.meta.url), 'utf8') })
+  run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000057_undo_mvp.sql', import.meta.url), 'utf8') })
+  run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000058_ballot_voters.sql', import.meta.url), 'utf8') })
   run(psql, { input: `
     INSERT INTO public.groups (id,name,owner_id,owner_name,status) VALUES ('curated-group','Group','host','Host','published');
     SELECT set_config('test.helper_token',eights_private.new_session('helper'),false);

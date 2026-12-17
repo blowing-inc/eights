@@ -341,22 +341,6 @@ function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }
       {season.status === 'ended' && (() => {
         const isCreator = playerId === season.owner_id
 
-        const seasonVoters = (() => {
-          if (!seasonRooms) return []
-          const seen = new Set()
-          const result = []
-          for (const r of seasonRooms) {
-            for (const p of (r.players || [])) {
-              if (!p.isBot && p.id && !seen.has(p.id)) {
-                seen.add(p.id)
-                result.push({ id: p.id, name: p.name })
-              }
-            }
-          }
-          return result
-        })()
-
-
         const AUTO_AWARD_TYPES = ['most_wins', 'most_evolutions']
         const resolvedAutoAwards = (seasonAwards || []).filter(a => a.awarded_at && AUTO_AWARD_TYPES.includes(a.type))
 
@@ -396,7 +380,6 @@ function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }
                   key={season.votes.favoriteCombatantAwardId}
                   awardId={season.votes.favoriteCombatantAwardId}
                   label="Favorite combatant of the season"
-                  voters={seasonVoters}
                   playerId={playerId}
                   isHost={isCreator}
                 />
@@ -404,7 +387,6 @@ function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }
                   key={season.votes.mostCreativeAwardId}
                   awardId={season.votes.mostCreativeAwardId}
                   label="Most creative combatant"
-                  voters={seasonVoters}
                   playerId={playerId}
                   isHost={isCreator}
                 />
@@ -413,7 +395,6 @@ function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }
                     key={season.votes.bestEvolutionAwardId}
                     awardId={season.votes.bestEvolutionAwardId}
                     label="Best evolution of the season"
-                    voters={seasonVoters}
                     playerId={playerId}
                     isHost={isCreator}
                   />
