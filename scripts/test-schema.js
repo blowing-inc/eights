@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import { applyDraw, applyWinner } from '../src/gameLogic.js'
+import { applyDraw, applyWinner, buildEvolutionRound } from '../src/gameLogic.js'
 
 const run = (args, options = {}) => (execFileSync('docker', args, { encoding: 'utf8', ...options }) ?? '').trim()
 const sql = readFileSync(new URL('../supabase/migrations/20261216000000_baseline.sql', import.meta.url), 'utf8')
@@ -30,6 +30,7 @@ const joinRoomValidation = readFileSync(new URL('../supabase/migrations/20261216
 const assistantRoomValidation = readFileSync(new URL('../supabase/migrations/20261216000021_assistant_room_validation.sql', import.meta.url), 'utf8')
 const assistantResultValidation = readFileSync(new URL('../supabase/migrations/20261216000022_assistant_result_validation.sql', import.meta.url), 'utf8')
 const authorizedRoomSave = readFileSync(new URL('../supabase/migrations/20261216000023_authorized_room_save.sql', import.meta.url), 'utf8')
+const delegatedEvolution = readFileSync(new URL('../supabase/migrations/20261216000024_delegated_evolution_validation.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -71,6 +72,7 @@ try {
   run(psql, { input: assistantRoomValidation })
   run(psql, { input: assistantResultValidation })
   run(psql, { input: authorizedRoomSave })
+  run(psql, { input: delegatedEvolution })
   const checks = `
     DO $$
     BEGIN
@@ -620,8 +622,8 @@ try {
       IF eights_private.assistant_result_allowed(old_room,draft,'helper') THEN RAISE EXCEPTION 'A draw with a forged winner was accepted'; END IF;
     END $$;
   ` })
-  const hostFighter = { id: 'winner', name: 'Winner', ownerId: 'host', wins: 0, losses: 0, draws: 0, trapTarget: { targetId: 'loser' } }
-  const helperFighter = { id: 'loser', name: 'Loser', ownerId: 'helper', wins: 0, losses: 0, draws: 0 }
+  const hostFighter = { id: 'winner', name: 'Winner', ownerId: 'host', ownerName: 'Host', wins: 0, losses: 0, draws: 0, trapTarget: { targetId: 'loser' } }
+  const helperFighter = { id: 'loser', name: 'Loser', ownerId: 'helper', ownerName: 'Helper', wins: 0, losses: 0, draws: 0 }
   const round = { id: 'actual-round', number: 1, combatants: [hostFighter, helperFighter], winner: null, picks: {} }
   const game = { id: 'actual-game', host: 'host', phase: 'voting', currentRound: 1, players: [{ id: 'host' }, { id: 'helper' }], settings: { allowDraws: true }, combatants: { host: [hostFighter], helper: [helperFighter] }, rounds: [round] }
   const winRound = { ...round, winner: hostFighter, resolvedAt: 123, picks: { helper: hostFighter.id } }
@@ -632,11 +634,19 @@ try {
   const partialRound = { ...round, combatants: [...round.combatants, thirdFighter], draw: { combatantIds: [hostFighter.id, helperFighter.id] }, drawOutcome: 'all_advance', resolvedAt: 123 }
   const partialGame = { ...game, players: [...game.players, { id: 'third-player' }], combatants: { ...game.combatants, 'third-player': [thirdFighter] }, rounds: [{ ...round, combatants: partialRound.combatants }] }
   const partialResult = { ...partialGame, phase: 'battle', combatants: applyDraw(partialGame, partialRound), rounds: [partialRound] }
+  const pendingRound = { ...round, evolutionPending: { winnerId: helperFighter.id, requestedFrom: 'helper' } }
+  const pendingGame = { ...game, rounds: [pendingRound] }
+  const evolvedRound = buildEvolutionRound(pendingRound, helperFighter.id, 'new-variant', 'Evolved', 'Bio', 'helper', 'helper')
+  const evolvedGame = { ...pendingGame, phase: 'battle', combatants: applyWinner(pendingGame, evolvedRound, helperFighter.id), rounds: [evolvedRound] }
+  const forgedEvolution = { ...evolvedGame, rounds: [{ ...evolvedRound, evolution: { ...evolvedRound.evolution, ownerId: 'host' } }] }
   const literal = value => `'${JSON.stringify(value).replaceAll("'", "''")}'::jsonb`
   run(psql, { input: `DO $$ BEGIN
     IF NOT eights_private.assistant_result_allowed(${literal(game)}, ${literal(winGame)}, 'helper') THEN RAISE EXCEPTION 'Actual winner transition rejected'; END IF;
     IF NOT eights_private.assistant_result_allowed(${literal(game)}, ${literal(drawGame)}, 'helper') THEN RAISE EXCEPTION 'Actual draw transition rejected'; END IF;
     IF NOT eights_private.assistant_result_allowed(${literal(partialGame)}, ${literal(partialResult)}, 'helper') THEN RAISE EXCEPTION 'Actual partial draw transition rejected'; END IF;
+    IF NOT eights_private.delegated_evolution_allowed(${literal(pendingGame)}, ${literal(evolvedGame)}, 'helper') THEN RAISE EXCEPTION 'Actual delegated evolution rejected'; END IF;
+    IF eights_private.delegated_evolution_allowed(${literal(pendingGame)}, ${literal(evolvedGame)}, 'host') THEN RAISE EXCEPTION 'Unrequested actor completed evolution'; END IF;
+    IF eights_private.delegated_evolution_allowed(${literal(pendingGame)}, ${literal(forgedEvolution)}, 'helper') THEN RAISE EXCEPTION 'Forged evolution ownership accepted'; END IF;
   END $$;` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
 } finally {
