@@ -23,7 +23,15 @@ Live check with two devices
 
 ## 3. Complete authority and recovery review
 
-Test guest registration, reconnect, verified guest-to-account linking and admin recovery across a complete game and series. Host-issued links intentionally restore a full guest identity. [Room-scoped recovery](backlog.md#future-upgrade--room-scoped-guest-recovery) is a future upgrade. On two devices, revoke an already redeemed link and confirm the recovered device loses write access while the original browser can still play. Verify host return, competing Super Host claims, the 60-second absence threshold, helper restrictions, and deliberate game-host transfer without transferring series, season, or league ownership.
+Implemented and checked locally. Run `npm run test:supabase` and `npm run test:authority` against local Supabase with the admin Edge Functions running. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` from local status and match `EIGHTS_TEST_ADMIN_PIN` to the functions' local `ADMIN_PIN`. The authority test waits through real 60-second host and 30-second helper timeouts.
+
+The checks cover guest recovery and linking, competing claims, restricted actions, host return, spectator status, Realtime handoff, series continuation, PIN reset and unchanged ownership. Host-issued links restore a full guest identity. [Room-scoped recovery](backlog.md#future-upgrade--room-scoped-guest-recovery) remains a future upgrade.
+
+For the live playthrough in item 6:
+
+- Rejoin during voting. Drop the host, race two Super Hosts after a minute and check the spectator notice. Resolve a round, then return the host and verify the helper loses controls.
+- Transfer to a guest, register and resume on another device. Continue the series and check the original owners retain their controls.
+- With a separate guest, redeem a link on a second device. Revoke it and check that only the original browser can still write from those two devices.
 
 ## 4. Finish fresh installation and upgrades
 
@@ -39,7 +47,7 @@ Run fresh schema and local Supabase integration checks with distinct identities,
 
 ## Checkpoint
 
-Room saves use verified sessions and revision checks. Temporary assistance, series ownership, atomic series transitions, arena ownership, and atomic evolution/merge saves have initial implementations and tests. Combatant ownership and award write restrictions are enforced. The wider authority review and live checks still precede deployment. Coverage measures the configured game-logic files.
+Room saves use verified sessions and revision checks. Temporary assistance, series ownership, atomic series transitions, arena ownership, and atomic evolution/merge saves have initial implementations and tests. Combatant ownership and award write restrictions are enforced. The multi-device playthrough still precedes deployment. Coverage measures the configured game-logic files.
 
 Draft-player removal verifies the host and room revision and saves eligible registered players' submitted combatants in the same transaction. Existing combatants belonging to another player are not reattributed by this recovery operation.
 

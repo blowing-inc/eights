@@ -32,6 +32,18 @@ Registering closes other guest sessions and cancels unused links. The device tha
 
 If you played under several guest identities, an admin can link them to one registered account one at a time. This transfers creations and updates game history. If both identities played in the same game, the admin must review the separate rosters before combining anything.
 
+### Returning to a game
+
+Reopen your active game from the home screen to return to the lobby, draft, rounds or vote. On a new device, sign in with your username and five-digit PIN. If you forget the PIN, ask an admin to set a replacement and share it privately. This signs out existing sessions.
+
+### If the host drops out
+
+The host keeps their seat. After 60 seconds without a host heartbeat, a participating Super Host designated by an admin can choose **Assist absent host**. The button may take another status refresh to appear. The first successful claim wins. Players and spectators see who is helping.
+
+The helper can start rounds and resolve votes. They cannot kick someone, force a draft to start without everyone, end or cancel the game, or transfer hosting. Assistance gives no authority over the series, season or league. When the host reconnects, the helper loses temporary controls. After 30 seconds without a helper heartbeat, another eligible player can claim assistance. If nobody can step in, contact an admin.
+
+For a lasting handoff, the current host chooses **Transfer game host**, selects another human player and confirms. The game records the change. The new host keeps the role until another transfer. Series, season and league ownership stays the same.
+
 ### Creating a Room
 
 Tap "Create a room" on the home screen. You'll set your name and configure the room settings before the lobby opens.

@@ -108,9 +108,9 @@ forward only what that layer's mechanics define.
 
 AUTHORITY
 
-The creator of each layer owns its lifecycle decisions: closing early,
-cancelling, and resuming. This mirrors the host authority pattern established
-at the game level.
+The current game host can confirm a transfer to another human player in the
+game. The handoff is recorded. Ownership of the enclosing series, season and
+league stays with the existing owners.
 
   Layer     | Authority
   ----------|------------------------
@@ -378,21 +378,19 @@ Display
 SUPER HOSTS
 
 Super Host
-  A trusted user role for world-level curation — changes made outside of games.
-  Assigned by app admin. Global role — not per-room.
+  An admin designates a trusted account as a Super Host. To assist in a
+  game, that person must be playing in it. After 60 seconds without a host
+  heartbeat, the first eligible player to claim assistance can run rounds
+  and resolve votes. Players and spectators can see who is acting.
 
-  Powers:
-    Apply, remove, and edit tags on any published combatant, arena, or group.
-    Assign and remove combatants from any group.
-    Build and curate arena presets.
-    Merge duplicate tags across all affected records.
-    Induct and remove combatants from the Hall of Fame.
-    Correct automatic awards (escape hatch for data errors).
+  The original host retains the game. Assistance ends on host return,
+  loss of eligibility or 30 seconds without a helper heartbeat. Assistance
+  grants no power to kick players, force an incomplete draft, end or cancel
+  a game, transfer hosting, or close or transfer a series, season or league.
+  Admin corrections require separate admin access.
 
-  What Super Hosts are not:
-    Not a moderation role — no flagging, no approval flows.
-    Not a host override — they cannot control games in progress or alter round
-    outcomes. The host still runs the game. Super Hosts curate the world outside it.
+  World curation ideas elsewhere in this glossary describe future design.
+  Super Host status alone does not authorize those changes.
 
 ---
 
@@ -408,7 +406,7 @@ Awards
 Automatic Awards
   Computed from existing data at the close of a game, series, or season. No
   nomination or ballot required. Calculated and assigned immediately on close.
-  Cannot be disputed or overridden except by Super Host correction. Full list
+  Corrections require admin access. Full list
   defined per layer in the awards spec in 1.x.x_design.txt.
 
 Voted Awards
