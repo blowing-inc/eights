@@ -82,6 +82,7 @@ export default function App({ initialActor, identity }) {
   // Logged-in user persists via localStorage until explicit logout
   const [currentUser, setCurrentUser] = useState(initialActor.username ? initialActor : null)
   const [identityError, setIdentityError] = useState('')
+  const [assistance, setAssistance] = useState(null)
   const playerId    = currentUser?.id   || guestId
   const isGuest     = !currentUser
   const [playerName, setPlayerName] = useState(() => sessionStorage.getItem('eights_pname') || '')
@@ -141,6 +142,7 @@ export default function App({ initialActor, identity }) {
 
   const [afterAuth, setAfterAuth] = useState(null)
   const [room, setRoom] = useState(null)
+  const isAssistant = assistance?.roomId === room?.id && assistance?.actingHostId === playerId
   const [viewCombatant, setViewCombatant] = useState(null)
   const [viewChronicles, setViewChronicles] = useState(false)
   const [viewArchive, setViewArchive] = useState(false)
@@ -337,13 +339,13 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'spectate')
     content = <SpectateScreen room={room} playerId={playerId} setRoom={setRoom} onHome={goHome} />
   else if (screen === 'lobby')
-    content = <LobbyScreen room={room} playerId={playerId} setRoom={setRoom} isGuest={isGuest} onLogin={() => goAuth('lobby')} onStart={() => nav('draft')} onBack={() => { removeLobbyCode(room?.id); goHome() }} onViewPlayer={setViewPlayerProfile} />
+    content = <LobbyScreen room={room} playerId={playerId} setRoom={setRoom} isGuest={isGuest} isAssistant={isAssistant} onLogin={() => goAuth('lobby')} onStart={() => nav('draft')} onBack={() => { removeLobbyCode(room?.id); goHome() }} onViewPlayer={setViewPlayerProfile} />
   else if (screen === 'draft')
     content = <DraftScreen room={room} playerId={playerId} setRoom={setRoom} onDone={() => { removeLobbyCode(room?.id); nav('round') }} isGuest={isGuest} onLogin={() => goAuth('draft')} onBack={goHome} onEndSeries={handleEndSeries} />
   else if (screen === 'round')
-    content = <BattleScreen room={room} playerId={playerId} setRoom={setRoom} onVote={() => nav('vote')} onChronicles={() => setViewChronicles(true)} onHome={goHome} onNextGame={handleHostNextGame} onRejoinNextGame={r => { addLobbyCode(r.id); setRoom(r); nav('draft') }} />
+    content = <BattleScreen room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onVote={() => nav('vote')} onChronicles={() => setViewChronicles(true)} onHome={goHome} onNextGame={handleHostNextGame} onRejoinNextGame={r => { addLobbyCode(r.id); setRoom(r); nav('draft') }} />
   else if (screen === 'vote')
-    content = <VoteScreen room={room} playerId={playerId} setRoom={setRoom} onResult={() => nav('round')} onViewPlayer={setViewPlayerProfile} onHome={goHome} isGuest={isGuest} onLogin={() => goAuth('vote')} />
+    content = <VoteScreen room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={setViewPlayerProfile} onHome={goHome} isGuest={isGuest} onLogin={() => goAuth('vote')} />
 
-  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote'].includes(screen) && <RoomAuthority room={room} playerId={playerId} setRoom={setRoom} />}{content}{viewHelp && <HelpModal onClose={() => setViewHelp(false)} />}{viewRoomSummary && <GameSummaryScreen room={viewRoomSummary} onClose={() => setViewRoomSummary(null)} />}</>
+  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote'].includes(screen) && <RoomAuthority room={room} playerId={playerId} setRoom={setRoom} isSuperHost={!!currentUser?.is_super_host} onAuthorityChange={setAssistance} />}{content}{viewHelp && <HelpModal onClose={() => setViewHelp(false)} />}{viewRoomSummary && <GameSummaryScreen room={viewRoomSummary} onClose={() => setViewRoomSummary(null)} />}</>
 }

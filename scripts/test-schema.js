@@ -43,6 +43,7 @@ const continueSeries = readFileSync(new URL('../supabase/migrations/202612160000
 const atomicVariant = readFileSync(new URL('../supabase/migrations/20261216000034_atomic_room_variant.sql', import.meta.url), 'utf8')
 const linkSeriesOwner = readFileSync(new URL('../supabase/migrations/20261216000035_link_series_owner.sql', import.meta.url), 'utf8')
 const enforceRoomAuth = readFileSync(new URL('../supabase/migrations/20261216000036_enforce_room_authorization.sql', import.meta.url), 'utf8')
+const assistantEscape = readFileSync(new URL('../supabase/migrations/20261216000037_assistant_escape_hatch.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -96,6 +97,7 @@ try {
   run(psql, { input: continueSeries })
   run(psql, { input: atomicVariant })
   run(psql, { input: linkSeriesOwner })
+  run(psql, { input: assistantEscape })
   const checks = `
     DO $$
     BEGIN
@@ -734,6 +736,8 @@ try {
   const declineResult = { ...declinedMerge, id: 'decline-game', code: 'decline-game' }
   const mergeRoom = { ...pendingMerge, id: 'merge-game', code: 'merge-game' }
   const mergeResult = { ...completedMerge, id: 'merge-game', code: 'merge-game' }
+  const helperMergeRoom = { ...pendingMerge, id: 'helper-merge', code: 'helper-merge', rounds: [{ ...pendingMergeRound, mergePending: { ...pendingMergeRound.mergePending, requestedFrom: 'host' } }] }
+  const helperMergeResult = { ...declinedMerge, id: 'helper-merge', code: 'helper-merge' }
   const editedHelper = { ...helperFighter, name: 'Edited', bio: 'New bio' }
   const editedGame = { ...game, combatants: { ...game.combatants, helper: [editedHelper] }, rounds: [{ ...round, combatants: [hostFighter, editedHelper] }] }
   const forgedEdit = { ...editedGame, combatants: { ...editedGame.combatants, host: [{ ...hostFighter, wins: 99 }] } }
@@ -892,6 +896,22 @@ try {
         RAISE EXCEPTION 'Guest account link did not preserve series ownership and historical players';
       END IF;
       PERFORM public.eights_end_series_draft('link-series-current',(linked->>'_revision')::bigint);
+    END $$;` })
+  run(psql, { input: `DO $$
+    DECLARE token text; rev bigint;
+    BEGIN
+      INSERT INTO eights_private.identities (id) VALUES ('host') ON CONFLICT DO NOTHING;
+      INSERT INTO public.users (id,username,is_super_host) VALUES ('helper','Helper Assistant',true);
+      token := eights_private.new_session('helper');
+      INSERT INTO public.rooms (id,data) VALUES ('helper-merge',${literal(helperMergeRoom)});
+      INSERT INTO eights_private.room_presence (room_id,identity_id,last_seen) VALUES
+        ('helper-merge','host',now() - interval '61 seconds'), ('helper-merge','helper',now());
+      INSERT INTO eights_private.host_assists (room_id,identity_id) VALUES ('helper-merge','helper');
+      PERFORM set_config('request.headers',json_build_object('x-eights-session',token)::text,true);
+      rev := public.eights_save_room_authorized('helper-merge',${literal(helperMergeResult)},0);
+      IF rev <> 1 OR (SELECT data->>'phase' FROM public.rooms WHERE id='helper-merge') <> 'battle' THEN
+        RAISE EXCEPTION 'Assistant could not decline a stalled merge';
+      END IF;
     END $$;` })
   run(psql, { input: enforceRoomAuth })
   run(psql, { input: `DO $$ BEGIN

@@ -53,10 +53,11 @@ function makeRoom(settings = {}) {
   }
 }
 
-function renderVoteScreen(room) {
+function renderVoteScreen(room, isAssistant = false) {
   return renderToStaticMarkup(
     <VoteScreen
       room={room}
+      isAssistant={isAssistant}
       playerId="p1"
       setRoom={() => {}}
       onResult={() => {}}
@@ -74,6 +75,12 @@ function renderVoteScreen(room) {
 // normalizeRoomSettings defaults, so an end-to-end render is the only way to catch
 // a wiring break without mocking half the component.
 describe('VoteScreen room setting gates', () => {
+  it('allows an assisting Super Host to resolve a vote without granting evolution controls', () => {
+    const html = renderVoteScreen({ ...makeRoom({ allowEvolutions: true, allowDraws: true }), host: 'p2' }, true)
+    expect(html).toContain('Confirm win')
+    expect(html).toContain('Declare draw')
+    expect(html).not.toContain('Evolve ⚡')
+  })
   it('shows the Evolve action when allowEvolutions is enabled', () => {
     const html = renderVoteScreen(makeRoom({ allowEvolutions: true }))
     expect(html).toContain('Evolve ⚡')

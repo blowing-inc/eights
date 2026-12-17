@@ -1,28 +1,49 @@
 import { useEffect, useState } from 'react'
 import { sget, supabase } from '../supabase.js'
 
-export default function RoomAuthority({ room, playerId, setRoom }) {
+export default function RoomAuthority({ room, playerId, setRoom, isSuperHost, onAuthorityChange }) {
   const [open, setOpen] = useState(false)
   const [target, setTarget] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState(null)
   const isPlayer = (room.players || []).some(player => player.id === playerId && !player.isBot)
   const isHost = room.host === playerId
 
   useEffect(() => {
     if (!isPlayer || room.phase === 'ended') return
+    let active = true
     const heartbeat = async () => {
-      try { await supabase.rpc('eights_room_heartbeat', { p_room_id: room.id }) }
-      catch { /* A later heartbeat will retry after a connection interruption. */ }
+      try {
+        const { data, error: requestError } = await supabase.rpc('eights_room_heartbeat', { p_room_id: room.id })
+        if (requestError || data?.error) throw requestError || new Error(data.error)
+        if (active) { setStatus(data); onAuthorityChange({ roomId: room.id, actingHostId: data.acting_host_id }) }
+      } catch {
+        if (active) { setStatus(null); onAuthorityChange({ roomId: room.id, actingHostId: null }) }
+      }
     }
     heartbeat()
     const timer = setInterval(heartbeat, 10000)
-    return () => clearInterval(timer)
-  }, [room.id, room.phase, isPlayer, playerId])
+    return () => { active = false; clearInterval(timer) }
+  }, [room.id, room.phase, isPlayer, playerId, onAuthorityChange])
 
-  if (!isHost || room.phase === 'ended') return null
   const candidates = (room.players || []).filter(player => player.id !== playerId && !player.isBot)
-  if (!candidates.length) return null
+
+  async function claim() {
+    setBusy(true); setError('')
+    try {
+      const { data, error: requestError } = await supabase.rpc('eights_claim_host_assistance', { p_room_id: room.id })
+      if (requestError || data?.error) throw new Error(requestError?.message || data.error)
+      setStatus(previous => ({ ...previous, acting_host_id: data.acting_host_id }))
+      onAuthorityChange({ roomId: room.id, actingHostId: data.acting_host_id })
+    } catch (reason) { setError(reason.message || 'Could not assist the host.') }
+    finally { setBusy(false) }
+  }
+
+  if (!isPlayer || room.phase === 'ended') return null
+  const actingHost = (room.players || []).find(player => player.id === status?.acting_host_id)
+  const canClaim = !isHost && isSuperHost && status?.host_offline && !status.acting_host_id
+  if (!actingHost && !canClaim && !(isHost && candidates.length)) return null
 
   async function transfer() {
     const player = candidates.find(candidate => candidate.id === target)
@@ -42,12 +63,14 @@ export default function RoomAuthority({ room, playerId, setRoom }) {
 
   return (
     <div style={{ position: 'fixed', bottom: 12, right: 12, zIndex: 900, padding: 10, borderRadius: 8, background: 'var(--color-background-secondary)', border: '1px solid var(--color-border-tertiary)' }}>
-      {!open ? <button onClick={() => setOpen(true)}>Transfer game host</button> : <>
+      {actingHost && <p role="status">{actingHost.name} is temporarily assisting the absent host.</p>}
+      {canClaim && <button disabled={busy} onClick={claim}>Assist absent host</button>}
+      {isHost && candidates.length > 0 && (!open ? <button onClick={() => setOpen(true)}>Transfer game host</button> : <>
         <label>New game host <select value={target} onChange={event => setTarget(event.target.value)}><option value="">Choose a player</option>{candidates.map(player => <option key={player.id} value={player.id}>{player.name}</option>)}</select></label>
         <button disabled={!target || busy} onClick={transfer}>Transfer</button>
         <button disabled={busy} onClick={() => { setOpen(false); setError('') }}>Cancel</button>
-        {error && <p role="alert">{error}</p>}
-      </>}
+      </>)}
+      {error && <p role="alert">{error}</p>}
     </div>
   )
 }

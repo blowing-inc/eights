@@ -139,7 +139,7 @@ function ArenaModeDisplay({ settings }) {
   )
 }
 
-export default function LobbyScreen({ room: init, playerId, setRoom, isGuest, onLogin, onStart, onBack, onViewPlayer }) {
+export default function LobbyScreen({ room: init, playerId, setRoom, isGuest, isAssistant, onLogin, onStart, onBack, onViewPlayer }) {
   const [room, setLocal]           = useState(init)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [presentIds, setPresentIds] = useState([])
@@ -445,7 +445,8 @@ export default function LobbyScreen({ room: init, playerId, setRoom, isGuest, on
               </div>
           }
         </>
-      ) : <p style={{ textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: 14 }}>Waiting for host to start…</p>}
+      ) : isAssistant ? <button style={btn('primary')} onClick={startGame} disabled={room.players.length < 2}>Start game →</button>
+        : <p style={{ textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: 14 }}>Waiting for host to start…</p>}
     </Screen>
   )
 }

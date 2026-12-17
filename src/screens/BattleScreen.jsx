@@ -82,7 +82,7 @@ function getMvpNominees(room, pool) {
   return winners
 }
 
-export default function BattleScreen({ room: init, playerId, setRoom, onVote, onChronicles, onHome, onNextGame, onRejoinNextGame }) {
+export default function BattleScreen({ room: init, playerId, setRoom, isAssistant, onVote, onChronicles, onHome, onNextGame, onRejoinNextGame }) {
   const [room, setLocal] = useState(init)
   const [confirmUndo, setConfirmUndo] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
@@ -336,7 +336,7 @@ export default function BattleScreen({ room: init, playerId, setRoom, onVote, on
       {room.currentRound === 0 && (
         <div style={{ textAlign: 'center', padding: '3rem 0' }}>
           <p style={{ color: 'var(--color-text-secondary)', marginBottom: '1.5rem' }}>All combatants are ready. Let the battles begin!</p>
-          {isHost ? <button style={btn('primary')} onClick={startRound}>Begin Round 1 ⚔️</button>
+          {isHost || isAssistant ? <button style={btn('primary')} onClick={startRound}>Begin Round 1 ⚔️</button>
                   : <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Waiting for host to begin…</p>}
         </div>
       )}
@@ -429,7 +429,7 @@ export default function BattleScreen({ room: init, playerId, setRoom, onVote, on
           </>
         )}
 
-        {isHost && room.currentRound < totalRounds && (round?.winner || round?.draw) && !arenaEvolveFlow && (
+        {(isHost || isAssistant) && room.currentRound < totalRounds && (round?.winner || round?.draw) && !arenaEvolveFlow && (
           <button style={btn('primary')} onClick={startRound}>Round {room.currentRound + 1} ⚔️</button>
         )}
 
@@ -463,7 +463,7 @@ export default function BattleScreen({ room: init, playerId, setRoom, onVote, on
             Host is out of the room
           </div>
         )}
-        {!isHost && room.phase === 'battle' && room.currentRound < totalRounds && (round?.winner || round?.draw) && (
+        {!isHost && !isAssistant && room.phase === 'battle' && room.currentRound < totalRounds && (round?.winner || round?.draw) && (
           <div style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <p style={{ color: 'var(--color-text-tertiary)', fontSize: 13, margin: 0 }}>Waiting for host to start Round {room.currentRound + 1}…</p>
             <button onClick={onHome} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13, flexShrink: 0 }}>← Home</button>

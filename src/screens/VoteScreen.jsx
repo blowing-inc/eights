@@ -110,7 +110,7 @@ function MergeForm({ parents, primaryOwnerName, hostIsOwner, error, submitting, 
   )
 }
 
-export default function VoteScreen({ room: init, playerId, setRoom, onResult, onViewPlayer, onHome, isGuest, onLogin }) {
+export default function VoteScreen({ room: init, playerId, setRoom, isAssistant, onResult, onViewPlayer, onHome, isGuest, onLogin }) {
   const [room, setLocal] = useState(init)
   const [editingId, setEditingId] = useState(null)
   const [editName, setEditName] = useState('')
@@ -626,14 +626,14 @@ export default function VoteScreen({ room: init, playerId, setRoom, onResult, on
     : null
 
   // Name of the owner the host is waiting on (for the host waiting state)
-  const waitingOwnerName = isHost && evolutionPending && evolutionPending.requestedFrom !== playerId
+  const waitingOwnerName = (isHost || isAssistant) && evolutionPending && evolutionPending.requestedFrom !== playerId
     ? room.players.find(p => p.id === evolutionPending.requestedFrom)?.name || 'the owner'
     : null
 
   // Merge delegation: owner prompted to name the merged combatant
   const mergeOwnerPrompt = mergePending?.requestedFrom === playerId ? mergePending : null
   // Host waiting state for merge delegation
-  const waitingMergeOwnerName = isHost && mergePending && mergePending.requestedFrom !== playerId
+  const waitingMergeOwnerName = (isHost || isAssistant) && mergePending && mergePending.requestedFrom !== playerId
     ? room.players.find(p => p.id === mergePending.requestedFrom)?.name || 'the owner'
     : null
 
@@ -864,12 +864,12 @@ export default function VoteScreen({ room: init, playerId, setRoom, onResult, on
               {/* ── Host confirm/evolve buttons ──────────────────────────────── */}
 
               {/* Normal: two-button decision */}
-              {isHost && isPicked && !evolutionPending && !isEvolving && (
+              {(isHost || isAssistant) && isPicked && !evolutionPending && !isEvolving && (
                 <div style={{ padding: '0 16px 14px', display: 'flex', gap: 8 }}>
                   <button onClick={() => confirmWinner(c.id)} style={{ ...btn('primary'), flex: 2, padding: '10px', fontSize: 14 }}>
                     Confirm win ✓
                   </button>
-                  {allowEvolutions && (
+                  {isHost && allowEvolutions && (
                     <button
                       onClick={() => setEvolveFlow({
                         stage:       c.ownerId === playerId ? 'writing' : 'pending',
@@ -974,14 +974,14 @@ export default function VoteScreen({ room: init, playerId, setRoom, onResult, on
       )}
 
       {/* ── Declare draw (host only, no evolution in progress) ───────────── */}
-      {isHost && allowDraws && !evolveFlow && !evolutionPending && !drawFlow && (
+      {(isHost || isAssistant) && allowDraws && !evolveFlow && !evolutionPending && !drawFlow && !mergePending && (
         <button onClick={startDrawFlow} style={{ ...btn('ghost'), width: '100%', fontSize: 13, marginTop: 8, color: 'var(--color-text-tertiary)', borderColor: 'var(--color-border-tertiary)' }}>
           🤝 Declare draw
         </button>
       )}
 
       {/* ── Draw flow: step 1 — who is drawing? (3+ combatants only) ─────── */}
-      {isHost && !evolveFlow && !evolutionPending && drawFlow?.step === 1 && (
+      {(isHost || isAssistant) && !evolveFlow && !evolutionPending && drawFlow?.step === 1 && (
         <div style={{ marginTop: 8, padding: '14px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
           <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', margin: '0 0 10px' }}>Who is drawing?</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
@@ -1019,7 +1019,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, onResult, on
       )}
 
       {/* ── Draw flow: step 2 — what happens? ────────────────────────────── */}
-      {isHost && !evolveFlow && !evolutionPending && drawFlow?.step === 2 && (
+      {(isHost || isAssistant) && !evolveFlow && !evolutionPending && drawFlow?.step === 2 && (
         <div style={{ marginTop: 8, padding: '14px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
           <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', margin: '0 0 4px' }}>What happens?</p>
           <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
@@ -1034,7 +1034,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, onResult, on
             </button>
             <button
               onClick={() => {
-                const resolution = resolveAllAdvanceSelection(drawFlow.selectedIds, allowMerges)
+                const resolution = resolveAllAdvanceSelection(drawFlow.selectedIds, allowMerges && !isAssistant)
                 if (resolution.type === 'prompt_merge') {
                   setDrawFlow(resolution.drawFlow)
                 } else {
@@ -1153,7 +1153,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, onResult, on
       })()}
 
       {/* ── Merge delegation: host waiting for owner ──────────────────────── */}
-      {isHost && mergePending && waitingMergeOwnerName && (
+      {(isHost || isAssistant) && mergePending && waitingMergeOwnerName && (
         <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
           <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', margin: '0 0 10px' }}>
             ⚡ Waiting for <strong>{waitingMergeOwnerName}</strong> to name the merged combatant…
