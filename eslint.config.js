@@ -11,6 +11,7 @@ export default [
       "build/**",
       "node_modules/**",
       "coverage/**",
+      "scripts/coverage/**",
       ".claude/**",
       "supabase/functions/**",
     ],
