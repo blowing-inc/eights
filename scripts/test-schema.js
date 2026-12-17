@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import { applyDraw, applyWinner, buildEvolutionRound } from '../src/gameLogic.js'
+import { applyDraw, applyMerge, applyWinner, buildEvolutionRound } from '../src/gameLogic.js'
 
 const run = (args, options = {}) => (execFileSync('docker', args, { encoding: 'utf8', ...options }) ?? '').trim()
 const sql = readFileSync(new URL('../supabase/migrations/20261216000000_baseline.sql', import.meta.url), 'utf8')
@@ -32,6 +32,7 @@ const assistantResultValidation = readFileSync(new URL('../supabase/migrations/2
 const authorizedRoomSave = readFileSync(new URL('../supabase/migrations/20261216000023_authorized_room_save.sql', import.meta.url), 'utf8')
 const delegatedEvolution = readFileSync(new URL('../supabase/migrations/20261216000024_delegated_evolution_validation.sql', import.meta.url), 'utf8')
 const delegatedDecline = readFileSync(new URL('../supabase/migrations/20261216000025_delegated_decline_validation.sql', import.meta.url), 'utf8')
+const delegatedMerge = readFileSync(new URL('../supabase/migrations/20261216000026_delegated_merge_validation.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -75,6 +76,7 @@ try {
   run(psql, { input: authorizedRoomSave })
   run(psql, { input: delegatedEvolution })
   run(psql, { input: delegatedDecline })
+  run(psql, { input: delegatedMerge })
   const checks = `
     DO $$
     BEGIN
@@ -647,6 +649,14 @@ try {
   const pendingMerge = { ...game, rounds: [pendingMergeRound] }
   const declineMergeRound = { ...round, draw: { combatantIds: [hostFighter.id, helperFighter.id] }, drawOutcome: 'all_advance', resolvedAt: 123 }
   const declinedMerge = { ...pendingMerge, phase: 'battle', combatants: applyDraw(pendingMerge, declineMergeRound), rounds: [declineMergeRound] }
+  const mergeRecord = { fromIds: [hostFighter.id, helperFighter.id], fromNames: [hostFighter.name, helperFighter.name], toId: 'merged-form', toName: 'Merged', toBio: '', primaryOwnerId: 'helper', primaryOwnerName: 'Helper', coOwnerIds: ['host'], coOwnerNames: ['Host'], authorId: 'helper', mergeNote: null }
+  const completedMergeRound = { ...round, draw: { combatantIds: mergeRecord.fromIds }, drawOutcome: 'all_advance', merge: mergeRecord, winner: null, resolvedAt: 123 }
+  const completedMerge = { ...pendingMerge, phase: 'battle', combatants: applyMerge(pendingMerge, completedMergeRound), rounds: [completedMergeRound] }
+  const forgedMerge = { ...completedMerge, rounds: [{ ...completedMergeRound, merge: { ...mergeRecord, authorId: 'host' } }] }
+  const pendingPartialMerge = { ...partialGame, rounds: [{ ...partialGame.rounds[0], mergePending: pendingMergeRound.mergePending }] }
+  const partialMergeRound = { ...completedMergeRound, combatants: partialGame.rounds[0].combatants }
+  const completedPartialMerge = { ...pendingPartialMerge, phase: 'battle', combatants: applyMerge(pendingPartialMerge, partialMergeRound), rounds: [partialMergeRound] }
+  const forgedPartialMerge = { ...completedPartialMerge, combatants: { ...completedPartialMerge.combatants, 'third-player': [{ ...thirdFighter, wins: 5 }] } }
   const literal = value => `'${JSON.stringify(value).replaceAll("'", "''")}'::jsonb`
   run(psql, { input: `DO $$ BEGIN
     IF NOT eights_private.assistant_result_allowed(${literal(game)}, ${literal(winGame)}, 'helper') THEN RAISE EXCEPTION 'Actual winner transition rejected'; END IF;
@@ -658,6 +668,10 @@ try {
     IF NOT eights_private.delegated_decline_allowed(${literal(pendingGame)}, ${literal(declinedEvolution)}, 'helper') THEN RAISE EXCEPTION 'Declining delegated evolution rejected'; END IF;
     IF NOT eights_private.delegated_decline_allowed(${literal(pendingMerge)}, ${literal(declinedMerge)}, 'helper') THEN RAISE EXCEPTION 'Declining delegated merge rejected'; END IF;
     IF eights_private.delegated_decline_allowed(${literal(pendingMerge)}, ${literal(declinedMerge)}, 'host') THEN RAISE EXCEPTION 'Unrequested actor declined merge'; END IF;
+    IF NOT eights_private.delegated_merge_allowed(${literal(pendingMerge)}, ${literal(completedMerge)}, 'helper') THEN RAISE EXCEPTION 'Actual delegated merge rejected'; END IF;
+    IF eights_private.delegated_merge_allowed(${literal(pendingMerge)}, ${literal(forgedMerge)}, 'helper') THEN RAISE EXCEPTION 'Forged merge author accepted'; END IF;
+    IF NOT eights_private.delegated_merge_allowed(${literal(pendingPartialMerge)}, ${literal(completedPartialMerge)}, 'helper') THEN RAISE EXCEPTION 'Actual partial merge rejected'; END IF;
+    IF eights_private.delegated_merge_allowed(${literal(pendingPartialMerge)}, ${literal(forgedPartialMerge)}, 'helper') THEN RAISE EXCEPTION 'Unselected fighter was changed'; END IF;
   END $$;` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
 } finally {
