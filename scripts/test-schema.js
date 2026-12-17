@@ -39,6 +39,7 @@ const serverGuestHistory = readFileSync(new URL('../supabase/migrations/20261216
 const playerCombatantEdit = readFileSync(new URL('../supabase/migrations/20261216000030_player_combatant_edit.sql', import.meta.url), 'utf8')
 const authorizedCombatantEdits = readFileSync(new URL('../supabase/migrations/20261216000031_authorized_combatant_edits.sql', import.meta.url), 'utf8')
 const seriesOwnership = readFileSync(new URL('../supabase/migrations/20261216000032_series_ownership.sql', import.meta.url), 'utf8')
+const continueSeries = readFileSync(new URL('../supabase/migrations/20261216000033_atomic_series_continuation.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -89,6 +90,7 @@ try {
   run(psql, { input: playerCombatantEdit })
   run(psql, { input: authorizedCombatantEdits })
   run(psql, { input: seriesOwnership })
+  run(psql, { input: continueSeries })
   const checks = `
     DO $$
     BEGIN
@@ -815,6 +817,32 @@ try {
       END IF;
       IF eights_private.replace_room_identity('{"seriesOwnerId":"series-owner"}'::jsonb,'series-owner','registered')->>'seriesOwnerId' <> 'registered' THEN
         RAISE EXCEPTION 'Link did not update series owner';
+      END IF;
+    END $$;` })
+  run(psql, { input: `DO $$
+    DECLARE host_token text; outsider_token text; new_game jsonb; result jsonb;
+    BEGIN
+      INSERT INTO eights_private.identities (id) VALUES ('continue-host'), ('continue-outsider');
+      host_token := eights_private.new_session('continue-host');
+      outsider_token := eights_private.new_session('continue-outsider');
+      INSERT INTO public.rooms (id,data) VALUES ('continue-old', '{"id":"continue-old","phase":"battle","host":"continue-host","seriesOwnerId":"series-owner","players":[{"id":"continue-host"}]}'::jsonb);
+      new_game := '{"id":"continue-new","phase":"draft","host":"continue-host","seriesOwnerId":"series-owner","players":[{"id":"continue-host"}],"prevRoomId":"continue-old","seriesId":"continue-old","seriesIndex":2}'::jsonb;
+      PERFORM set_config('request.headers',json_build_object('x-eights-session',outsider_token)::text,true);
+      BEGIN
+        PERFORM public.eights_continue_series('continue-old',0,new_game);
+        RAISE EXCEPTION 'Non-host continued series';
+      EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      PERFORM set_config('request.headers',json_build_object('x-eights-session',host_token)::text,true);
+      BEGIN
+        PERFORM public.eights_continue_series('continue-old',1,new_game);
+        RAISE EXCEPTION 'Stale continuation was accepted';
+      EXCEPTION WHEN serialization_failure THEN NULL; END;
+      IF EXISTS (SELECT 1 FROM public.rooms WHERE id='continue-new') THEN RAISE EXCEPTION 'Failed continuation created a room'; END IF;
+      result := public.eights_continue_series('continue-old',0,new_game);
+      IF result->>'seriesOwnerId' <> 'series-owner' OR result->>'_revision' <> '0' OR
+         (SELECT data->>'phase' FROM public.rooms WHERE id='continue-old') <> 'ended' OR
+         (SELECT data->>'nextRoomId' FROM public.rooms WHERE id='continue-old') <> 'continue-new' THEN
+        RAISE EXCEPTION 'Continuation did not atomically create and link games';
       END IF;
     END $$;` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')

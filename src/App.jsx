@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
+import { getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
 // Screens
@@ -237,12 +237,11 @@ export default function App({ initialActor, identity }) {
 
   async function handleHostNextGame(completedRoom) {
     const roomCode = Math.random().toString(36).slice(2, 6).toUpperCase()
-    const { newRoom, updatedCompletedRoom } = prepareNextGame(completedRoom, { newRoomCode: roomCode, hostId: playerId })
-    await sset('room:' + roomCode, newRoom)
-    await sset('room:' + completedRoom.id, updatedCompletedRoom)
+    const { newRoom } = prepareNextGame(completedRoom, { newRoomCode: roomCode, hostId: playerId })
+    const savedRoom = await continueSeries(completedRoom.id, completedRoom._revision, newRoom)
     removeLobbyCode(completedRoom.id)
     addLobbyCode(roomCode)
-    setRoom(newRoom)
+    setRoom(savedRoom)
     nav('draft')
   }
 

@@ -113,6 +113,21 @@ assert.ok(forgedHost.error)
 const noSession = await client.rpc('eights_save_room_authorized', { p_id: authRoomId, p_data: joinedRoom, p_expected_revision: 1 })
 assert.ok(noSession.error)
 
+const seriesFirstId = `SERIES${suffix}`
+const seriesNextId = `NEXT${suffix}`
+const seriesFirst = { id: seriesFirstId, host: host.id, seriesOwnerId: host.id, phase: 'battle', players: [{ id: host.id }, { id: guest.id }], combatants: {}, rounds: [] }
+assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: seriesFirstId, p_data: seriesFirst, p_expected_revision: null })).error)
+assert.equal((await hostClient.rpc('eights_transfer_game_host', { p_room_id: seriesFirstId, p_new_host: guest.id, p_expected_revision: 0 })).data.ok, true)
+const nextGame = { id: seriesNextId, host: guest.id, seriesOwnerId: host.id, phase: 'draft', players: seriesFirst.players, prevRoomId: seriesFirstId, seriesId: seriesFirstId, seriesIndex: 2, combatants: {}, rounds: [] }
+assert.ok((await hostClient.rpc('eights_continue_series', { p_previous_id: seriesFirstId, p_expected_revision: 1, p_new_room: nextGame })).error)
+const continued = await guestClient.rpc('eights_continue_series', { p_previous_id: seriesFirstId, p_expected_revision: 1, p_new_room: nextGame })
+assert.ifError(continued.error)
+assert.equal(continued.data.seriesOwnerId, host.id)
+assert.ok((await guestClient.rpc('eights_end_series_draft', { p_room_id: seriesNextId, p_expected_revision: 0 })).error)
+assert.ifError((await hostClient.rpc('eights_end_series_draft', { p_room_id: seriesNextId, p_expected_revision: 0 })).error)
+const closedPrevious = await client.from('rooms').select('data').eq('id', seriesFirstId).single()
+assert.equal(closedPrevious.data.data.nextRoomId, undefined)
+
 const verifiedGuest = await call('eights_guest_session')
 const verifiedGuestClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => verifiedGuest.token }) }, auth: { persistSession: false } })
 const verifyId = `VERIFY${suffix}`
