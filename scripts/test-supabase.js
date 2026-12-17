@@ -1,5 +1,6 @@
 // Smoke-test the real local API. This deliberately refuses non-local URLs.
 import assert from 'node:assert/strict'
+import { computeGameAutoAwards, computeSeriesAutoAwards, computeSeasonAutoAwards } from '../src/awards.js'
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { createSessionFetch } from '../src/sessionFetch.js'
@@ -384,7 +385,14 @@ assert.equal((await client.from('arenas').select('owner_id').eq('id', evolvedAre
 
 const seriesFirstId = `SERIES${suffix}`
 const seriesNextId = `NEXT${suffix}`
-const seriesFirst = { id: seriesFirstId, host: host.id, seriesOwnerId: host.id, phase: 'battle', players: [{ id: host.id }, { id: guest.id }], combatants: { [host.id]: [{ id: fighterId }] }, rounds: [{ arena: { id: arenaId } }] }
+const champion = { id: fighterId, name: 'Champion', ownerId: host.id }
+const challenger = { id: guestFighterId, name: 'Challenger', ownerId: guest.id }
+const seriesFirst = { id: seriesFirstId, host: host.id, seriesOwnerId: host.id, seasonId, phase: 'battle',
+  players: [{ id: host.id, name: username }, { id: guest.id, name: 'Guest' }],
+  combatants: { [host.id]: [champion], [guest.id]: [challenger] },
+  rounds: [{ arena: { id: arenaId }, winner: champion, combatants: [champion, challenger],
+    evolution: { fromId: fighterId, fromName: champion.name, toId: fighterId + 'e', toName: 'Successor' },
+    playerReactions: { [guest.id]: { [fighterId]: 'heart' } } }] }
 assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: seriesFirstId, p_data: seriesFirst, p_expected_revision: null })).error)
 assert.ok((await guestClient.rpc('eights_publish_game_arenas', { p_room_id: seriesFirstId, p_ids: [`${arenaId}-2`] })).error)
 assert.ifError((await guestClient.rpc('eights_publish_game_arenas', { p_room_id: seriesFirstId, p_ids: [arenaId] })).error)
@@ -400,7 +408,40 @@ const continued = await guestClient.rpc('eights_continue_series', { p_previous_i
 assert.ifError(continued.error)
 assert.equal(continued.data.seriesOwnerId, host.id)
 assert.ok((await guestClient.rpc('eights_end_series_draft', { p_room_id: seriesNextId, p_expected_revision: 0 })).error)
-assert.ifError((await hostClient.rpc('eights_end_series_draft', { p_room_id: seriesNextId, p_expected_revision: 0 })).error)
+const wrap = { ...continued.data, seriesVotes: {} }
+assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: seriesNextId, p_data: wrap, p_expected_revision: 0 })).data, 1)
+assert.ok((await openBallot(guestClient, seriesNextId, 1, 'favorite_combatant')).error)
+const seriesOpen = await openBallot(hostClient, seriesNextId, 1, 'favorite_combatant')
+assert.ifError(seriesOpen.error)
+const seriesAward = seriesOpen.data.seriesVotes.bestCombatantAwardId
+assert.ok((await submit(guestClient, seriesAward, null, 'nomination', true)).error)
+assert.ifError((await submit(guestClient, seriesAward)).error)
+assert.deepEqual((await submit(hostClient, seriesAward)).data.result, [])
+assert.ifError((await hostClient.rpc('eights_end_series_draft', { p_room_id: seriesNextId, p_expected_revision: 2 })).error)
+const endedGame = { ...seriesFirst, phase: 'ended' }
+async function checkAuto(layer, scope, expected) {
+  const { data, error } = await client.from('awards').select('type,layer,scope_id,scope_type,recipient_id,recipient_name,recipient_type,value,co_award')
+    .eq('layer', layer).eq('scope_id', scope).in('type', ['most_wins','most_evolutions','most_reactions','undefeated','shutout'])
+  assert.ifError(error)
+  const byType = (a,b) => a.type.localeCompare(b.type)
+  assert.deepEqual(data.sort(byType), expected.sort(byType))
+}
+await checkAuto('game', seriesFirstId, computeGameAutoAwards(endedGame))
+await checkAuto('series', seriesFirstId, computeSeriesAutoAwards([endedGame], seriesFirstId))
+const closeSeason = () => hostClient.from('seasons').update({ status: 'ended' }).eq('id', seasonId).select().single()
+const closedSeason = await closeSeason()
+assert.ifError(closedSeason.error)
+const ballots = closedSeason.data.votes
+assert.deepEqual((await closeSeason()).data.votes, ballots)
+await checkAuto('season', seasonId, computeSeasonAutoAwards([endedGame], seasonId))
+assert.ok((await submit(guestClient, ballots.bestEvolutionAwardId, fighterId)).error)
+assert.ifError((await submit(guestClient, ballots.bestEvolutionAwardId, fighterId + 'e')).error)
+assert.ok((await submit(guestClient, ballots.bestEvolutionAwardId, null, 'nomination', true)).error)
+assert.equal((await submit(hostClient, ballots.bestEvolutionAwardId, null, 'nomination', true)).data.recipient_id, fighterId + 'e')
+assert.ifError((await submit(guestClient, ballots.favoriteCombatantAwardId, fighterId)).error)
+assert.equal((await submit(hostClient, ballots.favoriteCombatantAwardId, guestFighterId)).data.ballot_state.phase, 'runoff')
+assert.equal((await submit(hostClient, ballots.favoriteCombatantAwardId, null, 'runoff', true)).data.result.length, 2)
+
 const closedPrevious = await client.from('rooms').select('data').eq('id', seriesFirstId).single()
 assert.equal(closedPrevious.data.data.nextRoomId, undefined)
 
