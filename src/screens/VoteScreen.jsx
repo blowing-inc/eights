@@ -6,7 +6,7 @@ import RoundChat from '../components/RoundChat.jsx'
 import EvolutionForm from '../components/EvolutionForm.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { btn, inp } from '../styles.js'
-import { sget, sset, incrementCombatantStats, publishCombatants, publishArenas, publishPlaylist, subscribeToRoom, createVariantCombatant, checkCombatantNameExists, getCombatant, trackRoomPresence, getArenaReaction, upsertArenaReaction, deleteArenaReaction, getGroupsForCombatants, getCombatantGroupIds, setCombatantGroups } from '../supabase.js'
+import { sget, sset, saveRoomVariant, incrementCombatantStats, publishCombatants, publishArenas, publishPlaylist, subscribeToRoom, checkCombatantNameExists, getCombatant, trackRoomPresence, getArenaReaction, upsertArenaReaction, deleteArenaReaction, getGroupsForCombatants } from '../supabase.js'
 import SpectatorList from '../components/SpectatorList.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
 import CombatantSheet from '../components/CombatantSheet.jsx'
@@ -396,15 +396,10 @@ export default function VoteScreen({ room: init, playerId, setRoom, onResult, on
     }
 
     const newId = uid()
-    await createVariantCombatant({
+    const variant = {
       id: newId, name: newName, bio: newBio || '',
       ownerId: primaryParent.ownerId, ownerName: primaryParent.ownerName, lineage,
-    })
-
-    // Inherit the union of all parents' group memberships.
-    const allGroupIds = (await Promise.all(parents.map(c => getCombatantGroupIds(c.id)))).flat()
-    const uniqueGroupIds = [...new Set(allGroupIds)]
-    if (uniqueGroupIds.length) await setCombatantGroups(newId, uniqueGroupIds, primaryParent.ownerId)
+    }
 
     const merge = {
       fromIds,
@@ -434,7 +429,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, onResult, on
     const rounds     = [...r.rounds]; rounds[rdIdx] = updatedRound
     const combatants = applyMerge(r, updatedRound)
     const updated    = { ...r, rounds, combatants, phase: 'battle' }
-    await sset('room:' + r.id, updated)
+    await saveRoomVariant(updated, variant)
     setDrawFlow(null)
     setRoom(updated); onResult()
 
@@ -522,14 +517,10 @@ export default function VoteScreen({ room: init, playerId, setRoom, onResult, on
     // If no new bio was written, fall back to the original's bio so the variant
     // isn't blank — the original's bio is preserved separately on room.combatants.
     const variantBio = newBio || winner.bio || ''
-    await createVariantCombatant({
+    const variant = {
       id: newId, name: newName, bio: variantBio,
       ownerId, ownerName: winner.ownerName, lineage,
-    })
-
-    // Inherit parent's group memberships — variant continues the same group affiliations.
-    const parentGroupIds = await getCombatantGroupIds(winner.id)
-    if (parentGroupIds.length) await setCombatantGroups(newId, parentGroupIds, ownerId)
+    }
 
     // Apply win/loss to the original. The draft roster is immutable — the variant
     // does not replace the original in any future round of this game. It enters
@@ -544,7 +535,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, onResult, on
     const rounds = [...r.rounds]; rounds[rdIdx] = finalRound
 
     const updated = { ...r, rounds, combatants: finalCombatants, phase: 'battle' }
-    await sset('room:' + r.id, updated)
+    await saveRoomVariant(updated, variant)
     setEvolveFlow(null)
     setRoom(updated); onResult()
 

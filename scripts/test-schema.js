@@ -40,6 +40,7 @@ const playerCombatantEdit = readFileSync(new URL('../supabase/migrations/2026121
 const authorizedCombatantEdits = readFileSync(new URL('../supabase/migrations/20261216000031_authorized_combatant_edits.sql', import.meta.url), 'utf8')
 const seriesOwnership = readFileSync(new URL('../supabase/migrations/20261216000032_series_ownership.sql', import.meta.url), 'utf8')
 const continueSeries = readFileSync(new URL('../supabase/migrations/20261216000033_atomic_series_continuation.sql', import.meta.url), 'utf8')
+const atomicVariant = readFileSync(new URL('../supabase/migrations/20261216000034_atomic_room_variant.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -91,6 +92,7 @@ try {
   run(psql, { input: authorizedCombatantEdits })
   run(psql, { input: seriesOwnership })
   run(psql, { input: continueSeries })
+  run(psql, { input: atomicVariant })
   const checks = `
     DO $$
     BEGIN
@@ -706,6 +708,10 @@ try {
   const pendingGame = { ...game, rounds: [pendingRound] }
   const evolvedRound = buildEvolutionRound(pendingRound, helperFighter.id, 'new-variant', 'Evolved', 'Bio', 'helper', 'helper')
   const evolvedGame = { ...pendingGame, phase: 'battle', combatants: applyWinner(pendingGame, evolvedRound, helperFighter.id), rounds: [evolvedRound] }
+  const atomicRound = buildEvolutionRound(pendingRound, helperFighter.id, 'atomic-variant', 'Evolved', 'Bio', 'helper', 'helper')
+  const atomicRoom = { ...pendingGame, id: 'atomic-game', code: 'atomic-game' }
+  const atomicResult = { ...atomicRoom, phase: 'battle', combatants: applyWinner(atomicRoom, atomicRound, helperFighter.id), rounds: [atomicRound] }
+  const atomicVariantData = { id: 'atomic-variant', name: 'Evolved', bio: 'Bio', ownerId: 'helper', ownerName: 'Helper', lineage: { parentId: helperFighter.id, bornFrom: { gameCode: 'atomic-game' } } }
   const forgedEvolution = { ...evolvedGame, rounds: [{ ...evolvedRound, evolution: { ...evolvedRound.evolution, ownerId: 'host' } }] }
   const declineWinnerRound = { ...round, winner: helperFighter, resolvedAt: 123, picks: { helper: helperFighter.id } }
   const declinedEvolution = { ...pendingGame, phase: 'battle', combatants: applyWinner(pendingGame, declineWinnerRound, helperFighter.id), rounds: [declineWinnerRound] }
@@ -843,6 +849,27 @@ try {
          (SELECT data->>'phase' FROM public.rooms WHERE id='continue-old') <> 'ended' OR
          (SELECT data->>'nextRoomId' FROM public.rooms WHERE id='continue-old') <> 'continue-new' THEN
         RAISE EXCEPTION 'Continuation did not atomically create and link games';
+      END IF;
+    END $$;` })
+  run(psql, { input: `DO $$
+    DECLARE token text; rev bigint;
+    BEGIN
+      token := eights_private.new_session('helper');
+      INSERT INTO public.rooms (id,data) VALUES ('atomic-game',${literal(atomicRoom)});
+      PERFORM set_config('request.headers',json_build_object('x-eights-session',token)::text,true);
+      BEGIN
+        PERFORM public.eights_save_room_variant('atomic-game',1,${literal(atomicResult)},${literal(atomicVariantData)});
+        RAISE EXCEPTION 'Stale variant was accepted';
+      EXCEPTION WHEN serialization_failure THEN NULL; END;
+      BEGIN
+        PERFORM public.eights_save_room_variant('atomic-game',0,${literal(atomicResult)},jsonb_set(${literal(atomicVariantData)},'{ownerId}','"host"'));
+        RAISE EXCEPTION 'Forged variant owner was accepted';
+      EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+      IF EXISTS (SELECT 1 FROM public.combatants WHERE id='atomic-variant') THEN RAISE EXCEPTION 'Failed variant action left a combatant'; END IF;
+      rev := public.eights_save_room_variant('atomic-game',0,${literal(atomicResult)},${literal(atomicVariantData)});
+      IF rev <> 1 OR NOT EXISTS (SELECT 1 FROM public.combatants WHERE id='atomic-variant' AND owner_id='helper') OR
+         (SELECT data->>'phase' FROM public.rooms WHERE id='atomic-game') <> 'battle' THEN
+        RAISE EXCEPTION 'Variant and round were not saved together';
       END IF;
     END $$;` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
