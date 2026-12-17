@@ -395,9 +395,18 @@ try {
       PERFORM set_config('request.headers', json_build_object('x-eights-session',other->>'token')::text, true);
       PERFORM public.eights_room_heartbeat('HOSTTEST');
       IF public.eights_claim_host_assistance('HOSTTEST')->>'error' IS NULL THEN RAISE EXCEPTION 'Second Super Host claimed'; END IF;
+      UPDATE eights_private.room_presence SET last_seen = now() - interval '31 seconds'
+        WHERE room_id = 'HOSTTEST' AND identity_id = helper->>'id';
+      IF public.eights_claim_host_assistance('HOSTTEST')->>'acting_host_id' IS DISTINCT FROM other->>'id' THEN
+        RAISE EXCEPTION 'Disconnected helper did not release claim';
+      END IF;
+      IF public.eights_transfer_game_host('HOSTTEST',player->>'id',0)->>'error' IS NULL THEN
+        RAISE EXCEPTION 'Temporary helper transferred the host role';
+      END IF;
       PERFORM set_config('request.headers', json_build_object('x-eights-session',host->>'token')::text, true);
       PERFORM public.eights_room_heartbeat('HOSTTEST');
       IF EXISTS (SELECT 1 FROM eights_private.host_assists WHERE room_id = 'HOSTTEST') THEN RAISE EXCEPTION 'Host return did not end assistance'; END IF;
+      IF public.eights_transfer_game_host('HOSTTEST',player->>'id',99)->>'error' IS NULL THEN RAISE EXCEPTION 'Stale host transfer succeeded'; END IF;
       IF public.eights_transfer_game_host('HOSTTEST',player->>'id',0)->>'ok' <> 'true' THEN RAISE EXCEPTION 'Host transfer failed'; END IF;
       IF (SELECT data->>'host' FROM public.rooms WHERE id = 'HOSTTEST') IS DISTINCT FROM player->>'id' THEN RAISE EXCEPTION 'Host transfer not persisted'; END IF;
     END $$;
