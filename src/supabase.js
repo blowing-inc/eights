@@ -1134,11 +1134,11 @@ export async function getCombatantPickerOptions(ownerId) {
 
 // Create a new combatant from The Workshop.
 // Status defaults to 'stashed' unless the caller explicitly passes 'published'.
-export async function createWorkshopCombatant({ id, name, bio, tags = [], ownerId, ownerName, status = 'stashed' }) {
+export async function createWorkshopCombatant({ id, name, bio, tags = [], groupIds = [], status = 'stashed' }) {
   try {
-    const { error } = await supabase.from('combatants').insert({
-      id, name, bio: bio || '', tags, owner_id: ownerId, owner_name: ownerName,
-      source: 'created', status, updated_at: new Date().toISOString(),
+    const { error } = await supabase.rpc('eights_save_workshop_combatant', {
+      p_id: id, p_name: name, p_bio: bio || '', p_tags: tags, p_group_ids: groupIds,
+      p_create: true, p_status: status, p_bio_history: [],
     })
     if (error) console.error('createWorkshopCombatant error', error)
     return !error
@@ -1184,15 +1184,15 @@ export async function getWorkshopCombatants(ownerId) {
 // Update a Workshop combatant's name, bio, and tags.
 // Appends the previous bio to bio_history before saving the new one.
 // bioHistoryEntry: { name, bio, updatedAt, updatedBy } — the snapshot before this edit.
-export async function updateWorkshopCombatant(id, { name, bio, tags }, bioHistoryEntry, prevBioHistory = []) {
+export async function updateWorkshopCombatant(id, { name, bio, tags, groupIds }, bioHistoryEntry, prevBioHistory = []) {
   try {
     const newHistory = [...prevBioHistory, bioHistoryEntry].slice(-20)
-    const { data, error } = await supabase.from('combatants').update({
-      name, bio: bio || '', tags, bio_history: newHistory,
-      updated_at: new Date().toISOString(),
-    }).eq('id', id).select('id')
+    const { error } = await supabase.rpc('eights_save_workshop_combatant', {
+      p_id: id, p_name: name, p_bio: bio || '', p_tags: tags, p_group_ids: groupIds,
+      p_create: false, p_status: 'stashed', p_bio_history: newHistory,
+    })
     if (error) console.error('updateWorkshopCombatant error', error)
-    return !error && data.length > 0
+    return !error
   } catch (e) { console.error('updateWorkshopCombatant exception', e); return false }
 }
 

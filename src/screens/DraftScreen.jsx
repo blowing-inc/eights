@@ -158,7 +158,8 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
     if (stashTargetId) {
       await upsertGlobalCombatant({ id: stashTargetId, name: names[i], bio: bios[i] || '', ownerId: playerId, ownerName })
     } else {
-      await createWorkshopCombatant({ id: uid(), name: names[i], bio: bios[i] || '', ownerId: playerId, ownerName })
+      const saved = await createWorkshopCombatant({ id: uid(), name: names[i], bio: bios[i] || '', ownerId: playerId, ownerName })
+      if (!saved) { window.dispatchEvent(new Event('eights:room-save-failed')); setStashing(false); return }
     }
     getPlayerStashedCombatants(playerId).then(setStashedCombatants)
     clearSlotData(i)

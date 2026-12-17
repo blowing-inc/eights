@@ -54,6 +54,8 @@ const gameMvpRecord = readFileSync(new URL('../supabase/migrations/2026121600004
 const combatantCuration = readFileSync(new URL('../supabase/migrations/20261216000045_superhost_combatant_curation.sql', import.meta.url), 'utf8')
 const transactionalGameStats = readFileSync(new URL('../supabase/migrations/20261216000046_transactional_game_stats.sql', import.meta.url), 'utf8')
 const combatantOwnership = readFileSync(new URL('../supabase/migrations/20261216000047_combatant_ownership.sql', import.meta.url), 'utf8')
+const atomicWorkshopCombatant = readFileSync(new URL('../supabase/migrations/20261216000048_atomic_workshop_combatant.sql', import.meta.url), 'utf8')
+const fixWorkshopGroups = readFileSync(new URL('../supabase/migrations/20261216000049_fix_workshop_group_validation.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -955,6 +957,8 @@ try {
     END $$;` })
   run(psql, { input: enforceRoomAuth })
   run(psql, { input: combatantOwnership })
+  run(psql, { input: atomicWorkshopCombatant })
+  run(psql, { input: fixWorkshopGroups })
   run(psql, { input: `
     INSERT INTO public.groups (id,name,owner_id,owner_name,status) VALUES ('curated-group','Group','host','Host','published');
     SELECT set_config('test.helper_token',eights_private.new_session('helper'),false);

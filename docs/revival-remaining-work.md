@@ -42,3 +42,5 @@ Game MVP history is now recorded by a host-verified, game-scoped operation and d
 Super Host combatant tags and Hall of Fame curation now use scoped, server-verified actions; they do not require unrestricted editing of someone else's combatant.
 
 Round result statistics and undo update in the same database transaction as the room. The old public arbitrary-increment RPC is revoked. Integration tests cover wins, reactions, partial draws, merges, stale saves, and undo. Combatant inserts and personal edits now require the verified owner, sensitive game/curator fields cannot be changed through personal edits, and stashed deletion and membership cleanup are atomic. Integration tests cover a host-authored evolution and a merge delegated between players. The remaining item 1 work is to review other creation paths and failure handling, and expand cross-role and concurrency coverage before declaring it complete.
+
+Workshop combatant creation and edits now save the combatant and its group memberships in one owner-verified transaction. Tests cover inaccessible or missing groups and confirm a failed save leaves the existing combatant and memberships intact.

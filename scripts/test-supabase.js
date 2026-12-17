@@ -106,6 +106,25 @@ const disposableId = `DELETE${suffix}`
 assert.ifError((await guestClient.from('combatants').insert({ id: disposableId, name: 'Disposable', owner_id: guest.id, owner_name: 'Guest' })).error)
 const guestGroupId = `GUESTGROUP${suffix}`
 assert.ifError((await guestClient.from('groups').insert({ id: guestGroupId, name: 'Guest group', owner_id: guest.id, owner_name: 'Guest' })).error)
+const workshopPlayer = await call('eights_guest_session')
+assert.equal((await call('eights_register', { p_token: workshopPlayer.token, p_username: `workshop-${suffix}`, p_pin: '12345' })).id, workshopPlayer.id)
+const workshopClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => workshopPlayer.token }) }, auth: { persistSession: false } })
+const workshopGroupId = `WORKSHOPGROUP${suffix}`
+assert.ifError((await workshopClient.from('groups').insert({ id: workshopGroupId, name: 'Workshop group', owner_id: workshopPlayer.id, owner_name: 'Workshop player' })).error)
+const workshopId = `WORKSHOP${suffix}`
+const workshopSave = { p_id: workshopId, p_name: 'Workshop fighter', p_bio: 'Original', p_tags: [], p_group_ids: [workshopGroupId], p_create: true, p_status: 'stashed', p_bio_history: [] }
+assert.ok((await workshopClient.rpc('eights_save_workshop_combatant', { ...workshopSave, p_group_ids: [`MISSING${suffix}`] })).error)
+assert.ok((await workshopClient.rpc('eights_save_workshop_combatant', { ...workshopSave, p_group_ids: [groupId] })).error)
+assert.equal((await client.from('combatants').select('id').eq('id', workshopId)).data.length, 0)
+assert.ifError((await workshopClient.rpc('eights_save_workshop_combatant', workshopSave)).error)
+assert.equal((await client.from('combatant_groups').select('group_id').eq('combatant_id', workshopId)).data[0].group_id, workshopGroupId)
+assert.ok((await workshopClient.rpc('eights_save_workshop_combatant', { ...workshopSave, p_create: false, p_name: 'Failed edit', p_group_ids: [`MISSING${suffix}`] })).error)
+assert.equal((await client.from('combatants').select('name').eq('id', workshopId).single()).data.name, 'Workshop fighter')
+assert.equal((await client.from('combatant_groups').select('group_id').eq('combatant_id', workshopId)).data[0].group_id, workshopGroupId)
+assert.ifError((await workshopClient.rpc('eights_save_workshop_combatant', { ...workshopSave, p_create: false, p_name: 'Saved edit', p_group_ids: [] })).error)
+assert.equal((await client.from('combatants').select('name').eq('id', workshopId).single()).data.name, 'Saved edit')
+assert.equal((await client.from('combatant_groups').select('group_id').eq('combatant_id', workshopId)).data.length, 0)
+assert.ok((await workshopClient.rpc('eights_save_workshop_combatant', { ...workshopSave, p_id: fighterId, p_create: false })).error)
 assert.ifError((await guestClient.rpc('eights_replace_combatant_groups', { p_combatant_id: disposableId, p_group_ids: [guestGroupId] })).error)
 assert.equal((await guestClient.rpc('eights_delete_stashed_combatant', { p_id: disposableId })).data, true)
 assert.equal((await client.from('combatant_groups').select('combatant_id').eq('combatant_id', disposableId)).data.length, 0)
