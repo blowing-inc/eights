@@ -42,6 +42,7 @@ const seriesOwnership = readFileSync(new URL('../supabase/migrations/20261216000
 const continueSeries = readFileSync(new URL('../supabase/migrations/20261216000033_atomic_series_continuation.sql', import.meta.url), 'utf8')
 const atomicVariant = readFileSync(new URL('../supabase/migrations/20261216000034_atomic_room_variant.sql', import.meta.url), 'utf8')
 const linkSeriesOwner = readFileSync(new URL('../supabase/migrations/20261216000035_link_series_owner.sql', import.meta.url), 'utf8')
+const enforceRoomAuth = readFileSync(new URL('../supabase/migrations/20261216000036_enforce_room_authorization.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -892,6 +893,14 @@ try {
       END IF;
       PERFORM public.eights_end_series_draft('link-series-current',(linked->>'_revision')::bigint);
     END $$;` })
+  run(psql, { input: enforceRoomAuth })
+  run(psql, { input: `DO $$ BEGIN
+    IF has_function_privilege('anon','public.save_room(text,jsonb,bigint)','EXECUTE') OR
+       has_table_privilege('anon','public.rooms','INSERT') OR has_table_privilege('anon','public.rooms','UPDATE') OR
+       has_table_privilege('authenticated','public.rooms','DELETE') THEN
+      RAISE EXCEPTION 'Unrestricted room writes remain available';
+    END IF;
+  END $$;` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
 } finally {
   if (container) run(['rm', '-f', container], { stdio: 'ignore' })

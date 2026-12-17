@@ -55,7 +55,7 @@ export async function sget(key) {
 export async function sset(key, val) {
   try {
     const id = key.replace(/^room:/, '')
-    const { data: revision, error } = await supabase.rpc('save_room', {
+    const { data: revision, error } = await supabase.rpc('eights_save_room_authorized', {
       p_id: id, p_data: val, p_expected_revision: val._revision ?? null,
     })
     if (error) throw error

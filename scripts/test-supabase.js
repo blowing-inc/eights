@@ -44,13 +44,15 @@ assert.equal((await call('eights_session', { p_token: login.token })).id, host.i
 
 const id = `TEST${suffix}`
 const room = { id, host: host.id, players: [{ id: host.id }, { id: guest.id, isGuest: true }] }
-assert.equal(await call('save_room', { p_id: id, p_data: room, p_expected_revision: null }), 0)
+assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: id, p_data: room, p_expected_revision: null })).data, 0)
 const link = await call('eights_issue_guest_recovery', { p_token: host.token, p_room_id: id, p_guest_id: guest.id })
 assert.ok(link.token)
 assert.equal((await call('eights_redeem_guest_recovery', { p_room_id: id, p_recovery_token: link.token })).id, guest.id)
 assert.ok((await call('eights_redeem_guest_recovery', { p_room_id: id, p_recovery_token: link.token })).error)
-assert.equal(await call('save_room', { p_id: id, p_data: room, p_expected_revision: 0 }), 1)
-await assert.rejects(call('save_room', { p_id: id, p_data: room, p_expected_revision: 0 }))
+assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: id, p_data: room, p_expected_revision: 0 })).data, 1)
+assert.ok((await hostClient.rpc('eights_save_room_authorized', { p_id: id, p_data: room, p_expected_revision: 0 })).error)
+assert.ok((await client.rpc('save_room', { p_id: id, p_data: room, p_expected_revision: 1 })).error)
+assert.ok((await client.from('rooms').update({ data: room }).eq('id', id)).error)
 const guestClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => guest.token }) }, auth: { persistSession: false } })
 const playlist = await hostClient.from('arena_playlists').insert({ name: 'Test playlist', owner_id: host.id, owner_name: username }).select('id').single()
 assert.ifError(playlist.error)
@@ -148,7 +150,8 @@ if (process.env.EIGHTS_TEST_ADMIN_PIN) {
   const guestToLink = await call('eights_guest_session')
   const linkRoomId = `LINK${suffix}`
   const linkRoom = { id: linkRoomId, host: guestToLink.id, players: [{ id: guestToLink.id, isGuest: true }] }
-  await call('save_room', { p_id: linkRoomId, p_data: linkRoom, p_expected_revision: null })
+  const linkGuestClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => guestToLink.token }) }, auth: { persistSession: false } })
+  assert.ifError((await linkGuestClient.rpc('eights_save_room_authorized', { p_id: linkRoomId, p_data: linkRoom, p_expected_revision: null })).error)
   const linkedRoom = { ...linkRoom, host: host.id, players: [{ id: host.id, isGuest: false }], _revision: 0 }
   const linked = await client.functions.invoke('admin-action', { body: { action: 'link-guest', token: auth.data.token, params: {
     guestId: guestToLink.id, userId: host.id, ownerName: username, roomUpdates: [{ id: linkRoomId, data: linkedRoom }],

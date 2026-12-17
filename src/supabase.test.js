@@ -18,7 +18,7 @@ describe('room saving', () => {
     rpc.mockResolvedValue({ data: 1, error: null })
     const room = { id: 'ABC', _revision: 0 }
     await expect(sset('room:ABC', room)).resolves.toBeUndefined()
-    expect(rpc).toHaveBeenCalledWith('save_room', expect.objectContaining({ p_id: 'ABC', p_expected_revision: 0 }))
+    expect(rpc).toHaveBeenCalledWith('eights_save_room_authorized', expect.objectContaining({ p_id: 'ABC', p_expected_revision: 0 }))
     expect(room._revision).toBe(1)
   })
 
