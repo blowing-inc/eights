@@ -12,7 +12,7 @@ import { sget, sset, trackRoomPresence, removeDraftPlayer, upsertGlobalCombatant
 import VotingPanel from '../components/VotingPanel.jsx'
 import {
   uid, ownerLabel, slotMatchesPrevWinner, areAllPrevWinnersPlaced,
-  getUnplacedWinners, buildCombatantFromDraft, isDraftComplete,
+  getUnplacedWinners, prepareDraftLock, isDraftComplete,
   getReadyPlayerCount, canForceStart, DEV_ROSTER_NAMES, DEV_ROSTER_BIOS,
   normalizeRoomSettings,
 } from '../gameLogic.js'
@@ -39,6 +39,9 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
   const [stashSourceIds, setStashSourceIds] = useState(() => Array(rosterSize).fill(null).map((_, i) => savedDraft?.stashSourceIds?.[i] || null))
   const [confirmClearFor, setConfirmClearFor] = useState(null) // slot index showing clear confirm, or null
   const [stashing, setStashing] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [lockFailed, setLockFailed] = useState(false)
+  const attemptedRoster = useRef([])
   const [submitted, setSubmitted] = useState(existing.length === rosterSize)
   const [forceStarting, setForceStarting] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
@@ -74,23 +77,26 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
     })
 
   useEffect(() => {
-    if (submitted) return
+    if (submitted || submitting) return
     if (names.every(n => !n.trim())) return
     clearTimeout(saveTimer.current)
     setSaveStatus(null)
+    let active = true
     saveTimer.current = setTimeout(async () => {
       setSaveStatus('saving')
       const r = await sget('room:' + room.id)
+      if (!active) return
       if (!r || r.phase !== 'draft' || r.combatants?.[playerId]?.length) { setSaveStatus('failed'); return }
       const updated = { ...r, drafts: { ...(r.drafts || {}), [playerId]: { names, bios, globalIds, traps, stashSourceIds } } }
       try {
         await sset('room:' + r.id, updated)
+        if (!active) return
         setRoom(updated)
         setSaveStatus('saved')
-      } catch { setSaveStatus('failed') }
+      } catch { if (active) setSaveStatus('failed') }
     }, 2000)
-    return () => clearTimeout(saveTimer.current)
-  }, [names, bios, globalIds, traps, stashSourceIds, submitted]) // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { active = false; clearTimeout(saveTimer.current) }
+  }, [names, bios, globalIds, traps, stashSourceIds, submitted, submitting]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     return subscribeToRoom(room.id, r => {
@@ -164,7 +170,9 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
     // If a stash item was loaded (possibly with a renamed name), update it; otherwise create new.
     const stashTargetId = stashSourceIds[i] || (stashedCombatants.some(s => s.id === globalIds[i]) ? globalIds[i] : null)
     if (stashTargetId) {
-      await upsertGlobalCombatant({ id: stashTargetId, name: names[i], bio: bios[i] || '', ownerId: playerId, ownerName })
+      try {
+        await upsertGlobalCombatant({ id: stashTargetId, name: names[i], bio: bios[i] || '', ownerId: playerId, ownerName })
+      } catch { setStashing(false); return }
     } else {
       const saved = await createWorkshopCombatant({ id: uid(), name: names[i], bio: bios[i] || '', ownerId: playerId, ownerName })
       if (!saved) { window.dispatchEvent(new Event('eights:room-save-failed')); setStashing(false); return }
@@ -180,18 +188,27 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
     if (biosRequired && bios.some(b => !b.trim())) return
     if (myPrevWinners.length > 0 && !allPrevWinnersPlaced) return
     const ownerName = ownerLabel(myPlayer.name, isGuest)
-    const myList = names.map((name, i) => {
-      const c = buildCombatantFromDraft(name, bios[i], globalIds[i], playerId, ownerName)
-      if (traps[i]) c.trapTarget = traps[i]
-      return c
-    })
-    await Promise.all(myList.map(c => upsertGlobalCombatant({ id: c.id, name: c.name, bio: c.bio, ownerId: playerId, ownerName })))
-    const { [playerId]: _removed, ...remainingDrafts } = (room.drafts || {})
-    const updated = { ...room, combatants: { ...room.combatants, [playerId]: myList }, drafts: remainingDrafts }
-    if (isDraftComplete(room.players, updated.combatants, rosterSize)) updated.phase = 'battle'
-    await sset('room:' + room.id, updated)
-    setRoom(updated); setSubmitted(true)
-    if (updated.phase === 'battle') onDone()
+    const { combatants: myList, retrySlots } = prepareDraftLock(
+      { names, bios, globalIds, traps }, playerId, ownerName, attemptedRoster.current,
+    )
+    attemptedRoster.current = retrySlots
+    setLockFailed(false)
+    setSubmitting(true)
+    try {
+      await Promise.all(myList.map(c => upsertGlobalCombatant({ id: c.id, name: c.name, bio: c.bio, ownerId: playerId, ownerName })))
+      const { [playerId]: _removed, ...remainingDrafts } = (room.drafts || {})
+      const updated = { ...room, combatants: { ...room.combatants, [playerId]: myList }, drafts: remainingDrafts }
+      if (isDraftComplete(room.players, updated.combatants, rosterSize)) updated.phase = 'battle'
+      await sset('room:' + room.id, updated)
+      setRoom(updated)
+      setSubmitted(true)
+      if (updated.phase === 'battle') onDone()
+    } catch {
+      // The write helper signals the failure. Keep the editable roster for retry.
+      setLockFailed(true)
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   async function forceStart() {
@@ -199,8 +216,11 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
     const r = await sget('room:' + room.id)
     if (!r) { setForceStarting(false); return }
     const updated = { ...r, phase: 'battle' }
-    await sset('room:' + r.id, updated)
-    setRoom(updated); setForceStarting(false); onDone()
+    try {
+      await sset('room:' + r.id, updated)
+    } catch { return }
+    finally { setForceStarting(false) }
+    setRoom(updated); onDone()
   }
 
   async function enterSeriesAwards() {
@@ -594,7 +614,8 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
           </p>
         </div>
       )}
-      <button style={btn('primary')} onClick={submit} disabled={names.some(n => !n.trim()) || (biosRequired && bios.some(b => !b.trim())) || (myPrevWinners.length > 0 && !allPrevWinnersPlaced) || hasDuplicates}>Lock in my {rosterSize} →</button>
+      {lockFailed && <p role="alert">Could not confirm your roster lock. Check the room before retrying. An autosave only saves the draft.</p>}
+      <button style={btn('primary')} onClick={submit} disabled={submitting || saveStatus === 'saving' || names.some(n => !n.trim()) || (biosRequired && bios.some(b => !b.trim())) || (myPrevWinners.length > 0 && !allPrevWinnersPlaced) || hasDuplicates}>Lock in my {rosterSize} →</button>
       {canClose && (
         <div style={{ marginTop: 12 }}>
           {!confirmCancel

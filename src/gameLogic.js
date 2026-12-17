@@ -266,6 +266,20 @@ export function buildCombatantFromDraft(name, bio, globalId, ownerId, ownerName,
   }
 }
 
+// Upserts can succeed before the room revision check rejects a lock.
+// Remember generated IDs only, never a selection from another player's roster.
+export function prepareDraftLock({ names, bios, globalIds, traps }, playerId, ownerName, previous = [], idFn = uid) {
+  const retrySlots = []
+  const combatants = names.map((name, i) => {
+    const retryId = previous[i]?.name === name.trim() ? previous[i].id : null
+    const fighter = buildCombatantFromDraft(name, bios[i], globalIds[i] || retryId, playerId, ownerName, idFn)
+    if (!globalIds[i]) retrySlots[i] = { name: fighter.name, id: fighter.id }
+    if (traps[i]) fighter.trapTarget = traps[i]
+    return fighter
+  })
+  return { combatants, retrySlots }
+}
+
 /**
  * Returns true when every real (non-bot) player has exactly rosterSize combatants submitted.
  * combatants map must already include the current player's freshly submitted list.

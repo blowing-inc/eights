@@ -9,7 +9,7 @@ import {
   authFlowFor,
   ownerLabel,
   slotMatchesPrevWinner, areAllPrevWinnersPlaced, getUnplacedWinners,
-  buildCombatantFromDraft, isDraftComplete,
+  buildCombatantFromDraft, prepareDraftLock, isDraftComplete,
   getReadyPlayerCount, canForceStart,
   canUndoLastRound, canEditCombatant,
   extractPreviousWinners,
@@ -2477,5 +2477,21 @@ describe('resolveAllAdvanceSelection', () => {
       combatantIds: ['c1', 'c2'],
       drawOutcome: 'all_advance',
     })
+  })
+})
+
+describe('retrying a draft lock', () => {
+  const form = { names: ['Fox', 'Moon'], bios: ['', ''], globalIds: [null, 'borrowed'], traps: [null, null] }
+  it('reuses generated IDs on retry while preserving edits and selections', () => {
+    const first = prepareDraftLock(form, 'a', 'Alex', [], () => 'first')
+    const retry = prepareDraftLock({ ...form, bios: ['Edited', ''] }, 'a', 'Alex', first.retrySlots)
+    expect(retry.combatants[0]).toMatchObject({ id: 'first', name: 'Fox', bio: 'Edited' })
+    expect(retry.combatants[1].id).toBe('borrowed')
+  })
+  it('never recycles a renamed slot or a cleared borrowed selection', () => {
+    const first = prepareDraftLock(form, 'a', 'Alex', [], () => 'first')
+    const retry = prepareDraftLock({ ...form, names: ['Owl', 'Moon'], globalIds: [] }, 'a', 'Alex', first.retrySlots)
+    expect(retry.combatants.map(c => c.id)).not.toContain('first')
+    expect(retry.combatants.map(c => c.id)).not.toContain('borrowed')
   })
 })
