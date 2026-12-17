@@ -248,7 +248,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
         await publishCombatants(getCombatantsToPublish(combatants, rounds, rosterSize))
         // Publish every arena snapshotted into a round (handles single, random-pool, playlist modes)
         const arenaIds = [...new Set(rounds.filter(rd => rd.arena?.id).map(rd => rd.arena.id))]
-        if (arenaIds.length) await publishArenas(arenaIds)
+        if (arenaIds.length) await publishArenas(arenaIds, r.id)
         if (arenaMode === 'playlist' && arenaConfig?.playlistId) await publishPlaylist(arenaConfig.playlistId)
       }
     })()
@@ -303,7 +303,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
         await publishCombatants(getCombatantsToPublish(combatants, rounds, rosterSize))
         // Publish every arena snapshotted into a round (handles single, random-pool, playlist modes)
         const arenaIds = [...new Set(rounds.filter(rd => rd.arena?.id).map(rd => rd.arena.id))]
-        if (arenaIds.length) await publishArenas(arenaIds)
+        if (arenaIds.length) await publishArenas(arenaIds, r.id)
         if (arenaMode === 'playlist' && arenaConfig?.playlistId) await publishPlaylist(arenaConfig.playlistId)
       }
     })()
@@ -443,7 +443,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
         await publishCombatants(getCombatantsToPublish(combatants, rounds, rosterSize))
         // Publish every arena snapshotted into a round (handles single, random-pool, playlist modes)
         const arenaIds = [...new Set(rounds.filter(rd => rd.arena?.id).map(rd => rd.arena.id))]
-        if (arenaIds.length) await publishArenas(arenaIds)
+        if (arenaIds.length) await publishArenas(arenaIds, r.id)
         if (arenaMode === 'playlist' && arenaConfig?.playlistId) await publishPlaylist(arenaConfig.playlistId)
       }
     })()
@@ -552,7 +552,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
         await publishCombatants(getCombatantsToPublish(finalCombatants, rounds, rosterSize))
         // Publish every arena snapshotted into a round (handles single, random-pool, playlist modes)
         const arenaIds = [...new Set(rounds.filter(rd => rd.arena?.id).map(rd => rd.arena.id))]
-        if (arenaIds.length) await publishArenas(arenaIds)
+        if (arenaIds.length) await publishArenas(arenaIds, r.id)
         if (arenaMode === 'playlist' && arenaConfig?.playlistId) await publishPlaylist(arenaConfig.playlistId)
       }
     })()

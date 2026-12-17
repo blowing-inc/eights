@@ -338,22 +338,26 @@ export async function adminSetSuperHost(userId, isSuperHost) {
 // type: 'combatants' | 'arenas' | 'groups'
 export async function superHostSetEntityTags(type, id, tags) {
   try {
-    const { error } = await supabase.from(type)
-      .update({ tags, updated_at: new Date().toISOString() })
-      .eq('id', id)
-    if (error) console.error('superHostSetEntityTags error', error)
+    const { error } = type === 'arenas'
+      ? await supabase.rpc('eights_superhost_arena_metadata', { p_id: id, p_tags: tags })
+      : await supabase.from(type).update({ tags, updated_at: new Date().toISOString() }).eq('id', id)
+    if (error) throw error
     bustCache('all_distinct_tags'); bustCache('published_groups')
-  } catch (e) { console.error('superHostSetEntityTags exception', e) }
+  } catch (error) {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
+    throw error
+  }
 }
 
 // Update arena pool membership. pools: string[] of 'standard' | 'wacky' | 'league'
 export async function superHostSetArenaPools(arenaId, pools) {
   try {
-    const { error } = await supabase.from('arenas')
-      .update({ pools, updated_at: new Date().toISOString() })
-      .eq('id', arenaId)
-    if (error) console.error('superHostSetArenaPools error', error)
-  } catch (e) { console.error('superHostSetArenaPools exception', e) }
+    const { error } = await supabase.rpc('eights_superhost_arena_metadata', { p_id: arenaId, p_pools: pools })
+    if (error) throw error
+  } catch (error) {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
+    throw error
+  }
 }
 
 // Induct a combatant into the Hall of Fame.
@@ -1226,8 +1230,11 @@ export async function createArenaVariant({ id, name, bio, rules, tags = [], owne
       root_id: rootId, parent_id: parentId, generation, born_from: bornFrom,
       status: 'stashed', updated_at: new Date().toISOString(),
     })
-    if (error) console.error('createArenaVariant error', error)
-  } catch (e) { console.error('createArenaVariant exception', e) }
+    if (error) throw error
+  } catch (error) {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
+    throw error
+  }
 }
 
 export async function createWorkshopArena({ id, name, bio, rules, tags = [], ownerId, ownerName, status = 'stashed' }) {
@@ -1290,12 +1297,10 @@ export async function deleteWorkshopArena(id) {
 
 // Called on game completion for any arena used in the finished game.
 // Safe to call with already-published arenas — the update is idempotent.
-export async function publishArenas(ids) {
+export async function publishArenas(ids, roomId) {
   if (!ids.length) return
   try {
-    const { error } = await supabase
-      .from('arenas').update({ status: 'published', updated_at: new Date().toISOString() })
-      .in('id', ids)
+    const { error } = await supabase.rpc('eights_publish_game_arenas', { p_room_id: roomId, p_ids: ids })
     if (error) console.error('publishArenas error', error)
   } catch (e) { console.error('publishArenas exception', e) }
 }

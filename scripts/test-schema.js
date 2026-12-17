@@ -44,6 +44,7 @@ const atomicVariant = readFileSync(new URL('../supabase/migrations/2026121600003
 const linkSeriesOwner = readFileSync(new URL('../supabase/migrations/20261216000035_link_series_owner.sql', import.meta.url), 'utf8')
 const enforceRoomAuth = readFileSync(new URL('../supabase/migrations/20261216000036_enforce_room_authorization.sql', import.meta.url), 'utf8')
 const assistantEscape = readFileSync(new URL('../supabase/migrations/20261216000037_assistant_escape_hatch.sql', import.meta.url), 'utf8')
+const arenaOwnership = readFileSync(new URL('../supabase/migrations/20261216000038_arena_ownership.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -98,6 +99,7 @@ try {
   run(psql, { input: atomicVariant })
   run(psql, { input: linkSeriesOwner })
   run(psql, { input: assistantEscape })
+  run(psql, { input: arenaOwnership })
   const checks = `
     DO $$
     BEGIN

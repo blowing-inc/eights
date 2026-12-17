@@ -54,6 +54,11 @@ assert.ok((await hostClient.rpc('eights_save_room_authorized', { p_id: id, p_dat
 assert.ok((await client.rpc('save_room', { p_id: id, p_data: room, p_expected_revision: 1 })).error)
 assert.ok((await client.from('rooms').update({ data: room }).eq('id', id)).error)
 const guestClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => guest.token }) }, auth: { persistSession: false } })
+const forgedArena = await guestClient.from('arenas').insert({ id: `${arenaId}-forged`, name: 'Forged', owner_id: host.id, owner_name: username })
+assert.ok(forgedArena.error)
+const otherArenaEdit = await guestClient.from('arenas').update({ name: 'Not mine' }).eq('id', arenaId).select('id')
+assert.ifError(otherArenaEdit.error)
+assert.equal(otherArenaEdit.data.length, 0)
 const playlist = await hostClient.from('arena_playlists').insert({ name: 'Test playlist', owner_id: host.id, owner_name: username }).select('id').single()
 assert.ifError(playlist.error)
 const slot = await hostClient.from('arena_playlist_slots').insert({ playlist_id: playlist.data.id, arena_id: arenaId, position: 1 })
@@ -117,8 +122,11 @@ assert.ok(noSession.error)
 
 const seriesFirstId = `SERIES${suffix}`
 const seriesNextId = `NEXT${suffix}`
-const seriesFirst = { id: seriesFirstId, host: host.id, seriesOwnerId: host.id, phase: 'battle', players: [{ id: host.id }, { id: guest.id }], combatants: {}, rounds: [] }
+const seriesFirst = { id: seriesFirstId, host: host.id, seriesOwnerId: host.id, phase: 'battle', players: [{ id: host.id }, { id: guest.id }], combatants: {}, rounds: [{ arena: { id: arenaId } }] }
 assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: seriesFirstId, p_data: seriesFirst, p_expected_revision: null })).error)
+assert.ok((await guestClient.rpc('eights_publish_game_arenas', { p_room_id: seriesFirstId, p_ids: [`${arenaId}-2`] })).error)
+assert.ifError((await guestClient.rpc('eights_publish_game_arenas', { p_room_id: seriesFirstId, p_ids: [arenaId] })).error)
+assert.equal((await client.from('arenas').select('status').eq('id', arenaId).single()).data.status, 'published')
 assert.equal((await hostClient.rpc('eights_transfer_game_host', { p_room_id: seriesFirstId, p_new_host: guest.id, p_expected_revision: 0 })).data.ok, true)
 const nextGame = { id: seriesNextId, host: guest.id, seriesOwnerId: host.id, phase: 'draft', players: seriesFirst.players, prevRoomId: seriesFirstId, seriesId: seriesFirstId, seriesIndex: 2, combatants: {}, rounds: [] }
 assert.ok((await hostClient.rpc('eights_continue_series', { p_previous_id: seriesFirstId, p_expected_revision: 1, p_new_room: nextGame })).error)
