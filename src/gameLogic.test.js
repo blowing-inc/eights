@@ -26,10 +26,21 @@ import {
   buildEvolutionRound,
   getEphemeralBadges,
   getCombatantsToPublish,
+  getUndoGlobalStats,
   kickPlayerFromRoom,
   resolveVotingPhase,
   resolveAllAdvanceSelection,
 } from './gameLogic.js'
+
+describe('getUndoGlobalStats', () => {
+  it('reverses the outcome recorded for ordinary and partial draws', () => {
+    expect(getUndoGlobalStats({ winner: { id: 'a' } }, 'a')).toEqual({ wins: -1 })
+    expect(getUndoGlobalStats({ draw: { combatantIds: ['a', 'b'] } }, 'a')).toEqual({ draws: -1 })
+    expect(getUndoGlobalStats({ draw: { combatantIds: ['a', 'b'] } }, 'c')).toEqual({ losses: -1 })
+    expect(getUndoGlobalStats({ draw: { combatantIds: ['a', 'b'] }, drawOutcome: 'all_advance' }, 'a')).toEqual({ wins: -1 })
+    expect(getUndoGlobalStats({ draw: { combatantIds: ['a', 'b'] }, merge: {} }, 'c')).toBeNull()
+  })
+})
 
 // --- Helpers ------------------------------------------------------------------
 

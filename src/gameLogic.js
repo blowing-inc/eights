@@ -666,6 +666,15 @@ export function getCombatantsToPublish(combatants, rounds, rosterSize) {
   return [...new Set([...rosterIds, ...variantIds, ...mergeIds])]
 }
 
+// Reverse the same global result that VoteScreen recorded for this fighter.
+export function getUndoGlobalStats(round, fighterId) {
+  if (!round.draw) return round.winner?.id === fighterId ? { wins: -1 } : { losses: -1 }
+  const selected = (round.draw.combatantIds || []).includes(fighterId)
+  if (round.merge && !selected) return null
+  if (!selected) return { losses: -1 }
+  return round.drawOutcome === 'all_advance' ? { wins: -1 } : { draws: -1 }
+}
+
 // ─── Auth helpers ─────────────────────────────────────────────────────────────
 
 /**
