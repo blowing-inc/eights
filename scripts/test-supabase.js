@@ -179,23 +179,48 @@ assert.ifError((await guestClient.rpc('eights_replace_combatant_groups', { p_com
 assert.equal((await guestClient.rpc('eights_delete_stashed_combatant', { p_id: disposableId })).data, true)
 assert.equal((await client.from('combatant_groups').select('combatant_id').eq('combatant_id', disposableId)).data.length, 0)
 const mvpRoomId = `MVPROOM${suffix}`
-const mvpAwardId = `MVPAWARD${suffix}`
 const mvpRoom = { id: mvpRoomId, code: mvpRoomId, host: host.id, phase: 'battle', players: [{ id: host.id }, { id: guest.id }],
-  combatants: { [guest.id]: [{ id: guestFighterId }], [host.id]: [{ id: fighterId }] }, mvpVote: { awardId: mvpAwardId }, rounds: [] }
+  combatants: { [guest.id]: [{ id: guestFighterId, name: 'Guest fighter' }], [host.id]: [{ id: fighterId, name: 'Test fighter' }] }, rounds: [] }
 assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: mvpRoomId, p_data: mvpRoom, p_expected_revision: null })).error)
-const mvpAwardedAt = new Date().toISOString()
-assert.ifError((await hostClient.from('awards').insert([
-  { id: mvpAwardId, type: 'mvp', layer: 'game', scope_id: mvpRoomId, scope_type: 'game', recipient_type: 'combatant', recipient_id: guestFighterId, co_award: true, awarded_at: mvpAwardedAt },
-  { id: `CO${mvpAwardId}`, type: 'mvp', layer: 'game', scope_id: mvpRoomId, scope_type: 'game', recipient_type: 'combatant', recipient_id: fighterId, co_award: true, awarded_at: mvpAwardedAt },
-])).error)
-assert.ifError((await hostClient.from('votes').insert([
-  { id: `MVPVOTE${suffix}`, award_id: mvpAwardId, voter_id: host.id, voter_name: username, nominee_id: guestFighterId, nominee_type: 'combatant', nominee_name: 'Guest fighter', phase: 'nomination' },
-  { id: `MVPVOTE2${suffix}`, award_id: mvpAwardId, voter_id: guest.id, voter_name: 'Guest', nominee_id: fighterId, nominee_type: 'combatant', nominee_name: 'Test fighter', phase: 'nomination' },
-])).error)
-assert.ok((await guestClient.rpc('eights_record_game_mvp', { p_room_id: mvpRoomId, p_award_id: mvpAwardId, p_combatant_id: guestFighterId })).error)
-assert.equal((await hostClient.rpc('eights_record_game_mvp', { p_room_id: mvpRoomId, p_award_id: mvpAwardId, p_combatant_id: guestFighterId })).data, true)
-assert.equal((await hostClient.rpc('eights_record_game_mvp', { p_room_id: mvpRoomId, p_award_id: mvpAwardId, p_combatant_id: guestFighterId })).data, false)
-assert.equal((await hostClient.rpc('eights_record_game_mvp', { p_room_id: mvpRoomId, p_award_id: mvpAwardId, p_combatant_id: fighterId })).data, true)
+const openBallot = (db, roomId = mvpRoomId, revision = 0, kind = 'mvp', pool = 'full') =>
+  db.rpc('eights_open_room_ballot', { p_room_id: roomId, p_revision: revision, p_kind: kind, p_pool: pool })
+const submit = (db, awardId, nominee = null, phase = 'nomination', close = false) =>
+  db.rpc('eights_submit_ballot', { p_award_id: awardId, p_phase: phase, p_nominee_id: nominee, p_close: close })
+const picks = async (db, awardId) => {
+  const { data, error } = await db.from('votes').select('*').eq('award_id', awardId)
+  assert.ifError(error)
+  return data
+}
+assert.ok((await openBallot(guestClient)).error)
+assert.ok((await openBallot(hostClient, mvpRoomId, 0, 'mvp', 'winners')).error)
+const opening = await Promise.all([openBallot(hostClient), openBallot(hostClient)])
+assert.equal(opening.filter(r => !r.error).length, 1, JSON.stringify(opening.map(r => r.error)))
+const opened = opening.find(r => r.data).data
+const mvpAwardId = opened.mvpVote.awardId
+assert.equal(opened._revision, 1)
+assert.ok((await hostClient.from('awards').update({ recipient_id: fighterId }).eq('id', mvpAwardId)).error)
+assert.ok((await guestClient.from('votes').insert({ id: suffix, award_id: mvpAwardId, voter_id: host.id, voter_name: username,
+  nominee_id: fighterId, nominee_name: 'Fake', nominee_type: 'combatant', phase: 'nomination' })).error)
+assert.ok((await submit(client, mvpAwardId, fighterId)).error)
+assert.ok((await submit(guestClient, mvpAwardId, null, 'nomination', true)).error)
+assert.ok((await submit(guestClient, mvpAwardId, 'invalid')).error)
+assert.ok((await hostClient.rpc('eights_save_room_authorized', { p_id: mvpRoomId, p_data: { ...opened, phase: 'ended' }, p_expected_revision: 1 })).error)
+const nominations = await Promise.all([submit(hostClient, mvpAwardId, guestFighterId), submit(guestClient, mvpAwardId, fighterId)])
+for (const response of nominations) assert.ifError(response.error)
+assert.ok(nominations.some(r => r.data.ballot_state.phase === 'runoff'))
+assert.equal((await picks(client, mvpAwardId)).length, 0)
+assert.deepEqual((await picks(guestClient, mvpAwardId)).map(v => v.voter_id), [guest.id])
+assert.ok((await submit(hostClient, mvpAwardId, fighterId)).error)
+const duplicate = await Promise.all([1,2].map(() => submit(guestClient, mvpAwardId, fighterId, 'runoff')))
+assert.equal(duplicate.filter(r => !r.error).length, 1)
+assert.ok((await submit(guestClient, mvpAwardId, null, 'runoff')).error)
+const finalVote = await submit(hostClient, mvpAwardId, guestFighterId, 'runoff')
+assert.ifError(finalVote.error)
+assert.equal(finalVote.data.result.length, 2)
+assert.equal((await picks(client, mvpAwardId)).length, 4)
+assert.ok((await submit(hostClient, mvpAwardId, null, 'runoff', true)).error)
+const coAwards = await client.from('awards').select('*').eq('scope_id', mvpRoomId)
+assert.deepEqual(coAwards.data.map(a => a.recipient_id).sort(), [guestFighterId, fighterId].sort())
 const mvpFighter = await client.from('combatants').select('mvp_record').eq('id', guestFighterId).single()
 assert.deepEqual(mvpFighter.data.mvp_record, [{ gameCode: mvpRoomId, voteShare: 50, coMvp: true }])
 const statsRoomId = `STATS${suffix}`
