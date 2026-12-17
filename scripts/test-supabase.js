@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { createSessionFetch } from '../src/sessionFetch.js'
+import { applyMerge } from '../src/gameLogic.js'
 
 const url = process.env.SUPABASE_URL
 const key = process.env.SUPABASE_ANON_KEY
@@ -94,6 +95,20 @@ assert.equal(retainedFighter.data.owner_id, host.id)
 assert.ok((await guestClient.rpc('eights_upsert_own_draft_combatant', { p_id: `FORGED${suffix}`, p_name: 'Forged', p_bio: '', p_owner_id: host.id, p_owner_name: username })).error)
 const guestFighterId = `GUESTFIGHTER${suffix}`
 assert.equal((await guestClient.rpc('eights_upsert_own_draft_combatant', { p_id: guestFighterId, p_name: 'Guest fighter', p_bio: '', p_owner_id: guest.id, p_owner_name: 'Guest' })).data, true)
+assert.ok((await guestClient.from('combatants').insert({ id: `FORGEOWNER${suffix}`, name: 'Forged', owner_id: host.id, owner_name: username })).error)
+const unauthorizedFighterEdit = await guestClient.from('combatants').update({ name: 'Not mine' }).eq('id', fighterId).select('id')
+assert.ifError(unauthorizedFighterEdit.error)
+assert.equal(unauthorizedFighterEdit.data.length, 0)
+assert.ok((await guestClient.from('combatants').update({ wins: 999 }).eq('id', guestFighterId)).error)
+assert.equal((await guestClient.from('combatants').update({ bio: 'Owned edit' }).eq('id', guestFighterId).select('id')).data.length, 1)
+assert.equal((await guestClient.rpc('eights_delete_stashed_combatant', { p_id: fighterId })).data, false)
+const disposableId = `DELETE${suffix}`
+assert.ifError((await guestClient.from('combatants').insert({ id: disposableId, name: 'Disposable', owner_id: guest.id, owner_name: 'Guest' })).error)
+const guestGroupId = `GUESTGROUP${suffix}`
+assert.ifError((await guestClient.from('groups').insert({ id: guestGroupId, name: 'Guest group', owner_id: guest.id, owner_name: 'Guest' })).error)
+assert.ifError((await guestClient.rpc('eights_replace_combatant_groups', { p_combatant_id: disposableId, p_group_ids: [guestGroupId] })).error)
+assert.equal((await guestClient.rpc('eights_delete_stashed_combatant', { p_id: disposableId })).data, true)
+assert.equal((await client.from('combatant_groups').select('combatant_id').eq('combatant_id', disposableId)).data.length, 0)
 const mvpRoomId = `MVPROOM${suffix}`
 const mvpAwardId = `MVPAWARD${suffix}`
 const mvpRoom = { id: mvpRoomId, code: mvpRoomId, host: host.id, phase: 'battle', players: [{ id: host.id }, { id: guest.id }],
@@ -144,6 +159,34 @@ assert.equal((await client.from('combatants').select('wins').eq('id', guestFight
 assert.equal((await client.from('combatants').select('losses').eq('id', thirdFighterId).single()).data.losses, 0)
 assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: undoneStatsRoom, p_expected_revision: 5 })).data, 6)
 assert.ok((await client.rpc('increment_combatant_stats', { p_id: fighterId, p_wins: 100, p_losses: 0, p_draws: 0, p_heart: 0, p_angry: 0, p_cry: 0 })).error)
+const variantParentId = `VARPARENT${suffix}`
+assert.equal((await guestClient.rpc('eights_upsert_own_draft_combatant', { p_id: variantParentId, p_name: 'Guest parent', p_bio: '', p_owner_id: guest.id, p_owner_name: 'Guest' })).data, true)
+const variantRoomId = `VARGAME${suffix}`
+const variantId = `VARIANT${suffix}`
+const variantParent = { id: variantParentId, name: 'Guest parent', ownerId: guest.id, ownerName: 'Guest' }
+const variantRoom = { id: variantRoomId, code: variantRoomId, host: host.id, phase: 'voting', currentRound: 1, players: [{ id: host.id }, { id: guest.id }], combatants: { [guest.id]: [variantParent] }, rounds: [{ combatants: [variantParent] }] }
+assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: variantRoomId, p_data: variantRoom, p_expected_revision: null })).error)
+const variantRoomResult = { ...variantRoom, phase: 'battle', rounds: [{ ...variantRoom.rounds[0], winner: variantParent, evolution: { fromId: variantParentId, toId: variantId, toName: 'Changed', toBio: 'Story', ownerId: guest.id } }] }
+const variant = { id: variantId, name: 'Changed', bio: 'Story', ownerId: guest.id, ownerName: 'Guest', lineage: { parentId: variantParentId, bornFrom: { gameCode: variantRoomId } } }
+const hostAuthoredVariant = await hostClient.rpc('eights_save_room_variant', { p_room_id: variantRoomId, p_expected_revision: 0, p_data: variantRoomResult, p_variant: variant })
+assert.ifError(hostAuthoredVariant.error)
+assert.equal((await client.from('combatants').select('owner_id').eq('id', variantId).single()).data.owner_id, guest.id)
+const mergeGameId = `MERGEGAME${suffix}`
+const mergedId = `MERGED${suffix}`
+const mergeHost = { id: fighterId, name: 'Test fighter', ownerId: host.id, ownerName: username, wins: 0, losses: 0, draws: 0 }
+const mergeGuest = { id: guestFighterId, name: 'Guest fighter', ownerId: guest.id, ownerName: 'Guest', wins: 0, losses: 0, draws: 0 }
+const mergePending = { fromIds: [fighterId, guestFighterId], primaryOwnerId: guest.id, requestedFrom: guest.id }
+const mergeRound = { id: `MERGEROUND${suffix}`, number: 1, combatants: [mergeHost, mergeGuest], winner: null, picks: {}, mergePending }
+const mergeGame = { id: mergeGameId, code: mergeGameId, host: host.id, phase: 'voting', currentRound: 1, players: [{ id: host.id }, { id: guest.id }], settings: { allowDraws: true, allowMerges: true }, combatants: { [host.id]: [mergeHost], [guest.id]: [mergeGuest] }, rounds: [mergeRound] }
+assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: mergeGameId, p_data: mergeGame, p_expected_revision: null })).error)
+const mergeStory = { fromIds: mergePending.fromIds, fromNames: [mergeHost.name, mergeGuest.name], toId: mergedId, toName: 'Together', toBio: 'Shared story', primaryOwnerId: guest.id, primaryOwnerName: 'Guest', coOwnerIds: [host.id], coOwnerNames: [username], authorId: guest.id, mergeNote: null }
+const mergedRound = { ...mergeRound, draw: { combatantIds: mergePending.fromIds }, drawOutcome: 'all_advance', merge: mergeStory, winner: null, resolvedAt: 123 }
+delete mergedRound.mergePending
+const mergedGame = { ...mergeGame, phase: 'battle', combatants: applyMerge(mergeGame, mergedRound), rounds: [mergedRound] }
+const mergedVariant = { id: mergedId, name: 'Together', bio: 'Shared story', ownerId: guest.id, ownerName: 'Guest', lineage: { parentId: guestFighterId, bornFrom: { gameCode: mergeGameId } } }
+const delegatedMerge = await guestClient.rpc('eights_save_room_variant', { p_room_id: mergeGameId, p_expected_revision: 0, p_data: mergedGame, p_variant: mergedVariant })
+assert.ifError(delegatedMerge.error)
+assert.equal((await client.from('combatants').select('owner_id').eq('id', mergedId).single()).data.owner_id, guest.id)
 const draftPlayer = await call('eights_guest_session')
 assert.equal((await call('eights_register', { p_token: draftPlayer.token, p_username: `draft-${suffix}`, p_pin: '12345' })).id, draftPlayer.id)
 const draftClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => draftPlayer.token }) }, auth: { persistSession: false } })
@@ -223,6 +266,7 @@ assert.equal((await client.from('arenas').select('status').eq('id', arenaId).sin
 assert.ok((await guestClient.rpc('eights_publish_game_combatants', { p_room_id: seriesFirstId, p_ids: [`${fighterId}-other`] })).error)
 assert.ifError((await guestClient.rpc('eights_publish_game_combatants', { p_room_id: seriesFirstId, p_ids: [fighterId] })).error)
 assert.equal((await client.from('combatants').select('status').eq('id', fighterId).single()).data.status, 'published')
+assert.equal((await hostClient.rpc('eights_delete_stashed_combatant', { p_id: fighterId })).data, false)
 assert.equal((await hostClient.rpc('eights_transfer_game_host', { p_room_id: seriesFirstId, p_new_host: guest.id, p_expected_revision: 0 })).data.ok, true)
 const nextGame = { id: seriesNextId, host: guest.id, seriesOwnerId: host.id, phase: 'draft', players: seriesFirst.players, prevRoomId: seriesFirstId, seriesId: seriesFirstId, seriesIndex: 2, combatants: {}, rounds: [] }
 assert.ok((await hostClient.rpc('eights_continue_series', { p_previous_id: seriesFirstId, p_expected_revision: 1, p_new_room: nextGame })).error)

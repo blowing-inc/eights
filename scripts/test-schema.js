@@ -53,6 +53,7 @@ const safeDraftCombatants = readFileSync(new URL('../supabase/migrations/2026121
 const gameMvpRecord = readFileSync(new URL('../supabase/migrations/20261216000044_game_mvp_record.sql', import.meta.url), 'utf8')
 const combatantCuration = readFileSync(new URL('../supabase/migrations/20261216000045_superhost_combatant_curation.sql', import.meta.url), 'utf8')
 const transactionalGameStats = readFileSync(new URL('../supabase/migrations/20261216000046_transactional_game_stats.sql', import.meta.url), 'utf8')
+const combatantOwnership = readFileSync(new URL('../supabase/migrations/20261216000047_combatant_ownership.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -953,6 +954,19 @@ try {
       IF (SELECT hall_of_fame FROM public.combatants WHERE id='curated-fighter') THEN RAISE EXCEPTION 'Hall of Fame removal failed'; END IF;
     END $$;` })
   run(psql, { input: enforceRoomAuth })
+  run(psql, { input: combatantOwnership })
+  run(psql, { input: `
+    INSERT INTO public.groups (id,name,owner_id,owner_name,status) VALUES ('curated-group','Group','host','Host','published');
+    SELECT set_config('test.helper_token',eights_private.new_session('helper'),false);
+    SET ROLE anon;
+    DO $$ BEGIN
+      PERFORM set_config('request.headers',json_build_object('x-eights-session',current_setting('test.helper_token'))::text,true);
+      PERFORM public.eights_replace_combatant_groups('curated-fighter',ARRAY['curated-group']);
+      IF NOT EXISTS (SELECT 1 FROM public.combatant_groups WHERE combatant_id = 'curated-fighter' AND group_id = 'curated-group') THEN
+        RAISE EXCEPTION 'Super Host could not curate a published combatant group';
+      END IF;
+    END $$;
+  ` })
   run(psql, { input: `DO $$ BEGIN
     IF has_function_privilege('anon','public.save_room(text,jsonb,bigint)','EXECUTE') OR
        has_table_privilege('anon','public.rooms','INSERT') OR has_table_privilege('anon','public.rooms','UPDATE') OR

@@ -31,14 +31,14 @@ Run fresh schema and local Supabase integration checks with distinct identities,
 
 ## Checkpoint
 
-Room saves use verified sessions and revision checks; temporary assistance, series ownership, atomic series transitions, arena ownership, and atomic evolution/merge saves have initial implementations and tests. Combatant ownership and award/vote authorization are not complete, so this is not yet ready to deploy. Coverage currently measures the configured game-logic files, not the entire app.
+Room saves use verified sessions and revision checks; temporary assistance, series ownership, atomic series transitions, arena ownership, and atomic evolution/merge saves have initial implementations and tests. Combatant owner-only writes are now enforced, but the wider authority review and award/vote authorization remain unfinished, so this is not yet ready to deploy. Coverage currently measures the configured game-logic files, not the entire app.
 
-Item 1 started: draft-player removal now verifies the host and room revision and saves eligible registered players' submitted combatants in the same transaction. Existing combatants belonging to another player are not reattributed by this recovery operation. The general combatant write policies, game statistics, awards, and other shared paths still need the work described above.
+Draft-player removal verifies the host and room revision and saves eligible registered players' submitted combatants in the same transaction. Existing combatants belonging to another player are not reattributed by this recovery operation.
 
-Draft submission now uses a verified owner-aware upsert: selecting another player's published combatant leaves its global owner and details unchanged. This closes that application path; the remaining permissive combatant table policies must still be replaced before deployment.
+Draft submission uses a verified owner-aware upsert: selecting another player's published combatant leaves its global owner and details unchanged.
 
 Game MVP history is now recorded by a host-verified, game-scoped operation and duplicate retries do not append the same award twice. Ballot and award authorization remain part of item 2; this operation does not by itself secure those tables.
 
 Super Host combatant tags and Hall of Fame curation now use scoped, server-verified actions; they do not require unrestricted editing of someone else's combatant.
 
-Round result statistics and undo now update in the same database transaction as the room. The old public arbitrary-increment RPC is revoked. Integration tests cover wins, reactions, partial draws, merges, stale saves, and undo. Full combatant table ownership enforcement remains the next cutover.
+Round result statistics and undo update in the same database transaction as the room. The old public arbitrary-increment RPC is revoked. Integration tests cover wins, reactions, partial draws, merges, stale saves, and undo. Combatant inserts and personal edits now require the verified owner, sensitive game/curator fields cannot be changed through personal edits, and stashed deletion and membership cleanup are atomic. Integration tests cover a host-authored evolution and a merge delegated between players. The remaining item 1 work is to review other creation paths and failure handling, and expand cross-role and concurrency coverage before declaring it complete.

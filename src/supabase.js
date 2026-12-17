@@ -520,9 +520,13 @@ export async function upsertGlobalCombatant({ id, name, bio, ownerId, ownerName 
 // Full update (for bio edits + bio_history from GlobalCombatantDetail)
 export async function updateGlobalCombatant(id, updates) {
   try {
-    const { error } = await supabase.from('combatants').update({ ...updates, updated_at: new Date().toISOString() }).eq('id', id)
-    if (error) console.error('updateGlobalCombatant error', error)
-  } catch (e) { console.error('updateGlobalCombatant exception', e) }
+    const { data, error } = await supabase.from('combatants').update({ ...updates, updated_at: new Date().toISOString() }).eq('id', id).select('id')
+    if (error) throw error
+    if (!data?.length) throw new Error('Combatant could not be saved')
+  } catch (error) {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
+    throw error
+  }
 }
 
 export async function getCombatant(id) {
@@ -1163,7 +1167,7 @@ export async function stashKickedCombatants(combatants) {
 }
 
 // Fetch all combatants for a Workshop owner — stashed and published.
-// Stashed rows are private to the owner so we scope by owner_id; no status filter.
+// Scope the Workshop list to its owner; the current read policy is public.
 export async function getWorkshopCombatants(ownerId) {
   try {
     const { data, error } = await supabase
@@ -1183,12 +1187,12 @@ export async function getWorkshopCombatants(ownerId) {
 export async function updateWorkshopCombatant(id, { name, bio, tags }, bioHistoryEntry, prevBioHistory = []) {
   try {
     const newHistory = [...prevBioHistory, bioHistoryEntry].slice(-20)
-    const { error } = await supabase.from('combatants').update({
+    const { data, error } = await supabase.from('combatants').update({
       name, bio: bio || '', tags, bio_history: newHistory,
       updated_at: new Date().toISOString(),
-    }).eq('id', id)
+    }).eq('id', id).select('id')
     if (error) console.error('updateWorkshopCombatant error', error)
-    return !error
+    return !error && data.length > 0
   } catch (e) { console.error('updateWorkshopCombatant exception', e); return false }
 }
 
@@ -1196,25 +1200,30 @@ export async function updateWorkshopCombatant(id, { name, bio, tags }, bioHistor
 // Un-publishing does not erase history.
 export async function setWorkshopCombatantStatus(id, status) {
   try {
-    const { error } = await supabase.from('combatants')
-      .update({ status, updated_at: new Date().toISOString() }).eq('id', id)
-    if (error) console.error('setWorkshopCombatantStatus error', error)
-    return !error
-  } catch (e) { console.error('setWorkshopCombatantStatus exception', e); return false }
+    const { data, error } = await supabase.from('combatants')
+      .update({ status, updated_at: new Date().toISOString() }).eq('id', id).select('id')
+    if (error || !data?.length) throw error || new Error('Combatant status was not saved')
+    return true
+  } catch (e) {
+    console.error('setWorkshopCombatantStatus error', e)
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
+    return false
+  }
 }
 
 // Delete a Workshop combatant. Only valid for stashed items — callers must
 // verify status === 'stashed' before calling. Published combatants are permanent.
-// Removes combatant_groups rows first (no cascade FK, so done at app level).
+// The server checks ownership and removes memberships in the same transaction.
 export async function deleteWorkshopCombatant(id) {
   try {
-    // Clean up group memberships before deleting the combatant
-    const { error: grpErr } = await supabase.from('combatant_groups').delete().eq('combatant_id', id)
-    if (grpErr) console.error('deleteWorkshopCombatant group cleanup error', grpErr)
-    const { error } = await supabase.from('combatants').delete().eq('id', id)
-    if (error) console.error('deleteWorkshopCombatant error', error)
-    return !error
-  } catch (e) { console.error('deleteWorkshopCombatant exception', e); return false }
+    const { data, error } = await supabase.rpc('eights_delete_stashed_combatant', { p_id: id })
+    if (error || data !== true) throw error || new Error('Combatant could not be deleted')
+    return true
+  } catch (e) {
+    console.error('deleteWorkshopCombatant error', e)
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
+    return false
+  }
 }
 
 // Called once when the last round of a game is confirmed
