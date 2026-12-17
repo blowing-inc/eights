@@ -517,16 +517,6 @@ export async function upsertGlobalCombatant({ id, name, bio, ownerId, ownerName 
   }
 }
 
-// Atomic increment (pass negative values to undo)
-export async function incrementCombatantStats(id, { wins = 0, losses = 0, draws = 0, heart = 0, angry = 0, cry = 0 } = {}) {
-  try {
-    const { error } = await supabase.rpc('increment_combatant_stats', {
-      p_id: id, p_wins: wins, p_losses: losses, p_draws: draws, p_heart: heart, p_angry: angry, p_cry: cry,
-    })
-    if (error) console.error('incrementCombatantStats error', error)
-  } catch (e) { console.error('incrementCombatantStats exception', e) }
-}
-
 // Full update (for bio edits + bio_history from GlobalCombatantDetail)
 export async function updateGlobalCombatant(id, updates) {
   try {

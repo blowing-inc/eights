@@ -114,6 +114,36 @@ assert.equal((await hostClient.rpc('eights_record_game_mvp', { p_room_id: mvpRoo
 assert.equal((await hostClient.rpc('eights_record_game_mvp', { p_room_id: mvpRoomId, p_award_id: mvpAwardId, p_combatant_id: fighterId })).data, true)
 const mvpFighter = await client.from('combatants').select('mvp_record').eq('id', guestFighterId).single()
 assert.deepEqual(mvpFighter.data.mvp_record, [{ gameCode: mvpRoomId, voteShare: 50, coMvp: true }])
+const statsRoomId = `STATS${suffix}`
+const statsRound = { id: `ROUND${suffix}`, combatants: [{ id: fighterId }, { id: guestFighterId }], winner: null,
+  playerReactions: { [host.id]: { [guestFighterId]: 'heart' } } }
+const statsRoom = { id: statsRoomId, host: host.id, phase: 'voting', currentRound: 1, players: [{ id: host.id }, { id: guest.id }], rounds: [statsRound], combatants: {} }
+assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: statsRoom, p_expected_revision: null })).error)
+const resolvedStatsRoom = { ...statsRoom, phase: 'battle', rounds: [{ ...statsRound, winner: { id: guestFighterId } }] }
+assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: resolvedStatsRoom, p_expected_revision: 0 })).data, 1)
+const statsWinner = await client.from('combatants').select('wins,reactions_heart').eq('id', guestFighterId).single()
+assert.deepEqual(statsWinner.data, { wins: 1, reactions_heart: 1 })
+assert.equal((await client.from('combatants').select('losses').eq('id', fighterId).single()).data.losses, 1)
+assert.ok((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: resolvedStatsRoom, p_expected_revision: 0 })).error)
+const undoneStatsRoom = { ...resolvedStatsRoom, currentRound: 0, rounds: [] }
+assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: undoneStatsRoom, p_expected_revision: 1 })).data, 2)
+const undoneWinner = await client.from('combatants').select('wins,reactions_heart').eq('id', guestFighterId).single()
+assert.deepEqual(undoneWinner.data, { wins: 0, reactions_heart: 0 })
+assert.equal((await client.from('combatants').select('losses').eq('id', fighterId).single()).data.losses, 0)
+const thirdFighterId = `THIRD${suffix}`
+assert.equal((await guestClient.rpc('eights_upsert_own_draft_combatant', { p_id: thirdFighterId, p_name: 'Third fighter', p_bio: '', p_owner_id: guest.id, p_owner_name: 'Guest' })).data, true)
+const partialRound = { ...statsRound, combatants: [...statsRound.combatants, { id: thirdFighterId }], draw: { combatantIds: [fighterId, guestFighterId] }, drawOutcome: 'all_advance' }
+const partialRoom = { ...statsRoom, phase: 'battle', rounds: [partialRound] }
+assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: partialRoom, p_expected_revision: 2 })).data, 3)
+assert.equal((await client.from('combatants').select('wins').eq('id', guestFighterId).single()).data.wins, 1)
+assert.equal((await client.from('combatants').select('losses').eq('id', thirdFighterId).single()).data.losses, 1)
+assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: undoneStatsRoom, p_expected_revision: 3 })).data, 4)
+const mergeRoom = { ...partialRoom, rounds: [{ ...partialRound, merge: { toId: 'merged-form' } }] }
+assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: mergeRoom, p_expected_revision: 4 })).data, 5)
+assert.equal((await client.from('combatants').select('wins').eq('id', guestFighterId).single()).data.wins, 1)
+assert.equal((await client.from('combatants').select('losses').eq('id', thirdFighterId).single()).data.losses, 0)
+assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: undoneStatsRoom, p_expected_revision: 5 })).data, 6)
+assert.ok((await client.rpc('increment_combatant_stats', { p_id: fighterId, p_wins: 100, p_losses: 0, p_draws: 0, p_heart: 0, p_angry: 0, p_cry: 0 })).error)
 const draftPlayer = await call('eights_guest_session')
 assert.equal((await call('eights_register', { p_token: draftPlayer.token, p_username: `draft-${suffix}`, p_pin: '12345' })).id, draftPlayer.id)
 const draftClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => draftPlayer.token }) }, auth: { persistSession: false } })

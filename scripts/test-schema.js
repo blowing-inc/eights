@@ -52,6 +52,7 @@ const fixDraftRemoval = readFileSync(new URL('../supabase/migrations/20261216000
 const safeDraftCombatants = readFileSync(new URL('../supabase/migrations/20261216000043_safe_draft_combatants.sql', import.meta.url), 'utf8')
 const gameMvpRecord = readFileSync(new URL('../supabase/migrations/20261216000044_game_mvp_record.sql', import.meta.url), 'utf8')
 const combatantCuration = readFileSync(new URL('../supabase/migrations/20261216000045_superhost_combatant_curation.sql', import.meta.url), 'utf8')
+const transactionalGameStats = readFileSync(new URL('../supabase/migrations/20261216000046_transactional_game_stats.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -114,6 +115,7 @@ try {
   run(psql, { input: safeDraftCombatants })
   run(psql, { input: gameMvpRecord })
   run(psql, { input: combatantCuration })
+  run(psql, { input: transactionalGameStats })
   const checks = `
     DO $$
     BEGIN

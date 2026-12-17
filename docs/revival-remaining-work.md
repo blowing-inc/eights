@@ -40,3 +40,5 @@ Draft submission now uses a verified owner-aware upsert: selecting another playe
 Game MVP history is now recorded by a host-verified, game-scoped operation and duplicate retries do not append the same award twice. Ballot and award authorization remain part of item 2; this operation does not by itself secure those tables.
 
 Super Host combatant tags and Hall of Fame curation now use scoped, server-verified actions; they do not require unrestricted editing of someone else's combatant.
+
+Round result statistics and undo now update in the same database transaction as the room. The old public arbitrary-increment RPC is revoked. Integration tests cover wins, reactions, partial draws, merges, stale saves, and undo. Full combatant table ownership enforcement remains the next cutover.

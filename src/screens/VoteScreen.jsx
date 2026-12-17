@@ -6,7 +6,7 @@ import RoundChat from '../components/RoundChat.jsx'
 import EvolutionForm from '../components/EvolutionForm.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { btn, inp } from '../styles.js'
-import { sget, sset, saveRoomVariant, incrementCombatantStats, publishCombatants, publishArenas, publishPlaylist, subscribeToRoom, checkCombatantNameExists, getCombatant, trackRoomPresence, getArenaReaction, upsertArenaReaction, deleteArenaReaction, getGroupsForCombatants } from '../supabase.js'
+import { sget, sset, saveRoomVariant, publishCombatants, publishArenas, publishPlaylist, subscribeToRoom, checkCombatantNameExists, getCombatant, trackRoomPresence, getArenaReaction, upsertArenaReaction, deleteArenaReaction, getGroupsForCombatants } from '../supabase.js'
 import SpectatorList from '../components/SpectatorList.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
 import CombatantSheet from '../components/CombatantSheet.jsx'
@@ -238,11 +238,6 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
     setRoom(updated); onResult()
 
     ;(async () => {
-      for (const c of updatedRound.combatants) {
-        const isWin = winner.id === c.id
-        const { heart, angry, cry } = tallyReactions(updatedRound.playerReactions, c.id)
-        await incrementCombatantStats(c.id, { wins: isWin ? 1 : 0, losses: isWin ? 0 : 1, heart, angry, cry })
-      }
       if (isFinalRound(r)) {
         const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(r.settings)
         await publishCombatants(getCombatantsToPublish(combatants, rounds, rosterSize), r.id)
@@ -290,14 +285,6 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
     setRoom(updated); onResult()
 
     ;(async () => {
-      for (const c of rd.combatants) {
-        const { heart, angry, cry } = tallyReactions(updatedRound.playerReactions, c.id)
-        const drew = combatantIds.includes(c.id)
-        const stat = drew
-          ? (drawOutcome === 'all_advance' ? { wins: 1 } : { draws: 1 })
-          : { losses: 1 }
-        await incrementCombatantStats(c.id, { ...stat, heart, angry, cry })
-      }
       if (isFinalRound(r)) {
         const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(r.settings)
         await publishCombatants(getCombatantsToPublish(combatants, rounds, rosterSize), r.id)
@@ -434,10 +421,6 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
     setRoom(updated); onResult()
 
     ;(async () => {
-      for (const c of parents) {
-        const { heart, angry, cry } = tallyReactions(updatedRound.playerReactions, c.id)
-        await incrementCombatantStats(c.id, { wins: 1, heart, angry, cry })
-      }
       if (isFinalRound(r)) {
         const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(r.settings)
         await publishCombatants(getCombatantsToPublish(combatants, rounds, rosterSize), r.id)
@@ -539,14 +522,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
     setEvolveFlow(null)
     setRoom(updated); onResult()
 
-    // Fire-and-forget: global stats for the original combatants in this round
-    // (variant is brand new — it doesn't get stats for the round that birthed it)
     ;(async () => {
-      for (const c of finalRound.combatants) {
-        const isWin = c.id === winnerId
-        const { heart, angry, cry } = tallyReactions(finalRound.playerReactions, c.id)
-        await incrementCombatantStats(c.id, { wins: isWin ? 1 : 0, losses: isWin ? 0 : 1, heart, angry, cry })
-      }
       if (isFinalRound(r)) {
         const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(r.settings)
         await publishCombatants(getCombatantsToPublish(finalCombatants, rounds, rosterSize), r.id)

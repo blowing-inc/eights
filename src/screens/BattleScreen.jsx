@@ -3,10 +3,10 @@ import DevBanner from '../components/DevBanner.jsx'
 import CombatantSheet from '../components/CombatantSheet.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { btn, inp } from '../styles.js'
-import { sget, sset, saveArenaVariant, incrementCombatantStats, subscribeToRoom, trackRoomPresence, getRandomArenaFromPool, getHeritageChain, getArena, getPlaylistForDelivery, createPendingAward, appendMvpRecord, createAutoAwards } from '../supabase.js'
+import { sget, sset, saveArenaVariant, subscribeToRoom, trackRoomPresence, getRandomArenaFromPool, getHeritageChain, getArena, getPlaylistForDelivery, createPendingAward, appendMvpRecord, createAutoAwards } from '../supabase.js'
 import VotingPanel from '../components/VotingPanel.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
-import { uid, canUndoLastRound, undoRound, getUndoGlobalStats, tallyReactions, normalizeRoomSettings } from '../gameLogic.js'
+import { uid, canUndoLastRound, undoRound, normalizeRoomSettings } from '../gameLogic.js'
 import { computeGameAutoAwards } from '../awards.js'
 
 // Inline form for evolving the current arena after a round resolves.
@@ -241,15 +241,6 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
     await sset('room:' + r.id, updated)
     setLocal(updated); setRoom(updated); setConfirmUndo(false)
 
-    // Fire-and-forget: reverse global combatant stats including reactions
-    ;(async () => {
-      for (const c of last.combatants) {
-        const result = getUndoGlobalStats(last, c.id)
-        if (!result) continue
-        const { heart, angry, cry } = tallyReactions(last.playerReactions, c.id)
-        await incrementCombatantStats(c.id, { ...result, heart: -heart, angry: -angry, cry: -cry })
-      }
-    })()
   }
 
   const { arenaEvolutionEnabled } = normalizeRoomSettings(room.settings)
