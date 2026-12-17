@@ -18,6 +18,7 @@
 //   update-combatant  { id, updates }
 //   set-combatant-stats { id, wins, losses, heart, angry, cry }
 //   delete-game       { roomId }
+//   end-game          { roomId, revision }
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
@@ -105,6 +106,24 @@ Deno.serve(async (req: Request) => {
 
   try {
     switch (action) {
+
+      case 'end-game': {
+        const { roomId, revision } = params as { roomId: unknown; revision: unknown }
+        if (typeof roomId !== 'string' || !roomId || typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0) {
+          return err('Invalid room or revision.')
+        }
+        const { data: room, error: readError } = await db.from('rooms').select('data, revision').eq('id', roomId).maybeSingle()
+        if (readError) throw readError
+        if (!room) return err('Game not found.', 404)
+        if (room.revision !== revision) return err('Game changed; refresh and try again.', 409)
+        if (room.data?.phase === 'ended') return err('Game has already ended.', 409)
+        const { data: saved, error } = await db.from('rooms')
+          .update({ data: { ...room.data, phase: 'ended', endedEarly: true, endedByAdmin: true }, updated_at: new Date().toISOString() })
+          .eq('id', roomId).eq('revision', revision).select('id').maybeSingle()
+        if (error) throw error
+        if (!saved) return err('Game changed; refresh and try again.', 409)
+        return ok()
+      }
 
       // ── Users ──────────────────────────────────────────────────────────────
 

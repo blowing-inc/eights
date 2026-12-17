@@ -99,6 +99,30 @@ assert.equal(transfer.data.ok, true)
 const heartbeat = await guestClient.rpc('eights_room_heartbeat', { p_room_id: id })
 assert.ifError(heartbeat.error)
 assert.equal(heartbeat.data.host_id, guest.id)
+
+const authRoomId = `AUTH${suffix}`
+const authRoom = { id: authRoomId, code: authRoomId, host: host.id, phase: 'lobby', currentRound: 0, settings: { rosterSize: 1 }, players: [{ id: host.id }], combatants: {}, rounds: [] }
+const createdRoom = await hostClient.rpc('eights_save_room_authorized', { p_id: authRoomId, p_data: authRoom, p_expected_revision: null })
+assert.ifError(createdRoom.error)
+const joinedRoom = { ...authRoom, _revision: 0, players: [...authRoom.players, { id: guest.id, isGuest: true }] }
+const joined = await guestClient.rpc('eights_save_room_authorized', { p_id: authRoomId, p_data: joinedRoom, p_expected_revision: 0 })
+assert.ifError(joined.error)
+assert.equal(joined.data, 1)
+const forgedHost = await guestClient.rpc('eights_save_room_authorized', { p_id: authRoomId, p_data: { ...joinedRoom, host: guest.id, _revision: 1 }, p_expected_revision: 1 })
+assert.ok(forgedHost.error)
+const noSession = await client.rpc('eights_save_room_authorized', { p_id: authRoomId, p_data: joinedRoom, p_expected_revision: 1 })
+assert.ok(noSession.error)
+
+const verifiedGuest = await call('eights_guest_session')
+const verifiedGuestClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => verifiedGuest.token }) }, auth: { persistSession: false } })
+const verifyId = `VERIFY${suffix}`
+const verifyRoom = { id: verifyId, code: verifyId, host: verifiedGuest.id, phase: 'lobby', players: [{ id: verifiedGuest.id, isGuest: true }], combatants: {}, rounds: [] }
+const verifyCreate = await verifiedGuestClient.rpc('eights_save_room_authorized', { p_id: verifyId, p_data: verifyRoom, p_expected_revision: null })
+assert.ifError(verifyCreate.error)
+const linkedIdentity = await hostClient.rpc('eights_link_room_identity', { p_room_id: verifyId, p_guest_token: verifiedGuest.token, p_expected_revision: 0 })
+assert.ifError(linkedIdentity.error)
+assert.equal(linkedIdentity.data.host, host.id)
+assert.equal(linkedIdentity.data.players[0].isGuest, false)
 if (process.env.EIGHTS_TEST_ADMIN_PIN) {
   const auth = await client.functions.invoke('verify-admin-pin', { body: { pin: process.env.EIGHTS_TEST_ADMIN_PIN } })
   assert.ifError(auth.error)
@@ -116,6 +140,10 @@ if (process.env.EIGHTS_TEST_ADMIN_PIN) {
   } } })
   assert.ifError(linked.error)
   assert.equal(await call('eights_session', { p_token: guestToLink.token }), null)
+  const staleEnd = await client.functions.invoke('admin-action', { body: { action: 'end-game', token: auth.data.token, params: { roomId: authRoomId, revision: 0 } } })
+  assert.ok(staleEnd.error)
+  const end = await client.functions.invoke('admin-action', { body: { action: 'end-game', token: auth.data.token, params: { roomId: authRoomId, revision: 1 } } })
+  assert.ifError(end.error)
   const unauthorized = await client.functions.invoke('admin-action', { body: { action: 'reset-user-pin', token: 'invalid', params: { username, pin: '67890' } } })
   assert.ok(unauthorized.error)
   const reset = await client.functions.invoke('admin-action', { body: { action: 'reset-user-pin', token: auth.data.token, params: { username, pin: '67890' } } })

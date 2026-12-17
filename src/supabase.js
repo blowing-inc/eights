@@ -82,6 +82,10 @@ export async function adminDeleteGame(roomId) {
   await callAdminAction('delete-game', { roomId: roomId.replace(/^room:/, '') })
 }
 
+export async function adminEndGame(roomId, revision) {
+  await callAdminAction('end-game', { roomId: roomId.replace(/^room:/, ''), revision })
+}
+
 // Fetch specific rooms by id array (for lobby tracking)
 export async function getRoomsByIds(ids) {
   if (!ids.length) return []

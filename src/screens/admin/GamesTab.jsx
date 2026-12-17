@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { btn } from '../../styles.js'
-import { slist, sset, adminDeleteGame } from '../../supabase.js'
+import { slist, adminEndGame, adminDeleteGame } from '../../supabase.js'
 
 const ACTIVE_PHASES = ['lobby', 'draft', 'battle', 'vote', 'voting']
 const PHASE_LABEL = { lobby: 'Lobby', draft: 'Drafting', battle: 'Rounds', vote: 'Vote', voting: 'Vote', ended: 'Ended' }
@@ -21,16 +21,22 @@ export default function GamesTab() {
 
   async function endGame(room) {
     setWorking(room.id)
-    await sset('room:' + room.id, { ...room, phase: 'ended', endedEarly: true, endedByAdmin: true })
-    setMsg(`Room ${room.code} ended as no-contest.`)
-    setConfirmId(null); setWorking(null); load()
+    try {
+      await adminEndGame(room.id, room._revision)
+      setMsg(`Room ${room.code} ended as no-contest.`)
+      setConfirmId(null); load()
+    } catch (error) { setMsg(`Could not end game: ${error.message}`) }
+    finally { setWorking(null) }
   }
 
   async function deleteGame(room) {
     setWorking(room.id)
-    await adminDeleteGame(room.id)
-    setMsg(`Room ${room.code} deleted.`)
-    setConfirmId(null); setWorking(null); load()
+    try {
+      await adminDeleteGame(room.id)
+      setMsg(`Room ${room.code} deleted.`)
+      setConfirmId(null); load()
+    } catch (error) { setMsg(`Could not delete game: ${error.message}`) }
+    finally { setWorking(null) }
   }
 
   const displayed = (rooms || [])
