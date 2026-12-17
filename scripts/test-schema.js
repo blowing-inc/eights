@@ -31,6 +31,7 @@ const assistantRoomValidation = readFileSync(new URL('../supabase/migrations/202
 const assistantResultValidation = readFileSync(new URL('../supabase/migrations/20261216000022_assistant_result_validation.sql', import.meta.url), 'utf8')
 const authorizedRoomSave = readFileSync(new URL('../supabase/migrations/20261216000023_authorized_room_save.sql', import.meta.url), 'utf8')
 const delegatedEvolution = readFileSync(new URL('../supabase/migrations/20261216000024_delegated_evolution_validation.sql', import.meta.url), 'utf8')
+const delegatedDecline = readFileSync(new URL('../supabase/migrations/20261216000025_delegated_decline_validation.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -73,6 +74,7 @@ try {
   run(psql, { input: assistantResultValidation })
   run(psql, { input: authorizedRoomSave })
   run(psql, { input: delegatedEvolution })
+  run(psql, { input: delegatedDecline })
   const checks = `
     DO $$
     BEGIN
@@ -639,6 +641,12 @@ try {
   const evolvedRound = buildEvolutionRound(pendingRound, helperFighter.id, 'new-variant', 'Evolved', 'Bio', 'helper', 'helper')
   const evolvedGame = { ...pendingGame, phase: 'battle', combatants: applyWinner(pendingGame, evolvedRound, helperFighter.id), rounds: [evolvedRound] }
   const forgedEvolution = { ...evolvedGame, rounds: [{ ...evolvedRound, evolution: { ...evolvedRound.evolution, ownerId: 'host' } }] }
+  const declineWinnerRound = { ...round, winner: helperFighter, resolvedAt: 123, picks: { helper: helperFighter.id } }
+  const declinedEvolution = { ...pendingGame, phase: 'battle', combatants: applyWinner(pendingGame, declineWinnerRound, helperFighter.id), rounds: [declineWinnerRound] }
+  const pendingMergeRound = { ...round, mergePending: { fromIds: [hostFighter.id, helperFighter.id], primaryOwnerId: 'helper', requestedFrom: 'helper' } }
+  const pendingMerge = { ...game, rounds: [pendingMergeRound] }
+  const declineMergeRound = { ...round, draw: { combatantIds: [hostFighter.id, helperFighter.id] }, drawOutcome: 'all_advance', resolvedAt: 123 }
+  const declinedMerge = { ...pendingMerge, phase: 'battle', combatants: applyDraw(pendingMerge, declineMergeRound), rounds: [declineMergeRound] }
   const literal = value => `'${JSON.stringify(value).replaceAll("'", "''")}'::jsonb`
   run(psql, { input: `DO $$ BEGIN
     IF NOT eights_private.assistant_result_allowed(${literal(game)}, ${literal(winGame)}, 'helper') THEN RAISE EXCEPTION 'Actual winner transition rejected'; END IF;
@@ -647,6 +655,9 @@ try {
     IF NOT eights_private.delegated_evolution_allowed(${literal(pendingGame)}, ${literal(evolvedGame)}, 'helper') THEN RAISE EXCEPTION 'Actual delegated evolution rejected'; END IF;
     IF eights_private.delegated_evolution_allowed(${literal(pendingGame)}, ${literal(evolvedGame)}, 'host') THEN RAISE EXCEPTION 'Unrequested actor completed evolution'; END IF;
     IF eights_private.delegated_evolution_allowed(${literal(pendingGame)}, ${literal(forgedEvolution)}, 'helper') THEN RAISE EXCEPTION 'Forged evolution ownership accepted'; END IF;
+    IF NOT eights_private.delegated_decline_allowed(${literal(pendingGame)}, ${literal(declinedEvolution)}, 'helper') THEN RAISE EXCEPTION 'Declining delegated evolution rejected'; END IF;
+    IF NOT eights_private.delegated_decline_allowed(${literal(pendingMerge)}, ${literal(declinedMerge)}, 'helper') THEN RAISE EXCEPTION 'Declining delegated merge rejected'; END IF;
+    IF eights_private.delegated_decline_allowed(${literal(pendingMerge)}, ${literal(declinedMerge)}, 'host') THEN RAISE EXCEPTION 'Unrequested actor declined merge'; END IF;
   END $$;` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
 } finally {

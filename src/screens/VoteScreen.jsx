@@ -284,6 +284,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, onResult, on
     const updatedRound = { ...rd, draw: { combatantIds }, winner: null, resolvedAt: Date.now() }
     if (drawOutcome === 'all_advance') updatedRound.drawOutcome = drawOutcome
     delete updatedRound.evolutionPending
+    delete updatedRound.mergePending
     const rounds = [...r.rounds]; rounds[rdIdx] = updatedRound
     const combatants = applyDraw(r, updatedRound)
     const updated = { ...r, rounds, combatants, phase: 'battle' }
@@ -352,15 +353,6 @@ export default function VoteScreen({ room: init, playerId, setRoom, onResult, on
 
   // Clears mergePending and falls back to a plain all_advance draw (no merged combatant).
   async function skipMerge(fromIds) {
-    const r = await sget('room:' + room.id)
-    if (!r) return
-    const rdIdx = r.currentRound - 1
-    const rd = { ...r.rounds[rdIdx] }
-    delete rd.mergePending
-    const rounds = [...r.rounds]; rounds[rdIdx] = rd
-    const updated = { ...r, rounds }
-    await sset('room:' + r.id, updated)
-    setLocal(updated); setRoom(updated)
     await confirmDraw(fromIds, 'all_advance')
   }
 
