@@ -1,6 +1,7 @@
-import react from "eslint-plugin-react";
+import react from "eslint-plugin-react-x";
+import dom from "eslint-plugin-react-dom";
 import reactHooks from "eslint-plugin-react-hooks";
-import jsxA11y from "eslint-plugin-jsx-a11y";
+import jsxA11y from "eslint-plugin-jsx-a11y-x";
 import tsParser from "@typescript-eslint/parser";
 import tsPlugin from "@typescript-eslint/eslint-plugin";
 
@@ -20,7 +21,7 @@ export default [
     files: ["**/*.{js,jsx,ts,tsx}"],
 
     languageOptions: {
-      parser: tsParser, // 🔥 THIS IS THE BIG FIX
+      parser: tsParser,
       ecmaVersion: "latest",
       sourceType: "module",
       parserOptions: {
@@ -32,24 +33,18 @@ export default [
 
     plugins: {
       react,
+      dom,
       "react-hooks": reactHooks,
       "jsx-a11y": jsxA11y,
       "@typescript-eslint": tsPlugin,
-    },
-
-    settings: {
-      react: {
-        version: "detect",
-      },
     },
 
     rules: {
       // React
       "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "warn",
-      "react/jsx-key": "error",
-      "react/no-unknown-property": "error",
-      "react/react-in-jsx-scope": "off",
+      "react/no-missing-key": "error",
+      "dom/no-unknown-property": "error",
 
       // Accessibility
       "jsx-a11y/alt-text": "warn",

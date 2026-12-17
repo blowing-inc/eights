@@ -39,7 +39,9 @@ Verified locally on Node 24. The [fresh migration](../supabase/migrations/202612
 
 `npm run test:review` uses a mocked SDK response. The PR workflow checks out the base commit for its script and lockfile, limits the diff to frontend code in `src/` and skips API calls without `OPENAI_API_KEY`. Set the optional repository variable `REVIEW_MODEL` to select a different model.
 
-Keep the Cloudflare Vite plugin on 1.x until its 2.x migration is tested. ESLint 9 is deprecated, but the installed React and JSX accessibility plugins exclude ESLint 10. Review replacement plugins or compatible releases before moving to 10. Wrangler also pulls in deprecated `node-domexception` indirectly. The production build still warns about the main bundle size.
+ESLint 10 uses `eslint-plugin-react-x`, `eslint-plugin-react-dom` and `eslint-plugin-jsx-a11y-x`. The missing-key rule now catches unkeyed fragments but may skip elements with spread props. Give mapped elements an explicit key even when spreading props.
+
+Keep the Cloudflare Vite plugin on 1.x until its 2.x migration is tested. Wrangler also pulls in deprecated `node-domexception` indirectly. The production build still warns about the main bundle size.
 
 ## 5. Update documentation and operational handoff
 
