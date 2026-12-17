@@ -3,7 +3,7 @@ import DevBanner from '../components/DevBanner.jsx'
 import CombatantSheet from '../components/CombatantSheet.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { btn, inp } from '../styles.js'
-import { sget, sset, incrementCombatantStats, subscribeToRoom, trackRoomPresence, getRandomArenaFromPool, getHeritageChain, getArena, createArenaVariant, getPlaylistForDelivery, createPendingAward, appendMvpRecord, createAutoAwards } from '../supabase.js'
+import { sget, sset, saveArenaVariant, incrementCombatantStats, subscribeToRoom, trackRoomPresence, getRandomArenaFromPool, getHeritageChain, getArena, getPlaylistForDelivery, createPendingAward, appendMvpRecord, createAutoAwards } from '../supabase.js'
 import VotingPanel from '../components/VotingPanel.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
 import { uid, canUndoLastRound, undoRound, tallyReactions, normalizeRoomSettings } from '../gameLogic.js'
@@ -280,7 +280,7 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
     const generation = (parentRow?.generation || 0) + 1
     const bornFrom   = { gameCode: r.code, roundNumber: rd.number, seriesId: r.seriesId || null }
 
-    await createArenaVariant({
+    const variant = {
       id: newId,
       name: newName,
       bio: newDescription,
@@ -289,7 +289,7 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
       ownerId: r.host,
       ownerName: hostPlayer?.name || '',
       rootId, parentId: rd.arena.id, generation, bornFrom,
-    })
+    }
 
     const evolvedSnapshot = {
       id:          newId,
@@ -314,7 +314,7 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
     // via publishArenas() in VoteScreen — the variant will be picked up there since
     // it's now a DB record with an id.
 
-    await sset('room:' + r.id, updated)
+    await saveArenaVariant(updated, variant)
     setLocal(updated); setRoom(updated)
     setArenaEvolveFlow(null)
     setArenaEvolving(false)

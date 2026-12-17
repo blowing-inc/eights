@@ -120,6 +120,22 @@ assert.ok(forgedHost.error)
 const noSession = await client.rpc('eights_save_room_authorized', { p_id: authRoomId, p_data: joinedRoom, p_expected_revision: 1 })
 assert.ok(noSession.error)
 
+const evolveArenaRoomId = `ARENAGAME${suffix}`
+const evolvedArenaId = `EVOLVED${suffix}`
+const arenaGame = { id: evolveArenaRoomId, code: evolveArenaRoomId, host: host.id, phase: 'battle', currentRound: 1,
+  players: [{ id: host.id }, { id: guest.id }], rounds: [{ number: 1, arena: { id: arenaId } }] }
+assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: evolveArenaRoomId, p_data: arenaGame, p_expected_revision: null })).error)
+const arenaSnapshot = { id: evolvedArenaId, name: 'Evolved arena', description: 'A new setting', houseRules: null, tags: [] }
+const arenaVariant = { id: evolvedArenaId, name: arenaSnapshot.name, bio: arenaSnapshot.description, rules: '', tags: [], ownerId: host.id, ownerName: username,
+  rootId: arenaId, parentId: arenaId, generation: 1, bornFrom: { gameCode: evolveArenaRoomId, roundNumber: 1, seriesId: null } }
+const evolvedArenaGame = { ...arenaGame, _revision: 0, rounds: [{ ...arenaGame.rounds[0], arenaEvolution: { variantId: evolvedArenaId, variantName: arenaSnapshot.name, snapshot: arenaSnapshot } }],
+  arenaEvolutionOverride: { id: evolvedArenaId, snapshot: arenaSnapshot } }
+assert.ok((await guestClient.rpc('eights_save_arena_variant', { p_room_id: evolveArenaRoomId, p_expected_revision: 0, p_data: evolvedArenaGame, p_variant: arenaVariant })).error)
+assert.ok((await hostClient.rpc('eights_save_arena_variant', { p_room_id: evolveArenaRoomId, p_expected_revision: 1, p_data: evolvedArenaGame, p_variant: arenaVariant })).error)
+assert.equal((await client.from('arenas').select('id').eq('id', evolvedArenaId)).data.length, 0)
+assert.equal((await hostClient.rpc('eights_save_arena_variant', { p_room_id: evolveArenaRoomId, p_expected_revision: 0, p_data: evolvedArenaGame, p_variant: arenaVariant })).data, 1)
+assert.equal((await client.from('arenas').select('owner_id').eq('id', evolvedArenaId).single()).data.owner_id, host.id)
+
 const seriesFirstId = `SERIES${suffix}`
 const seriesNextId = `NEXT${suffix}`
 const seriesFirst = { id: seriesFirstId, host: host.id, seriesOwnerId: host.id, phase: 'battle', players: [{ id: host.id }, { id: guest.id }], combatants: {}, rounds: [{ arena: { id: arenaId } }] }
