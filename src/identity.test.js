@@ -38,4 +38,18 @@ describe('identity sessions', () => {
     expect(h.client.rpc).toHaveBeenCalledWith('eights_redeem_guest_recovery', { p_room_id: 'ROOM', p_recovery_token: 'one-use' })
     expect(h.token()).toBe('recovered-token')
   })
+
+  it('proves both sessions when linking an active guest room after login', async () => {
+    const h = harness('guest-token')
+    h.client.rpc
+      .mockResolvedValueOnce({ data: { id: 'account', token: 'account-token' }, error: null })
+      .mockResolvedValueOnce({ data: { id: 'account', username: 'Player' }, error: null })
+      .mockResolvedValueOnce({ data: { id: 'ROOM', _revision: 2 }, error: null })
+    await h.identity.login('Player', '12345')
+    expect(h.token()).toBe('account-token')
+    expect(await h.identity.linkRoom('ROOM', 1)).toEqual({ id: 'ROOM', _revision: 2 })
+    expect(h.client.rpc).toHaveBeenLastCalledWith('eights_link_room_identity', {
+      p_room_id: 'ROOM', p_guest_token: 'guest-token', p_expected_revision: 1,
+    })
+  })
 })

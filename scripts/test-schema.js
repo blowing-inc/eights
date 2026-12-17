@@ -34,6 +34,8 @@ const delegatedEvolution = readFileSync(new URL('../supabase/migrations/20261216
 const delegatedDecline = readFileSync(new URL('../supabase/migrations/20261216000025_delegated_decline_validation.sql', import.meta.url), 'utf8')
 const delegatedMerge = readFileSync(new URL('../supabase/migrations/20261216000026_delegated_merge_validation.sql', import.meta.url), 'utf8')
 const delegatedRoomSaves = readFileSync(new URL('../supabase/migrations/20261216000027_delegated_room_saves.sql', import.meta.url), 'utf8')
+const verifiedRoomLink = readFileSync(new URL('../supabase/migrations/20261216000028_verified_room_link.sql', import.meta.url), 'utf8')
+const serverGuestHistory = readFileSync(new URL('../supabase/migrations/20261216000029_server_guest_history.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -79,6 +81,8 @@ try {
   run(psql, { input: delegatedDecline })
   run(psql, { input: delegatedMerge })
   run(psql, { input: delegatedRoomSaves })
+  run(psql, { input: verifiedRoomLink })
+  run(psql, { input: serverGuestHistory })
   const checks = `
     DO $$
     BEGIN
@@ -525,6 +529,10 @@ try {
       IF public.eights_session(guest->>'token') IS NOT NULL OR (SELECT owner_id FROM public.seasons WHERE id = 'LINK-SEASON') IS DISTINCT FROM account->>'id' THEN
         RAISE EXCEPTION 'Guest link did not transfer ownership or revoke session';
       END IF;
+      IF (SELECT data->>'host' FROM public.rooms WHERE id = 'LINKTEST') IS DISTINCT FROM account->>'id' OR
+         (SELECT data->'players'->0->>'id' FROM public.rooms WHERE id = 'LINKTEST') IS DISTINCT FROM account->>'id' THEN
+        RAISE EXCEPTION 'Guest room identity was not rebuilt from the stored record';
+      END IF;
       IF has_function_privilege('anon', 'public.eights_admin_link_guest(text,text,text,jsonb)', 'EXECUTE') THEN
         RAISE EXCEPTION 'Guest link exposed to anon';
       END IF;
@@ -540,6 +548,52 @@ try {
       EXCEPTION WHEN invalid_parameter_value THEN NULL;
       END;
       IF public.eights_session(conflict_guest->>'token') IS NULL THEN RAISE EXCEPTION 'Rejected link revoked guest session'; END IF;
+    END $$;
+  ` })
+  run(psql, { input: `
+    DO $$
+    DECLARE guest jsonb; account jsonb; outsider jsonb; room_data jsonb; linked jsonb;
+    BEGIN
+      guest := public.eights_guest_session(); account := public.eights_guest_session(); outsider := public.eights_guest_session();
+      PERFORM public.eights_register(account->>'token','Room Link Account','12345');
+      room_data := jsonb_build_object('id','VERIFIED-LINK','host',guest->>'id','phase','draft',
+        'players',jsonb_build_array(jsonb_build_object('id',guest->>'id','isGuest',true)),
+        'drafts',jsonb_build_object(guest->>'id',jsonb_build_object('names',jsonb_build_array(guest->>'id'))),
+        'combatants',jsonb_build_object(guest->>'id',jsonb_build_array(jsonb_build_object('id',guest->>'id','ownerId',guest->>'id','bio',guest->>'id'))),
+        'rounds',jsonb_build_array(jsonb_build_object('picks',jsonb_build_object(guest->>'id','fighter'),
+          'chat',jsonb_build_array(jsonb_build_object('playerId',guest->>'id','text',guest->>'id')))));
+      PERFORM public.save_room('VERIFIED-LINK',room_data,NULL);
+      PERFORM set_config('request.headers',json_build_object('x-eights-session',account->>'token')::text,true);
+      BEGIN
+        PERFORM public.eights_link_room_identity('VERIFIED-LINK',outsider->>'token',0);
+        RAISE EXCEPTION 'Unrelated guest linked';
+      EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      BEGIN
+        PERFORM public.eights_link_room_identity('VERIFIED-LINK',guest->>'token',99);
+        RAISE EXCEPTION 'Stale identity link succeeded';
+      EXCEPTION WHEN serialization_failure THEN NULL; END;
+      linked := public.eights_link_room_identity('VERIFIED-LINK',guest->>'token',0);
+      IF linked->>'host' IS DISTINCT FROM account->>'id' OR linked->'players'->0->>'id' IS DISTINCT FROM account->>'id' OR
+         linked->'players'->0->'isGuest' IS DISTINCT FROM 'false'::jsonb OR linked->'drafts'->(account->>'id') IS NULL OR
+         linked->'combatants'->(account->>'id')->0->>'ownerId' IS DISTINCT FROM account->>'id' OR
+         linked->'rounds'->0->'chat'->0->>'playerId' IS DISTINCT FROM account->>'id' THEN
+        RAISE EXCEPTION 'Room identity references were not linked';
+      END IF;
+      IF linked->'combatants'->(account->>'id')->0->>'id' IS DISTINCT FROM guest->>'id' OR
+         linked->'combatants'->(account->>'id')->0->>'bio' IS DISTINCT FROM guest->>'id' OR
+         linked->'rounds'->0->'chat'->0->>'text' IS DISTINCT FROM guest->>'id' THEN
+        RAISE EXCEPTION 'Link altered narrative text or a combatant ID';
+      END IF;
+      guest := public.eights_guest_session();
+      room_data := jsonb_build_object('id','REGISTER-LINK','host',guest->>'id','phase','lobby',
+        'players',jsonb_build_array(jsonb_build_object('id',guest->>'id','isGuest',true)));
+      PERFORM public.save_room('REGISTER-LINK',room_data,NULL);
+      PERFORM public.eights_register(guest->>'token','Registered In Game','12345');
+      PERFORM set_config('request.headers',json_build_object('x-eights-session',guest->>'token')::text,true);
+      linked := public.eights_link_room_identity('REGISTER-LINK',guest->>'token',0);
+      IF linked->'players'->0->'isGuest' IS DISTINCT FROM 'false'::jsonb OR linked->'players'->0->>'id' IS DISTINCT FROM guest->>'id' THEN
+        RAISE EXCEPTION 'In-game registration did not preserve the player identity';
+      END IF;
     END $$;
   ` })
   run(psql, { input: `

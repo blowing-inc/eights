@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { getRoomsByIds, getActiveRoomsForPlayer, sget, sset, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
-import { makeBots, makeBotCombatants, playerColor, prepareNextGame, replacePlayerIdInRoom } from './gameLogic.js'
+import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
 // Screens
 import HomeScreen from './screens/HomeScreen.jsx'
@@ -190,9 +190,7 @@ export default function App({ initialActor, identity }) {
       try {
         const r = await sget('room:' + room.id)
         if (!r || !(r.players || []).some(p => p.id === guestId)) return
-        const migrated = replacePlayerIdInRoom(r, guestId, currentUser.id)
-        const updated = { ...migrated, players: (migrated.players || []).map(p => p.id === currentUser.id ? { ...p, isGuest: false } : p) }
-        await sset('room:' + r.id, updated)
+        const updated = await identity.linkRoom(r.id, r._revision)
         setRoom(updated)
       } catch (error) { setIdentityError(error.message || 'Could not link your guest game.') }
     })()
