@@ -4,8 +4,8 @@
 // produced by verify-admin-pin, then executes the action using the service role
 // key (which bypasses RLS, enabling deletes that the anon key cannot perform).
 //
-// JWT verification must be disabled for this function in the Supabase dashboard
-// (same as verify-admin-pin) — the token check here is the auth layer.
+// A gateway API key grants no admin rights. Verify the signed admin token
+// for every action before using the service role. See docs/deployment.md.
 //
 // POST { action: string, token: string, params: object }
 //

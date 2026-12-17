@@ -4,6 +4,8 @@ This is the handoff for the friends-only revival. Existing hosted data can be le
 
 ## 1. Finish combatant ownership
 
+Implemented locally. See the [checkpoint](#checkpoint) for test coverage and the original scope below.
+
 - Restrict personal combatant creation, editing, and deletion to the verified owner, while retaining verified admin corrections and scoped Super Host curation.
 - Preserve host-led play: the host may do the typing or delegate an evolution or merge to an eligible player. A merge can involve multiple users' creations; record the participating owners and designated author. Enforce these game actions on the server rather than treating them as unrestricted workshop edits.
 - Prepare safe shared paths for round statistics and undo, MVP records, Hall of Fame actions, and restoring submitted combatants when a player is removed. Make related writes atomic or retry-safe, and surface failures.
@@ -45,7 +47,7 @@ Cloudflare Vite plugin 2 uses `cloudflare.config.ts` and the `cf` CLI. Run `npm 
 
 ## 5. Update documentation and operational handoff
 
-Update the README, glossary, user guide, and relevant design notes to reflect the actual guest/PIN model, guest recovery, draft visibility, helper authority, game-only transfers, and fresh setup. Retain draw/merge design and the roadmap as future context. Provide a fresh deployment checklist for Supabase, secrets, functions, Realtime, hosting, and backups; do not deploy as part of local work.
+Documentation updated. The [player guide](user-guide.md), in-game help and [glossary](glossary.md) describe the current rules. The [design backlog](backlog.md) preserves the draw and merge proposals and roadmap. The [deployment checklist](deployment.md) covers fresh setup, admin operations, backups and release verification. Hosted deployment and a recovery rehearsal remain operator tasks. No hosted services were changed.
 
 ## 6. Final verification and playthrough
 
@@ -63,7 +65,7 @@ MVP history is recorded during ballot resolution, including co-winners and final
 
 Super Host combatant tags and Hall of Fame curation now use scoped, server-verified actions; they do not require unrestricted editing of someone else's combatant.
 
-Round result statistics and undo update in the same database transaction as the room. The old public arbitrary-increment RPC is revoked. Integration tests cover wins, reactions, partial draws, merges, stale saves, and undo. Combatant inserts and personal edits now require the verified owner, sensitive game/curator fields cannot be changed through personal edits, and stashed deletion and membership cleanup are atomic. Integration tests cover a host-authored evolution and a merge delegated between players. The remaining item 1 work is to review other creation paths and failure handling, and expand cross-role and concurrency coverage before declaring it complete.
+Round result statistics and undo update in the same database transaction as the room. The old public arbitrary-increment RPC is revoked. Integration tests cover wins, reactions, partial draws, merges, stale saves, and undo. Combatant inserts and personal edits now require the verified owner, sensitive game/curator fields cannot be changed through personal edits, and stashed deletion and membership cleanup are atomic. Integration tests cover a host-authored evolution and a merge delegated between players. Verify the remaining player-facing failure and concurrency scenarios in the live playthrough.
 
 Workshop combatant creation and edits now save the combatant and its group memberships in one owner-verified transaction. Tests cover inaccessible or missing groups and confirm a failed save leaves the existing combatant and memberships intact. Separate-session API checks also exercise an owner accepting a delegated evolution after owner-only write policies are active. A simultaneous delegated-evolution test confirms one save succeeds, the other leaves no orphaned variant, and statistics update once. Local Edge Function tests verify that a valid admin can correct a combatant and an invalid admin token cannot.
 

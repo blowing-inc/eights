@@ -7,8 +7,7 @@
 //
 // The returned token is a signed payload: base64url(JSON{exp}).hmacSig
 // The client stores it in sessionStorage and checks exp to avoid stale sessions.
-// Phase 2: admin Edge Functions can re-verify the signature before executing
-// destructive operations.
+// admin-action verifies the signature and expiration on every admin write.
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -20,9 +19,7 @@ const SESSION_TTL_MS = 8 * 60 * 60 * 1000 // 8 hours
 
 // ─── Rate limiter ─────────────────────────────────────────────────────────────
 // In-memory per-IP tracking. Persists across warm invocations of the same
-// instance; resets on cold start. Sufficient to defeat single-source brute
-// force — a 5-digit PIN has 100k combinations and this limits to 5 attempts
-// per 15 minutes per IP.
+// instance. The counter resets on cold start and is not shared across instances.
 
 const MAX_ATTEMPTS = 5
 const WINDOW_MS    = 15 * 60 * 1000 // 15 minutes
@@ -125,7 +122,7 @@ Deno.serve(async (req: Request) => {
   clearRateLimit(ip)
 
   // Signed session token: base64url(payload).hmac(payload, adminPin)
-  // Phase 2 admin functions can re-verify the signature without a DB round-trip.
+  // Rotating ADMIN_PIN invalidates outstanding tokens.
   const payload = b64urlEncode(JSON.stringify({ exp: Date.now() + SESSION_TTL_MS }))
   const sig     = await hmacSign(payload, adminPin)
   const token   = `${payload}.${sig}`

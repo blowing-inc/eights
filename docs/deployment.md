@@ -1,0 +1,102 @@
+# Eights fresh deployment checklist
+
+For the operator of a private friends-only game. The release target is an empty Supabase project and a Cloudflare Worker serving the SPA. The old hosted projects can remain untouched. This checklist describes future operations. The revival has been tested locally.
+
+## 1. Before going online
+
+- [ ] Record the release commit, operator, intended Supabase project reference, Cloudflare account, Worker name and domain. Keep secrets out of this record.
+- [ ] Use the Node version in [the runtime pin](../.nvmrc), Docker and a clean checkout. Run the following from the repository root. The final command is a dry run.
+
+```sh
+npm ci
+npm run lint
+npm run test:coverage
+npm run test:review
+npm audit
+npm run test:schema
+npm run test:stack
+npm run deploy:check
+```
+
+- [ ] Complete the [multi-device playthrough](revival-remaining-work.md#6-final-verification-and-playthrough) with test identities. The automated stack is disposable. Use the [persistent local stack](../supabase/README.md#local-development) for manual play.
+- [ ] Review the access model with the group. Links are for trusted friends. Room codes and an unlisted URL do not restrict API reads. Drafts, chat, profiles, ordinary round picks and stashed items are readable. Award picks are protected until resolution. Keep sensitive information out of game content.
+
+## 2. Prepare an empty Supabase project
+
+- [ ] Create a fresh PostgreSQL 17 project. Record the project URL and reference. Check the reference against the dashboard before each remote operation. Replace `NEW_PROJECT_REF` below with that reference. These examples use the repository's Supabase CLI 3.x.
+- [ ] Enable the Data API for `public`. Keep `eights_private` out of the exposed schemas. The baseline expects the standard Supabase roles, the `supabase_realtime` publication and `pgcrypto` in `extensions`. It creates the extension if absent.
+- [ ] Authenticate the operator and preview the migration list.
+
+```sh
+npx supabase login
+npx supabase db push --remote=NEW_PROJECT_REF --dry-run
+```
+
+- [ ] Expect [the baseline](../supabase/migrations/20261217000000_fresh_install.sql) and any later reviewed migrations. Stop if the target has existing game objects, conflicting history or unexpected changes. Leave `legacy-migrations/` alone. For the approved empty project, apply the reviewed list once.
+
+```sh
+npx supabase db push --remote=NEW_PROJECT_REF
+```
+
+- [ ] Run these read-only checks in that project's SQL editor. Expect three published tables, no public game tables with RLS disabled and two false privilege results. The migration already adds the tables. Avoid adding them a second time.
+
+```sql
+select tablename from pg_publication_tables
+where pubname = 'supabase_realtime' and schemaname = 'public'
+  and tablename in ('rooms', 'awards', 'votes') order by tablename;
+
+select tablename from pg_tables where schemaname = 'public' and not rowsecurity;
+
+select has_table_privilege('anon', 'public.rooms', 'INSERT,UPDATE,DELETE'),
+       has_function_privilege('authenticated', 'public.eights_admin_reset_pin(text,text)', 'EXECUTE');
+```
+
+- [ ] Confirm guest sessions, registration and PIN login work with the app. Eights uses the server-issued session in `x-eights-session` on database requests. Player PINs are salted hashes. Login attempts persist per normalized username with a five-attempt, 15-minute window. Supabase Auth anonymous sign-in is exercised separately by local tests. A Supabase Auth identity alone grants no game seat.
+
+## 3. Configure secrets and admin functions
+
+| Value | Where it belongs | Check |
+|---|---|---|
+| `VITE_SUPABASE_URL` | Frontend build environment | HTTPS URL of the new project |
+| `VITE_SUPABASE_ANON_KEY` | Frontend build environment | Public anon key for that same project, as tested locally |
+| `ADMIN_PIN` | Supabase Edge Function secrets | Unique five-digit value for the admin keypad. Preserve leading zeros. |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Edge runtime only | Confirm the project provides both to `admin-action` |
+| `EIGHTS_TEST_ADMIN_PIN` | Local test process only | Only needed for running the separate local suites manually |
+
+- [ ] Set `ADMIN_PIN` through the new project's Edge Function secrets dashboard. Store it in the operator's password manager. Never put it, the service role key, session tokens or recovery URLs in frontend variables, tickets, logs or Git. The two Vite values are public in the bundle. Configure the matching GitHub Actions secrets for CI as needed.
+- [ ] Deploy both functions to the same project. Keep the gateway JWT check used by the local setup. The app also verifies the admin PIN and signed token. A public API key alone grants no admin action. See [Supabase function headers](https://supabase.com/docs/guides/functions/auth-headers) and [function secrets](https://supabase.com/docs/guides/functions/secrets).
+
+```sh
+npx supabase functions deploy verify-admin-pin --remote=NEW_PROJECT_REF
+npx supabase functions deploy admin-action --remote=NEW_PROJECT_REF
+```
+
+- [ ] Test a wrong PIN, a successful admin login and a reversible Super Host grant and revocation on a test account. For a gateway rejection, check the project URL, client key and function logs before changing authentication settings.
+- [ ] Record the admin limitation. The five-digit admin PIN also signs the eight-hour session token. Admin throttling is per IP in a warm function instance and can reset on restart. This is a weak safeguard for privileged operations. Keep the audience small. Rotate the secret if access is in doubt and verify old tokens fail. Before wider use, separate signing from PIN verification and add durable admin throttling.
+
+## 4. Protect future history
+
+- [ ] Assign a backup owner. Check the project's actual [backup retention and recovery options](https://supabase.com/docs/guides/platform/backups). Schedule a backup after each play night and before schema or bulk identity changes. Keep an encrypted off-site copy. Record the date, release commit and last successful restore.
+- [ ] Include both `public` and `eights_private` in the same data export. Store the matching Git revision, function sources and secret recovery instructions separately. A frontend export cannot restore ownership and credentials. Example for an encrypted destination outside this repository, using a new filename each time:
+
+```sh
+npx supabase db dump --remote=NEW_PROJECT_REF --schema public,eights_private --data-only --use-copy --file BACKUP_PATH
+```
+
+- [ ] Rehearse a restore into a separate restricted project before relying on the backup. Apply the matching schema, then restore data with a PostgreSQL operator who can manage triggers and foreign keys. Check row counts, lineage, ownership, award history, Realtime membership and sign-in. A data-only dump can fire game triggers during restore. Validate the restored state before opening access.
+- [ ] Treat backups as sensitive. Restoring can revive previously revoked sessions and pending guest links. Invalidate restored session and recovery records before reopening, rotate the admin secret and plan for guest access recovery. Preserve identities and game history. Keep the original database intact until the replacement is verified.
+
+## 5. Publish the Worker when approved
+
+- [ ] Review [the Worker configuration](../cloudflare.config.ts). Confirm `eights`, SPA fallback, observability, `nodejs_compat` and the compatibility date. Check the shared infrastructure repository for existing Pages builds or DNS routes. Confirm the intended account and domain independently. The app does not provision DNS.
+- [ ] Supply the two public Vite values to the actual release build. Replace any local test values. Run `npm run build`, then `npm run deploy:check -- --prebuilt`. Check that the Worker has static assets and no unexpected bindings. Use `npm run preview` to verify the home page, room refresh and spectator link. Preview rebuilds, so repeat the prebuilt check after any changes.
+- [ ] Authenticate the intended Cloudflare account. Only for an approved release, run `npm run deploy` with the same environment. It builds again. To publish the exact checked output instead, use `npx cf deploy --prebuilt`. Choose one path. See [Cloudflare Vite v2 deployment](https://developers.cloudflare.com/workers/vite-plugin/v2-beta/).
+- [ ] Verify HTTPS, the intended Supabase target, live room updates between two devices, a saved draft, an award ballot and admin access. Confirm a refresh restores the right seat. Record the Worker version and backup location before sharing invitations.
+- [ ] If verification fails, pause invitations. For a frontend-only regression, restore the last compatible Worker version if one exists. On a first release, withdraw access until corrected. For data issues, preserve a fresh snapshot and investigate on a restore copy. Do not reset the live database or replay the baseline over it.
+
+## Admin quick reference
+
+- **Super Host** — In Admin → Users → Super Hosts, grant a trusted registered player the role. Have them join as a player. A spectator cannot claim assistance. Grant at least one backup before the host-drop test.
+- **Forgotten PIN** — Confirm the player's identity privately. In Admin → Users choose Reset PIN, enter a replacement and choose Set PIN. Deliver it privately. Old sessions stop working. Check that the player can sign back in.
+- **Guest consolidation** — Verify the person and destination account first. Find the guest ID in Inspector. In Users → Re-attribute guest history, preview rooms and combatants, verify ownership and confirm one guest at a time. This retires the source guest and can also move arenas, groups, playlists, seasons and leagues. Stop on overlapping seats or a stale preview. Reload and review before retrying.
+- **Lost connection** — Prefer [guest recovery and temporary host assistance](user-guide.md#recovering-a-guest). If a guest host loses their only session, a helper cannot issue recovery links for them. Use admin review for history correction or ending a stranded game. A public ID cannot sign anyone in.
