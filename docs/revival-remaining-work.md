@@ -51,7 +51,25 @@ Documentation updated. The [player guide](user-guide.md), in-game help and [glos
 
 ## 6. Final verification and playthrough
 
-Run fresh schema and local Supabase integration checks with distinct identities, the full test suite and configured coverage, lint, build, dependency audit, and relevant CI checks. Test conflicts, rejected writes, and reconnects. Then hand off a concise multi-device playthrough covering a complete game, dropped host, temporary assistance, host return, transfer, and guest recovery, plus any online administrative setup.
+**Automated checks passed locally on Node 24.22.3. Live play is pending.** The PostgreSQL install and two isolated Supabase runs passed. The second run added simultaneous join and draft-save conflicts with retries. Coverage passed for 501 game tests with 99.81% line coverage on the configured files. Four offline review tests, lint, workflow validation, dependency audit, production preview and Cloudflare dry runs passed. The build still warns about the main bundle size. No hosted CI, backup restoration or deployment was performed.
+
+### Set up the table
+
+Use separate browser profiles for the local rehearsal. Tabs in one profile share a seat. For separate devices, both the frontend and the Supabase API must be reachable from each device. A loopback address only works on the computer running Eights.
+
+- **A** registers and hosts. Choose three slots, spectators, blind voting, draws, merges and evolutions.
+- **B** registers. In **Admin → Users → Super Hosts**, grant B the role before joining. **C** joins as a guest. Use another registered Super Host to race B if available. Use a separate spectator profile.
+- Keep an unused browser profile for recovery. See the [operator checklist](deployment.md#admin-quick-reference) for account tasks and [deployment prerequisites](deployment.md) before going online.
+
+### Live playthrough
+
+- [ ] Have B and C join at the same time. If a conflict appears, retry with the same code. Check one seat per person. Draft simultaneously, refresh after **Draft saved**, then lock in. Distinguish an autosave from a successful lock.
+- [ ] In round one, vote together and let the spectator react. Interrupt one device's connection during a save. Confirm the warning, reconnect and check the saved state before retrying. Have A delegate a winning evolution.
+- [ ] In round two, close all of A's game tabs. Before 60 seconds from the last heartbeat no helper should be able to act. After the next status refresh B chooses **Assist absent host**. Check that only one helper wins, the spectator sees the notice and the helper cannot end or transfer. Let B resolve the round.
+- [ ] Return A through **My open lobbies**. Verify B loses control. Have C go offline. A sends C a private **Copy rejoin link**. Redeem once in the unused profile, try reuse, then revoke access. Check the recovered profile loses writes and C's original browser still works.
+- [ ] A confirms **Transfer game host** to C. C starts round three. Select advancing combatants for a merge, choose a primary owner and delegate the writing. Register C in the same browser. Verify the host seat and the new form survive reconnect.
+- [ ] Run the MVP vote. Check simultaneous picks, a runoff and undo as described in item 2. Finish the round again if undone. Choose **Next Game**, verify the completed game in The Chronicles and the lineage in The Cast, then check that A retains series controls in the next draft. Verify season and league ownership if used.
+- [ ] With separate test identities, exercise PIN reset and admin guest consolidation. Record the room code, role, phase and expected versus observed behavior for any failure. Leave PINs, tokens and recovery links out of reports.
 
 ## Checkpoint
 
