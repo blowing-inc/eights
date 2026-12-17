@@ -24,6 +24,7 @@ const playlistSlots = readFileSync(new URL('../supabase/migrations/2026121600001
 const groupMemberships = readFileSync(new URL('../supabase/migrations/20261216000016_atomic_group_memberships.sql', import.meta.url), 'utf8')
 const workshopDelete = readFileSync(new URL('../supabase/migrations/20261216000017_atomic_workshop_delete.sql', import.meta.url), 'utf8')
 const guardGuestLink = readFileSync(new URL('../supabase/migrations/20261216000018_guard_guest_link.sql', import.meta.url), 'utf8')
+const playerRoomValidation = readFileSync(new URL('../supabase/migrations/20261216000019_player_room_validation.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -60,6 +61,7 @@ try {
   run(psql, { input: groupMemberships })
   run(psql, { input: workshopDelete })
   run(psql, { input: guardGuestLink })
+  run(psql, { input: playerRoomValidation })
   const checks = `
     DO $$
     BEGIN
@@ -471,6 +473,36 @@ try {
       EXCEPTION WHEN invalid_parameter_value THEN NULL;
       END;
       IF public.eights_session(conflict_guest->>'token') IS NULL THEN RAISE EXCEPTION 'Rejected link revoked guest session'; END IF;
+    END $$;
+  ` })
+  run(psql, { input: `
+    DO $$
+    DECLARE old_room jsonb; new_room jsonb; draft jsonb;
+    BEGIN
+      old_room := '{"id":"VALIDATE","host":"host","phase":"voting","currentRound":1,"players":[{"id":"host"},{"id":"player"}],"spectators":[{"id":"spectator"}],"combatants":{},"rounds":[{"id":"round","winner":null,"picks":{"host":"fighter"},"playerReactions":{},"chat":[]}]}'::jsonb;
+      new_room := jsonb_set(old_room, '{rounds,0,picks,player}', '"fighter"'::jsonb, true);
+      IF NOT eights_private.player_room_change_allowed(old_room,new_room,'player') THEN RAISE EXCEPTION 'Player vote was rejected'; END IF;
+      new_room := jsonb_set(old_room, '{rounds,0,picks,host}', '"other"'::jsonb, true);
+      IF eights_private.player_room_change_allowed(old_room,new_room,'player') THEN RAISE EXCEPTION 'Another player vote was changed'; END IF;
+      IF eights_private.player_room_change_allowed(old_room,old_room,'outsider') THEN RAISE EXCEPTION 'Outsider was allowed'; END IF;
+      new_room := jsonb_set(old_room, '{host}', '"player"'::jsonb, true);
+      IF eights_private.player_room_change_allowed(old_room,new_room,'player') THEN RAISE EXCEPTION 'Host was replaced'; END IF;
+      new_room := jsonb_set(old_room, '{phase}', '"battle"'::jsonb, true);
+      IF eights_private.player_room_change_allowed(old_room,new_room,'player') THEN RAISE EXCEPTION 'Unresolved round was advanced'; END IF;
+      new_room := jsonb_set(old_room, '{rounds,0,picks,spectator}', '"fighter"'::jsonb, true);
+      IF eights_private.player_room_change_allowed(old_room,new_room,'spectator') THEN RAISE EXCEPTION 'Spectator voted'; END IF;
+      new_room := jsonb_set(old_room, '{rounds,0,playerReactions,spectator}', '{"fighter":"heart"}'::jsonb, true);
+      IF NOT eights_private.player_room_change_allowed(old_room,new_room,'spectator') THEN RAISE EXCEPTION 'Spectator reaction was rejected'; END IF;
+      new_room := jsonb_set(old_room, '{rounds,0,chat}', '[{"playerId":"host","text":"forged"}]'::jsonb, true);
+      IF eights_private.player_room_change_allowed(old_room,new_room,'player') THEN RAISE EXCEPTION 'Forged chat was accepted'; END IF;
+      new_room := jsonb_set(old_room, '{rounds,0,chat}', '[{"playerId":"player","text":"hello"}]'::jsonb, true);
+      IF NOT eights_private.player_room_change_allowed(old_room,new_room,'player') THEN RAISE EXCEPTION 'Player chat was rejected'; END IF;
+      draft := '{"id":"DRAFT","host":"host","phase":"draft","currentRound":0,"settings":{"rosterSize":1},"players":[{"id":"host"},{"id":"player"}],"combatants":{"host":[{"ownerId":"host"}]},"rounds":[]}'::jsonb;
+      new_room := jsonb_set(draft, '{combatants,player}', '[{"ownerId":"player"}]'::jsonb, true);
+      new_room := jsonb_set(new_room, '{phase}', '"battle"'::jsonb, true);
+      IF NOT eights_private.player_room_change_allowed(draft,new_room,'player') THEN RAISE EXCEPTION 'Completed draft was rejected'; END IF;
+      new_room := jsonb_set(draft, '{phase}', '"battle"'::jsonb, true);
+      IF eights_private.player_room_change_allowed(draft,new_room,'player') THEN RAISE EXCEPTION 'Incomplete draft was started'; END IF;
     END $$;
   ` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
