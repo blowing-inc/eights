@@ -130,7 +130,13 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
       settings,
       ...(seasonId ? { seasonId } : {}),
     }
-    await sset('room:' + roomCode, room)
+    try {
+      await sset('room:' + roomCode, room)
+    } catch {
+      // sset already raised the save alert. Keep the form available for retry.
+      setLoading(false)
+      return
+    }
     sessionStorage.setItem('eights_pname', name.trim())
     setPlayerName(name.trim())
     setLoading(false)

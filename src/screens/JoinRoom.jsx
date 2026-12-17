@@ -49,8 +49,21 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
 
   const sortedLobbies = sortLobbies(publicLobbies, sort)
 
+  async function saveSeat(room) {
+    try {
+      await sset('room:' + room.id, room)
+      return true
+    } catch (reason) {
+      setLoading(false)
+      setError(reason.code === '40001'
+        ? 'The room changed while you were joining. Try again with the same name and code.'
+        : 'Could not join. Check your connection and try again.')
+      return false
+    }
+  }
+
   async function join() {
-    if (!code.trim()) return
+    if (!code.trim() || loading) return
     setLoading(true); setError(''); setSpectateRoom(null)
     const room = await sget('room:' + code.toUpperCase())
     if (!room) { setError('Room not found. Check the code and try again.'); setLoading(false); return }
@@ -95,21 +108,21 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
 
     // Join as player
     room.players.push({ id: playerId, name: name.trim(), color: playerColor(room.players.length), ready: false, isGuest })
-    await sset('room:' + room.id, room)
+    if (!await saveSeat(room)) return
     sessionStorage.setItem('eights_pname', name.trim()); setPlayerName(name.trim())
     setLoading(false); onJoined(room)
   }
 
   async function spectate() {
     if (!spectateRoom) return
-    setLoading(true)
+    setLoading(true); setError('')
     // Re-fetch in case room changed, then add spectator
     const room = await sget('room:' + spectateRoom.id)
     if (!room) { setError('Room no longer available.'); setLoading(false); setSpectateRoom(null); return }
     const alreadySpectator = (room.spectators || []).find(s => s.id === playerId)
     if (!alreadySpectator) {
       const updated = { ...room, spectators: [...(room.spectators || []), { id: playerId, name: name.trim() }] }
-      await sset('room:' + room.id, updated)
+      if (!await saveSeat(updated)) return
       sessionStorage.setItem('eights_pname', name.trim()); setPlayerName(name.trim())
       setLoading(false); onSpectated(updated); return
     }
@@ -140,7 +153,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
       <label style={{ ...lbl, marginTop: 16 }}>Room code</label>
       <input style={{ ...inp(), textTransform: 'uppercase', letterSpacing: 4, fontSize: 22 }} value={code} onChange={e => { setCode(e.target.value.toUpperCase()); setSpectateRoom(null); setError('') }} placeholder="XXXX" maxLength={4} onKeyDown={e => e.key === 'Enter' && join()} autoFocus={lockedName} />
 
-      {error && <p style={{ color: 'var(--color-text-danger)', fontSize: 13, margin: '8px 0 0' }}>{error}</p>}
+      {error && <p role="alert" style={{ color: 'var(--color-text-danger)', fontSize: 13, margin: '8px 0 0' }}>{error}</p>}
 
       {/* Game in progress — offer spectate instead */}
       {spectateRoom ? (

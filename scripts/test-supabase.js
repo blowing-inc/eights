@@ -356,6 +356,49 @@ assert.equal((await client.from('combatants').select('wins').eq('id', guestFight
 const draftPlayer = await call('eights_guest_session')
 assert.equal((await call('eights_register', { p_token: draftPlayer.token, p_username: `draft-${suffix}`, p_pin: '12345' })).id, draftPlayer.id)
 const draftClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => draftPlayer.token }) }, auth: { persistSession: false } })
+// Two devices start from the same snapshot. Only the losing actor's own
+// change may be reapplied after fetching the committed room.
+{
+  const roomId = 'CONTENTION' + suffix
+  const save = (db, data) => db.rpc('eights_save_room_authorized', {
+    p_id: roomId, p_data: data, p_expected_revision: data._revision ?? null,
+  })
+  const reload = async () => {
+    const result = await client.from('rooms').select('data').eq('id', roomId).single()
+    assert.ifError(result.error)
+    return result.data.data
+  }
+  const seats = [
+    { db: guestClient, id: guest.id, name: 'Guest' },
+    { db: draftClient, id: draftPlayer.id, name: 'Registered' },
+  ]
+  async function raceAndRetry(change) {
+    const before = await reload()
+    const results = await Promise.all(seats.map(seat => save(seat.db, change(before, seat))))
+    const loser = results.findIndex(result => result.error?.code === '40001')
+    assert.notEqual(loser, -1, JSON.stringify(results.map(r => r.error?.message)))
+    assert.equal(results[1 - loser].data, before._revision + 1)
+    const latest = await reload()
+    assert.equal(latest._revision, before._revision + 1)
+    const retry = await save(seats[loser].db, change(latest, seats[loser]))
+    assert.ifError(retry.error)
+    assert.equal(retry.data, before._revision + 2)
+    return reload()
+  }
+  assert.ifError((await save(hostClient, {
+    id: roomId, code: roomId, host: host.id, phase: 'lobby', players: [{ id: host.id }],
+    settings: { rosterSize: 3 }, combatants: {}, rounds: [], currentRound: 0,
+  })).error)
+  const lobby = await raceAndRetry((game, seat) => ({
+    ...game, players: [...game.players, { id: seat.id, name: seat.name, isGuest: seat.id === guest.id }],
+  }))
+  assert.deepEqual(lobby.players.map(p => p.id).sort(), [host.id, guest.id, draftPlayer.id].sort())
+  assert.ifError((await save(hostClient, { ...lobby, phase: 'draft' })).error)
+  const drafts = await raceAndRetry((game, seat) => ({
+    ...game, drafts: { ...game.drafts, [seat.id]: { names: [seat.name, '', ''] } },
+  }))
+  for (const seat of seats) assert.equal(drafts.drafts[seat.id].names[0], seat.name)
+}
 const draftId = `DRAFT${suffix}`
 const savedFighterId = `SAVED${suffix}`
 const draftRoom = { id: draftId, host: host.id, phase: 'draft', players: [{ id: host.id }, { id: draftPlayer.id }],
