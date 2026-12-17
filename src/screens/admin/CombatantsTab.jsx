@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { btn, inp } from '../../styles.js'
-import { adminSearchAllCombatants, adminDeleteCombatant, updateGlobalCombatant, adminMergeTagsGlobal } from '../../supabase.js'
+import { adminSearchAllCombatants, adminDeleteCombatant, adminUpdateCombatant, adminMergeTagsGlobal } from '../../supabase.js'
 
 export default function CombatantsTab() {
   const [query,      setQuery]      = useState('')
@@ -27,7 +27,7 @@ export default function CombatantsTab() {
     setSaving(true)
     const name = editName.trim() || c.name
     const bio  = editBio.trim()
-    await updateGlobalCombatant(c.id, { name, bio })
+    await adminUpdateCombatant(c.id, { name, bio })
     setResults(r => r.map(x => x.id === c.id ? { ...x, name, bio } : x))
     setEditingId(null); setSaving(false)
     setMsg(`Saved "${name}".`)

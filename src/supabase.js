@@ -793,6 +793,10 @@ export async function adminDeleteCombatant(id) {
   } catch (e) { console.error('adminDeleteCombatant error', e) }
 }
 
+export async function adminUpdateCombatant(id, updates) {
+  await callAdminAction('update-combatant', { id, updates })
+}
+
 // Set exact stat values (used after recalculation)
 export async function adminSetCombatantStats(id, { wins, losses, heart, angry, cry }) {
   try {
