@@ -118,6 +118,19 @@ export async function saveArenaVariant(room, variant) {
   }
 }
 
+export async function removeDraftPlayer(roomId, playerId, revision) {
+  try {
+    const { data, error } = await supabase.rpc('eights_remove_draft_player', {
+      p_room_id: roomId, p_player_id: playerId, p_expected_revision: revision,
+    })
+    if (error) throw error
+    return data
+  } catch (error) {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
+    throw error
+  }
+}
+
 export async function sdelete(roomId) {
   try {
     const id = roomId.replace(/^room:/, '')

@@ -85,6 +85,24 @@ assert.ifError(group.error)
 const fighterId = `FIGHTER${suffix}`
 const fighter = await hostClient.from('combatants').insert({ id: fighterId, name: 'Test fighter', owner_id: host.id, owner_name: username })
 assert.ifError(fighter.error)
+const draftPlayer = await call('eights_guest_session')
+assert.equal((await call('eights_register', { p_token: draftPlayer.token, p_username: `draft-${suffix}`, p_pin: '12345' })).id, draftPlayer.id)
+const draftClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => draftPlayer.token }) }, auth: { persistSession: false } })
+const draftId = `DRAFT${suffix}`
+const savedFighterId = `SAVED${suffix}`
+const draftRoom = { id: draftId, host: host.id, phase: 'draft', players: [{ id: host.id }, { id: draftPlayer.id }],
+  combatants: { [draftPlayer.id]: [{ id: savedFighterId, name: 'Saved fighter', ownerId: draftPlayer.id, ownerName: 'Player' },
+    { id: fighterId, name: 'Borrowed fighter', ownerId: draftPlayer.id, ownerName: 'Player' }] }, drafts: { [draftPlayer.id]: { names: [] } } }
+assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: draftId, p_data: draftRoom, p_expected_revision: null })).error)
+assert.ok((await draftClient.rpc('eights_remove_draft_player', { p_room_id: draftId, p_player_id: host.id, p_expected_revision: 0 })).error)
+assert.ok((await hostClient.rpc('eights_remove_draft_player', { p_room_id: draftId, p_player_id: draftPlayer.id, p_expected_revision: 1 })).error)
+assert.equal((await client.from('combatants').select('id').eq('id', savedFighterId)).data.length, 0)
+const removed = await hostClient.rpc('eights_remove_draft_player', { p_room_id: draftId, p_player_id: draftPlayer.id, p_expected_revision: 0 })
+assert.ifError(removed.error)
+assert.equal(removed.data.players.length, 1)
+assert.equal(removed.data.drafts[draftPlayer.id], undefined)
+assert.equal((await client.from('combatants').select('owner_id,source').eq('id', savedFighterId).single()).data.owner_id, draftPlayer.id)
+assert.equal((await client.from('combatants').select('owner_id').eq('id', fighterId).single()).data.owner_id, host.id)
 const members = await hostClient.rpc('eights_replace_group_combatants', { p_group_id: groupId, p_combatant_ids: [fighterId] })
 assert.ifError(members.error)
 const forbiddenMembers = await guestClient.rpc('eights_replace_group_combatants', { p_group_id: groupId, p_combatant_ids: [] })

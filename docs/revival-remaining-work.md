@@ -1,0 +1,36 @@
+# Eights revival: remaining work
+
+This is the handoff for the friends-only revival. Existing hosted data can be left behind; no deployment or deletion of hosted services is authorized by this plan. The five-digit PIN is a convenience safeguard for a private group. Preserve the game's narrative and vocabulary, and defer new backlog features.
+
+## 1. Finish combatant ownership
+
+- Restrict personal combatant creation, editing, and deletion to the verified owner, while retaining verified admin corrections and scoped Super Host curation.
+- Preserve host-led play: the host may do the typing or delegate an evolution or merge to an eligible player. A merge can involve multiple users' creations; record the participating owners and designated author. Enforce these game actions on the server rather than treating them as unrestricted workshop edits.
+- Prepare safe shared paths for round statistics and undo, MVP records, Hall of Fame actions, and restoring submitted combatants when a player is removed. Make related writes atomic or retry-safe, and surface failures.
+- Test owner and non-owner sessions, host-authored and delegated outcomes, merges, guest creations, kicked players, and concurrent or failed writes before removing the old permissive paths.
+
+## 2. Make awards and voting reliable
+
+Verify voter identity and game or layer authority, and make ballot locking, voting, resolution, and related writes safe under concurrency and failures. Preserve existing awards and voting behavior, including draws, delegated outcomes, and undo. Test unauthorized actions and simultaneous votes.
+
+## 3. Complete authority and recovery review
+
+Test guest registration, reconnect, verified guest-to-account linking and admin recovery across a complete game and series. Verify host return, competing Super Host claims, the 60-second absence threshold, helper restrictions, and deliberate game-host transfer without transferring series, season, or league ownership.
+
+## 4. Finish fresh installation and upgrades
+
+Reconcile and squash the final fresh-install migrations after the security work, retaining a repeatable empty-database test and local Supabase coverage for Auth, policies, Edge Functions, and Realtime. Finish reviewing dependency and tooling upgrades, Node and CI alignment, and the separate review workflow. Preserve the Cloudflare configuration unless an alternative is verified.
+
+## 5. Update documentation and operational handoff
+
+Update the README, glossary, user guide, and relevant design notes to reflect the actual guest/PIN model, guest recovery, draft visibility, helper authority, game-only transfers, and fresh setup. Retain draw/merge design and the roadmap as future context. Provide a fresh deployment checklist for Supabase, secrets, functions, Realtime, hosting, and backups; do not deploy as part of local work.
+
+## 6. Final verification and playthrough
+
+Run fresh schema and local Supabase integration checks with distinct identities, the full test suite and configured coverage, lint, build, dependency audit, and relevant CI checks. Test conflicts, rejected writes, and reconnects. Then hand off a concise multi-device playthrough covering a complete game, dropped host, temporary assistance, host return, transfer, and guest recovery, plus any online administrative setup.
+
+## Checkpoint
+
+Room saves use verified sessions and revision checks; temporary assistance, series ownership, atomic series transitions, arena ownership, and atomic evolution/merge saves have initial implementations and tests. Combatant ownership and award/vote authorization are not complete, so this is not yet ready to deploy. Coverage currently measures the configured game-logic files, not the entire app.
+
+Item 1 started: draft-player removal now verifies the host and room revision and saves eligible registered players' submitted combatants in the same transaction. Existing combatants belonging to another player are not reattributed by this recovery operation. The general combatant write policies, game statistics, awards, and other shared paths still need the work described above.

@@ -7,13 +7,13 @@ import ContextStrip from '../components/ContextStrip.jsx'
 import FighterAutocomplete from '../components/FighterAutocomplete.jsx'
 import CombatantStatsPill from '../components/CombatantStatsPill.jsx'
 import { btn, inp } from '../styles.js'
-import { sget, sset, upsertGlobalCombatant, subscribeToRoom, getHeritageChain, getCombatantsByIds, getPlayerStashedCombatants, createWorkshopCombatant, stashKickedCombatants, createPendingAward } from '../supabase.js'
+import { sget, sset, removeDraftPlayer, upsertGlobalCombatant, subscribeToRoom, getHeritageChain, getCombatantsByIds, getPlayerStashedCombatants, createWorkshopCombatant, createPendingAward } from '../supabase.js'
 import VotingPanel from '../components/VotingPanel.jsx'
 import {
   uid, ownerLabel, slotMatchesPrevWinner, areAllPrevWinnersPlaced,
   getUnplacedWinners, buildCombatantFromDraft, isDraftComplete,
   getReadyPlayerCount, canForceStart, DEV_ROSTER_NAMES, DEV_ROSTER_BIOS,
-  normalizeRoomSettings, kickPlayerFromRoom,
+  normalizeRoomSettings,
 } from '../gameLogic.js'
 import { getSeriesCombatantNominees, getSeriesEvolutionNominees } from '../awards.js'
 import { buildActiveFormMap } from '../lineage.js'
@@ -250,12 +250,7 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
   }
 
   async function kickPlayer(kickedId) {
-    const kickedPlayer = room.players.find(p => p.id === kickedId)
-    const { room: updated, submittedCombatants } = kickPlayerFromRoom(room, kickedId)
-    if (submittedCombatants.length > 0 && kickedPlayer && !kickedPlayer.isGuest) {
-      await stashKickedCombatants(submittedCombatants)
-    }
-    await sset('room:' + room.id, updated)
+    const updated = await removeDraftPlayer(room.id, kickedId, room._revision)
     setLocal(updated); setRoom(updated); setConfirmKick(null)
   }
 
