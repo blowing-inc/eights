@@ -1,15 +1,9 @@
 /* eslint-disable no-console */
 import OpenAI from "openai";
-import { execSync } from "child_process";
-import { writeFileSync, unlinkSync } from "fs";
-import { tmpdir } from "os";
-import { join } from "path";
+import { execFileSync } from "node:child_process";
+import { extractValidLines, frontendDiff, requestReview } from "./review-input.js";
 
-const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
-
-const diff = process.env.DIFF;
+const diff = frontendDiff(process.env.BASE_SHA, process.env.COMMIT_SHA);
 const prNumber = process.env.PR_NUMBER;
 const repo = process.env.REPO;
 const commitSha = process.env.COMMIT_SHA;
@@ -19,42 +13,7 @@ if (!diff || diff.trim().length === 0) {
   process.exit(0);
 }
 
-/**
- * Extract valid added line numbers from diff
- */
-function extractValidLines(diffText) {
-  const fileMap = {};
-  const lines = diffText.split("\n");
-
-  let currentFile = null;
-  let newLineNumber = 0;
-
-  for (let line of lines) {
-    if (line.startsWith("+++ b/")) {
-      currentFile = line.replace("+++ b/", "").trim();
-      fileMap[currentFile] = [];
-    }
-
-    const hunkMatch = line.match(/@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
-    if (hunkMatch) {
-      newLineNumber = parseInt(hunkMatch[1], 10);
-      continue;
-    }
-
-    if (!currentFile) continue;
-
-    if (line.startsWith("+") && !line.startsWith("+++")) {
-      fileMap[currentFile].push(newLineNumber);
-      newLineNumber++;
-    } else if (line.startsWith("-")) {
-      continue;
-    } else {
-      newLineNumber++;
-    }
-  }
-
-  return fileMap;
-}
+const client = new OpenAI();
 
 /**
  * Normalize comment body for dedupe comparison
@@ -67,16 +26,7 @@ function normalizeBody(str) {
  * Fetch existing PR comments
  */
 function getExistingComments() {
-  try {
-    const output = execSync(
-      `gh api repos/${repo}/pulls/${prNumber}/comments`,
-      { encoding: "utf-8" }
-    );
-    return JSON.parse(output);
-  } catch (err) {
-    console.error("Failed to fetch existing comments:", err.message);
-    return [];
-  }
+  return JSON.parse(execFileSync("gh", ["api", "--paginate", "--slurp", `repos/${repo}/pulls/${prNumber}/comments`], { encoding: "utf8" })).flat();
 }
 
 /**
@@ -158,35 +108,17 @@ Here is the diff:
 {{DIFF}}
 `
   .replaceAll("{{FILE_LINE_HINTS}}", fileLineHints)
-  .replaceAll("{{DIFF}}", diff);
+  .replaceAll("{{DIFF}}", () => diff);
 
 async function run() {
   try {
-    const response = await client.responses.create({
-      model: "gpt-4o",
-      input: prompt,
-      max_output_tokens: 1500,
-      text: { format: { type: "json_object" } },
-    });
-
-    let parsed;
-    try {
-      const raw = (response.output_text || "").replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
-      parsed = JSON.parse(raw || "{}");
-    } catch {
-      console.log("Failed to parse response.");
-      process.exit(0);
-    }
-
-    const comments = parsed.comments || [];
-    const summary = parsed.summary || "Codex review completed.";
+    const { comments, summary } = await requestReview(client, prompt);
 
     if (comments.length === 0) {
       console.log("No valid comments.");
       process.exit(0);
     }
 
-    // 🔥 DEDUPE SETUP
     const existingComments = getExistingComments();
     const existingSet = buildExistingSet(existingComments);
 
@@ -225,25 +157,15 @@ async function run() {
         grouped[severity].push(c);
       }
 
-      const tmpFile = join(tmpdir(), `review-comment-${Date.now()}.json`);
       try {
-        writeFileSync(tmpFile, JSON.stringify({
-          body: c.body,
-          commit_id: commitSha,
-          path: c.file,
-          side: "RIGHT",
-          line: c.line,
-        }));
-        execSync(
-          `gh api repos/${repo}/pulls/${prNumber}/comments --input ${tmpFile}`,
-          { stdio: "inherit" }
-        );
+        execFileSync("gh", ["api", `repos/${repo}/pulls/${prNumber}/comments`, "--input", "-"], {
+          input: JSON.stringify({ body: c.body, commit_id: commitSha, path: c.file, side: "RIGHT", line: c.line }),
+        });
+        existingSet.add(key);
         posted++;
       } catch (err) {
         console.error("Failed to post comment:", err.message);
         failed++;
-      } finally {
-        try { unlinkSync(tmpFile); } catch {}
       }
     }
 
@@ -274,14 +196,7 @@ ${summary}
       return;
     }
 
-    const summaryFile = join(tmpdir(), `review-summary-${Date.now()}.md`);
-    try {
-      writeFileSync(summaryFile, groupedSummary);
-      execSync(`gh pr comment ${prNumber} --body-file ${summaryFile}`, { stdio: "inherit" });
-    } finally {
-      try { unlinkSync(summaryFile); } catch {}
-    }
-
+    execFileSync("gh", ["pr", "comment", prNumber, "--body-file", "-"], { input: groupedSummary });
   } catch (err) {
     console.error("Codex failed:", err.message);
     process.exit(1);

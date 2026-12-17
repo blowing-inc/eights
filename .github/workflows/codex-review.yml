@@ -1,80 +1,54 @@
 name: Codex PR Review
-
 on:
   pull_request:
-    types: [opened, synchronize]
+    types: [opened, synchronize, reopened]
 
 jobs:
   codex-review:
     runs-on: ubuntu-latest
-
-    env:
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-
     permissions:
       contents: read
       pull-requests: write
-
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v4
+      # Use the trusted base revision for both the review script and its dependencies.
+      - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - name: Fetch PR data without executing PR code
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "refs/pull/$PR_NUMBER/head"
+      - uses: actions/setup-node@v7
         with:
+          # The base branch can predate the introduction of .nvmrc.
           node-version: 24
-
-      - name: Install dependencies
-        run: npm install
-
-      - name: Get changed frontend files (capped)
-        id: files
-        run: |
-          git fetch origin main
-          FILES=$(git diff --name-only origin/main...HEAD | grep -E '\.(js|jsx|ts|tsx)$' | head -n 10 | tr '\n' ' ' || true)
-
-          echo "files<<EOF" >> $GITHUB_OUTPUT
-          echo "$FILES" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-
-      - name: Build diff payload (size limited)
-        id: diff
-        run: |
-          DIFF=""
-          for file in ${{ steps.files.outputs.files }}
-          do
-            FILE_DIFF=$(git diff origin/main...HEAD -- $file | head -c 20000)
-            DIFF="${DIFF}\nFILE: $file\n$FILE_DIFF\n"
-          done
-
-          echo "diff<<EOF" >> $GITHUB_OUTPUT
-          echo "$DIFF" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-
-      - name: Run Codex Review (with retry)
-        if: env.OPENAI_API_KEY != ''
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Review frontend changes
+        id: review
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DIFF: ${{ steps.diff.outputs.diff }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          REVIEW_MODEL: ${{ vars.REVIEW_MODEL }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          for i in 1 2 3; do
-            node scripts/review.js && break
-            echo "Retry $i failed, retrying..."
-            sleep 5
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "Skipping review because no API key is configured."
+            exit 0
+          fi
+          for attempt in 1 2 3; do
+            node scripts/review.js && exit 0
+            if [ "$attempt" -lt 3 ]; then sleep 5; fi
           done
+          exit 1
 
-      - name: Skip notice (no API key)
-        if: env.OPENAI_API_KEY == ''
-        run: echo "Skipping Codex review — no OPENAI_API_KEY set."
-
-      - name: Label on failure
-        if: failure() && env.OPENAI_API_KEY != ''
+      - name: Label failed reviews
+        if: failure() && steps.review.outcome == 'failure'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh pr edit ${{ github.event.pull_request.number }} --add-label "codex-review-skipped"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr edit "$PR_NUMBER" --add-label codex-review-skipped
