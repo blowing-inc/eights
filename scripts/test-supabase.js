@@ -376,9 +376,39 @@ assert.ifError(unauthorizedClose.error)
 assert.equal(unauthorizedClose.data.length, 0)
 const unauthorizedTransfer = await guestClient.rpc('eights_transfer_game_host', { p_room_id: id, p_new_host: guest.id, p_expected_revision: 1 })
 assert.ok(unauthorizedTransfer.data?.error)
-const transfer = await hostClient.rpc('eights_transfer_game_host', { p_room_id: id, p_new_host: guest.id, p_expected_revision: 1 })
-assert.ifError(transfer.error)
-assert.equal(transfer.data.ok, true)
+// Subscribe before transferring so the receiving player must see the committed handoff.
+const handoffChannel = guestClient.channel('room-' + id)
+let handoffTimeout
+try {
+  const subscribed = Promise.withResolvers()
+  const changed = Promise.withResolvers()
+  const failure = new Promise((_, reject) => {
+    handoffTimeout = setTimeout(() => reject(new Error('Realtime handoff timed out')), 30000)
+    // Joining the socket can precede installation of the database filter on cold starts.
+    handoffChannel.on('system', {}, event => {
+      if (event.extension !== 'postgres_changes') return
+      if (event.status === 'ok') subscribed.resolve()
+      else reject(new Error(event.message))
+    }).on('postgres_changes', {
+      event: 'UPDATE', schema: 'public', table: 'rooms', filter: 'id=eq.' + id,
+    }, payload => changed.resolve(payload.new.data)).subscribe((status, error) => {
+      if (status !== 'SUBSCRIBED') reject(error || new Error(status))
+    })
+  })
+  await Promise.race([subscribed.promise, failure])
+  process.stdout.write('Listening for the game host transfer.\n')
+  const transfer = await hostClient.rpc('eights_transfer_game_host', { p_room_id: id, p_new_host: guest.id, p_expected_revision: 1 })
+  assert.ifError(transfer.error)
+  assert.equal(transfer.data.ok, true)
+  const handoff = await Promise.race([changed.promise, failure])
+  assert.equal(handoff.host, guest.id)
+  assert.equal(handoff.seriesOwnerId, host.id)
+  assert.equal(handoff.hostTransitions[0].to, guest.id)
+} finally {
+  clearTimeout(handoffTimeout)
+  await guestClient.removeChannel(handoffChannel)
+  await guestClient.realtime.disconnect()
+}
 const heartbeat = await guestClient.rpc('eights_room_heartbeat', { p_room_id: id })
 assert.ifError(heartbeat.error)
 assert.equal(heartbeat.data.host_id, guest.id)
