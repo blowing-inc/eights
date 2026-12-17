@@ -1231,8 +1231,11 @@ export async function publishCombatants(ids, roomId) {
   if (!ids.length) return
   try {
     const { error } = await supabase.rpc('eights_publish_game_combatants', { p_room_id: roomId, p_ids: ids })
-    if (error) console.error('publishCombatants error', error)
-  } catch (e) { console.error('publishCombatants exception', e) }
+    if (error) throw error
+  } catch (error) {
+    console.error('publishCombatants error', error)
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
+  }
 }
 
 // ─── Arena config ─────────────────────────────────────────────────────────────

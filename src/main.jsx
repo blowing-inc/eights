@@ -45,7 +45,7 @@ function SaveFailureNotice() {
   if (!failed) return null
   return (
     <div role="alert" style={{ position: 'fixed', bottom: 12, left: 12, right: 12, zIndex: 10000, padding: 16, background: '#782d2d', color: '#fff', borderRadius: 8 }}>
-      <p>Your last game change was not saved. Check your connection, then reload the game before trying again.</p>
+      <p>A change could not be saved. Check your connection, then reload before trying again.</p>
       <button onClick={() => window.location.reload()}>Reload game</button>
       <button onClick={() => setFailed(false)} style={{ marginLeft: 8 }}>Dismiss</button>
     </div>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { createSessionFetch } from '../src/sessionFetch.js'
-import { applyMerge } from '../src/gameLogic.js'
+import { applyMerge, applyWinner, buildEvolutionRound } from '../src/gameLogic.js'
 
 const url = process.env.SUPABASE_URL
 const key = process.env.SUPABASE_ANON_KEY
@@ -206,6 +206,18 @@ const mergedVariant = { id: mergedId, name: 'Together', bio: 'Shared story', own
 const delegatedMerge = await guestClient.rpc('eights_save_room_variant', { p_room_id: mergeGameId, p_expected_revision: 0, p_data: mergedGame, p_variant: mergedVariant })
 assert.ifError(delegatedMerge.error)
 assert.equal((await client.from('combatants').select('owner_id').eq('id', mergedId).single()).data.owner_id, guest.id)
+const delegatedGameId = `DEVOGAME${suffix}`
+const delegatedVariantId = `DEVO${suffix}`
+const delegatedRound = { id: `DEVOROUND${suffix}`, number: 1, combatants: [mergeHost, mergeGuest], winner: null, picks: {},
+  evolutionPending: { winnerId: guestFighterId, requestedFrom: guest.id } }
+const delegatedGame = { ...mergeGame, id: delegatedGameId, code: delegatedGameId, rounds: [delegatedRound] }
+assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: delegatedGameId, p_data: delegatedGame, p_expected_revision: null })).error)
+const evolvedRound = buildEvolutionRound(delegatedRound, guestFighterId, delegatedVariantId, 'Delegated evolution', 'New story', guest.id, guest.id)
+const delegatedResult = { ...delegatedGame, phase: 'battle', combatants: applyWinner(delegatedGame, evolvedRound, guestFighterId), rounds: [evolvedRound] }
+const delegatedVariant = { id: delegatedVariantId, name: 'Delegated evolution', bio: 'New story', ownerId: guest.id, ownerName: 'Guest', lineage: { parentId: guestFighterId, bornFrom: { gameCode: delegatedGameId } } }
+const delegatedEvolution = await guestClient.rpc('eights_save_room_variant', { p_room_id: delegatedGameId, p_expected_revision: 0, p_data: delegatedResult, p_variant: delegatedVariant })
+assert.ifError(delegatedEvolution.error)
+assert.equal((await client.from('combatants').select('owner_id').eq('id', delegatedVariantId).single()).data.owner_id, guest.id)
 const draftPlayer = await call('eights_guest_session')
 assert.equal((await call('eights_register', { p_token: draftPlayer.token, p_username: `draft-${suffix}`, p_pin: '12345' })).id, draftPlayer.id)
 const draftClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => draftPlayer.token }) }, auth: { persistSession: false } })

@@ -315,9 +315,12 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
     const newBio  = editBio.trim()
     const entry = { name: c.name, bio: c.bio || '', updatedAt: new Date().toISOString(), updatedBy: playerName || 'unknown' }
     const newHistory = [...history, entry].slice(-20)
-    await updateGlobalCombatant(c.id, { name: newName, bio: newBio, bio_history: newHistory, tags: editTags })
-    setC({ ...c, name: newName, bio: newBio, bio_history: newHistory, tags: editTags })
-    setSaving(false); setConfirmPending(false); setEditMode(false)
+    try {
+      await updateGlobalCombatant(c.id, { name: newName, bio: newBio, bio_history: newHistory, tags: editTags })
+      setC({ ...c, name: newName, bio: newBio, bio_history: newHistory, tags: editTags })
+      setConfirmPending(false); setEditMode(false)
+    } catch { /* The shared save notice is shown by updateGlobalCombatant. */ }
+    finally { setSaving(false) }
   }
 
   function cancelEdit() {

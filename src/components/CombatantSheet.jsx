@@ -248,9 +248,12 @@ function GlobalView({ combatant: init, playerId, playerName, onViewCombatant }) 
     const newName = editName.trim(); const newBio = editBio.trim()
     const entry = { name: c.name, bio: c.bio || '', updatedAt: new Date().toISOString(), updatedBy: playerName || 'unknown' }
     const newHistory = [...history, entry].slice(-20)
-    await updateGlobalCombatant(c.id, { name: newName, bio: newBio, bio_history: newHistory })
-    setC({ ...c, name: newName, bio: newBio, bio_history: newHistory })
-    setSaving(false); setEditMode(false)
+    try {
+      await updateGlobalCombatant(c.id, { name: newName, bio: newBio, bio_history: newHistory })
+      setC({ ...c, name: newName, bio: newBio, bio_history: newHistory })
+      setEditMode(false)
+    } catch { /* The shared save notice is shown by updateGlobalCombatant. */ }
+    finally { setSaving(false) }
   }
 
   return (
