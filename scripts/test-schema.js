@@ -29,6 +29,7 @@ const playerRoomValidation = readFileSync(new URL('../supabase/migrations/202612
 const joinRoomValidation = readFileSync(new URL('../supabase/migrations/20261216000020_join_room_validation.sql', import.meta.url), 'utf8')
 const assistantRoomValidation = readFileSync(new URL('../supabase/migrations/20261216000021_assistant_room_validation.sql', import.meta.url), 'utf8')
 const assistantResultValidation = readFileSync(new URL('../supabase/migrations/20261216000022_assistant_result_validation.sql', import.meta.url), 'utf8')
+const authorizedRoomSave = readFileSync(new URL('../supabase/migrations/20261216000023_authorized_room_save.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -69,6 +70,7 @@ try {
   run(psql, { input: joinRoomValidation })
   run(psql, { input: assistantRoomValidation })
   run(psql, { input: assistantResultValidation })
+  run(psql, { input: authorizedRoomSave })
   const checks = `
     DO $$
     BEGIN
@@ -437,6 +439,56 @@ try {
       IF public.eights_transfer_game_host('HOSTTEST',player->>'id',99)->>'error' IS NULL THEN RAISE EXCEPTION 'Stale host transfer succeeded'; END IF;
       IF public.eights_transfer_game_host('HOSTTEST',player->>'id',0)->>'ok' <> 'true' THEN RAISE EXCEPTION 'Host transfer failed'; END IF;
       IF (SELECT data->>'host' FROM public.rooms WHERE id = 'HOSTTEST') IS DISTINCT FROM player->>'id' THEN RAISE EXCEPTION 'Host transfer not persisted'; END IF;
+    END $$;
+  ` })
+  run(psql, { input: `
+    DO $$
+    DECLARE host jsonb; helper jsonb; outsider jsonb; room_data jsonb; changed jsonb; rev bigint;
+    BEGIN
+      host := public.eights_guest_session(); helper := public.eights_guest_session(); outsider := public.eights_guest_session();
+      PERFORM public.eights_register(helper->>'token','Authorized Helper','12345');
+      UPDATE public.users SET is_super_host = true WHERE id = helper->>'id';
+      room_data := jsonb_build_object('id','AUTHROOM','host',host->>'id','phase','lobby','currentRound',0,
+        'settings',jsonb_build_object('rosterSize',1), 'players',jsonb_build_array(jsonb_build_object('id',host->>'id')),
+        'combatants','{}'::jsonb,'rounds','[]'::jsonb);
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',host->>'token')::text, true);
+      rev := public.eights_save_room_authorized('AUTHROOM',room_data,NULL);
+      SELECT data INTO room_data FROM public.rooms WHERE id = 'AUTHROOM';
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',helper->>'token')::text, true);
+      changed := jsonb_set(room_data,'{players}',(room_data->'players') || jsonb_build_array(jsonb_build_object('id',helper->>'id')));
+      rev := public.eights_save_room_authorized('AUTHROOM',changed,rev);
+      SELECT data INTO room_data FROM public.rooms WHERE id = 'AUTHROOM';
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',outsider->>'token')::text, true);
+      changed := jsonb_set(room_data,'{host}',to_jsonb(outsider->>'id'));
+      BEGIN
+        PERFORM public.eights_save_room_authorized('AUTHROOM',changed,rev);
+        RAISE EXCEPTION 'Outsider changed host';
+      EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',host->>'token')::text, true);
+      PERFORM public.eights_room_heartbeat('AUTHROOM');
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',helper->>'token')::text, true);
+      PERFORM public.eights_room_heartbeat('AUTHROOM');
+      UPDATE eights_private.room_presence SET last_seen = now() - interval '61 seconds' WHERE room_id = 'AUTHROOM' AND identity_id = host->>'id';
+      IF public.eights_claim_host_assistance('AUTHROOM')->>'acting_host_id' IS DISTINCT FROM helper->>'id' THEN RAISE EXCEPTION 'Helper claim failed'; END IF;
+      changed := jsonb_set(room_data,'{phase}','"ended"'::jsonb);
+      BEGIN
+        PERFORM public.eights_save_room_authorized('AUTHROOM',changed,rev);
+        RAISE EXCEPTION 'Assistant ended game';
+      EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      changed := jsonb_set(room_data,'{phase}','"draft"'::jsonb);
+      rev := public.eights_save_room_authorized('AUTHROOM',changed,rev);
+      SELECT data INTO room_data FROM public.rooms WHERE id = 'AUTHROOM';
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',host->>'token')::text, true);
+      changed := jsonb_set(room_data,'{combatants}',jsonb_build_object(host->>'id',jsonb_build_array(jsonb_build_object('id','h','ownerId',host->>'id')),
+        helper->>'id',jsonb_build_array(jsonb_build_object('id','a','ownerId',helper->>'id'))));
+      rev := public.eights_save_room_authorized('AUTHROOM',changed,rev);
+      SELECT data INTO room_data FROM public.rooms WHERE id = 'AUTHROOM';
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',helper->>'token')::text, true);
+      changed := jsonb_set(room_data,'{phase}','"battle"'::jsonb);
+      BEGIN
+        PERFORM public.eights_save_room_authorized('AUTHROOM',changed,rev);
+        RAISE EXCEPTION 'Former assistant progressed after host return';
+      EXCEPTION WHEN insufficient_privilege THEN NULL; END;
     END $$;
   ` })
   run(psql, { input: `

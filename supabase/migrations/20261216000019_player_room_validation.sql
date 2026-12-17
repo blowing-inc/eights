@@ -33,6 +33,8 @@ BEGIN
   IF p_old->>'phase' IS DISTINCT FROM p_new->>'phase' THEN
     IF is_player AND p_old->>'phase' = 'draft' AND p_new->>'phase' = 'battle' THEN
       roster_size := COALESCE((p_old->'settings'->>'rosterSize')::integer, 8);
+      IF p_old->'combatants'->p_actor IS NOT DISTINCT FROM p_new->'combatants'->p_actor OR
+         jsonb_array_length(COALESCE(p_old->'combatants'->p_actor,'[]'::jsonb)) >= roster_size THEN RETURN false; END IF;
       IF EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(p_old->'players','[]'::jsonb)) p
         WHERE COALESCE((p->>'isBot')::boolean,false) = false
           AND jsonb_array_length(COALESCE(p_new->'combatants'->(p->>'id'),'[]'::jsonb)) <> roster_size)
