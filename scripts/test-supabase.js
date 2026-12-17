@@ -190,6 +190,11 @@ const variant = { id: variantId, name: 'Changed', bio: 'Story', ownerId: guest.i
 const hostAuthoredVariant = await hostClient.rpc('eights_save_room_variant', { p_room_id: variantRoomId, p_expected_revision: 0, p_data: variantRoomResult, p_variant: variant })
 assert.ifError(hostAuthoredVariant.error)
 assert.equal((await client.from('combatants').select('owner_id').eq('id', variantId).single()).data.owner_id, guest.id)
+const repeatedId = `REPEATED${suffix}`
+const repeatedVariant = { ...variant, id: repeatedId }
+const repeatedRoom = { ...variantRoomResult, rounds: [{ ...variantRoomResult.rounds[0], evolution: { ...variantRoomResult.rounds[0].evolution, toId: repeatedId } }] }
+assert.ok((await hostClient.rpc('eights_save_room_variant', { p_room_id: variantRoomId, p_expected_revision: 1, p_data: repeatedRoom, p_variant: repeatedVariant })).error)
+assert.equal((await client.from('combatants').select('id').eq('id', repeatedId)).data.length, 0)
 const mergeGameId = `MERGEGAME${suffix}`
 const mergedId = `MERGED${suffix}`
 const mergeHost = { id: fighterId, name: 'Test fighter', ownerId: host.id, ownerName: username, wins: 0, losses: 0, draws: 0 }

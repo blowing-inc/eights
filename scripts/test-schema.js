@@ -57,6 +57,7 @@ const combatantOwnership = readFileSync(new URL('../supabase/migrations/20261216
 const atomicWorkshopCombatant = readFileSync(new URL('../supabase/migrations/20261216000048_atomic_workshop_combatant.sql', import.meta.url), 'utf8')
 const fixWorkshopGroups = readFileSync(new URL('../supabase/migrations/20261216000049_fix_workshop_group_validation.sql', import.meta.url), 'utf8')
 const linkRoomCreations = readFileSync(new URL('../supabase/migrations/20261216000050_link_room_creations.sql', import.meta.url), 'utf8')
+const guardVariantResolution = readFileSync(new URL('../supabase/migrations/20261216000051_guard_variant_resolution.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -961,6 +962,7 @@ try {
   run(psql, { input: atomicWorkshopCombatant })
   run(psql, { input: fixWorkshopGroups })
   run(psql, { input: linkRoomCreations })
+  run(psql, { input: guardVariantResolution })
   run(psql, { input: `
     INSERT INTO public.groups (id,name,owner_id,owner_name,status) VALUES ('curated-group','Group','host','Host','published');
     SELECT set_config('test.helper_token',eights_private.new_session('helper'),false);

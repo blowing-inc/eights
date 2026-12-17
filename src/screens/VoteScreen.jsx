@@ -345,13 +345,12 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
   async function handleMerge(fromIds, primaryOwnerId, newName, newBio, mergeNote, authorId) {
     setMergeSubmitting(true)
     setMergeError(null)
+    try {
     const nameTaken = await checkCombatantNameExists(newName)
     if (nameTaken) {
       setMergeError(`"${newName}" already exists — the merged combatant must have a new name.`)
-      setMergeSubmitting(false)
       return
     }
-    setMergeSubmitting(false)
 
     const r = await sget('room:' + room.id)
     if (!r) return
@@ -430,6 +429,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
         if (arenaMode === 'playlist' && arenaConfig?.playlistId) await publishPlaylist(arenaConfig.playlistId)
       }
     })()
+    } finally { setMergeSubmitting(false) }
   }
 
   // Host skips evolution — clears pending state and confirms win normally.
@@ -445,13 +445,12 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
   async function handleEvolution(winnerId, newName, newBio, authorId) {
     setEvolveSubmitting(true)
     setEvolveError(null)
+    try {
     const nameTaken = await checkCombatantNameExists(newName)
     if (nameTaken) {
       setEvolveError(`"${newName}" already exists — evolution must be a new entry.`)
-      setEvolveSubmitting(false)
       return
     }
-    setEvolveSubmitting(false)
     const r = await sget('room:' + room.id)
     if (!r) return
 
@@ -532,6 +531,7 @@ export default function VoteScreen({ room: init, playerId, setRoom, isAssistant,
         if (arenaMode === 'playlist' && arenaConfig?.playlistId) await publishPlaylist(arenaConfig.playlistId)
       }
     })()
+    } finally { setEvolveSubmitting(false) }
   }
 
   // ── Inline combatant editing ──────────────────────────────────────────────
