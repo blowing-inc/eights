@@ -26,6 +26,7 @@ const workshopDelete = readFileSync(new URL('../supabase/migrations/202612160000
 const guardGuestLink = readFileSync(new URL('../supabase/migrations/20261216000018_guard_guest_link.sql', import.meta.url), 'utf8')
 const playerRoomValidation = readFileSync(new URL('../supabase/migrations/20261216000019_player_room_validation.sql', import.meta.url), 'utf8')
 const joinRoomValidation = readFileSync(new URL('../supabase/migrations/20261216000020_join_room_validation.sql', import.meta.url), 'utf8')
+const assistantRoomValidation = readFileSync(new URL('../supabase/migrations/20261216000021_assistant_room_validation.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -64,6 +65,7 @@ try {
   run(psql, { input: guardGuestLink })
   run(psql, { input: playerRoomValidation })
   run(psql, { input: joinRoomValidation })
+  run(psql, { input: assistantRoomValidation })
   const checks = `
     DO $$
     BEGIN
@@ -516,6 +518,29 @@ try {
       old_room := jsonb_set(old_room, '{settings,spectatorsAllowed}', 'false'::jsonb, true);
       new_room := jsonb_set(old_room, '{spectators}', '[{"id":"guest"}]'::jsonb, true);
       IF eights_private.room_join_allowed(old_room,new_room,'guest') THEN RAISE EXCEPTION 'Spectator joined a closed room'; END IF;
+      old_room := '{"id":"HELP","host":"host","phase":"lobby","players":[{"id":"host"},{"id":"helper"}],"settings":{"rosterSize":1},"combatants":{},"currentRound":0,"rounds":[]}'::jsonb;
+      new_room := jsonb_set(old_room, '{phase}', '"draft"'::jsonb, true);
+      IF NOT eights_private.assistant_room_change_allowed(old_room,new_room) THEN RAISE EXCEPTION 'Assistant could not start draft'; END IF;
+      new_room := jsonb_set(new_room, '{players}', '[{"id":"host"}]'::jsonb, true);
+      IF eights_private.assistant_room_change_allowed(old_room,new_room) THEN RAISE EXCEPTION 'Assistant removed player'; END IF;
+      new_room := jsonb_set(old_room, '{phase}', '"ended"'::jsonb, true);
+      IF eights_private.assistant_room_change_allowed(old_room,new_room) THEN RAISE EXCEPTION 'Assistant ended game'; END IF;
+      draft := jsonb_set(old_room, '{phase}', '"draft"'::jsonb, true);
+      new_room := jsonb_set(draft, '{phase}', '"battle"'::jsonb, true);
+      IF eights_private.assistant_room_change_allowed(draft,new_room) THEN RAISE EXCEPTION 'Assistant force-started incomplete draft'; END IF;
+      draft := jsonb_set(draft, '{combatants}', '{"host":[{"id":"one","ownerId":"host"}],"helper":[{"id":"two","ownerId":"helper"}]}'::jsonb, true);
+      new_room := jsonb_set(draft, '{phase}', '"battle"'::jsonb, true);
+      IF NOT eights_private.assistant_room_change_allowed(draft,new_room) THEN RAISE EXCEPTION 'Assistant could not advance complete draft'; END IF;
+      old_room := new_room;
+      new_room := jsonb_set(old_room, '{phase}', '"voting"'::jsonb, true);
+      new_room := jsonb_set(new_room, '{currentRound}', '1'::jsonb, true);
+      new_room := jsonb_set(new_room, '{rounds}', '[{"id":"round","number":1,"combatants":[{"id":"one","ownerId":"host"},{"id":"two","ownerId":"helper"}]}]'::jsonb, true);
+      IF NOT eights_private.assistant_room_change_allowed(old_room,new_room) THEN RAISE EXCEPTION 'Assistant could not start round'; END IF;
+      new_room := jsonb_set(new_room, '{rounds,0,winner}', '{"id":"one"}'::jsonb, true);
+      IF eights_private.assistant_room_change_allowed(old_room,new_room) THEN RAISE EXCEPTION 'Assistant started a resolved round'; END IF;
+      new_room := new_room #- '{rounds,0,winner}';
+      new_room := jsonb_set(new_room, '{rounds,0,combatants,0,id}', '"forged"'::jsonb, true);
+      IF eights_private.assistant_room_change_allowed(old_room,new_room) THEN RAISE EXCEPTION 'Assistant started round with altered roster'; END IF;
     END $$;
   ` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
