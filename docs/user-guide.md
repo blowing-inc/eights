@@ -6,9 +6,9 @@
 
 ## What is Eights?
 
-Eights is a game tool for friends. You invent combatants — fictional characters, inside jokes, real people, abstract concepts — draft a roster, and battle them out round by round with your group voting on each result. The host makes the final call. Everything that happens is saved permanently: the combatants, the winners, the reactions, the chat, the story.
+Invent combatants, draft a roster and argue about who would win. Everyone gets a pick. The host makes the final call. The Chronicles keep the story so that years later you can still explain why a sentient traffic cone defeated the moon.
 
-The goal is not just to win. It's to end up with a record of something that happened between real people that you can read back years later and still laugh.
+**Play with people you trust.** Drafts, regular round picks, chat and stashed creations can be read through the game's data service. The screens keep surprises out of sight during play. Keep personal details and secrets out of the game.
 
 ---
 
@@ -16,11 +16,11 @@ The goal is not just to win. It's to end up with a record of something that happ
 
 ### Accounts vs. Guests
 
-You can play as a guest by just entering a name. Guests work fine for a single session on one device.
+Enter a name and play. A guest can host too. Refreshing the same browser keeps your session for up to 30 days. Clearing site data, leaving a private window or changing devices can cost you access.
 
-If you create an account (tap the user icon in the top-right corner), your history, open lobbies, and combatants are tied to that identity. You can pick up a game from any device by logging in. Logged-in accounts are the preferred state — particularly for the host.
+Choose **Log in / Register**. For a new username, choose a five-digit PIN to keep your guest identity and creations. No email is needed. For an existing username, enter its PIN. After five failed attempts, wait for the 15-minute window to expire. Use a PIN you don't use elsewhere.
 
-Guest sessions survive refreshes in the same browser for up to 30 days. Clearing site data or switching devices loses access. A username and five-digit PIN let you sign in again.
+If you sign into an existing account from a guest seat, wait for the game link to finish. This brings the seat and that guest's combatants and arenas referenced in the game to your account. If linking fails, choose **Retry guest link**. Ask an admin about history from other guest identities or unrelated creations.
 
 ### Recovering a guest
 
@@ -30,11 +30,11 @@ The link works once within an hour. Copying a new link replaces the unused one. 
 
 Registering closes other guest sessions and cancels unused links. The device that registered stays signed in. Hosts cannot recover or revoke a registered account.
 
-If you played under several guest identities, an admin can link them to one registered account one at a time. This transfers creations and updates game history. If both identities played in the same game, the admin must review the separate rosters before combining anything.
+If you played under several guest identities, an admin can link them to one registered account one at a time. This transfers creations and updates game history. If both identities played in the same game, the link is blocked to protect the separate rosters.
 
 ### Returning to a game
 
-Reopen your active game from the home screen to return to the lobby, draft, rounds or vote. On a new device, sign in with your username and five-digit PIN. If you forget the PIN, ask an admin to set a replacement and share it privately. This signs out existing sessions.
+Choose **My open lobbies** on the home screen and select your game to return to the lobby, draft, rounds or vote. On a new device, sign in with your username and five-digit PIN. If you forget the PIN, ask an admin to set a replacement and share it privately. This signs out existing sessions.
 
 ### If the host drops out
 
@@ -53,9 +53,9 @@ Tap "Create a room" on the home screen. You'll set your name and configure the r
 | Setting | Description |
 |---|---|
 | Roster size (3–12, default 8) | How many combatants each player drafts. This determines the number of rounds — one round per combatant slot. |
-| Allow spectators | People can join with a spectate link and watch without playing. They see rounds, chat, and reactions in real time but can't vote. |
+| Allow spectators | People can join with a spectate link and watch without playing. They can react during deliberation. |
 | Anonymous combatants | Hides the owner's name on each combatant card during the voting round. Useful if you want voting to be purely on the combatant, not the player. |
-| Blind voting | Individual votes are hidden until everyone has picked. Prevents pile-ons. The result is revealed all at once when the last vote is cast. |
+| Blind voting | The voting screen hides picker names until all human players have picked. |
 | Bios required | Forces every player to write a short bio for each combatant before locking in their roster. Recommended if your group leans into the narrative. |
 | Allow evolutions | When off, the Evolve option is hidden after wins. Winners are confirmed as-is. Evolutions are a fun ceremony — turn this off for faster games. |
 | Allow draws | When off, the host can only confirm a winner each round — no draw option. |
@@ -73,11 +73,9 @@ You can also join via a shared link, which will pre-fill the code.
 
 ## The Draft
 
-Each player sees a private form with numbered slots. Fill in a name for each combatant. Bios are optional unless the host turned on "Bios required."
+Fill each numbered slot with a name and, if required, a bio. Other players normally see readiness rather than your draft. The room stores draft contents before the reveal.
 
-Your draft is auto-saved as you type. If you close the tab and return, your progress will be restored.
-
-Lock in your roster when you're done. Other players' drafts are hidden — you don't see anyone else's combatants until the first round begins.
+Wait for **Draft saved** before closing the tab. If you see **Draft not saved**, keep a copy of your text, reconnect and edit to retry. A restored draft contains the last successful save. Submit when ready. Reusing another player's published combatant leaves its creator and original entry intact.
 
 ### Heritage Drafts (Series)
 
@@ -87,7 +85,7 @@ If a champion evolved since the last game, their evolved form appears instead of
 
 ### Force Start
 
-The host sees a readiness tracker once they've submitted their own draft. If most players are ready, the host can force-start — any player who hasn't finished their draft won't have their combatants in the game. Use this when someone has gone quiet or the group is ready to move on.
+The host sees a readiness tracker once they've submitted their own draft. When at least two human players have submitted and some are still drafting, the host can force-start — any player who hasn't finished their draft won't have their combatants in the game. Use this when someone has gone quiet or the group is ready to move on.
 
 ---
 
@@ -95,14 +93,17 @@ The host sees a readiness tracker once they've submitted their own draft. If mos
 
 The rounds screen shows the full round list as it fills up. Rounds are started by the host — tap the round button to advance.
 
-Each round opens a voting screen for all players. One combatant per player is shown in the matchup. Players tap the combatant they think should win and submit their vote. The host sees all votes.
+Each round shows one combatant per player. Pick your favorite. Blind voting hides the names behind picks until all human players have picked. The host decides the result. If a save fails, check the current round and your saved pick before trying again.
 
-The host then:
-- **Confirms a winner** — locks in the result and moves to the next round, or
-- **Declares a draw** — both combatants are recorded as draws, no winner
-- **Evolves the winner** — see the Evolution section below
+### Draws and merges
 
-The host can also undo the last round if a mistake was made, as long as the next round hasn't started.
+With draws enabled, a two-combatant draw resolves immediately as a regular draw. With three or more combatants, the host can select who tied and decide whether they advance. A regular draw gives each selected combatant a draw. If they all advance, each gets a win. Those outside a partial draw take a loss.
+
+If merges are enabled, the host can combine advancing combatants. Choose the player who will control the new form. The host can write its name and bio or pass the writing to that player. The parents keep their own histories. Skipping a pending merge keeps the shared win. A temporary helper can settle a stalled request without creating a new merge.
+
+### Undo
+
+On the rounds screen the game host can undo the last result before starting another round. This reverses its recorded stats. Undoing the final round also removes that game's MVP ballot and credits.
 
 ### End Game Early
 
@@ -110,10 +111,9 @@ The host can end the game before all rounds are played. The game is marked as en
 
 ### Game Complete
 
-When all rounds are done, the host has three options:
-- **Complete game** — marks the game as finished and returns home
-- **View history** — see the full record of the game
-- **Continue series** — start a new draft with the same players (see Series)
+The game host can start an optional MVP ballot. The host or acting helper can close an open ballot early. Lock a nomination or abstain. Other voters see who has locked in. Individual choices are protected until resolution. A tie can trigger a runoff. A tied runoff can produce co-winners. An all-abstention ballot ends without a winner.
+
+Finish or close the ballot before continuing. The game host can complete the game or start another draft in the series. The Chronicles show the results.
 
 ---
 
@@ -132,7 +132,7 @@ Evolution is the narrative heart of the game. When the host confirms a winner, t
 
 - A new entry in The Cast — the evolved variant is a distinct combatant with its own win/loss record, reactions, and bio
 - A permanent evolution record on the round — storing who evolved from whom, what opponent caused it, and the game it happened in
-- The original combatant is preserved exactly as it was. Its bio does not change. Its stats continue to accumulate in future games.
+- The original keeps its bio and its own battle record. A new form does not overwrite earlier round snapshots.
 
 ### What evolution does not do
 
@@ -174,13 +174,13 @@ For a series (multiple connected games), the expanded series view shows standing
 
 If you hosted a completed game, you'll see a "Continue series" callout in the game detail. Tapping it starts a new draft with the same players, carrying forward previous winners and evolved forms.
 
-If you need to abandon a series after launching the next draft, you can "End series" from the draft screen. The completed games are preserved in history and the series can be resumed later.
+The series owner can end the series from a continuation draft. Completed games stay in history. Transferring a game does not grant that control.
 
 ---
 
 ## The Cast
 
-The Cast is the permanent public record of every combatant ever entered across all games — once a game completes, its combatants are published here.
+The Cast shows published combatants. The Workshop also lets registered players prepare creations in the Stash. Stashing keeps a creation out of the usual public lists. Its data remains readable through the API.
 
 Each entry shows:
 - Name and bio
@@ -222,15 +222,15 @@ If the host allowed spectators, a separate share link is available in the lobby.
 - The round results as they are confirmed
 - A running round history
 
-Spectators cannot vote, react, or chat. They observe only.
+Spectators can react to combatants during deliberation. They cannot draft, cast a round pick, chat or claim host assistance as spectators.
 
 ---
 
 ## Host Controls Summary
 
-| Phase | Controls |
+| Role | What they can do |
 |---|---|
-| Lobby | Share room code/link, start game, cancel room |
-| Draft | See readiness, force-start, cancel game / end series |
-| Vote round | Confirm winner, declare draw, trigger evolution, undo last round |
-| Rounds | Start next round, end game early, complete game, next game |
+| Game host | Start the draft, remove players, force-start an incomplete draft, run rounds, undo a result, issue or revoke guest recovery, transfer hosting and end the game. |
+| Acting Super Host | Start the draft from the lobby, start rounds, settle votes and close an open MVP ballot while the host is absent. The original host retains the seat. |
+| Series, season or league owner | Manage their own layer. Series and season ballots stay with that layer's owner. |
+| Admin | Grant or revoke Super Host status, reset a PIN, link guest history and correct records. |

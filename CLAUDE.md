@@ -30,16 +30,17 @@ The goal is that years from now, you and your friends can look at a completed to
 
 Re-engagement is the top priority. A player who loses their session should always have a path back to their game.
 
-- Logged-in accounts are the preferred state. Auth solves re-engagement; guests cannot reliably return after a refresh or phone switch.
-- Guests are **allowed but not preferred**. Never block a guest from playing, but nudge them toward login at natural moments (joining, draft submit, etc.). Don't lecture — just make the benefit clear.
-- The "host can delete a game" function exists as a last resort when a guest-session breakdown makes a room unrecoverable. It's a pressure valve, not a feature to lean on.
-- New features that increase data persistence or re-engagement for guests are welcome. New features that make the guest path stickier at the cost of continuity are not.
+- Guests can play immediately. A server-issued session survives refreshes in the same browser for up to 30 days. Register with a username and five-digit PIN to preserve the identity across devices.
+- A host-issued one-use recovery link restores the entire guest identity. Keep revocation scoped to the issuing room. Admins can consolidate multiple guest histories. Room-scoped access remains a future option.
+- Preserve the distinction between write ownership and visibility. Drafts, ordinary picks and stashed creations are readable through the API even when hidden by the UI. Never trust a public player ID as proof of identity.
 
 ## Host Has Authority
 
 90% of games are played IRL with the app as a supplement. The host orchestrates the experience; other players create and react.
 
-- The host starts rounds, confirms winners, controls pace. This is intentional — don't dilute it.
+- The host runs rounds and can write or delegate evolutions and merges. Keep the escape hatch for stalled requests.
+- After 60 seconds without a host heartbeat, one participating, admin-designated Super Host can claim temporary assistance. Recheck every write. Release on host return, loss of eligibility or 30 seconds without a helper heartbeat.
+- Assistance cannot remove players, force an incomplete draft, close or transfer a game or change ownership. Only a confirmed game-host transfer changes the game host. Series, season and league ownership stays independent.
 - Players vote, react, draft, and express themselves. Their creative input should never be blocked or rushed by the host role.
 - The app must also support **fully remote play**. Host/admin controls need to be robust enough that a host can run a clean game over a group chat with no physical presence.
 - When adding host controls: make them fast and unambiguous. When adding player-facing features: make them expressive and low-friction.
@@ -217,7 +218,7 @@ git checkout -b <branch-name>
 - Read the full issue body before writing any code.
 - Cross-reference any linked design docs in `docs/` before making decisions.
 - All game logic goes in `gameLogic.js` as pure functions — no Supabase, no React, fully unit-testable.
-- If the issue touches the schema, write the migration SQL in `supabase/` and note any backfill requirements in the PR body.
+- If the issue touches the schema, add a timestamped migration under `supabase/migrations/` and note any backfill requirements in the PR body.
 - Follow existing patterns in the file you're editing before introducing new ones.
 - The glossary (`docs/glossary.md`) is the canonical reference for all terminology — check it before naming anything.
 

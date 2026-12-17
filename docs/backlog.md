@@ -14,14 +14,15 @@ For the friends-only game, the host deliberately restores the full guest identit
 
 ## Draw + Merge Design
 
-Full implementation spec. Not yet started. Builds on current draw logic with backward compatibility preserved throughout.
+### Implemented in the revival
 
-### Current state
+The live flow already supports partial draws, shared wins and multi-parent merges. Two-combatant draws resolve immediately. With three or more combatants, select who tied. When they all advance and merges are enabled, the host can choose the primary owner and either write the new form or delegate to that player. Declining a pending merge preserves the shared win.
 
-- `round.draw: true` — flat boolean, always applies to all combatants in the round
-- `declareDraw()` — host-only, one click, no options
-- Stats: every combatant in `round.combatants` gets `draws += 1`
-- No partial draws, no draw advancement, no merge concept
+`round.draw.combatantIds` identifies the tied group. `drawOutcome: "all_advance"` awards wins to that group. The default awards draws. A legacy boolean draw applies to the full matchup. The round stores merge ancestry and authorship. See `VoteScreen.jsx`, `gameLogic.js` and the fresh migration for the current contract.
+
+### Original design and future context
+
+The concepts, examples and build order below record design intent. They include alternatives and proposed details. Verify them against current behavior before opening follow-up work.
 
 ### Concept 1 — Partial Draws (some vs. all)
 
@@ -171,9 +172,11 @@ With 2 combatants + `no_advance`: no extra steps, same behavior as today.
 The canonical progression is: round → game → series → season → league.
 Full definitions and end-condition matrix: [docs/glossary.md](glossary.md).
 
-### Auth note (applies to all releases)
+### Revival implementation notes
 
-The app uses PIN-based auth rather than Supabase Auth tokens, so `auth.uid()` RLS policies won't work for stash/visibility filtering. Visibility enforcement is at the query layer: stashed rows are only fetched when querying with the owner's `userId`. Acceptable for a trusted friend-group app. Don't build RLS policies that depend on Supabase Auth until/unless the auth model changes.
+The version headings below are historical planning milestones. The Workshop, The Cast, guest and account play, seasons, leagues, award ballots and host assistance already have implementations. Treat individual roadmap entries as design proposals until verified. Room-scoped recovery and configurable ownership transfers above the game level remain future work.
+
+A server-issued Eights session authenticates guests and accounts. PostgreSQL resolves the actor from the session. Room revisions, RPCs and row policies protect writes. A Supabase Auth sign-in alone grants no player identity. Room data and stashed creations remain readable. See the [glossary](glossary.md#identity-and-access) for roles.
 
 ---
 
@@ -397,18 +400,7 @@ A named collective that combatants can belong to. Zero or multiple groups per co
 
 #### Super Hosts
 
-A trusted user role for game and narrative-level changes made outside of games. Assigned by app admin. Global role — not per-room.
-
-**Powers:**
-- Apply, remove, and edit tags on any published combatant, arena, or group
-- Assign and remove combatants from any group
-- Build and curate arena presets
-- Merge duplicate tags across all affected records
-- Induct and remove combatants from the Hall of Fame
-
-**What Super Hosts are not:**
-- Not a moderation role — no flagging, no approval flows
-- Not a host override — they cannot control games in progress or alter round outcomes
+An admin designates a registered player. Current curation includes tags, arena pools, group memberships and Hall of Fame actions. A participating Super Host can explicitly assist after 60 seconds of host absence. The first claim wins. The host's return or 30 seconds without a helper heartbeat ends assistance. Assistance gives no ownership or admin rights. See the [glossary](glossary.md) for restrictions.
 
 #### Hall of Fame (first pass)
 

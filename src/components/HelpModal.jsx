@@ -22,17 +22,17 @@ Share the room code or spectator link with your group.`
   },
   {
     title: 'The draft',
-    content: `Each player names their combatants in secret. You can optionally write a bio for each one.
+    content: `Fill your own roster and wait for Draft saved before leaving. Drafts and blind picks are hidden on screen but readable in room data. Keep sensitive information out of the game.
 
 If you've played a previous game in a series, your champions from the last game are required — you must place them in a slot before you can lock in your roster.
 
-The host can force-start once most players are ready.`
+The host can force-start an incomplete draft once at least two human players are ready.`
   },
   {
     title: 'Voting',
-    content: `Each round shows one combatant per player. Everyone votes for who they think should win. The host sees all votes and makes the final call — confirm the winner or declare a draw.
+    content: `Each round shows one combatant per player. Everyone votes for who they think should win. The host makes the final call. Two combatants can draw directly. With three or more, the host can choose who tied and whether they advance or merge, if enabled.
 
-After confirming, the host can choose to evolve the winner: give them a new name and updated bio to mark how the victory changed them.`
+When confirming a winner, the host can choose to evolve them and give them a new name and updated bio to mark how the victory changed them.`
   },
   {
     title: 'Evolution',
@@ -52,15 +52,21 @@ A series groups all connected games together and shows standings across every ga
   },
   {
     title: 'The Cast',
-    content: `The Cast is the permanent record of every combatant ever entered across all games. Search by name, bio text, or player name.
+    content: `The Cast lists published combatants. Search by name, bio text, or player name.
 
 Each combatant page shows their win/loss record, bio history, reactions, and — if they evolved — the full lineage of what they became and why.`
   },
   {
     title: 'Accounts & guests',
-    content: `You can play as a guest — just enter a name. Guests work fine for a single session, but your history may not follow you if you switch devices or refresh.
+    content: `Enter a name to play. The same browser can restore a guest session for up to 30 days. Choose Log in / Register to keep your identity with a username and five-digit PIN. Use My open lobbies to resume.
 
-Creating an account (top-right on the home screen) ties your games and combatants to you. Log in on any device and your history and open lobbies will reappear.`
+A host can send a disconnected guest a one-use rejoin link. Share it privately. It grants access to that guest across games, including their creations. Use a spectator link to watch and react.`,
+  },
+  {
+    title: 'When the host leaves',
+    content: `After 60 seconds without a host heartbeat, a participating Super Host can choose Assist absent host. One helper runs rounds until the host returns. The helper cannot remove players, force-start an incomplete draft, end the game or transfer hosting.
+
+For a lasting handoff, the host can choose Transfer game host and confirm another human player. Series, season and league ownership stays the same.`
   },
 ]
 

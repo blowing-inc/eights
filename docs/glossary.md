@@ -1,13 +1,19 @@
-glossary
-last updated: 2026-04-28
+# Eights glossary
 
-The canonical definitions for all game layers, lifecycle states, and structural
-concepts. This is the reference document. When a term here conflicts with UI
-copy, code comments, or a design doc, this file wins.
+Use these terms for the friends-only game. The layer model describes the intended structure. See the [player guide](user-guide.md) for current controls and the [backlog](backlog.md) for proposals.
+
+## Identity and access
+
+- **Guest** — A player with a server-issued session and no username or PIN. A display name or public player ID cannot authenticate a player. The browser keeps the session for up to 30 days.
+- **Account** — Register the current guest under a username and five-digit PIN. The identity stays the same. Signing into an existing account from a guest seat links that seat and the guest's creations referenced in the game after verification.
+- **Recovery link** — A host-issued, one-use link for a connected guest who has gone offline. It expires after an hour and restores the entire guest identity. The issuing host can revoke pending links and sessions recovered through that game. Registration closes other guest sessions.
+- **Spectator** — A viewer who can react during deliberation. Watching gives no draft, vote or host rights. A spectator link does not restore a guest.
+- **Admin** — A separate verified administrative session. Admins grant or revoke Super Host status, correct records, set replacement PINs and consolidate guest histories into a registered account.
+- **Draft** — Each player's roster in progress. The UI conceals other drafts and can hide ordinary picks. Room data is readable through the API. Individual award votes have separate database access rules.
 
 ---
 
-LAYERS
+## Layers
 
 Round
   A single matchup. One combatant per player, one vote, one result. The atomic
@@ -24,12 +30,18 @@ Game
     completed — all rounds played and resolved
     cancelled — no-contest; combatants in this game stay unpublished
   Notes:
-    There is no meaningful "end early" for a game. A partial game is a
-    cancelled game. The host can delete a game only as a last resort when a
-    guest-session breakdown makes the room unrecoverable.
-    An optional MVP vote is available at game end — any player may nominate a
-    combatant, the group votes secretly, and the result is recorded permanently
-    on the combatant's record.
+    End game early stops an unfinished game and records an early end.
+    The host can cancel the room during setup. Deleting a game record
+    is an admin correction. Prefer reconnecting or restoring the guest.
+    The host can open an optional MVP ballot after the final round.
+    Undoing that round also removes the ballot and its credits.
+
+Draw and merge
+  Two combatants draw together. With three or more, the host can select
+  which combatants tied. Those selected receive draws, or wins when they
+  all advance. Other combatants in a partial draw take losses. A merge
+  creates a new form from advancing parents. The chosen primary owner
+  controls it. The writer may be the host or the delegated owner.
 
 Series
   A chain of connected games where champions from each game are enforced entries
@@ -83,19 +95,19 @@ League
 
 ---
 
-END CONDITION MATRIX
+## End condition matrix (layer design)
 
   Layer    | End Early            | Cancel | Resume
   ---------|----------------------|--------|---------------------------
   Round    | No                   | Yes    | No
-  Game     | No                   | Yes    | No
+  Game     | Yes, incomplete      | Yes    | No
   Series   | Yes (between games)  | Yes    | Yes → new game
   Season   | Yes (between series) | Yes    | Yes → new series
   League   | Yes (between seasons)| Yes    | Yes → new season
 
 ---
 
-RESUME BEHAVIOUR (recursive pattern)
+## Resume behaviour (recursive pattern)
 
 Each layer's resume creates a new instance of the layer below it, carrying
 forward only what that layer's mechanics define.
@@ -106,7 +118,7 @@ forward only what that layer's mechanics define.
 
 ---
 
-AUTHORITY
+## Authority
 
 The current game host can confirm a transfer to another human player in the
 game. The handoff is recorded. Ownership of the enclosing series, season and
@@ -114,15 +126,15 @@ league stays with the existing owners.
 
   Layer     | Authority
   ----------|------------------------
-  Round     | Host
-  Game      | Host
-  Series    | Series creator (usually host of first game)
-  Season    | Season creator
-  League    | League creator
+  Round     | Game host or acting Super Host for progress and resolution
+  Game      | Current game host for recovery, transfer and ending the game
+  Series    | Series owner (usually host of first game)
+  Season    | Season owner
+  League    | League owner
 
 ---
 
-ROOM SETTINGS
+## Room settings
 
 Settings stored on a room at creation. All are booleans unless noted.
 Defaults enforced by normalizeRoomSettings in gameLogic.js.
@@ -130,7 +142,7 @@ Defaults enforced by normalizeRoomSettings in gameLogic.js.
   rosterSize         integer  default: 8     Combatants each player drafts; determines round count.
   spectatorsAllowed  boolean  default: true  When true, a separate spectate link is available in the lobby.
   anonymousCombatants boolean default: false When true, owner names are hidden during voting.
-  blindVoting        boolean  default: false When true, votes are hidden until all players have submitted.
+  blindVoting        boolean  default: false The UI hides picker names until all human players pick.
   biosRequired       boolean  default: false When true, players must write a bio before locking their draft.
   allowEvolutions    boolean  default: true  When false, the Evolve option is hidden after wins; winners confirm as-is.
   allowDraws         boolean  default: true  When false, the host cannot declare a draw — only winner confirmation is available.
@@ -138,7 +150,7 @@ Defaults enforced by normalizeRoomSettings in gameLogic.js.
 
 ---
 
-COMBATANTS
+## Combatants
 
 Combatant
   Any named character that enters a game. The atomic story unit of the world.
@@ -150,14 +162,14 @@ Combatant
     path. Combatant enters the world through play.
 
   source: 'created'
-    Built in The Workshop before any game. Private to the owner until published.
+    Built in The Workshop before any game. Starts in the owner’s Stash.
 
 Status
   Every combatant is in one of two states:
 
   stashed
-    Private. Visible only to the owner — in The Workshop, in their draft
-    autocomplete, and nowhere else. Can be freely edited and deleted.
+    Shown in the owner’s Workshop and draft autocomplete. The owner can
+    edit or delete it. The underlying row remains readable.
 
   published
     Part of the permanent record. Visible in The Cast to all players. Deletion
@@ -173,9 +185,9 @@ Publish-on-game-completion
   reverts to stash. No auto-deletion. Stash is the safe holding state.
 
 The Stash
-  The default state for everything created in The Workshop. Stashed items are
-  private to their owner. They can be freely edited and deleted. The stash is
-  the creative workspace before the world sees the work.
+  The owner's working collection. The UI filters stashed items out of
+  public listings. The API allows reading them. Editing and deletion
+  still require authority over the creation.
 
 Bio History
   Every bio edit appends the previous bio to bio_history with a timestamp and
@@ -226,7 +238,7 @@ Achievement Superlatives
 
 ---
 
-TAGS
+## Tags
 
 Tags
   Free-form labels applied to combatants, arenas, and groups. Lowercase, no
@@ -239,12 +251,11 @@ Tags
   now. Revisit unified cross-entity search if that becomes wanted.
 
   Super Hosts can merge duplicate tags across all affected records after the
-  fact — e.g. "spooky" + "spoooky" reconciled globally. The Cast becomes
-  searchable and filterable by combatant tag once tags ship (1.1.x).
+  fact — e.g. "spooky" + "spoooky" reconciled globally.
 
 ---
 
-ARENAS
+## Arenas
 
 Arena
   An optional context for a fight: name, description (the setting, the vibe,
@@ -343,7 +354,7 @@ Deferred: "Tim's house but it's Christmas" case
 
 ---
 
-GROUPS
+## Groups
 
 Group
   A named collective that combatants can belong to. Zero or multiple groups per
@@ -363,7 +374,7 @@ Group lifecycle rules
   Either the combatant owner or the group owner can create the membership link.
   When a combatant evolves, the variant inherits group memberships — the variant
   is the same character continued.
-  Stashed group memberships are invisible to anyone but the owner. A combatant's
+  The UI filters out stashed memberships for other players. A combatant's
   group list only shows published groups to others.
   When a stashed combatant is deleted, all combatant_groups rows for that
   combatant are removed.
@@ -375,7 +386,7 @@ Display
 
 ---
 
-SUPER HOSTS
+## Super Hosts
 
 Super Host
   An admin designates a trusted account as a Super Host. To assist in a
@@ -383,18 +394,20 @@ Super Host
   heartbeat, the first eligible player to claim assistance can run rounds
   and resolve votes. Players and spectators can see who is acting.
 
-  The original host retains the game. Assistance ends on host return,
+  The current game host retains the game. Assistance ends on host return,
   loss of eligibility or 30 seconds without a helper heartbeat. Assistance
   grants no power to kick players, force an incomplete draft, end or cancel
   a game, transfer hosting, or close or transfer a series, season or league.
   Admin corrections require separate admin access.
 
-  World curation ideas elsewhere in this glossary describe future design.
-  Super Host status alone does not authorize those changes.
+  Separate curation rights include merging duplicate tags, editing
+  published combatant tags and Hall of Fame status, managing eligible
+  group memberships and updating arena tags and pools. These do not
+  authorize arbitrary owner edits or administrative corrections.
 
 ---
 
-AWARDS
+## Awards
 
 Awards
   Recognitions granted at the conclusion of a game, series, or season. Two
@@ -410,7 +423,7 @@ Automatic Awards
   defined per layer in the awards spec in 1.x.x_design.txt.
 
 Voted Awards
-  Require a nomination phase and a secret ballot from eligible voters. Eligible
+  Use a nomination phase and protect individual picks until resolution. Eligible
   voters are the players who participated in the game, series, or season being
   awarded. All voted awards share a single voting engine with configurable scope
   — the nomination pool, voter pool, and trigger vary by award but the mechanics
@@ -432,18 +445,17 @@ Voting Engine
     Resolution paths:
       Clear winner → auto-awarded, no prompt
       Tie after all players lock in → tiebreak runoff between tied nominees
-      Runoff deadlocks or host closes during runoff → co-award, auto-resolved
-      Host closes nominations early → resolve with current votes, ties auto co-award
+      Runoff deadlocks or authorized closer ends runoff → co-award, auto-resolved
+      Authorized closer ends nominations early → resolve with current votes, ties auto co-award
     Co-awards are valid at every layer — no special distinction, each recipient
       gets full credit.
-    The game host or active Super Host can close an MVP ballot early. The
+    The game host or acting Super Host can close an MVP ballot early. The
     series or season owner can close that layer's ballots early. If everyone
     abstains, the ballot closes without naming a recipient.
 
 MVP
   A voted award at the game level. Recognizes the most valuable or memorable
-  combatant of a single game. Optional — only triggered if at least one player
-  nominates. Nomination pool: round winners by default, full game roster
+  combatant of a single game. The host can open the ballot after the final round. Nomination pool: round winners by default, full game roster
   available as secondary for memorable losers. Recorded on the combatant's
   mvp_record with game code, vote share percentage, and co-MVP flag. Displayed
   on combatant detail page in The Cast. Undoing the last round also removes
@@ -460,7 +472,7 @@ Hall of Fame
 
 ---
 
-CANONICAL DESTINATION NAMES
+## Canonical destination names
 
 The Chronicles
   The sequential record of everything that happened. Contains games, series,
@@ -484,7 +496,7 @@ The Cast
   Archive. Replaces "Bestiary."
 
 The Workshop
-  The private creation space for logged-in users. Combatants, groups, and
+  The creation space for logged-in users. Combatants, groups, and
   arenas are made here before they enter the world. Items live in the Stash
   until published or until a completed game auto-publishes them. Replaces "The
   Forge." Home screen nav destination.
@@ -506,7 +518,7 @@ Home screen nav (canonical):
 
 ---
 
-RETIRED TERMS
+## Retired terms
 
   "battle"       → use "round" (single match) or "game" (full session)
   "tournament"   → use "game" or "series"
@@ -516,6 +528,6 @@ RETIRED TERMS
 
 ---
 
-CANONICAL PROGRESSION
+## Canonical progression
 
   round → game → series → season → league
