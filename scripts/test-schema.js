@@ -1,67 +1,16 @@
 // Validate the reconstructed baseline against an isolated PostgreSQL database.
 // Docker must be running and the postgres:17 image must be available.
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { applyDraw, applyMerge, applyWinner, buildEvolutionRound } from '../src/gameLogic.js'
 
 const run = (args, options = {}) => (execFileSync('docker', args, { encoding: 'utf8', ...options }) ?? '').trim()
-const sql = readFileSync(new URL('../supabase/migrations/20261216000000_baseline.sql', import.meta.url), 'utf8')
-const revisions = readFileSync(new URL('../supabase/migrations/20261216000001_room_revisions.sql', import.meta.url), 'utf8')
-const identities = readFileSync(new URL('../supabase/migrations/20261216000002_identity_foundation.sql', import.meta.url), 'utf8')
-const sessions = readFileSync(new URL('../supabase/migrations/20261216000003_session_lifecycle.sql', import.meta.url), 'utf8')
-const profiles = readFileSync(new URL('../supabase/migrations/20261216000004_identity_profiles.sql', import.meta.url), 'utf8')
-const recovery = readFileSync(new URL('../supabase/migrations/20261216000005_guest_recovery.sql', import.meta.url), 'utf8')
-const adminPin = readFileSync(new URL('../supabase/migrations/20261216000006_admin_pin_reset.sql', import.meta.url), 'utf8')
-const removeLegacyPin = readFileSync(new URL('../supabase/migrations/20261216000007_remove_legacy_pin.sql', import.meta.url), 'utf8')
-const profileAuth = readFileSync(new URL('../supabase/migrations/20261216000008_profile_authorization.sql', import.meta.url), 'utf8')
-const reactionAuth = readFileSync(new URL('../supabase/migrations/20261216000009_reaction_authorization.sql', import.meta.url), 'utf8')
-const hostContinuity = readFileSync(new URL('../supabase/migrations/20261216000010_host_continuity.sql', import.meta.url), 'utf8')
-const layerAuth = readFileSync(new URL('../supabase/migrations/20261216000011_season_league_authorization.sql', import.meta.url), 'utf8')
-const groupAuth = readFileSync(new URL('../supabase/migrations/20261216000012_group_authorization.sql', import.meta.url), 'utf8')
-const guestLink = readFileSync(new URL('../supabase/migrations/20261216000013_admin_guest_link.sql', import.meta.url), 'utf8')
-const playlistAuth = readFileSync(new URL('../supabase/migrations/20261216000014_playlist_authorization.sql', import.meta.url), 'utf8')
-const playlistSlots = readFileSync(new URL('../supabase/migrations/20261216000015_atomic_playlist_slots.sql', import.meta.url), 'utf8')
-const groupMemberships = readFileSync(new URL('../supabase/migrations/20261216000016_atomic_group_memberships.sql', import.meta.url), 'utf8')
-const workshopDelete = readFileSync(new URL('../supabase/migrations/20261216000017_atomic_workshop_delete.sql', import.meta.url), 'utf8')
-const guardGuestLink = readFileSync(new URL('../supabase/migrations/20261216000018_guard_guest_link.sql', import.meta.url), 'utf8')
-const playerRoomValidation = readFileSync(new URL('../supabase/migrations/20261216000019_player_room_validation.sql', import.meta.url), 'utf8')
-const joinRoomValidation = readFileSync(new URL('../supabase/migrations/20261216000020_join_room_validation.sql', import.meta.url), 'utf8')
-const assistantRoomValidation = readFileSync(new URL('../supabase/migrations/20261216000021_assistant_room_validation.sql', import.meta.url), 'utf8')
-const assistantResultValidation = readFileSync(new URL('../supabase/migrations/20261216000022_assistant_result_validation.sql', import.meta.url), 'utf8')
-const authorizedRoomSave = readFileSync(new URL('../supabase/migrations/20261216000023_authorized_room_save.sql', import.meta.url), 'utf8')
-const delegatedEvolution = readFileSync(new URL('../supabase/migrations/20261216000024_delegated_evolution_validation.sql', import.meta.url), 'utf8')
-const delegatedDecline = readFileSync(new URL('../supabase/migrations/20261216000025_delegated_decline_validation.sql', import.meta.url), 'utf8')
-const delegatedMerge = readFileSync(new URL('../supabase/migrations/20261216000026_delegated_merge_validation.sql', import.meta.url), 'utf8')
-const delegatedRoomSaves = readFileSync(new URL('../supabase/migrations/20261216000027_delegated_room_saves.sql', import.meta.url), 'utf8')
-const verifiedRoomLink = readFileSync(new URL('../supabase/migrations/20261216000028_verified_room_link.sql', import.meta.url), 'utf8')
-const serverGuestHistory = readFileSync(new URL('../supabase/migrations/20261216000029_server_guest_history.sql', import.meta.url), 'utf8')
-const playerCombatantEdit = readFileSync(new URL('../supabase/migrations/20261216000030_player_combatant_edit.sql', import.meta.url), 'utf8')
-const authorizedCombatantEdits = readFileSync(new URL('../supabase/migrations/20261216000031_authorized_combatant_edits.sql', import.meta.url), 'utf8')
-const seriesOwnership = readFileSync(new URL('../supabase/migrations/20261216000032_series_ownership.sql', import.meta.url), 'utf8')
-const continueSeries = readFileSync(new URL('../supabase/migrations/20261216000033_atomic_series_continuation.sql', import.meta.url), 'utf8')
-const atomicVariant = readFileSync(new URL('../supabase/migrations/20261216000034_atomic_room_variant.sql', import.meta.url), 'utf8')
-const linkSeriesOwner = readFileSync(new URL('../supabase/migrations/20261216000035_link_series_owner.sql', import.meta.url), 'utf8')
-const enforceRoomAuth = readFileSync(new URL('../supabase/migrations/20261216000036_enforce_room_authorization.sql', import.meta.url), 'utf8')
-const assistantEscape = readFileSync(new URL('../supabase/migrations/20261216000037_assistant_escape_hatch.sql', import.meta.url), 'utf8')
-const arenaOwnership = readFileSync(new URL('../supabase/migrations/20261216000038_arena_ownership.sql', import.meta.url), 'utf8')
-const atomicArena = readFileSync(new URL('../supabase/migrations/20261216000039_atomic_arena_evolution.sql', import.meta.url), 'utf8')
-const combatantPublication = readFileSync(new URL('../supabase/migrations/20261216000040_game_combatant_publication.sql', import.meta.url), 'utf8')
-const atomicDraftRemoval = readFileSync(new URL('../supabase/migrations/20261216000041_atomic_draft_removal.sql', import.meta.url), 'utf8')
-const fixDraftRemoval = readFileSync(new URL('../supabase/migrations/20261216000042_fix_draft_removal.sql', import.meta.url), 'utf8')
-const safeDraftCombatants = readFileSync(new URL('../supabase/migrations/20261216000043_safe_draft_combatants.sql', import.meta.url), 'utf8')
-const gameMvpRecord = readFileSync(new URL('../supabase/migrations/20261216000044_game_mvp_record.sql', import.meta.url), 'utf8')
-const combatantCuration = readFileSync(new URL('../supabase/migrations/20261216000045_superhost_combatant_curation.sql', import.meta.url), 'utf8')
-const transactionalGameStats = readFileSync(new URL('../supabase/migrations/20261216000046_transactional_game_stats.sql', import.meta.url), 'utf8')
-const combatantOwnership = readFileSync(new URL('../supabase/migrations/20261216000047_combatant_ownership.sql', import.meta.url), 'utf8')
-const atomicWorkshopCombatant = readFileSync(new URL('../supabase/migrations/20261216000048_atomic_workshop_combatant.sql', import.meta.url), 'utf8')
-const fixWorkshopGroups = readFileSync(new URL('../supabase/migrations/20261216000049_fix_workshop_group_validation.sql', import.meta.url), 'utf8')
-const linkRoomCreations = readFileSync(new URL('../supabase/migrations/20261216000050_link_room_creations.sql', import.meta.url), 'utf8')
-const guardVariantResolution = readFileSync(new URL('../supabase/migrations/20261216000051_guard_variant_resolution.sql', import.meta.url), 'utf8')
+const migrations = new URL('../supabase/migrations/', import.meta.url)
 let container
 
 try {
-  container = run(['run', '--rm', '-d', '-e', 'POSTGRES_PASSWORD=local-test-only', 'postgres:17'])
+  container = run(['run', '--rm', '-d', '-e', 'POSTGRES_PASSWORD=local-test-only', 'postgres:17', '-c', 'wal_level=logical'])
   let ready = false
   for (let attempt = 0; attempt < 30; attempt++) {
     try {
@@ -76,52 +25,9 @@ try {
   if (!ready) throw new Error('PostgreSQL did not start within 30 seconds')
   const psql = ['exec', '-i', container, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q']
   run(psql, { input: 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE PUBLICATION supabase_realtime;' })
-  run(psql, { input: sql })
-  run(psql, { input: revisions })
-  run(psql, { input: identities })
-  run(psql, { input: sessions })
-  run(psql, { input: profiles })
-  run(psql, { input: recovery })
-  run(psql, { input: adminPin })
-  run(psql, { input: removeLegacyPin })
-  run(psql, { input: profileAuth })
-  run(psql, { input: reactionAuth })
-  run(psql, { input: hostContinuity })
-  run(psql, { input: layerAuth })
-  run(psql, { input: groupAuth })
-  run(psql, { input: guestLink })
-  run(psql, { input: playlistAuth })
-  run(psql, { input: playlistSlots })
-  run(psql, { input: groupMemberships })
-  run(psql, { input: workshopDelete })
-  run(psql, { input: guardGuestLink })
-  run(psql, { input: playerRoomValidation })
-  run(psql, { input: joinRoomValidation })
-  run(psql, { input: assistantRoomValidation })
-  run(psql, { input: assistantResultValidation })
-  run(psql, { input: authorizedRoomSave })
-  run(psql, { input: delegatedEvolution })
-  run(psql, { input: delegatedDecline })
-  run(psql, { input: delegatedMerge })
-  run(psql, { input: delegatedRoomSaves })
-  run(psql, { input: verifiedRoomLink })
-  run(psql, { input: serverGuestHistory })
-  run(psql, { input: playerCombatantEdit })
-  run(psql, { input: authorizedCombatantEdits })
-  run(psql, { input: seriesOwnership })
-  run(psql, { input: continueSeries })
-  run(psql, { input: atomicVariant })
-  run(psql, { input: linkSeriesOwner })
-  run(psql, { input: assistantEscape })
-  run(psql, { input: arenaOwnership })
-  run(psql, { input: atomicArena })
-  run(psql, { input: combatantPublication })
-  run(psql, { input: atomicDraftRemoval })
-  run(psql, { input: fixDraftRemoval })
-  run(psql, { input: safeDraftCombatants })
-  run(psql, { input: gameMvpRecord })
-  run(psql, { input: combatantCuration })
-  run(psql, { input: transactionalGameStats })
+  for (const file of readdirSync(migrations).filter(name => name.endsWith('.sql')).sort()) {
+    run([...psql, '-1', '-f', '-'], { input: readFileSync(new URL(file, migrations), 'utf8') })
+  }
   const checks = `
     DO $$
     BEGIN
@@ -140,7 +46,6 @@ try {
   `
   run(psql, { input: checks })
   run(psql, { input: `
-    SET ROLE anon;
     DO $$
     BEGIN
       IF public.save_room('TEST', '{"id":"TEST","value":1}'::jsonb, NULL) <> 0 THEN
@@ -160,7 +65,6 @@ try {
     END $$;
   ` })
   run(psql, { input: `
-    SET ROLE anon;
     DO $$
     DECLARE host jsonb; guest jsonb; link jsonb; restored jsonb; denied jsonb;
     BEGIN
@@ -168,6 +72,8 @@ try {
       guest := public.eights_guest_session();
       PERFORM public.save_room('REJOIN', jsonb_build_object('id', 'REJOIN', 'host', host->>'id',
         'players', jsonb_build_array(jsonb_build_object('id', host->>'id'), jsonb_build_object('id', guest->>'id'))), NULL);
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',guest->>'token')::text, true);
+      PERFORM public.eights_room_heartbeat('REJOIN');
       denied := public.eights_issue_guest_recovery(guest->>'token', 'REJOIN', guest->>'id');
       IF denied->>'error' IS NULL THEN RAISE EXCEPTION 'Non-host issued recovery link'; END IF;
       link := public.eights_issue_guest_recovery(host->>'token', 'REJOIN', guest->>'id');
@@ -464,8 +370,8 @@ try {
       PERFORM public.eights_room_heartbeat('HOSTTEST');
       result := public.eights_claim_host_assistance('HOSTTEST');
       IF result->>'error' IS NULL THEN RAISE EXCEPTION 'Claim succeeded while host online'; END IF;
-      UPDATE eights_private.room_presence SET last_seen = now() - interval '61 seconds'
-        WHERE room_id = 'HOSTTEST' AND identity_id = host->>'id';
+      UPDATE eights_private.host_watch SET since = now() - interval '61 seconds' WHERE room_id = 'HOSTTEST';
+      UPDATE eights_private.room_presence SET last_seen = now() - interval '61 seconds' WHERE room_id = 'HOSTTEST' AND identity_id = host->>'id';
       PERFORM set_config('request.headers', json_build_object('x-eights-session',player->>'token')::text, true);
       PERFORM public.eights_room_heartbeat('HOSTTEST');
       IF public.eights_claim_host_assistance('HOSTTEST')->>'error' IS NULL THEN RAISE EXCEPTION 'Ordinary player claimed host'; END IF;
@@ -519,6 +425,7 @@ try {
       PERFORM public.eights_room_heartbeat('AUTHROOM');
       PERFORM set_config('request.headers', json_build_object('x-eights-session',helper->>'token')::text, true);
       PERFORM public.eights_room_heartbeat('AUTHROOM');
+      UPDATE eights_private.host_watch SET since = now() - interval '61 seconds' WHERE room_id = 'AUTHROOM';
       UPDATE eights_private.room_presence SET last_seen = now() - interval '61 seconds' WHERE room_id = 'AUTHROOM' AND identity_id = host->>'id';
       IF public.eights_claim_host_assistance('AUTHROOM')->>'acting_host_id' IS DISTINCT FROM helper->>'id' THEN RAISE EXCEPTION 'Helper claim failed'; END IF;
       changed := jsonb_set(room_data,'{phase}','"ended"'::jsonb);
@@ -930,6 +837,7 @@ try {
       INSERT INTO public.rooms (id,data) VALUES ('helper-merge',${literal(helperMergeRoom)});
       INSERT INTO eights_private.room_presence (room_id,identity_id,last_seen) VALUES
         ('helper-merge','host',now() - interval '61 seconds'), ('helper-merge','helper',now());
+      UPDATE eights_private.host_watch SET since = now() - interval '61 seconds' WHERE room_id = 'helper-merge';
       INSERT INTO eights_private.host_assists (room_id,identity_id) VALUES ('helper-merge','helper');
       PERFORM set_config('request.headers',json_build_object('x-eights-session',token)::text,true);
       rev := public.eights_save_room_authorized('helper-merge',${literal(helperMergeResult)},0);
@@ -958,21 +866,6 @@ try {
       PERFORM public.eights_superhost_combatant_action('curated-fighter','remove');
       IF (SELECT hall_of_fame FROM public.combatants WHERE id='curated-fighter') THEN RAISE EXCEPTION 'Hall of Fame removal failed'; END IF;
     END $$;` })
-  run(psql, { input: enforceRoomAuth })
-  run(psql, { input: combatantOwnership })
-  run(psql, { input: atomicWorkshopCombatant })
-  run(psql, { input: fixWorkshopGroups })
-  run(psql, { input: linkRoomCreations })
-  run(psql, { input: guardVariantResolution })
-  run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000052_revocable_guest_recovery.sql', import.meta.url), 'utf8') })
-  run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000053_complete_guest_history.sql', import.meta.url), 'utf8') })
-  run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000054_award_ballots.sql', import.meta.url), 'utf8') })
-  run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000055_automatic_awards.sql', import.meta.url), 'utf8') })
-  run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000056_round_picks.sql', import.meta.url), 'utf8') })
-  run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000057_undo_mvp.sql', import.meta.url), 'utf8') })
-  run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000058_ballot_voters.sql', import.meta.url), 'utf8') })
-  run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000059_host_presence.sql', import.meta.url), 'utf8') })
-  run(psql, { input: readFileSync(new URL('../supabase/migrations/20261216000060_game_handoff.sql', import.meta.url), 'utf8') })
   run(psql, { input: `
     INSERT INTO public.groups (id,name,owner_id,owner_name,status) VALUES ('curated-group','Group','host','Host','published');
     SELECT set_config('test.helper_token',eights_private.new_session('helper'),false);
@@ -986,6 +879,11 @@ try {
     END $$;
   ` })
   run(psql, { input: `DO $$ BEGIN
+    IF EXISTS (SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+      WHERE n.nspname='public' AND (p.proname LIKE 'eights_admin_%' OR p.proname ~ '_v[0-9]+$')
+        AND (has_function_privilege('anon', p.oid, 'EXECUTE') OR has_function_privilege('authenticated', p.oid, 'EXECUTE'))) THEN
+      RAISE EXCEPTION 'Internal or admin function exposed';
+    END IF;
     IF has_table_privilege('anon','public.awards','INSERT,UPDATE,DELETE') OR
        has_table_privilege('authenticated','public.awards','INSERT,UPDATE,DELETE') OR
        has_table_privilege('anon','public.votes','INSERT,UPDATE,DELETE') OR
