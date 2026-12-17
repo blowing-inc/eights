@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           # The base branch can predate the introduction of .nvmrc.
-          node-version: 24
+          node-version: 24.22.3
           package-manager-cache: false
       - run: npm ci --ignore-scripts
       - name: Review frontend changes

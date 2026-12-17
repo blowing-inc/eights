@@ -10,13 +10,13 @@ Each player secretly drafts a roster of combatants — fictional characters, ins
 
 - **Vite + React** — frontend
 - **Supabase** — persistent storage (Postgres, free tier is plenty)
-- **Cloudflare Pages** — production hosting via the shared `team-play.city` infrastructure
+- **Cloudflare Workers** — static assets and single-page app routing
 
 ---
 
 ## Local setup
 
-Use Node 24 and Docker Desktop. See [Supabase setup](supabase/README.md) for the fresh installation and isolated service checks. Existing development databases with the previous migration history need a separate empty project to use this baseline.
+Use Node 24.22.0 or later in the 24.x line and Docker Desktop. The tested version is in `.nvmrc`. See [Supabase setup](supabase/README.md) for the fresh installation and isolated service checks. Existing development databases with the previous migration history need a separate empty project to use this baseline.
 
 ### 1. Install from the lockfile
 
@@ -49,53 +49,15 @@ Open [http://localhost:5173](http://localhost:5173).
 
 ---
 
-## Deploy to Cloudflare Pages
+## Cloudflare Workers
 
-Production deployment for `https://eights.team-play.city` is managed from the shared infrastructure repository:
+The Cloudflare Vite plugin builds Eights as a single-page app with static assets. `cloudflare.config.ts` defines the Worker name, compatibility settings and fallback routing. Build output and local state live in the ignored `.cloudflare/` directory.
 
-- Infra repo: `blowing-inc/team-play-city-infra`
-- Cloudflare Pages project: `eights`
-- Custom domain: `eights.team-play.city`
-
-Cloudflare Pages builds from `blowing-inc/eights` on pushes to `main`.
-
-### Required Cloudflare Pages environment variables
-
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
-
-These values are managed in the shared infra repo, not in Cloudflare by hand.
-
-### GitHub Actions secrets for this repo
-
-This repository's `CI` workflow builds the production app during pull requests and on `main`, so set these GitHub Actions secrets in `blowing-inc/eights`:
-
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
-
-## Deploy to Vercel
-
-```bash
-npm install -g vercel
-vercel
-```
-
-When prompted, add environment variables:
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
-
-Or set them in the Vercel dashboard under **Settings → Environment Variables**.
-
-### Deploy to Netlify
-
-```bash
-npm run build
-# drag the `dist/` folder to netlify.com/drop
-```
-
-Or connect your GitHub repo in the Netlify dashboard — set the build command to `npm run build` and publish directory to `dist`. Add the two env vars under **Site settings → Environment variables**.
-
-Cloudflare Pages is the canonical deployment target for `team-play.city` infrastructure. Vercel and Netlify remain optional alternatives for forks or personal deployments.
+- Run `npm run preview` to build and serve locally. Open a room link and refresh it to check routing.
+- Run `npm run deploy:check` to build and validate the deployment without uploading. CI runs the same check with `--prebuilt` after building.
+- For a future release, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the build environment. Both values ship to browsers. The CI build reads the matching GitHub Actions secrets.
+- Before publishing, verify the Cloudflare account, the `eights` Worker name and the intended domain. Check the shared `blowing-inc/team-play-city-infra` configuration for any existing Pages or DNS mapping for `eights.team-play.city`. The local build does not configure the domain.
+- Only when ready to publish, authenticate the Cloudflare CLI and run `npm run deploy`. This runs `cf deploy`, including the Vite build. This repository's CI does not publish.
 
 ---
 
@@ -174,8 +136,9 @@ eights/
 │   └── migrations/       # Fresh Supabase installation
 ├── public/
 │   └── sword.svg         # Favicon
-├── .env.example          # Copy to .env and fill in your Supabase keys
+├── .env.example          # Copy to .env.local and fill in your Supabase keys
 ├── index.html
+├── cloudflare.config.ts  # Worker and SPA configuration
 ├── vite.config.js
 └── package.json
 ```

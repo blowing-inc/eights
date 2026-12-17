@@ -1,6 +1,6 @@
 # Eights database
 
-Use Node 24, `npm ci` and Docker. The active migrations start with [the PostgreSQL 17 baseline](migrations/20261217000000_fresh_install.sql). Apply it once to an empty Supabase project. The previous 61 steps remain in Git history. Files in `legacy-migrations/` are historical references only. Future changes should add timestamped migrations.
+Use Node 24.22.0 or later in the 24.x line, `npm ci` and Docker. The active migrations start with [the PostgreSQL 17 baseline](migrations/20261217000000_fresh_install.sql). Apply it once to an empty Supabase project. The previous 61 steps remain in Git history. Files in `legacy-migrations/` are historical references only. Future changes should add timestamped migrations.
 
 ## Local development
 

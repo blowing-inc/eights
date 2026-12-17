@@ -41,7 +41,7 @@ Verified locally on Node 24. The [fresh migration](../supabase/migrations/202612
 
 ESLint 10 uses `eslint-plugin-react-x`, `eslint-plugin-react-dom` and `eslint-plugin-jsx-a11y-x`. The missing-key rule now catches unkeyed fragments but may skip elements with spread props. Give mapped elements an explicit key even when spreading props.
 
-Keep the Cloudflare Vite plugin on 1.x until its 2.x migration is tested. Wrangler also pulls in deprecated `node-domexception` indirectly. The production build still warns about the main bundle size.
+Cloudflare Vite plugin 2 uses `cloudflare.config.ts` and the `cf` CLI. Run `npm run deploy:check` for a dry run. Confirm the account and custom domain before publishing. The production build still warns about the main bundle size.
 
 ## 5. Update documentation and operational handoff
 

@@ -9,6 +9,7 @@ export default [
   {
     ignores: [
       "dist/**",
+      ".cloudflare/**",
       "build/**",
       "node_modules/**",
       "coverage/**",
