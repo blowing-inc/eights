@@ -67,6 +67,18 @@ export async function sset(key, val) {
   }
 }
 
+export async function endSeriesDraft(roomId, revision) {
+  try {
+    const { error } = await supabase.rpc('eights_end_series_draft', {
+      p_room_id: roomId, p_expected_revision: revision,
+    })
+    if (error) throw error
+  } catch (error) {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
+    throw error
+  }
+}
+
 export async function sdelete(roomId) {
   try {
     const id = roomId.replace(/^room:/, '')

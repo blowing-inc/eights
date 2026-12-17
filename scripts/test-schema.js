@@ -38,6 +38,7 @@ const verifiedRoomLink = readFileSync(new URL('../supabase/migrations/2026121600
 const serverGuestHistory = readFileSync(new URL('../supabase/migrations/20261216000029_server_guest_history.sql', import.meta.url), 'utf8')
 const playerCombatantEdit = readFileSync(new URL('../supabase/migrations/20261216000030_player_combatant_edit.sql', import.meta.url), 'utf8')
 const authorizedCombatantEdits = readFileSync(new URL('../supabase/migrations/20261216000031_authorized_combatant_edits.sql', import.meta.url), 'utf8')
+const seriesOwnership = readFileSync(new URL('../supabase/migrations/20261216000032_series_ownership.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -87,6 +88,7 @@ try {
   run(psql, { input: serverGuestHistory })
   run(psql, { input: playerCombatantEdit })
   run(psql, { input: authorizedCombatantEdits })
+  run(psql, { input: seriesOwnership })
   const checks = `
     DO $$
     BEGIN
@@ -779,6 +781,41 @@ try {
         ('merged-form','Merged','','helper','Helper','{"parentId":"loser","bornFrom":{"gameCode":"merge-game"}}'::jsonb);
       rev := public.eights_save_room_authorized('merge-game',${literal(mergeResult)},0);
       IF rev <> 1 THEN RAISE EXCEPTION 'Delegated merge did not save'; END IF;
+    END $$;` })
+  run(psql, { input: `DO $$
+    DECLARE owner_token text; host_token text; room_data jsonb; rev bigint;
+    BEGIN
+      INSERT INTO eights_private.identities (id) VALUES ('series-owner'), ('transferred-host');
+      owner_token := eights_private.new_session('series-owner');
+      host_token := eights_private.new_session('transferred-host');
+      INSERT INTO public.rooms (id,data) VALUES
+        ('series-old', '{"id":"series-old","phase":"ended","host":"transferred-host","seriesOwnerId":"series-owner","nextRoomId":"series-draft"}'::jsonb),
+        ('series-draft', '{"id":"series-draft","phase":"draft","host":"transferred-host","seriesOwnerId":"series-owner","prevRoomId":"series-old"}'::jsonb);
+      PERFORM set_config('request.headers',json_build_object('x-eights-session',host_token)::text,true);
+      BEGIN
+        PERFORM public.eights_end_series_draft('series-draft',0);
+        RAISE EXCEPTION 'Game host closed another player series';
+      EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      SELECT data INTO room_data FROM public.rooms WHERE id = 'series-draft';
+      BEGIN
+        PERFORM public.eights_save_room_authorized('series-draft',jsonb_set(room_data,'{seriesOwnerId}','"transferred-host"'),0);
+        RAISE EXCEPTION 'Game host changed series ownership';
+      EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      PERFORM set_config('request.headers',json_build_object('x-eights-session',owner_token)::text,true);
+      BEGIN
+        PERFORM public.eights_end_series_draft('series-draft',1);
+        RAISE EXCEPTION 'Stale series closure was accepted';
+      EXCEPTION WHEN serialization_failure THEN NULL; END;
+      IF (SELECT data->>'nextRoomId' FROM public.rooms WHERE id='series-old') <> 'series-draft' THEN RAISE EXCEPTION 'Failed closure changed history'; END IF;
+      rev := public.eights_save_room_authorized('series-draft',jsonb_set(room_data,'{seriesVotes}','{}'::jsonb),0);
+      PERFORM public.eights_end_series_draft('series-draft',rev);
+      IF (SELECT data->>'phase' FROM public.rooms WHERE id='series-draft') <> 'ended' OR
+         (SELECT data ? 'nextRoomId' FROM public.rooms WHERE id='series-old') THEN
+        RAISE EXCEPTION 'Series closure did not update both games';
+      END IF;
+      IF eights_private.replace_room_identity('{"seriesOwnerId":"series-owner"}'::jsonb,'series-owner','registered')->>'seriesOwnerId' <> 'registered' THEN
+        RAISE EXCEPTION 'Link did not update series owner';
+      END IF;
     END $$;` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
 } finally {

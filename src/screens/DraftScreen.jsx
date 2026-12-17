@@ -50,6 +50,8 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
   const [bestEvolutionStarting, setBestEvolutionStarting] = useState(false)
   const isHost = room.host === playerId
   const isSeries = !!room.prevRoomId
+  const isSeriesOwner = (room.seriesOwnerId || room.host) === playerId
+  const canClose = isSeries ? isSeriesOwner : isHost
   const cancelLabel = isSeries ? 'End series' : 'Cancel game'
   const cancelBody  = isSeries
     ? 'This draft will be discarded. The completed games will remain in history and can be continued later.'
@@ -283,11 +285,11 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
                 nominees={seriesCombatantNominees}
                 voters={seriesVoters}
                 playerId={playerId}
-                isHost={isHost}
+                isHost={isSeriesOwner}
                 onResolved={() => {}}
               />
             )
-          : isHost && (
+          : isSeriesOwner && (
               <div style={{ marginBottom: 12, padding: '12px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
                 <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Best combatant of the series (optional)</div>
                 {seriesChain
@@ -315,11 +317,11 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
                   nominees={seriesEvolutionNominees}
                   voters={seriesVoters}
                   playerId={playerId}
-                  isHost={isHost}
+                  isHost={isSeriesOwner}
                   onResolved={() => {}}
                 />
               )
-            : isHost && seriesChain && seriesEvolutionNominees.length > 0 && (
+            : isSeriesOwner && seriesChain && seriesEvolutionNominees.length > 0 && (
                 <div style={{ marginBottom: 12, padding: '12px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
                   <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Best evolution (optional)</div>
                   <button
@@ -334,10 +336,10 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
         )}
 
         <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {isHost
+          {isSeriesOwner
             ? <button style={btn('primary')} onClick={onEndSeries}>Close series →</button>
             : <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0, textAlign: 'center' }}>
-                Waiting for host to close the series…
+                Waiting for the series owner to close the series…
               </p>
           }
           <button style={{ ...btn('ghost'), fontSize: 13 }} onClick={onBack}>← Home</button>
@@ -408,7 +410,7 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
             </button>
           </div>
         )}
-        {isHost && (
+        {canClose && (
           <div style={{ marginTop: 16 }}>
             {!confirmCancel
               ? <button onClick={() => setConfirmCancel(true)} style={{ ...btn('ghost'), width: '100%', fontSize: 13, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>{cancelLabel}</button>
@@ -621,7 +623,7 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
         </div>
       )}
       <button style={btn('primary')} onClick={submit} disabled={names.some(n => !n.trim()) || (biosRequired && bios.some(b => !b.trim())) || (myPrevWinners.length > 0 && !allPrevWinnersPlaced) || hasDuplicates}>Lock in my {rosterSize} →</button>
-      {isHost && (
+      {canClose && (
         <div style={{ marginTop: 12 }}>
           {!confirmCancel
             ? <button onClick={() => setConfirmCancel(true)} style={{ ...btn('ghost'), width: '100%', fontSize: 13, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>{cancelLabel}</button>

@@ -841,6 +841,15 @@ describe('prepareNextGame', () => {
     combatants: {}, rounds: [], currentRound: 0, createdAt: 1000,
   }
 
+  it('preserves series ownership when the game host changes', () => {
+    const room = { ...baseRoom, host: 'p2', seriesOwnerId: 'p1' }
+    const { newRoom, updatedCompletedRoom } = prepareNextGame(room, { newRoomCode: 'ROOM2', hostId: 'p2' })
+    expect(newRoom.host).toBe('p2')
+    expect(newRoom.seriesOwnerId).toBe('p1')
+    expect(updatedCompletedRoom.seriesOwnerId).toBe('p1')
+    expect(updatedCompletedRoom.phase).toBe('ended')
+  })
+
   it('sets seriesId from completedRoom.id when no prior series', () => {
     const { newRoom, updatedCompletedRoom } = prepareNextGame(baseRoom, { newRoomCode: 'ROOM2', hostId: 'p1', now: 2000 })
     expect(newRoom.seriesId).toBe('ROOM1')

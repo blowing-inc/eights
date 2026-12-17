@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { getRoomsByIds, getActiveRoomsForPlayer, sget, sset, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
+import { getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
 // Screens
@@ -207,7 +207,7 @@ export default function App({ initialActor, identity }) {
     const combatants = {}
     bots.forEach((b, i) => { combatants[b.id] = makeBotCombatants(i, b.id, b.name, { rosterSize: 8 }) })
     const newRoom = {
-      id: roomCode, code: roomCode, host: playerId,
+      id: roomCode, code: roomCode, host: playerId, seriesOwnerId: playerId,
       phase: 'draft', devMode: true,
       players: allPlayers, combatants,
       rounds: [], currentRound: 0, createdAt: Date.now(),
@@ -248,18 +248,9 @@ export default function App({ initialActor, identity }) {
 
   async function handleEndSeries() {
     if (!room) { goHome(); return }
-    // Soft-cancel the empty draft room so it's excluded from active lobbies and history
-    await sset('room:' + room.id, { ...room, phase: 'ended', cancelledAt: Date.now() })
+    if (room.prevRoomId) await endSeriesDraft(room.id, room._revision)
+    else await sset('room:' + room.id, { ...room, phase: 'ended', cancelledAt: Date.now() })
     removeLobbyCode(room.id)
-    // Clear nextRoomId on the completed room so it's re-openable from history,
-    // and ensure it's marked ended so it doesn't reappear in open lobbies
-    if (room.prevRoomId) {
-      const prev = await sget('room:' + room.prevRoomId)
-      if (prev) {
-        const { nextRoomId: _removed, ...restored } = prev
-        await sset('room:' + prev.id, { ...restored, phase: 'ended' })
-      }
-    }
     goHome()
   }
 

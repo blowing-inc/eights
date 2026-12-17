@@ -719,6 +719,7 @@ export function prepareNextGame(completedRoom, { newRoomCode, hostId, now = Date
   }
 
   const seriesId    = completedRoom.seriesId    || completedRoom.id
+  const seriesOwnerId = completedRoom.seriesOwnerId || completedRoom.host
   const seriesIndex = (completedRoom.seriesIndex || 1) + 1
 
   // In dev mode, pre-populate bot combatants so they don't need to draft.
@@ -735,7 +736,7 @@ export function prepareNextGame(completedRoom, { newRoomCode, hostId, now = Date
     players: completedRoom.players,
     combatants: botCombatants, rounds: [], currentRound: 0,
     prevRoomId:  completedRoom.id,
-    seriesId, seriesIndex,
+    seriesId, seriesIndex, seriesOwnerId,
     createdAt: now, prevWinners,
     ...(completedRoom.settings  && { settings:  completedRoom.settings }),
     ...(completedRoom.devMode   && { devMode:   true }),
@@ -743,6 +744,8 @@ export function prepareNextGame(completedRoom, { newRoomCode, hostId, now = Date
 
   const updatedCompletedRoom = {
     ...completedRoom,
+    phase: 'ended',
+    seriesOwnerId,
     nextRoomId:  newRoomCode,
     seriesId,
     seriesIndex: completedRoom.seriesIndex || 1,
