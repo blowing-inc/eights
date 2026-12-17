@@ -33,6 +33,7 @@ const authorizedRoomSave = readFileSync(new URL('../supabase/migrations/20261216
 const delegatedEvolution = readFileSync(new URL('../supabase/migrations/20261216000024_delegated_evolution_validation.sql', import.meta.url), 'utf8')
 const delegatedDecline = readFileSync(new URL('../supabase/migrations/20261216000025_delegated_decline_validation.sql', import.meta.url), 'utf8')
 const delegatedMerge = readFileSync(new URL('../supabase/migrations/20261216000026_delegated_merge_validation.sql', import.meta.url), 'utf8')
+const delegatedRoomSaves = readFileSync(new URL('../supabase/migrations/20261216000027_delegated_room_saves.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -77,6 +78,7 @@ try {
   run(psql, { input: delegatedEvolution })
   run(psql, { input: delegatedDecline })
   run(psql, { input: delegatedMerge })
+  run(psql, { input: delegatedRoomSaves })
   const checks = `
     DO $$
     BEGIN
@@ -546,7 +548,7 @@ try {
     BEGIN
       old_room := '{"id":"VALIDATE","host":"host","phase":"voting","currentRound":1,"players":[{"id":"host"},{"id":"player"}],"spectators":[{"id":"spectator"}],"combatants":{},"rounds":[{"id":"round","winner":null,"picks":{"host":"fighter"},"playerReactions":{},"chat":[]}]}'::jsonb;
       new_room := jsonb_set(old_room, '{rounds,0,picks,player}', '"fighter"'::jsonb, true);
-      IF NOT eights_private.player_room_change_allowed(old_room,new_room,'player') THEN RAISE EXCEPTION 'Player vote was rejected'; END IF;
+      IF eights_private.player_room_change_allowed(old_room,new_room,'player') IS NOT TRUE THEN RAISE EXCEPTION 'Player vote was rejected'; END IF;
       new_room := jsonb_set(old_room, '{rounds,0,picks,host}', '"other"'::jsonb, true);
       IF eights_private.player_room_change_allowed(old_room,new_room,'player') THEN RAISE EXCEPTION 'Another player vote was changed'; END IF;
       IF eights_private.player_room_change_allowed(old_room,old_room,'outsider') THEN RAISE EXCEPTION 'Outsider was allowed'; END IF;
@@ -557,31 +559,31 @@ try {
       new_room := jsonb_set(old_room, '{rounds,0,picks,spectator}', '"fighter"'::jsonb, true);
       IF eights_private.player_room_change_allowed(old_room,new_room,'spectator') THEN RAISE EXCEPTION 'Spectator voted'; END IF;
       new_room := jsonb_set(old_room, '{rounds,0,playerReactions,spectator}', '{"fighter":"heart"}'::jsonb, true);
-      IF NOT eights_private.player_room_change_allowed(old_room,new_room,'spectator') THEN RAISE EXCEPTION 'Spectator reaction was rejected'; END IF;
+      IF eights_private.player_room_change_allowed(old_room,new_room,'spectator') IS NOT TRUE THEN RAISE EXCEPTION 'Spectator reaction was rejected'; END IF;
       new_room := jsonb_set(old_room, '{rounds,0,chat}', '[{"playerId":"host","text":"forged"}]'::jsonb, true);
       IF eights_private.player_room_change_allowed(old_room,new_room,'player') THEN RAISE EXCEPTION 'Forged chat was accepted'; END IF;
       new_room := jsonb_set(old_room, '{rounds,0,chat}', '[{"playerId":"player","text":"hello"}]'::jsonb, true);
-      IF NOT eights_private.player_room_change_allowed(old_room,new_room,'player') THEN RAISE EXCEPTION 'Player chat was rejected'; END IF;
+      IF eights_private.player_room_change_allowed(old_room,new_room,'player') IS NOT TRUE THEN RAISE EXCEPTION 'Player chat was rejected'; END IF;
       draft := '{"id":"DRAFT","host":"host","phase":"draft","currentRound":0,"settings":{"rosterSize":1},"players":[{"id":"host"},{"id":"player"}],"combatants":{"host":[{"ownerId":"host"}]},"rounds":[]}'::jsonb;
       new_room := jsonb_set(draft, '{combatants,player}', '[{"ownerId":"player"}]'::jsonb, true);
       new_room := jsonb_set(new_room, '{phase}', '"battle"'::jsonb, true);
-      IF NOT eights_private.player_room_change_allowed(draft,new_room,'player') THEN RAISE EXCEPTION 'Completed draft was rejected'; END IF;
+      IF eights_private.player_room_change_allowed(draft,new_room,'player') IS NOT TRUE THEN RAISE EXCEPTION 'Completed draft was rejected'; END IF;
       new_room := jsonb_set(draft, '{phase}', '"battle"'::jsonb, true);
       IF eights_private.player_room_change_allowed(draft,new_room,'player') THEN RAISE EXCEPTION 'Incomplete draft was started'; END IF;
       old_room := '{"id":"LOBBY","host":"host","phase":"lobby","players":[{"id":"host"}],"settings":{"spectatorsAllowed":true}}'::jsonb;
       new_room := jsonb_set(old_room, '{players}', '[{"id":"host"},{"id":"guest","name":"Guest"}]'::jsonb, true);
-      IF NOT eights_private.room_join_allowed(old_room,new_room,'guest') THEN RAISE EXCEPTION 'Lobby join was rejected'; END IF;
+      IF eights_private.room_join_allowed(old_room,new_room,'guest') IS NOT TRUE THEN RAISE EXCEPTION 'Lobby join was rejected'; END IF;
       IF eights_private.room_join_allowed(old_room,new_room,'other') THEN RAISE EXCEPTION 'Another identity was allowed to join'; END IF;
       new_room := jsonb_set(new_room, '{host}', '"guest"'::jsonb, true);
       IF eights_private.room_join_allowed(old_room,new_room,'guest') THEN RAISE EXCEPTION 'Joining player changed host'; END IF;
       new_room := jsonb_set(old_room, '{spectators}', '[{"id":"guest"}]'::jsonb, true);
-      IF NOT eights_private.room_join_allowed(old_room,new_room,'guest') THEN RAISE EXCEPTION 'Spectator join was rejected'; END IF;
+      IF eights_private.room_join_allowed(old_room,new_room,'guest') IS NOT TRUE THEN RAISE EXCEPTION 'Spectator join was rejected'; END IF;
       old_room := jsonb_set(old_room, '{settings,spectatorsAllowed}', 'false'::jsonb, true);
       new_room := jsonb_set(old_room, '{spectators}', '[{"id":"guest"}]'::jsonb, true);
       IF eights_private.room_join_allowed(old_room,new_room,'guest') THEN RAISE EXCEPTION 'Spectator joined a closed room'; END IF;
       old_room := '{"id":"HELP","host":"host","phase":"lobby","players":[{"id":"host"},{"id":"helper"}],"settings":{"rosterSize":1},"combatants":{},"currentRound":0,"rounds":[]}'::jsonb;
       new_room := jsonb_set(old_room, '{phase}', '"draft"'::jsonb, true);
-      IF NOT eights_private.assistant_room_change_allowed(old_room,new_room) THEN RAISE EXCEPTION 'Assistant could not start draft'; END IF;
+      IF eights_private.assistant_room_change_allowed(old_room,new_room) IS NOT TRUE THEN RAISE EXCEPTION 'Assistant could not start draft'; END IF;
       new_room := jsonb_set(new_room, '{players}', '[{"id":"host"}]'::jsonb, true);
       IF eights_private.assistant_room_change_allowed(old_room,new_room) THEN RAISE EXCEPTION 'Assistant removed player'; END IF;
       new_room := jsonb_set(old_room, '{phase}', '"ended"'::jsonb, true);
@@ -591,12 +593,12 @@ try {
       IF eights_private.assistant_room_change_allowed(draft,new_room) THEN RAISE EXCEPTION 'Assistant force-started incomplete draft'; END IF;
       draft := jsonb_set(draft, '{combatants}', '{"host":[{"id":"one","ownerId":"host"}],"helper":[{"id":"two","ownerId":"helper"}]}'::jsonb, true);
       new_room := jsonb_set(draft, '{phase}', '"battle"'::jsonb, true);
-      IF NOT eights_private.assistant_room_change_allowed(draft,new_room) THEN RAISE EXCEPTION 'Assistant could not advance complete draft'; END IF;
+      IF eights_private.assistant_room_change_allowed(draft,new_room) IS NOT TRUE THEN RAISE EXCEPTION 'Assistant could not advance complete draft'; END IF;
       old_room := new_room;
       new_room := jsonb_set(old_room, '{phase}', '"voting"'::jsonb, true);
       new_room := jsonb_set(new_room, '{currentRound}', '1'::jsonb, true);
       new_room := jsonb_set(new_room, '{rounds}', '[{"id":"round","number":1,"combatants":[{"id":"one","ownerId":"host"},{"id":"two","ownerId":"helper"}]}]'::jsonb, true);
-      IF NOT eights_private.assistant_room_change_allowed(old_room,new_room) THEN RAISE EXCEPTION 'Assistant could not start round'; END IF;
+      IF eights_private.assistant_room_change_allowed(old_room,new_room) IS NOT TRUE THEN RAISE EXCEPTION 'Assistant could not start round'; END IF;
       new_room := jsonb_set(new_room, '{rounds,0,winner}', '{"id":"one"}'::jsonb, true);
       IF eights_private.assistant_room_change_allowed(old_room,new_room) THEN RAISE EXCEPTION 'Assistant started a resolved round'; END IF;
       new_room := new_room #- '{rounds,0,winner}';
@@ -608,7 +610,7 @@ try {
       new_room := jsonb_set(new_room,'{rounds,0,resolvedAt}','123'::jsonb,true);
       new_room := jsonb_set(new_room,'{rounds,0,picks,helper}','"one"'::jsonb,true);
       new_room := jsonb_set(new_room,'{combatants}', '{"host":[{"id":"one","name":"One","ownerId":"host","wins":1,"losses":0,"draws":0,"battles":[{"roundId":"r1","opponent":"Two","result":"win"}]}],"helper":[{"id":"two","name":"Two","ownerId":"helper","wins":0,"losses":1,"draws":0,"battles":[{"roundId":"r1","opponent":"One","result":"loss"}]}]}'::jsonb,true);
-      IF NOT eights_private.assistant_result_allowed(old_room,new_room,'helper') THEN RAISE EXCEPTION 'Valid assistant winner was rejected'; END IF;
+      IF eights_private.assistant_result_allowed(old_room,new_room,'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Valid assistant winner was rejected'; END IF;
       draft := jsonb_set(new_room,'{combatants,host,0,wins}','99'::jsonb,true);
       IF eights_private.assistant_result_allowed(old_room,draft,'helper') THEN RAISE EXCEPTION 'Forged winner stats were accepted'; END IF;
       draft := jsonb_set(new_room,'{phase}','"ended"'::jsonb,true);
@@ -621,7 +623,7 @@ try {
       new_room := jsonb_set(new_room,'{rounds,0,draw}','{"combatantIds":["one","two"]}'::jsonb,true);
       new_room := jsonb_set(new_room,'{rounds,0,resolvedAt}','123'::jsonb,true);
       new_room := jsonb_set(new_room,'{combatants}', '{"host":[{"id":"one","name":"One","ownerId":"host","wins":0,"losses":0,"draws":1,"battles":[{"roundId":"r1","opponent":"Two","result":"draw"}]}],"helper":[{"id":"two","name":"Two","ownerId":"helper","wins":0,"losses":0,"draws":1,"battles":[{"roundId":"r1","opponent":"One","result":"draw"}]}]}'::jsonb,true);
-      IF NOT eights_private.assistant_result_allowed(old_room,new_room,'helper') THEN RAISE EXCEPTION 'Valid assistant draw was rejected'; END IF;
+      IF eights_private.assistant_result_allowed(old_room,new_room,'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Valid assistant draw was rejected'; END IF;
       draft := jsonb_set(new_room,'{rounds,0,winner}','{"name":"fake"}'::jsonb,true);
       IF eights_private.assistant_result_allowed(old_room,draft,'helper') THEN RAISE EXCEPTION 'A draw with a forged winner was accepted'; END IF;
     END $$;
@@ -629,7 +631,7 @@ try {
   const hostFighter = { id: 'winner', name: 'Winner', ownerId: 'host', ownerName: 'Host', wins: 0, losses: 0, draws: 0, trapTarget: { targetId: 'loser' } }
   const helperFighter = { id: 'loser', name: 'Loser', ownerId: 'helper', ownerName: 'Helper', wins: 0, losses: 0, draws: 0 }
   const round = { id: 'actual-round', number: 1, combatants: [hostFighter, helperFighter], winner: null, picks: {} }
-  const game = { id: 'actual-game', host: 'host', phase: 'voting', currentRound: 1, players: [{ id: 'host' }, { id: 'helper' }], settings: { allowDraws: true }, combatants: { host: [hostFighter], helper: [helperFighter] }, rounds: [round] }
+  const game = { id: 'actual-game', code: 'actual-game', host: 'host', phase: 'voting', currentRound: 1, players: [{ id: 'host' }, { id: 'helper' }], settings: { allowDraws: true }, combatants: { host: [hostFighter], helper: [helperFighter] }, rounds: [round] }
   const winRound = { ...round, winner: hostFighter, resolvedAt: 123, picks: { helper: hostFighter.id } }
   const winGame = { ...game, phase: 'battle', combatants: applyWinner(game, winRound, hostFighter.id), rounds: [winRound] }
   const drawRound = { ...round, draw: { combatantIds: [hostFighter.id, helperFighter.id] }, resolvedAt: 123 }
@@ -657,22 +659,52 @@ try {
   const partialMergeRound = { ...completedMergeRound, combatants: partialGame.rounds[0].combatants }
   const completedPartialMerge = { ...pendingPartialMerge, phase: 'battle', combatants: applyMerge(pendingPartialMerge, partialMergeRound), rounds: [partialMergeRound] }
   const forgedPartialMerge = { ...completedPartialMerge, combatants: { ...completedPartialMerge.combatants, 'third-player': [{ ...thirdFighter, wins: 5 }] } }
+  const declineRoom = { ...pendingMerge, id: 'decline-game', code: 'decline-game' }
+  const declineResult = { ...declinedMerge, id: 'decline-game', code: 'decline-game' }
+  const mergeRoom = { ...pendingMerge, id: 'merge-game', code: 'merge-game' }
+  const mergeResult = { ...completedMerge, id: 'merge-game', code: 'merge-game' }
   const literal = value => `'${JSON.stringify(value).replaceAll("'", "''")}'::jsonb`
   run(psql, { input: `DO $$ BEGIN
-    IF NOT eights_private.assistant_result_allowed(${literal(game)}, ${literal(winGame)}, 'helper') THEN RAISE EXCEPTION 'Actual winner transition rejected'; END IF;
-    IF NOT eights_private.assistant_result_allowed(${literal(game)}, ${literal(drawGame)}, 'helper') THEN RAISE EXCEPTION 'Actual draw transition rejected'; END IF;
-    IF NOT eights_private.assistant_result_allowed(${literal(partialGame)}, ${literal(partialResult)}, 'helper') THEN RAISE EXCEPTION 'Actual partial draw transition rejected'; END IF;
-    IF NOT eights_private.delegated_evolution_allowed(${literal(pendingGame)}, ${literal(evolvedGame)}, 'helper') THEN RAISE EXCEPTION 'Actual delegated evolution rejected'; END IF;
+    IF eights_private.assistant_result_allowed(${literal(game)}, ${literal(winGame)}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Actual winner transition rejected'; END IF;
+    IF eights_private.assistant_result_allowed(${literal(game)}, ${literal(drawGame)}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Actual draw transition rejected'; END IF;
+    IF eights_private.assistant_result_allowed(${literal(partialGame)}, ${literal(partialResult)}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Actual partial draw transition rejected'; END IF;
+    IF eights_private.delegated_evolution_allowed(${literal(pendingGame)}, ${literal(evolvedGame)}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Actual delegated evolution rejected'; END IF;
     IF eights_private.delegated_evolution_allowed(${literal(pendingGame)}, ${literal(evolvedGame)}, 'host') THEN RAISE EXCEPTION 'Unrequested actor completed evolution'; END IF;
     IF eights_private.delegated_evolution_allowed(${literal(pendingGame)}, ${literal(forgedEvolution)}, 'helper') THEN RAISE EXCEPTION 'Forged evolution ownership accepted'; END IF;
-    IF NOT eights_private.delegated_decline_allowed(${literal(pendingGame)}, ${literal(declinedEvolution)}, 'helper') THEN RAISE EXCEPTION 'Declining delegated evolution rejected'; END IF;
-    IF NOT eights_private.delegated_decline_allowed(${literal(pendingMerge)}, ${literal(declinedMerge)}, 'helper') THEN RAISE EXCEPTION 'Declining delegated merge rejected'; END IF;
+    IF eights_private.delegated_decline_allowed(${literal(pendingGame)}, ${literal(declinedEvolution)}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Declining delegated evolution rejected'; END IF;
+    IF eights_private.delegated_decline_allowed(${literal(pendingMerge)}, ${literal(declinedMerge)}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Declining delegated merge rejected'; END IF;
     IF eights_private.delegated_decline_allowed(${literal(pendingMerge)}, ${literal(declinedMerge)}, 'host') THEN RAISE EXCEPTION 'Unrequested actor declined merge'; END IF;
-    IF NOT eights_private.delegated_merge_allowed(${literal(pendingMerge)}, ${literal(completedMerge)}, 'helper') THEN RAISE EXCEPTION 'Actual delegated merge rejected'; END IF;
+    IF eights_private.delegated_merge_allowed(${literal(pendingMerge)}, ${literal(completedMerge)}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Actual delegated merge rejected'; END IF;
     IF eights_private.delegated_merge_allowed(${literal(pendingMerge)}, ${literal(forgedMerge)}, 'helper') THEN RAISE EXCEPTION 'Forged merge author accepted'; END IF;
-    IF NOT eights_private.delegated_merge_allowed(${literal(pendingPartialMerge)}, ${literal(completedPartialMerge)}, 'helper') THEN RAISE EXCEPTION 'Actual partial merge rejected'; END IF;
+    IF eights_private.delegated_merge_allowed(${literal(pendingPartialMerge)}, ${literal(completedPartialMerge)}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Actual partial merge rejected'; END IF;
     IF eights_private.delegated_merge_allowed(${literal(pendingPartialMerge)}, ${literal(forgedPartialMerge)}, 'helper') THEN RAISE EXCEPTION 'Unselected fighter was changed'; END IF;
   END $$;` })
+  run(psql, { input: `DO $$
+    DECLARE token text; rev bigint;
+    BEGIN
+      INSERT INTO eights_private.identities (id) VALUES ('helper');
+      token := eights_private.new_session('helper');
+      INSERT INTO public.rooms (id,data) VALUES ('actual-game',${literal(pendingGame)});
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',token)::text,true);
+      BEGIN
+        PERFORM public.eights_save_room_authorized('actual-game',${literal(evolvedGame)},0);
+        RAISE EXCEPTION 'Unsaved evolution was accepted';
+      EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+      INSERT INTO public.combatants (id,name,bio,owner_id,owner_name,lineage) VALUES
+        ('new-variant','Evolved','Bio','helper','Helper','{"parentId":"loser","bornFrom":{"gameCode":"actual-game"}}'::jsonb);
+      rev := public.eights_save_room_authorized('actual-game',${literal(evolvedGame)},0);
+      IF rev <> 1 OR (SELECT data->>'phase' FROM public.rooms WHERE id = 'actual-game') <> 'battle' THEN
+        RAISE EXCEPTION 'Delegated evolution did not save';
+      END IF;
+      INSERT INTO public.rooms (id,data) VALUES ('decline-game',${literal(declineRoom)});
+      rev := public.eights_save_room_authorized('decline-game',${literal(declineResult)},0);
+      IF rev <> 1 THEN RAISE EXCEPTION 'Delegated decline did not save'; END IF;
+      INSERT INTO public.rooms (id,data) VALUES ('merge-game',${literal(mergeRoom)});
+      INSERT INTO public.combatants (id,name,bio,owner_id,owner_name,lineage) VALUES
+        ('merged-form','Merged','','helper','Helper','{"parentId":"loser","bornFrom":{"gameCode":"merge-game"}}'::jsonb);
+      rev := public.eights_save_room_authorized('merge-game',${literal(mergeResult)},0);
+      IF rev <> 1 THEN RAISE EXCEPTION 'Delegated merge did not save'; END IF;
+    END $$;` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
 } finally {
   if (container) run(['rm', '-f', container], { stdio: 'ignore' })
