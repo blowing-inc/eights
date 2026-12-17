@@ -51,6 +51,7 @@ const atomicDraftRemoval = readFileSync(new URL('../supabase/migrations/20261216
 const fixDraftRemoval = readFileSync(new URL('../supabase/migrations/20261216000042_fix_draft_removal.sql', import.meta.url), 'utf8')
 const safeDraftCombatants = readFileSync(new URL('../supabase/migrations/20261216000043_safe_draft_combatants.sql', import.meta.url), 'utf8')
 const gameMvpRecord = readFileSync(new URL('../supabase/migrations/20261216000044_game_mvp_record.sql', import.meta.url), 'utf8')
+const combatantCuration = readFileSync(new URL('../supabase/migrations/20261216000045_superhost_combatant_curation.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -112,6 +113,7 @@ try {
   run(psql, { input: fixDraftRemoval })
   run(psql, { input: safeDraftCombatants })
   run(psql, { input: gameMvpRecord })
+  run(psql, { input: combatantCuration })
   const checks = `
     DO $$
     BEGIN
@@ -926,6 +928,27 @@ try {
       IF rev <> 1 OR (SELECT data->>'phase' FROM public.rooms WHERE id='helper-merge') <> 'battle' THEN
         RAISE EXCEPTION 'Assistant could not decline a stalled merge';
       END IF;
+    END $$;` })
+  run(psql, { input: `DO $$
+    DECLARE helper_token text; outsider_token text;
+    BEGIN
+      helper_token := eights_private.new_session('helper');
+      outsider_token := eights_private.new_session('host');
+      INSERT INTO public.combatants (id,name,owner_id,owner_name,status) VALUES ('curated-fighter','Fighter','host','Host','published');
+      PERFORM set_config('request.headers',json_build_object('x-eights-session',outsider_token)::text,true);
+      BEGIN
+        PERFORM public.eights_superhost_combatant_action('curated-fighter','induct',NULL,'note');
+        RAISE EXCEPTION 'Non-Super Host curated a combatant';
+      EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      PERFORM set_config('request.headers',json_build_object('x-eights-session',helper_token)::text,true);
+      PERFORM public.eights_superhost_combatant_action('curated-fighter','tags',ARRAY['legend'],NULL);
+      PERFORM public.eights_superhost_combatant_action('curated-fighter','induct',NULL,'great story');
+      IF NOT (SELECT hall_of_fame AND inducted_by = 'Helper Assistant' AND induction_note = 'great story' AND owner_id = 'host'
+        AND tags = ARRAY['legend'] FROM public.combatants WHERE id='curated-fighter') THEN
+        RAISE EXCEPTION 'Super Host curation changed the wrong fields';
+      END IF;
+      PERFORM public.eights_superhost_combatant_action('curated-fighter','remove');
+      IF (SELECT hall_of_fame FROM public.combatants WHERE id='curated-fighter') THEN RAISE EXCEPTION 'Hall of Fame removal failed'; END IF;
     END $$;` })
   run(psql, { input: enforceRoomAuth })
   run(psql, { input: `DO $$ BEGIN

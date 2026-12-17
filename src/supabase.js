@@ -366,7 +366,9 @@ export async function superHostSetEntityTags(type, id, tags) {
   try {
     const { error } = type === 'arenas'
       ? await supabase.rpc('eights_superhost_arena_metadata', { p_id: id, p_tags: tags })
-      : await supabase.from(type).update({ tags, updated_at: new Date().toISOString() }).eq('id', id)
+      : type === 'combatants'
+        ? await supabase.rpc('eights_superhost_combatant_action', { p_id: id, p_action: 'tags', p_tags: tags })
+        : await supabase.from(type).update({ tags, updated_at: new Date().toISOString() }).eq('id', id)
     if (error) throw error
     bustCache('all_distinct_tags'); bustCache('published_groups')
   } catch (error) {
@@ -387,22 +389,18 @@ export async function superHostSetArenaPools(arenaId, pools) {
 }
 
 // Induct a combatant into the Hall of Fame.
-export async function superHostInductHoF(combatantId, inductedBy, note = '') {
+export async function superHostInductHoF(combatantId, _inductedBy, note = '') {
   try {
-    const { error } = await supabase.from('combatants')
-      .update({ hall_of_fame: true, inducted_at: new Date().toISOString(), inducted_by: inductedBy, induction_note: note, removed_at: null, removed_by: null, updated_at: new Date().toISOString() })
-      .eq('id', combatantId)
+    const { error } = await supabase.rpc('eights_superhost_combatant_action', { p_id: combatantId, p_action: 'induct', p_note: note })
     if (error) console.error('superHostInductHoF error', error)
     return !error
   } catch (e) { console.error('superHostInductHoF exception', e); return false }
 }
 
 // Remove a combatant from the Hall of Fame. Preserves induction record.
-export async function superHostRemoveHoF(combatantId, removedBy) {
+export async function superHostRemoveHoF(combatantId, _removedBy) {
   try {
-    const { error } = await supabase.from('combatants')
-      .update({ hall_of_fame: false, removed_at: new Date().toISOString(), removed_by: removedBy, updated_at: new Date().toISOString() })
-      .eq('id', combatantId)
+    const { error } = await supabase.rpc('eights_superhost_combatant_action', { p_id: combatantId, p_action: 'remove' })
     if (error) console.error('superHostRemoveHoF error', error)
     return !error
   } catch (e) { console.error('superHostRemoveHoF exception', e); return false }
@@ -411,9 +409,7 @@ export async function superHostRemoveHoF(combatantId, removedBy) {
 // Update the induction note only — does not alter inducted_at, inducted_by, or hall_of_fame status.
 export async function superHostEditHofNote(combatantId, note) {
   try {
-    const { error } = await supabase.from('combatants')
-      .update({ induction_note: note, updated_at: new Date().toISOString() })
-      .eq('id', combatantId)
+    const { error } = await supabase.rpc('eights_superhost_combatant_action', { p_id: combatantId, p_action: 'note', p_note: note })
     if (error) console.error('superHostEditHofNote error', error)
     return !error
   } catch (e) { console.error('superHostEditHofNote exception', e); return false }

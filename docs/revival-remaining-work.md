@@ -38,3 +38,5 @@ Item 1 started: draft-player removal now verifies the host and room revision and
 Draft submission now uses a verified owner-aware upsert: selecting another player's published combatant leaves its global owner and details unchanged. This closes that application path; the remaining permissive combatant table policies must still be replaced before deployment.
 
 Game MVP history is now recorded by a host-verified, game-scoped operation and duplicate retries do not append the same award twice. Ballot and award authorization remain part of item 2; this operation does not by itself secure those tables.
+
+Super Host combatant tags and Hall of Fame curation now use scoped, server-verified actions; they do not require unrestricted editing of someone else's combatant.
