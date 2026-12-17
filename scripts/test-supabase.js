@@ -48,6 +48,16 @@ const id = `TEST${suffix}`
 const room = { id, host: host.id, players: [{ id: host.id }, { id: guest.id, isGuest: true }] }
 assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: id, p_data: room, p_expected_revision: null })).data, 0)
 const guestClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => guest.token }) }, auth: { persistSession: false } })
+// Supabase Auth grants the authenticated database role. It must never confer
+// an Eights identity or bypass the room and admin RPC guards.
+const authClient = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+const anonymous = await authClient.auth.signInAnonymously()
+assert.ifError(anonymous.error)
+assert.equal(anonymous.data.user.is_anonymous, true)
+assert.ok((await authClient.from('rooms').update({ data: {} }).eq('id', id)).error)
+assert.ok((await authClient.rpc('eights_admin_reset_pin', { p_username: username, p_pin: '98765' })).error)
+assert.equal((await authClient.rpc('eights_current_actor')).data, null)
+assert.ifError((await authClient.auth.signOut()).error)
 const recoveryArgs = { p_token: host.token, p_room_id: id, p_guest_id: guest.id }
 const issue = (args = recoveryArgs) => call('eights_issue_guest_recovery', args)
 const redeem = (link, roomId = id) => call('eights_redeem_guest_recovery', { p_room_id: roomId, p_recovery_token: link.token })

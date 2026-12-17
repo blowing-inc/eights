@@ -16,39 +16,26 @@ Each player secretly drafts a roster of combatants — fictional characters, ins
 
 ## Local setup
 
-The database is being rebuilt for a fresh launch. The existing `schema.sql` and
-older migrations do not provide the planned ownership protections. The
-reconstructed `supabase/migrations/20261216000000_baseline.sql` is for local testing only and must
-not be deployed. Run `npm run test:schema` with Docker running to check that the
-draft loads into a new PostgreSQL database; this does not test authorization or
-Supabase services.
+Use Node 24 and Docker Desktop. See [Supabase setup](supabase/README.md) for the fresh installation and isolated service checks. Existing development databases with the previous migration history need a separate empty project to use this baseline.
 
-### 1. Clone and install
+### 1. Install from the lockfile
 
-```bash
-git clone https://github.com/YOUR_USERNAME/eights.git
-cd eights
-npm install
-```
+From the repository root run `npm ci`.
 
-### 2. Create a Supabase project
+### 2. Start local Supabase
 
-1. Go to [supabase.com](https://supabase.com) and create a free project
-2. The database security redesign is not complete; do not deploy the draft baseline yet.
-3. Go to **Project Settings → API** and copy:
-   - **Project URL** (looks like `https://xxxx.supabase.co`)
-   - **anon/public key** (the long `eyJ...` string)
+Set a local `ADMIN_PIN` in the ignored `supabase/functions/.env` file before starting if you need admin actions. Run `npm run supabase:start`. Get the local API URL and anon key from `npx supabase status`. Keep admin and service keys out of the frontend.
 
 ### 3. Set up environment variables
 
 ```bash
-cp .env.example .env
+cp .env.example .env.local
 ```
 
-Edit `.env` and fill in your values:
+Edit `.env.local` and fill in your values:
 
 ```
-VITE_SUPABASE_URL=https://your-project-id.supabase.co
+VITE_SUPABASE_URL=http://127.0.0.1:54321
 VITE_SUPABASE_ANON_KEY=your-anon-key-here
 ```
 
@@ -184,7 +171,7 @@ eights/
 │   ├── screens/          # Full-screen React components
 │   └── components/       # Shared UI components
 ├── supabase/
-│   └── schema.sql        # Run once in Supabase SQL editor to set up the database
+│   └── migrations/       # Fresh Supabase installation
 ├── public/
 │   └── sword.svg         # Favicon
 ├── .env.example          # Copy to .env and fill in your Supabase keys
