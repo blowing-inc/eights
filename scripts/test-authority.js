@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
 import { createClient } from '@supabase/supabase-js'
 import { createSessionFetch } from '../src/sessionFetch.js'
-import { applyWinner } from '../src/gameLogic.js'
+import { applyWinner, prepareNextGame } from '../src/gameLogic.js'
 
 const { SUPABASE_URL: url, SUPABASE_ANON_KEY: key, EIGHTS_TEST_ADMIN_PIN: pin } = process.env
 if (!url || !key || !pin || !['localhost', '127.0.0.1'].includes(new URL(url).hostname)) {
@@ -42,10 +42,16 @@ await denied(action('set-super-host', { userId: guest.id, isSuperHost: true }, '
 await Promise.all([first, second, outsider].map(user => designate(user)))
 
 const id = 'AUTH' + suffix
+const leagueId = 'L' + suffix
+const seasonId = 'S' + suffix
+const ownership = { owner_id: host.id, owner_name: host.name, name: 'Test' }
+await ok(host.client.from('leagues').insert({ ...ownership, id: leagueId, season_count: 1 }))
+await ok(host.client.from('seasons').insert({ ...ownership, id: seasonId, league_id: leagueId, series_count: 1 }))
 const participants = [host, first, second, guest]
 const players = participants.map(({ id, name, isGuest }) => ({ id, name, isGuest }))
 const fighters = players.map(p => ({ id: 'F' + p.id, ownerId: p.id, ownerName: p.name, name: 'F' + p.name, wins: 0, losses: 0, draws: 0 }))
-const room = { id, code: id, phase: 'battle', host: host.id, seriesOwnerId: host.id, players,
+const room = { id, code: id, phase: 'battle', host: host.id, seriesOwnerId: host.id, players, seasonId,
+  spectators: [{ id: outsider.id, name: outsider.name }],
   combatants: Object.fromEntries(fighters.map(c => [c.ownerId, [c]])), rounds: [], currentRound: 0, settings: { rosterSize: 1 } }
 const save = (user, game, revision) => user.client.rpc('eights_save_room_authorized', { p_id: game.id, p_data: game, p_expected_revision: revision })
 const pulse = (user, roomId = id) => user.client.rpc('eights_room_heartbeat', { p_room_id: roomId })
@@ -61,7 +67,7 @@ await ok(pulse(first))
 await denied(claim(first))
 await denied(pulse(outsider))
 await denied(claim(outsider))
-console.log('Checking the real 60-second absence window...')
+process.stdout.write('Checking the real 60-second absence window...\n')
 const started = Date.now()
 await wait(55000)
 await ok(pulse(first))
@@ -74,6 +80,7 @@ claims.forEach(r => assert.ifError(r.error))
 assert.equal(claims.filter(r => r.data.acting_host_id).length, 1)
 const [helper, rival] = claims[0].data.acting_host_id ? [first, second] : [second, first]
 assert.equal((await ok(pulse(guest))).acting_host_id, helper.id)
+assert.equal((await ok(outsider.client.rpc('eights_spectator_host_status', { p_room_id: id }))).acting_host_id, helper.id)
 assert.equal((await read(id)).host, host.id)
 await denied(transfer(helper, guest, 0))
 await denied(save(helper, { ...room, phase: 'ended' }, 0))
@@ -96,7 +103,7 @@ await designate(helper)
 assert.equal((await ok(pulse(helper))).acting_host_id, null)
 await ok(claim(helper))
 
-console.log('Checking that a disconnected helper must claim again...')
+process.stdout.write('Checking that a disconnected helper must claim again...\n')
 await wait(31000)
 assert.equal((await ok(pulse(helper))).acting_host_id, null)
 await ok(pulse(rival))
@@ -119,4 +126,37 @@ assert.equal(transferred.hostTransitions[0].from, host.id)
 assert.equal(transferred.hostTransitions[0].to, guest.id)
 assert.equal((await ok(pulse(first))).host_offline, false)
 await denied(transfer(host, first, 4))
-console.log('Host absence, competing claims, restrictions, return and transfer passed.')
+await denied(save(guest, { ...transferred, hostTransitions: [] }, 4))
+await denied(save(guest, { ...transferred, seasonId: 'different' }, 4))
+const nextId = 'NEXT' + suffix
+const { newRoom } = prepareNextGame(transferred, { newRoomCode: nextId, hostId: guest.id })
+const continueGame = game => guest.client.rpc('eights_continue_series', { p_previous_id: id, p_expected_revision: 4, p_new_room: game })
+await denied(continueGame({ ...newRoom, seasonId: 'different' }))
+const continued = await ok(continueGame(newRoom))
+assert.equal(continued.seasonId, seasonId)
+assert.equal(continued.host, guest.id)
+assert.equal(continued.seriesOwnerId, host.id)
+assert.equal((await read(id)).phase, 'ended')
+await denied(claim(helper))
+await denied(guest.client.rpc('eights_end_series_draft', { p_room_id: nextId, p_expected_revision: 0 }))
+
+// The guest host registers on the next game. Their seat and ownership split
+// survive a PIN reset, while their old device loses its session.
+await ok(api.rpc('eights_register', { p_token: guest.token, p_username: guest.name, p_pin: '12345' }))
+const linked = await ok(guest.client.rpc('eights_link_room_identity', { p_room_id: nextId, p_guest_token: guest.token, p_expected_revision: 0 }))
+assert.equal(linked.players.find(p => p.id === guest.id).isGuest, false)
+await ok(action('reset-user-pin', { username: guest.name, pin: '67890' }))
+await denied(pulse(guest, nextId))
+await denied(api.rpc('eights_login', { p_username: guest.name, p_pin: '12345' }))
+const login = await ok(api.rpc('eights_login', { p_username: guest.name, p_pin: '67890' }))
+const recovered = { ...guest, client: db(login.token) }
+assert.equal((await ok(pulse(recovered, nextId))).host_id, guest.id)
+for (const [table, scope] of [['leagues', leagueId], ['seasons', seasonId]]) {
+  const rows = await ok(recovered.client.from(table).update({ status: 'ended' }).eq('id', scope).select())
+  assert.deepEqual(rows, [])
+  const record = await ok(api.from(table).select('owner_id,status').eq('id', scope).single())
+  assert.deepEqual(record, { owner_id: host.id, status: 'active' })
+}
+await ok(host.client.rpc('eights_end_series_draft', { p_room_id: nextId, p_expected_revision: linked._revision }))
+assert.equal((await read(nextId)).phase, 'ended')
+process.stdout.write('Host absence, competing claims, restrictions, return and transfer passed.\n')

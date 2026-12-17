@@ -853,10 +853,11 @@ describe('prepareNextGame', () => {
   }
 
   it('preserves series ownership when the game host changes', () => {
-    const room = { ...baseRoom, host: 'p2', seriesOwnerId: 'p1' }
+    const room = { ...baseRoom, host: 'p2', seriesOwnerId: 'p1', seasonId: 's1' }
     const { newRoom, updatedCompletedRoom } = prepareNextGame(room, { newRoomCode: 'ROOM2', hostId: 'p2' })
     expect(newRoom.host).toBe('p2')
     expect(newRoom.seriesOwnerId).toBe('p1')
+    expect(newRoom.seasonId).toBe('s1')
     expect(updatedCompletedRoom.seriesOwnerId).toBe('p1')
     expect(updatedCompletedRoom.phase).toBe('ended')
   })

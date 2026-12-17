@@ -746,6 +746,7 @@ export function prepareNextGame(completedRoom, { newRoomCode, hostId, now = Date
     combatants: botCombatants, rounds: [], currentRound: 0,
     prevRoomId:  completedRoom.id,
     seriesId, seriesIndex, seriesOwnerId,
+    ...(completedRoom.seasonId && { seasonId: completedRoom.seasonId }),
     createdAt: now, prevWinners,
     ...(completedRoom.settings  && { settings:  completedRoom.settings }),
     ...(completedRoom.devMode   && { devMode:   true }),
