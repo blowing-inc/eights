@@ -96,8 +96,8 @@ function MergeSection() {
       setMsg(`Merged "${dropUser?.username}" into "${keepUser?.username}". The dropped account has been deleted.`)
       setPreview(null); setKeepId(''); setDropId('')
       listUsers().then(setUsers)
-    } catch {
-      setError('Merge failed. Check the console for details.')
+    } catch (reason) {
+      setError(reason.message || 'Merge failed. Check the console for details.')
     }
     setMerging(false)
   }
@@ -213,8 +213,8 @@ function GuestSection() {
       await adminLinkGuestToUser(guestId.trim(), destUser.id, destUser.username, preview.rooms, replacePlayerIdInRoom)
       setMsg(`Done. ${preview.combatants.length} combatant${preview.combatants.length !== 1 ? 's' : ''} and ${preview.affectedRooms.length} room${preview.affectedRooms.length !== 1 ? 's' : ''} moved to "${destUser.username}".`)
       setPreview(null); setGuestId(''); setDestId('')
-    } catch {
-      setError('Link failed. Check the console for details.')
+    } catch (reason) {
+      setError(reason.message || 'Link failed. Check the console for details.')
     }
     setLinking(false)
   }

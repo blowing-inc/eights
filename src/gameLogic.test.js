@@ -1820,6 +1820,10 @@ describe('undoRound (merge)', () => {
 // --- replacePlayerIdInRoom ----------------------------------------------------
 
 describe('replacePlayerIdInRoom', () => {
+  it('refuses to combine two players already in the same room', () => {
+    const room = { players: [{ id: 'guest' }, { id: 'account' }], combatants: {}, rounds: [] }
+    expect(() => replacePlayerIdInRoom(room, 'guest', 'account')).toThrow('both participated')
+  })
   const OLD = 'guest-1'
   const NEW = 'user-99'
 

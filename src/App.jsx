@@ -81,6 +81,7 @@ export default function App({ initialActor, identity }) {
 
   // Logged-in user persists via localStorage until explicit logout
   const [currentUser, setCurrentUser] = useState(initialActor.username ? initialActor : null)
+  const [identityError, setIdentityError] = useState('')
   const playerId    = currentUser?.id   || guestId
   const isGuest     = !currentUser
   const [playerName, setPlayerName] = useState(() => sessionStorage.getItem('eights_pname') || '')
@@ -186,13 +187,14 @@ export default function App({ initialActor, identity }) {
     const guestInRoom = (room.players || []).some(p => p.id === guestId)
     if (!guestInRoom) return
     ;(async () => {
-      const r = await sget('room:' + room.id)
-      if (!r) return
-      if (!(r.players || []).some(p => p.id === guestId)) return
-      const migrated = replacePlayerIdInRoom(r, guestId, currentUser.id)
-      const updated = { ...migrated, players: (migrated.players || []).map(p => p.id === currentUser.id ? { ...p, isGuest: false } : p) }
-      await sset('room:' + r.id, updated)
-      setRoom(updated)
+      try {
+        const r = await sget('room:' + room.id)
+        if (!r || !(r.players || []).some(p => p.id === guestId)) return
+        const migrated = replacePlayerIdInRoom(r, guestId, currentUser.id)
+        const updated = { ...migrated, players: (migrated.players || []).map(p => p.id === currentUser.id ? { ...p, isGuest: false } : p) }
+        await sset('room:' + r.id, updated)
+        setRoom(updated)
+      } catch (error) { setIdentityError(error.message || 'Could not link your guest game.') }
     })()
   }, [currentUser?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -355,5 +357,5 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'vote')
     content = <VoteScreen room={room} playerId={playerId} setRoom={setRoom} onResult={() => nav('round')} onViewPlayer={setViewPlayerProfile} onHome={goHome} isGuest={isGuest} onLogin={() => goAuth('vote')} />
 
-  return <>{userPill}{room && ['lobby', 'draft', 'round', 'vote'].includes(screen) && <RoomAuthority room={room} playerId={playerId} setRoom={setRoom} />}{content}{viewHelp && <HelpModal onClose={() => setViewHelp(false)} />}{viewRoomSummary && <GameSummaryScreen room={viewRoomSummary} onClose={() => setViewRoomSummary(null)} />}</>
+  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote'].includes(screen) && <RoomAuthority room={room} playerId={playerId} setRoom={setRoom} />}{content}{viewHelp && <HelpModal onClose={() => setViewHelp(false)} />}{viewRoomSummary && <GameSummaryScreen room={viewRoomSummary} onClose={() => setViewRoomSummary(null)} />}</>
 }

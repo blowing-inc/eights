@@ -23,6 +23,7 @@ const playlistAuth = readFileSync(new URL('../supabase/migrations/20261216000014
 const playlistSlots = readFileSync(new URL('../supabase/migrations/20261216000015_atomic_playlist_slots.sql', import.meta.url), 'utf8')
 const groupMemberships = readFileSync(new URL('../supabase/migrations/20261216000016_atomic_group_memberships.sql', import.meta.url), 'utf8')
 const workshopDelete = readFileSync(new URL('../supabase/migrations/20261216000017_atomic_workshop_delete.sql', import.meta.url), 'utf8')
+const guardGuestLink = readFileSync(new URL('../supabase/migrations/20261216000018_guard_guest_link.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -58,6 +59,7 @@ try {
   run(psql, { input: playlistSlots })
   run(psql, { input: groupMemberships })
   run(psql, { input: workshopDelete })
+  run(psql, { input: guardGuestLink })
   const checks = `
     DO $$
     BEGIN
@@ -430,7 +432,7 @@ try {
   ` })
   run(psql, { input: `
     DO $$
-    DECLARE guest jsonb; account jsonb; room_data jsonb; updates jsonb;
+    DECLARE guest jsonb; account jsonb; conflict_guest jsonb; room_data jsonb; updates jsonb;
     BEGIN
       guest := public.eights_guest_session(); account := public.eights_guest_session();
       PERFORM public.eights_register(account->>'token', 'Link Target', '12345');
@@ -457,6 +459,18 @@ try {
       IF has_function_privilege('anon', 'public.eights_admin_link_guest(text,text,text,jsonb)', 'EXECUTE') THEN
         RAISE EXCEPTION 'Guest link exposed to anon';
       END IF;
+      conflict_guest := public.eights_guest_session();
+      room_data := jsonb_build_object('id','COLLISION','host',conflict_guest->>'id','players',jsonb_build_array(
+        jsonb_build_object('id',conflict_guest->>'id'), jsonb_build_object('id',account->>'id')));
+      PERFORM public.save_room('COLLISION', room_data, NULL);
+      SELECT data INTO room_data FROM public.rooms WHERE id = 'COLLISION';
+      updates := jsonb_build_array(jsonb_build_object('id','COLLISION','data',room_data));
+      BEGIN
+        PERFORM public.eights_admin_link_guest(conflict_guest->>'id',account->>'id','Link Target',updates);
+        RAISE EXCEPTION 'Overlapping players were merged';
+      EXCEPTION WHEN invalid_parameter_value THEN NULL;
+      END;
+      IF public.eights_session(conflict_guest->>'token') IS NULL THEN RAISE EXCEPTION 'Rejected link revoked guest session'; END IF;
     END $$;
   ` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')

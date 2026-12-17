@@ -763,6 +763,9 @@ export function prepareNextGame(completedRoom, { newRoomCode, hostId, now = Date
  */
 export function replacePlayerIdInRoom(room, oldId, newId) {
   if (!room || !oldId || !newId || oldId === newId) return room
+  if ((room.players || []).some(p => p.id === oldId) && (room.players || []).some(p => p.id === newId)) {
+    throw new Error('Cannot link identities that both participated in the same game; their records need separate review.')
+  }
 
   const players = (room.players || []).map(p =>
     p.id === oldId ? { ...p, id: newId } : p

@@ -235,6 +235,11 @@ describe('applyMergeToRoom', () => {
     drafts: { drop: { names: ['X'] } },
   }
 
+  it('refuses to overwrite histories when both accounts played in the same game', () => {
+    const room = { ...baseRoom, players: [...baseRoom.players, { id: 'keep', name: 'Keep' }] }
+    expect(() => applyMergeToRoom(room, 'drop', 'keep')).toThrow('both participated')
+  })
+
   it('replaces player id in players array', () => {
     const result = applyMergeToRoom(baseRoom, 'drop', 'keep')
     const player = result.players.find(p => p.name === 'Old')

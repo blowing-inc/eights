@@ -88,6 +88,9 @@ export function planMerge(keepId, dropId, rooms, combatants) {
  * @returns {object}
  */
 export function applyMergeToRoom(room, fromId, toId) {
+  if (fromId !== toId && (room.players || []).some(p => p.id === fromId) && (room.players || []).some(p => p.id === toId)) {
+    throw new Error('Cannot merge accounts that both participated in the same game; their records need separate review.')
+  }
   const updated = { ...room }
 
   // players array
