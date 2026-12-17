@@ -25,6 +25,7 @@ const groupMemberships = readFileSync(new URL('../supabase/migrations/2026121600
 const workshopDelete = readFileSync(new URL('../supabase/migrations/20261216000017_atomic_workshop_delete.sql', import.meta.url), 'utf8')
 const guardGuestLink = readFileSync(new URL('../supabase/migrations/20261216000018_guard_guest_link.sql', import.meta.url), 'utf8')
 const playerRoomValidation = readFileSync(new URL('../supabase/migrations/20261216000019_player_room_validation.sql', import.meta.url), 'utf8')
+const joinRoomValidation = readFileSync(new URL('../supabase/migrations/20261216000020_join_room_validation.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -62,6 +63,7 @@ try {
   run(psql, { input: workshopDelete })
   run(psql, { input: guardGuestLink })
   run(psql, { input: playerRoomValidation })
+  run(psql, { input: joinRoomValidation })
   const checks = `
     DO $$
     BEGIN
@@ -503,6 +505,17 @@ try {
       IF NOT eights_private.player_room_change_allowed(draft,new_room,'player') THEN RAISE EXCEPTION 'Completed draft was rejected'; END IF;
       new_room := jsonb_set(draft, '{phase}', '"battle"'::jsonb, true);
       IF eights_private.player_room_change_allowed(draft,new_room,'player') THEN RAISE EXCEPTION 'Incomplete draft was started'; END IF;
+      old_room := '{"id":"LOBBY","host":"host","phase":"lobby","players":[{"id":"host"}],"settings":{"spectatorsAllowed":true}}'::jsonb;
+      new_room := jsonb_set(old_room, '{players}', '[{"id":"host"},{"id":"guest","name":"Guest"}]'::jsonb, true);
+      IF NOT eights_private.room_join_allowed(old_room,new_room,'guest') THEN RAISE EXCEPTION 'Lobby join was rejected'; END IF;
+      IF eights_private.room_join_allowed(old_room,new_room,'other') THEN RAISE EXCEPTION 'Another identity was allowed to join'; END IF;
+      new_room := jsonb_set(new_room, '{host}', '"guest"'::jsonb, true);
+      IF eights_private.room_join_allowed(old_room,new_room,'guest') THEN RAISE EXCEPTION 'Joining player changed host'; END IF;
+      new_room := jsonb_set(old_room, '{spectators}', '[{"id":"guest"}]'::jsonb, true);
+      IF NOT eights_private.room_join_allowed(old_room,new_room,'guest') THEN RAISE EXCEPTION 'Spectator join was rejected'; END IF;
+      old_room := jsonb_set(old_room, '{settings,spectatorsAllowed}', 'false'::jsonb, true);
+      new_room := jsonb_set(old_room, '{spectators}', '[{"id":"guest"}]'::jsonb, true);
+      IF eights_private.room_join_allowed(old_room,new_room,'guest') THEN RAISE EXCEPTION 'Spectator joined a closed room'; END IF;
     END $$;
   ` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
