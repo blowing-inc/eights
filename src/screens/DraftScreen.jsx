@@ -176,7 +176,7 @@ export default function DraftScreen({ room: init, playerId, setRoom, onDone, isG
       if (traps[i]) c.trapTarget = traps[i]
       return c
     })
-    myList.forEach(c => upsertGlobalCombatant({ id: c.id, name: c.name, bio: c.bio, ownerId: playerId, ownerName }))
+    await Promise.all(myList.map(c => upsertGlobalCombatant({ id: c.id, name: c.name, bio: c.bio, ownerId: playerId, ownerName })))
     const { [playerId]: _removed, ...remainingDrafts } = (room.drafts || {})
     const updated = { ...room, combatants: { ...room.combatants, [playerId]: myList }, drafts: remainingDrafts }
     if (isDraftComplete(room.players, updated.combatants, rosterSize)) updated.phase = 'battle'

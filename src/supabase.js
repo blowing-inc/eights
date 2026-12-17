@@ -510,12 +510,15 @@ export async function getPlayerRoomStats(playerId) {
 // Create or update name/bio only — never clobbers stats
 export async function upsertGlobalCombatant({ id, name, bio, ownerId, ownerName }) {
   try {
-    const { error } = await supabase.from('combatants').upsert(
-      { id, name, bio: bio || '', owner_id: ownerId || '', owner_name: ownerName || '', updated_at: new Date().toISOString() },
-      { onConflict: 'id', ignoreDuplicates: false }
-    )
-    if (error) console.error('upsertGlobalCombatant error', error)
-  } catch (e) { console.error('upsertGlobalCombatant exception', e) }
+    const { data, error } = await supabase.rpc('eights_upsert_own_draft_combatant', {
+      p_id: id, p_name: name, p_bio: bio || '', p_owner_id: ownerId, p_owner_name: ownerName || '',
+    })
+    if (error) throw error
+    return data
+  } catch (error) {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
+    throw error
+  }
 }
 
 // Atomic increment (pass negative values to undo)

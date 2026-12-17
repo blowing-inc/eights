@@ -49,6 +49,7 @@ const atomicArena = readFileSync(new URL('../supabase/migrations/20261216000039_
 const combatantPublication = readFileSync(new URL('../supabase/migrations/20261216000040_game_combatant_publication.sql', import.meta.url), 'utf8')
 const atomicDraftRemoval = readFileSync(new URL('../supabase/migrations/20261216000041_atomic_draft_removal.sql', import.meta.url), 'utf8')
 const fixDraftRemoval = readFileSync(new URL('../supabase/migrations/20261216000042_fix_draft_removal.sql', import.meta.url), 'utf8')
+const safeDraftCombatants = readFileSync(new URL('../supabase/migrations/20261216000043_safe_draft_combatants.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -108,6 +109,7 @@ try {
   run(psql, { input: combatantPublication })
   run(psql, { input: atomicDraftRemoval })
   run(psql, { input: fixDraftRemoval })
+  run(psql, { input: safeDraftCombatants })
   const checks = `
     DO $$
     BEGIN

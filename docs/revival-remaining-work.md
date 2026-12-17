@@ -34,3 +34,5 @@ Run fresh schema and local Supabase integration checks with distinct identities,
 Room saves use verified sessions and revision checks; temporary assistance, series ownership, atomic series transitions, arena ownership, and atomic evolution/merge saves have initial implementations and tests. Combatant ownership and award/vote authorization are not complete, so this is not yet ready to deploy. Coverage currently measures the configured game-logic files, not the entire app.
 
 Item 1 started: draft-player removal now verifies the host and room revision and saves eligible registered players' submitted combatants in the same transaction. Existing combatants belonging to another player are not reattributed by this recovery operation. The general combatant write policies, game statistics, awards, and other shared paths still need the work described above.
+
+Draft submission now uses a verified owner-aware upsert: selecting another player's published combatant leaves its global owner and details unchanged. This closes that application path; the remaining permissive combatant table policies must still be replaced before deployment.
