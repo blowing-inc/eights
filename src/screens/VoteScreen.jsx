@@ -580,13 +580,14 @@ export default function VoteScreen({ room: init, playerId, setRoom, onResult, on
     const combatants = JSON.parse(JSON.stringify(r.combatants))
     const newName = editName.trim() || c.name
     const newBio  = editBio.trim()
+    const matchesEditable = fighter => fighter?.id === c.id && (isHost || fighter.ownerId === playerId)
     Object.keys(combatants).forEach(pid => {
-      combatants[pid] = combatants[pid].map(x => x.id === c.id ? { ...x, name: newName, bio: newBio } : x)
+      combatants[pid] = combatants[pid].map(x => matchesEditable(x) ? { ...x, name: newName, bio: newBio } : x)
     })
     const rounds = r.rounds.map(rd => ({
       ...rd,
-      combatants: rd.combatants.map(x => x.id === c.id ? { ...x, name: newName, bio: newBio } : x),
-      winner: rd.winner?.id === c.id ? { ...rd.winner, name: newName } : rd.winner,
+      combatants: rd.combatants.map(x => matchesEditable(x) ? { ...x, name: newName, bio: newBio } : x),
+      winner: matchesEditable(rd.winner) ? { ...rd.winner, name: newName } : rd.winner,
     }))
     const updated = { ...r, combatants, rounds }
     await sset('room:' + r.id, updated)

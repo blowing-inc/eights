@@ -26,6 +26,13 @@ BEGIN
      OR (COALESCE(p_old->'combatants','{}'::jsonb) - p_actor) IS DISTINCT FROM (COALESCE(p_new->'combatants','{}'::jsonb) - p_actor)
   THEN RETURN false; END IF;
   IF NOT is_player AND (p_old->'drafts' IS DISTINCT FROM p_new->'drafts' OR p_old->'combatants' IS DISTINCT FROM p_new->'combatants') THEN RETURN false; END IF;
+  IF p_old->'drafts' IS DISTINCT FROM p_new->'drafts' AND p_old->>'phase' <> 'draft' THEN RETURN false; END IF;
+  IF p_old->'combatants' IS DISTINCT FROM p_new->'combatants' THEN
+    roster_size := COALESCE((p_old->'settings'->>'rosterSize')::integer, 8);
+    IF p_old->>'phase' <> 'draft' OR
+       jsonb_array_length(COALESCE(p_old->'combatants'->p_actor,'[]'::jsonb)) <> 0 OR
+       jsonb_array_length(COALESCE(p_new->'combatants'->p_actor,'[]'::jsonb)) <> roster_size THEN RETURN false; END IF;
+  END IF;
   IF is_player AND p_new->'combatants' ? p_actor AND EXISTS (
     SELECT 1 FROM jsonb_array_elements(p_new->'combatants'->p_actor) c WHERE c->>'ownerId' IS DISTINCT FROM p_actor
   ) THEN RETURN false; END IF;

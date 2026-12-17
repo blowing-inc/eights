@@ -36,6 +36,8 @@ const delegatedMerge = readFileSync(new URL('../supabase/migrations/202612160000
 const delegatedRoomSaves = readFileSync(new URL('../supabase/migrations/20261216000027_delegated_room_saves.sql', import.meta.url), 'utf8')
 const verifiedRoomLink = readFileSync(new URL('../supabase/migrations/20261216000028_verified_room_link.sql', import.meta.url), 'utf8')
 const serverGuestHistory = readFileSync(new URL('../supabase/migrations/20261216000029_server_guest_history.sql', import.meta.url), 'utf8')
+const playerCombatantEdit = readFileSync(new URL('../supabase/migrations/20261216000030_player_combatant_edit.sql', import.meta.url), 'utf8')
+const authorizedCombatantEdits = readFileSync(new URL('../supabase/migrations/20261216000031_authorized_combatant_edits.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -83,6 +85,8 @@ try {
   run(psql, { input: delegatedRoomSaves })
   run(psql, { input: verifiedRoomLink })
   run(psql, { input: serverGuestHistory })
+  run(psql, { input: playerCombatantEdit })
+  run(psql, { input: authorizedCombatantEdits })
   const checks = `
     DO $$
     BEGIN
@@ -717,6 +721,12 @@ try {
   const declineResult = { ...declinedMerge, id: 'decline-game', code: 'decline-game' }
   const mergeRoom = { ...pendingMerge, id: 'merge-game', code: 'merge-game' }
   const mergeResult = { ...completedMerge, id: 'merge-game', code: 'merge-game' }
+  const editedHelper = { ...helperFighter, name: 'Edited', bio: 'New bio' }
+  const editedGame = { ...game, combatants: { ...game.combatants, helper: [editedHelper] }, rounds: [{ ...round, combatants: [hostFighter, editedHelper] }] }
+  const forgedEdit = { ...editedGame, combatants: { ...editedGame.combatants, host: [{ ...hostFighter, wins: 99 }] } }
+  const editRoom = { ...game, id: 'edit-game', code: 'edit-game' }
+  const editResult = { ...editedGame, id: 'edit-game', code: 'edit-game' }
+  const badEdit = { ...forgedEdit, id: 'edit-game', code: 'edit-game' }
   const literal = value => `'${JSON.stringify(value).replaceAll("'", "''")}'::jsonb`
   run(psql, { input: `DO $$ BEGIN
     IF eights_private.assistant_result_allowed(${literal(game)}, ${literal(winGame)}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Actual winner transition rejected'; END IF;
@@ -732,12 +742,23 @@ try {
     IF eights_private.delegated_merge_allowed(${literal(pendingMerge)}, ${literal(forgedMerge)}, 'helper') THEN RAISE EXCEPTION 'Forged merge author accepted'; END IF;
     IF eights_private.delegated_merge_allowed(${literal(pendingPartialMerge)}, ${literal(completedPartialMerge)}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Actual partial merge rejected'; END IF;
     IF eights_private.delegated_merge_allowed(${literal(pendingPartialMerge)}, ${literal(forgedPartialMerge)}, 'helper') THEN RAISE EXCEPTION 'Unselected fighter was changed'; END IF;
+    IF eights_private.player_combatant_edit_allowed(${literal(game)}, ${literal(editedGame)}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Owner combatant edit was rejected'; END IF;
+    IF eights_private.player_combatant_edit_allowed(${literal(game)}, ${literal(forgedEdit)}, 'helper') THEN RAISE EXCEPTION 'Owner changed another roster'; END IF;
+    IF eights_private.player_room_change_allowed(${literal(game)}, ${literal(forgedEdit)}, 'helper') THEN RAISE EXCEPTION 'Forged roster change was accepted'; END IF;
   END $$;` })
   run(psql, { input: `DO $$
     DECLARE token text; rev bigint;
     BEGIN
       INSERT INTO eights_private.identities (id) VALUES ('helper');
       token := eights_private.new_session('helper');
+      INSERT INTO public.rooms (id,data) VALUES ('edit-game',${literal(editRoom)});
+      PERFORM set_config('request.headers', json_build_object('x-eights-session',token)::text,true);
+      BEGIN
+        PERFORM public.eights_save_room_authorized('edit-game',${literal(badEdit)},0);
+        RAISE EXCEPTION 'Forged combatant edit was saved';
+      EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+      rev := public.eights_save_room_authorized('edit-game',${literal(editResult)},0);
+      IF rev <> 1 THEN RAISE EXCEPTION 'Owner combatant edit did not save'; END IF;
       INSERT INTO public.rooms (id,data) VALUES ('actual-game',${literal(pendingGame)});
       PERFORM set_config('request.headers', json_build_object('x-eights-session',token)::text,true);
       BEGIN
