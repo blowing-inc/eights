@@ -208,14 +208,10 @@ export default function BattleScreen({ room: init, playerId, setRoom, isAssistan
     setMvpStarting(false)
   }
 
-  async function handleMvpResolved({ outcome, winners, votesByNomineeId }) {
+  async function handleMvpResolved({ outcome, winners }) {
     if (outcome === 'no_votes' || !winners.length) return
-    const totalVotes = Object.values(votesByNomineeId || {}).reduce((s, n) => s + n, 0)
-    const coMvp = outcome === 'co_award'
     for (const winner of winners) {
-      const winnerVotes = votesByNomineeId?.[winner.id] || 0
-      const voteShare = totalVotes > 0 ? Math.round(winnerVotes / totalVotes * 100) : 0
-      await appendMvpRecord(winner.id, { gameCode: room.code, voteShare, coMvp })
+      await appendMvpRecord(room.id, room.mvpVote.awardId, winner.id)
     }
   }
 

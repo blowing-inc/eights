@@ -1858,15 +1858,15 @@ export async function resolveAward({ awardId, winners, coAward }) {
 }
 
 // Append a single entry to a combatant's mvp_record.
-// entry: { gameCode, voteShare, coMvp }
-export async function appendMvpRecord(combatantId, entry) {
-  const { data, error: fetchError } = await supabase
-    .from('combatants').select('mvp_record').eq('id', combatantId).single()
-  if (fetchError) { console.error('appendMvpRecord fetch', fetchError); return }
-  const current = data?.mvp_record || []
-  const { error } = await supabase.from('combatants')
-    .update({ mvp_record: [...current, entry] }).eq('id', combatantId)
-  if (error) console.error('appendMvpRecord update', error)
+export async function appendMvpRecord(roomId, awardId, combatantId) {
+  const { data, error } = await supabase.rpc('eights_record_game_mvp', {
+    p_room_id: roomId, p_award_id: awardId, p_combatant_id: combatantId,
+  })
+  if (error) {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
+    throw error
+  }
+  return data
 }
 
 // Fetch all awards for a given scope (game / series / season / league).

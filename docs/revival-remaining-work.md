@@ -36,3 +36,5 @@ Room saves use verified sessions and revision checks; temporary assistance, seri
 Item 1 started: draft-player removal now verifies the host and room revision and saves eligible registered players' submitted combatants in the same transaction. Existing combatants belonging to another player are not reattributed by this recovery operation. The general combatant write policies, game statistics, awards, and other shared paths still need the work described above.
 
 Draft submission now uses a verified owner-aware upsert: selecting another player's published combatant leaves its global owner and details unchanged. This closes that application path; the remaining permissive combatant table policies must still be replaced before deployment.
+
+Game MVP history is now recorded by a host-verified, game-scoped operation and duplicate retries do not append the same award twice. Ballot and award authorization remain part of item 2; this operation does not by itself secure those tables.
