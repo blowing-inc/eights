@@ -35,7 +35,11 @@ For the live playthrough in item 6:
 
 ## 4. Finish fresh installation and upgrades
 
-Reconcile and squash the final fresh-install migrations after the security work, retaining a repeatable empty-database test and local Supabase coverage for Auth, policies, Edge Functions, and Realtime. Finish reviewing dependency and tooling upgrades, Node and CI alignment, and the separate review workflow. Preserve the Cloudflare configuration unless an alternative is verified.
+Verified locally on Node 24. The [fresh migration](../supabase/migrations/20261217000000_fresh_install.sql) replaces 61 steps. See [database setup](../supabase/README.md) for the isolated PostgreSQL and Supabase checks. CI runs the game, database and offline review checks separately. Hosted CI and actual PR commenting remain unverified.
+
+`npm run test:review` uses a mocked SDK response. The PR workflow checks out the base commit for its script and lockfile, limits the diff to frontend code in `src/` and skips API calls without `OPENAI_API_KEY`. Set the optional repository variable `REVIEW_MODEL` to select a different model.
+
+Keep the Cloudflare Vite plugin on 1.x until its 2.x migration is tested. ESLint 9 is deprecated, but the installed React and JSX accessibility plugins exclude ESLint 10. Review replacement plugins or compatible releases before moving to 10. Wrangler also pulls in deprecated `node-domexception` indirectly. The production build still warns about the main bundle size.
 
 ## 5. Update documentation and operational handoff
 
