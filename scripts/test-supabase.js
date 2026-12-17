@@ -218,6 +218,21 @@ const delegatedVariant = { id: delegatedVariantId, name: 'Delegated evolution', 
 const delegatedEvolution = await guestClient.rpc('eights_save_room_variant', { p_room_id: delegatedGameId, p_expected_revision: 0, p_data: delegatedResult, p_variant: delegatedVariant })
 assert.ifError(delegatedEvolution.error)
 assert.equal((await client.from('combatants').select('owner_id').eq('id', delegatedVariantId).single()).data.owner_id, guest.id)
+const raceGameId = `RACEGAME${suffix}`
+const raceGame = { ...delegatedGame, id: raceGameId, code: raceGameId }
+assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: raceGameId, p_data: raceGame, p_expected_revision: null })).error)
+const raceVariantIds = [`RACEA${suffix}`, `RACEB${suffix}`]
+const winsBeforeRace = (await client.from('combatants').select('wins').eq('id', guestFighterId).single()).data.wins
+const raceResults = await Promise.all(raceVariantIds.map(id => {
+  const round = buildEvolutionRound(delegatedRound, guestFighterId, id, id, 'Race story', guest.id, guest.id)
+  const data = { ...raceGame, phase: 'battle', combatants: applyWinner(raceGame, round, guestFighterId), rounds: [round] }
+  const variant = { id, name: id, bio: 'Race story', ownerId: guest.id, ownerName: 'Guest', lineage: { parentId: guestFighterId, bornFrom: { gameCode: raceGameId } } }
+  return guestClient.rpc('eights_save_room_variant', { p_room_id: raceGameId, p_expected_revision: 0, p_data: data, p_variant: variant })
+}))
+assert.equal(raceResults.filter(result => !result.error).length, 1)
+assert.equal(raceResults.filter(result => result.error).length, 1)
+assert.equal((await client.from('combatants').select('id').in('id', raceVariantIds)).data.length, 1)
+assert.equal((await client.from('combatants').select('wins').eq('id', guestFighterId).single()).data.wins, winsBeforeRace + 1)
 const draftPlayer = await call('eights_guest_session')
 assert.equal((await call('eights_register', { p_token: draftPlayer.token, p_username: `draft-${suffix}`, p_pin: '12345' })).id, draftPlayer.id)
 const draftClient = createClient(url, key, { global: { fetch: createSessionFetch(url, { getItem: () => draftPlayer.token }) }, auth: { persistSession: false } })
