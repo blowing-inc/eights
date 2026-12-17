@@ -22,6 +22,7 @@ const guestLink = readFileSync(new URL('../supabase/migrations/20261216000013_ad
 const playlistAuth = readFileSync(new URL('../supabase/migrations/20261216000014_playlist_authorization.sql', import.meta.url), 'utf8')
 const playlistSlots = readFileSync(new URL('../supabase/migrations/20261216000015_atomic_playlist_slots.sql', import.meta.url), 'utf8')
 const groupMemberships = readFileSync(new URL('../supabase/migrations/20261216000016_atomic_group_memberships.sql', import.meta.url), 'utf8')
+const workshopDelete = readFileSync(new URL('../supabase/migrations/20261216000017_atomic_workshop_delete.sql', import.meta.url), 'utf8')
 let container
 
 try {
@@ -56,6 +57,7 @@ try {
   run(psql, { input: playlistAuth })
   run(psql, { input: playlistSlots })
   run(psql, { input: groupMemberships })
+  run(psql, { input: workshopDelete })
   const checks = `
     DO $$
     BEGIN
@@ -235,6 +237,10 @@ try {
       UPDATE public.arena_playlists SET status = 'published' WHERE id = v_playlist;
       DELETE FROM public.arena_playlists WHERE id = v_playlist;
       IF FOUND THEN RAISE EXCEPTION 'Published playlist was deleted'; END IF;
+      IF public.eights_delete_stashed_playlist(v_playlist) THEN RAISE EXCEPTION 'Published playlist deletion succeeded'; END IF;
+      IF NOT EXISTS (SELECT 1 FROM public.arena_playlist_slots WHERE playlist_id = v_playlist) THEN
+        RAISE EXCEPTION 'Published playlist lost its slots';
+      END IF;
     END $$;
   ` })
   run(psql, { input: `
@@ -254,6 +260,16 @@ try {
       END;
       IF NOT EXISTS (SELECT 1 FROM public.combatant_groups WHERE group_id = 'ATOMIC-GROUP' AND combatant_id = 'ATOMIC-FIGHTER') THEN
         RAISE EXCEPTION 'Failed group save erased membership';
+      END IF;
+      UPDATE public.groups SET status = 'published' WHERE id = 'ATOMIC-GROUP';
+      IF public.eights_delete_stashed_group('ATOMIC-GROUP') OR NOT EXISTS (
+        SELECT 1 FROM public.combatant_groups WHERE group_id = 'ATOMIC-GROUP' AND combatant_id = 'ATOMIC-FIGHTER'
+      ) THEN RAISE EXCEPTION 'Published group lost its members'; END IF;
+      INSERT INTO public.groups (id,name,owner_id,owner_name) VALUES ('DELETE-GROUP','Group',creator->>'id','Creator');
+      PERFORM public.eights_replace_group_combatants('DELETE-GROUP', ARRAY['ATOMIC-FIGHTER']);
+      IF NOT public.eights_delete_stashed_group('DELETE-GROUP') THEN RAISE EXCEPTION 'Stashed group deletion failed'; END IF;
+      IF EXISTS (SELECT 1 FROM public.combatant_groups WHERE group_id = 'DELETE-GROUP') THEN
+        RAISE EXCEPTION 'Deleted group retained its members';
       END IF;
       PERFORM set_config('request.headers', json_build_object('x-eights-session',other_actor->>'token')::text, true);
       BEGIN
@@ -287,6 +303,7 @@ try {
       UPDATE public.groups SET status = 'published' WHERE id = 'GROUP-TEST';
       DELETE FROM public.groups WHERE id = 'GROUP-TEST';
       IF FOUND THEN RAISE EXCEPTION 'Published group was deleted'; END IF;
+      IF public.eights_delete_stashed_group('GROUP-TEST') THEN RAISE EXCEPTION 'Published group deletion succeeded'; END IF;
     END $$;
   ` })
   run(psql, { input: `

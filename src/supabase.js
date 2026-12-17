@@ -1014,11 +1014,10 @@ export async function setWorkshopGroupStatus(id, status) {
 // Only valid for stashed groups. Removes combatant_groups rows for this group first.
 export async function deleteWorkshopGroup(id) {
   try {
-    await supabase.from('combatant_groups').delete().eq('group_id', id)
-    const { error } = await supabase.from('groups').delete().eq('id', id)
+    const { data, error } = await supabase.rpc('eights_delete_stashed_group', { p_id: id })
     if (error) console.error('deleteWorkshopGroup error', error)
     bustCache('published_groups')
-    return !error
+    return !error && data === true
   } catch (e) { console.error('deleteWorkshopGroup exception', e); return false }
 }
 
@@ -1361,10 +1360,9 @@ export async function setWorkshopPlaylistStatus(id, status) {
 // Deletes slots first (no cascade in schema).
 export async function deleteWorkshopPlaylist(id) {
   try {
-    await supabase.from('arena_playlist_slots').delete().eq('playlist_id', id)
-    const { error } = await supabase.from('arena_playlists').delete().eq('id', id)
+    const { data, error } = await supabase.rpc('eights_delete_stashed_playlist', { p_id: id })
     if (error) console.error('deleteWorkshopPlaylist error', error)
-    return !error
+    return !error && data === true
   } catch (e) { console.error('deleteWorkshopPlaylist exception', e); return false }
 }
 
