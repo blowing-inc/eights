@@ -79,7 +79,7 @@ export default function AdminScreen({ onBack }) {
 
   return (
     <Screen title="Admin" onBack={onBack}>
-      <div style={{ display: 'flex', gap: 0, marginBottom: '1.25rem', borderBottom: '0.5px solid var(--color-border-tertiary)', overflowX: 'auto' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 0, marginBottom: '1.25rem', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
         {TABS.map(t => (
           <button key={t} onClick={() => setTab(t)}
             style={{

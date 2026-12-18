@@ -121,7 +121,7 @@ export default function RoomAuthority({ room, playerId, setRoom, spectating, onN
   }
 
   return (
-    <div style={{ position: 'fixed', bottom: 12, right: 12, zIndex: 900, padding: 10, borderRadius: 8, background: 'var(--color-background-secondary)', border: '1px solid var(--color-border-tertiary)' }}>
+    <div className="room-authority">
       {actingHost && <p role="status">{actingHost.name} is temporarily acting for {room.players.find(p => p.id === room.host)?.name || 'the absent host'}.</p>}
       {canClaim && <button disabled={busy} onClick={claim}>Assist absent host</button>}
       {isHost && candidates.length > 0 && (!open ? <button onClick={() => setOpen(true)}>Transfer game host</button> : <>

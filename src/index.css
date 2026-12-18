@@ -78,6 +78,46 @@ button {
 }
 input, textarea, select { font-family: var(--font-sans); }
 
+.account-menu { position: fixed; top: 12px; right: 14px; z-index: 999; }
+.room-authority { position: fixed; bottom: 12px; right: 12px; z-index: 900; max-width: min(360px, calc(50vw - 270px)); }
+.room-authority select { max-width: 100%; }
+.room-authority button, .room-authority select {
+  padding: 6px 10px;
+  border: 1px solid var(--color-border-secondary);
+  border-radius: var(--border-radius-md);
+  background: var(--color-background-primary);
+  color: var(--color-text-primary);
+  font-size: 13px;
+}
+.room-authority button { cursor: pointer; }
+.room-authority button:disabled { opacity: .55; cursor: default; }
+.room-authority:not(:has(> button:only-child)) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--color-background-secondary);
+  border: 1px solid var(--color-border-tertiary);
+}
+.round-summary { flex-wrap: wrap; overflow-wrap: anywhere; }
+.round-summary > * { max-width: 100%; }
+.round-summary > :nth-child(2) { min-width: min(160px, 100%); }
+.round-summary > div { flex-wrap: wrap; }
+.room-authority, .account-menu { overflow-wrap: anywhere; }
+
+/* Reserve space when there is no side margin for floating controls. */
+@media (max-width: 960px) {
+  .account-menu:not(:has(~ .home-screen)), .room-authority {
+    position: relative;
+    inset: auto;
+    width: fit-content;
+    max-width: calc(100% - 2rem);
+    margin: 12px 1rem 0 auto;
+  }
+}
+
 input, textarea {
   background: var(--color-background-secondary);
   color: var(--color-text-primary);

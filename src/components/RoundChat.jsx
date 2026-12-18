@@ -4,10 +4,11 @@ import { inp, btn } from '../styles.js'
 // readOnly = true for history view. onSend is omitted in that case.
 export default function RoundChat({ messages, onSend }) {
   const [text, setText] = useState('')
-  const bottomRef = useRef(null)
+  const messagesRef = useRef(null)
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const list = messagesRef.current
+    if (list) list.scrollTop = list.scrollHeight
   }, [messages?.length])
 
   function send() {
@@ -25,14 +26,13 @@ export default function RoundChat({ messages, onSend }) {
         <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: '0 0 8px' }}>No messages yet.</p>
       )}
       {msgs.length > 0 && (
-        <div style={{ maxHeight: 180, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 5, marginBottom: onSend ? 10 : 0, paddingRight: 2 }}>
+        <div ref={messagesRef} style={{ maxHeight: 180, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 5, marginBottom: onSend ? 10 : 0, paddingRight: 2 }}>
           {msgs.map((m, i) => (
             <div key={i} style={{ fontSize: 13 }}>
               <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--color-text-secondary)', marginRight: 5 }}>{m.playerName}:</span>
               <span style={{ color: 'var(--color-text-primary)' }}>{m.text}</span>
             </div>
           ))}
-          <div ref={bottomRef} />
         </div>
       )}
       {onSend && (

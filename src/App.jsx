@@ -42,7 +42,7 @@ function UserPill({ currentUser, isGuest, effectiveName, onLogout, onLogin }) {
   const label = isGuest ? `${effectiveName || 'guest'} (guest)` : `⚔ ${currentUser.username}`
 
   return (
-    <div style={{ position: 'fixed', top: 12, right: 14, zIndex: 999 }}>
+    <div className="account-menu">
       <div
         onClick={e => { e.stopPropagation(); setOpen(o => !o) }}
         style={{ fontSize: 12, padding: '4px 10px', borderRadius: 99, background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', color: isGuest ? 'var(--color-text-tertiary)' : 'var(--color-text-primary)', cursor: 'pointer', userSelect: 'none' }}
