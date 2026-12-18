@@ -1,9 +1,11 @@
 import { defineConfig } from 'vite'
+import { build } from './vite.build.js'
 import react from '@vitejs/plugin-react'
 
 import { cloudflare } from "@cloudflare/vite-plugin";
 
 export default defineConfig({
+  build,
   plugins: [react(), cloudflare()],
   test: {
     pool: 'forks',

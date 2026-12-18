@@ -29,7 +29,7 @@ for (const path of ['test-results', 'playwright-report', 'browser/baselines']) {
   mkdirSync(path, { recursive: true })
 }
 // Only mount the frontend and fixtures. Never pass through local credentials.
-for (const path of ['src', 'public', 'index.html', 'browser', 'playwright.config.js']) {
+for (const path of ['src', 'public', 'index.html', 'vite.build.js', 'browser', 'playwright.config.js']) {
   args.push('-v', resolve(path) + ':/app/' + path + ':ro')
 }
 for (const path of ['test-results', 'playwright-report', ...(update ? ['browser/baselines'] : [])]) {

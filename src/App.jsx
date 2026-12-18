@@ -1,37 +1,42 @@
 import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
-import { useCallback, useState, useEffect, useEffectEvent } from 'react'
+import { Suspense, lazy, useCallback, useState, useEffect, useEffectEvent } from 'react'
 import { confirmLeave, useNavigation, useRecord, useScrollRestore } from './navigation.js'
 import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
 // Screens
 import HomeScreen from './screens/HomeScreen.jsx'
-import MyLobbiesScreen from './screens/MyLobbiesScreen.jsx'
-import CreateRoom from './screens/CreateRoom.jsx'
 import JoinRoom from './screens/JoinRoom.jsx'
-import LobbyScreen from './screens/LobbyScreen.jsx'
-import DraftScreen from './screens/DraftScreen.jsx'
 import BattleScreen from './screens/BattleScreen.jsx'
 import VoteScreen from './screens/VoteScreen.jsx'
-import ChroniclesScreen, { ChroniclesRoomDetail, revealedHistory } from './screens/ChroniclesScreen.jsx'
-import CombatantScreen from './screens/CombatantScreen.jsx'
-import AuthScreen from './screens/AuthScreen.jsx'
-import AdminScreen from './screens/AdminScreen.jsx'
-import PlayersScreen from './screens/PlayersScreen.jsx'
-import PlayerProfile from './screens/PlayerProfile.jsx'
-import ArchiveScreen from './screens/ArchiveScreen.jsx'
-import GlobalCombatantDetail from './screens/GlobalCombatantDetail.jsx'
-import ArenaDetailScreen from './screens/ArenaDetailScreen.jsx'
-import SpectateScreen from './screens/SpectateScreen.jsx'
-import GameSummaryScreen from './screens/GameSummaryScreen.jsx'
-import WorkshopScreen from './screens/WorkshopScreen.jsx'
-import SuperHostScreen from './screens/SuperHostScreen.jsx'
-import SeasonScreen, { SeasonDetail, CreateSeasonForm } from './screens/SeasonScreen.jsx'
 import { RoundReview } from './components/RoundRecord.jsx'
 import RoundEditor from './components/RoundEditor.jsx'
 import CombatantSheet from './components/CombatantSheet.jsx'
-import HelpModal from './components/HelpModal.jsx'
 import RoomAuthority from './components/RoomAuthority.jsx'
+import { revealedHistory } from './revealedHistory.js'
+
+const MyLobbiesScreen = lazy(() => import('./screens/MyLobbiesScreen.jsx'))
+const CreateRoom = lazy(() => import('./screens/CreateRoom.jsx'))
+const LobbyScreen = lazy(() => import('./screens/LobbyScreen.jsx'))
+const DraftScreen = lazy(() => import('./screens/DraftScreen.jsx'))
+const ChroniclesScreen = lazy(() => import('./screens/ChroniclesScreen.jsx'))
+const ChroniclesRoomDetail = lazy(() => import('./screens/ChroniclesScreen.jsx').then(m => ({ default: m.ChroniclesRoomDetail })))
+const CombatantScreen = lazy(() => import('./screens/CombatantScreen.jsx'))
+const AuthScreen = lazy(() => import('./screens/AuthScreen.jsx'))
+const AdminScreen = lazy(() => import('./screens/AdminScreen.jsx'))
+const PlayersScreen = lazy(() => import('./screens/PlayersScreen.jsx'))
+const PlayerProfile = lazy(() => import('./screens/PlayerProfile.jsx'))
+const ArchiveScreen = lazy(() => import('./screens/ArchiveScreen.jsx'))
+const GlobalCombatantDetail = lazy(() => import('./screens/GlobalCombatantDetail.jsx'))
+const ArenaDetailScreen = lazy(() => import('./screens/ArenaDetailScreen.jsx'))
+const SpectateScreen = lazy(() => import('./screens/SpectateScreen.jsx'))
+const GameSummaryScreen = lazy(() => import('./screens/GameSummaryScreen.jsx'))
+const WorkshopScreen = lazy(() => import('./screens/WorkshopScreen.jsx'))
+const SuperHostScreen = lazy(() => import('./screens/SuperHostScreen.jsx'))
+const SeasonScreen = lazy(() => import('./screens/SeasonScreen.jsx'))
+const SeasonDetail = lazy(() => import('./screens/SeasonScreen.jsx').then(m => ({ default: m.SeasonDetail })))
+const CreateSeasonForm = lazy(() => import('./screens/SeasonScreen.jsx').then(m => ({ default: m.CreateSeasonForm })))
+const HelpModal = lazy(() => import('./components/HelpModal.jsx'))
 
 function UserPill({ currentUser, isGuest, effectiveName, onLogout, onLogin }) {
   const [open, setOpen] = useState(false)
@@ -453,5 +458,5 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'vote')
     content = <VoteScreen review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={id => open('profile', id)} onHome={goHome} isGuest={isGuest} onLogin={goAuth} />
 
-  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={setAssistance} />}{content}{inRoom && renderSheet(room)}</>
+  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={setAssistance} />}<Suspense fallback={<p role="status">Loading...</p>}>{content}</Suspense>{inRoom && renderSheet(room)}</>
 }

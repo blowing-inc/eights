@@ -76,6 +76,6 @@ test('return by invitation, vote, check Stats, resolve and reveal', async ({ pag
   await measure('reveal', () => button('Reveal Round 8').click(), button('Sage 8'))
   expect(game.rounds[6].winner.id).toBe('p16')
   const report = { startupGzip, responseBytes, calls, timings }
-  console.log(JSON.stringify(report))
+  process.stdout.write(JSON.stringify(report) + '\n')
   writeFileSync('performance-results/table.json', JSON.stringify(report, null, 2))
 })
