@@ -11,8 +11,8 @@ const record = { ...fighters[0], owner_id: 'p0', owner_name: 'Robin', status: 'p
 const portrait = (id, day) => ({ id, combatant_id: 'f0', image_path: id + '.png', submitted_at: '2026-01-0' + day, removed_at: null })
 const picture = color => ({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><path fill="${color}" d="M0 0h512v512H0z"/></svg>` })
 
-async function start(page, { images = [], url = '/?join=MOON' } = {}) {
-  const server = { images, requests: [], lookups: 0, sockets: [] }
+async function start(page, { images = [], url = '/?join=MOON', game = room } = {}) {
+  const server = { images, room: game, requests: [], lookups: 0, sockets: [] }
   page.on('request', request => server.requests.push(new URL(request.url()).pathname))
   // Accepts every Realtime channel so the app sees real subscribe and reconnect events.
   await page.routeWebSocket('**/realtime/**', socket => {
@@ -32,7 +32,7 @@ async function start(page, { images = [], url = '/?join=MOON' } = {}) {
     if (endpoint === 'combatant_portraits') server.lookups++
     return route.fulfill({ json: {
       eights_guest_session: { id: 'p0', token: 'secret-token' }, eights_session: { id: 'p0', username: 'Robin' },
-      rooms: [{ data: room }], eights_room_heartbeat: { revision: 1, host_id: 'p0' },
+      rooms: [{ data: server.room }], eights_room_heartbeat: { revision: 1, host_id: 'p0' },
       combatants: route.request().headers().accept?.includes('vnd.pgrst.object') ? record : [record],
       combatant_portraits: server.images,
     }[endpoint] ?? [] })
@@ -168,4 +168,21 @@ test('an admin removes an image and the previous one returns', async ({ page }) 
   await expect(image).toHaveAttribute('src', /a\.png/)
   expect(removed).toMatchObject([{ action: 'remove-portrait', params: { id: 'b' } }])
   await expect(button(page, 'Remove portrait of Robin Owl')).toBeVisible()
+})
+
+for (const phase of ['draft', 'voting']) test(`a game closed during ${phase} also closes the editor, after asking`, async ({ page }) => {
+  const game = phase === 'draft' ? { ...room, phase, rounds: [], currentRound: 0, combatants: { p0: [fighters[0]] } } : room
+  const server = await start(page, { game })
+  if (phase === 'draft') await button(page, 'Draw Robin Owl').click()
+  else await openEditor(page)
+  await isOpen(page)
+  await scribble(page)
+  const asked = []
+  page.on('dialog', dialog => { asked.push(dialog.message()); return dialog.accept() })
+  server.room = { ...game, phase: 'ended', _revision: 2 }
+  await Promise.all(server.sockets.map(socket => socket.close()))
+  await expect(frame(page)).toHaveCount(0, { timeout: 20_000 })
+  await expect(button(page, 'Create a room')).toBeVisible()
+  expect(asked).toHaveLength(1)
+  expect(await page.evaluate(() => history.state.eights)).toEqual({ page: 'home', index: 0 })
 })

@@ -108,10 +108,17 @@ export function useNavigation(start, onTravel) {
     return true
   }
 
+  // Live updates keep callbacks from before a sheet opened, so count its
+  // Back steps from the browser's own state.
+  function position() {
+    const current = readEntry(window.history.state)
+    return (current?.index || 0) + (current?.sheet?.depth || 0)
+  }
+
   // Successful joins replace their form, so Back never replays a submission.
   function replace(page, id) {
     if (!stillHere()) return false
-    const next = { page, id, index: entry.index + depth }
+    const next = { page, id, index: position() }
     setSheet(undefined)
     storeEntry(next)
     setEntry(next)
@@ -119,12 +126,18 @@ export function useNavigation(start, onTravel) {
   }
 
   function home() {
-    if (entry.index + depth) window.history.go(-entry.index - depth)
+    if (position()) window.history.go(-position())
     else if (confirmLeave()) replace('home')
   }
 
   function back() {
     if (entry.index) window.history.back()
+    else home()
+  }
+
+  // Leave the screen along with any sheets above it.
+  function leave() {
+    if (entry.index) window.history.go(entry.index - 1 - position())
     else home()
   }
 
@@ -135,7 +148,7 @@ export function useNavigation(start, onTravel) {
     back()
   }
 
-  return { entry, open, replace, home, back, finishForm, sheet, showSheet }
+  return { entry, open, replace, home, back, leave, finishForm, sheet, showSheet }
 }
 
 // Save only explicitly opted-in controls. A late effect from the departing

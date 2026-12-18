@@ -90,7 +90,9 @@ test('a portrait drawn during a vote reaches everyone without disturbing it', as
   const namesBefore = await voterNames.count()
   await voter.getByRole('button', { name, exact: true }).tap()
   await expect(voter.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true')
-  const controls = page => page.locator('button:visible').evaluateAll(all => all.map(b => [b.innerText, ...Object.values(b.getBoundingClientRect().toJSON()).map(Math.round)]))
+  // A tapped button springs back for a moment; measure the settled layout.
+  const settled = page => page.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && a.effect.getComputedTiming().endTime < Infinity))
+  const controls = async page => await settled(page) && page.locator('button:visible').evaluateAll(all => all.map(b => [b.innerText, ...Object.values(b.getBoundingClientRect().toJSON()).map(Math.round)]))
   await expect(voterNames).toHaveCount(namesBefore + 1) // the vote has arrived
   const before = [await controls(host), await controls(voter)]
   await finish(artist, 'Submit', 'Portrait submitted')

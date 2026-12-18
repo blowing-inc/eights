@@ -146,7 +146,7 @@ function Destination({ entry, load, back, children }) {
 }
 
 export default function App({ initialActor, identity }) {
-  const { entry, open, replace, home, back, finishForm, sheet, showSheet } = useNavigation(start, next => {
+  const { entry, open, replace, home, back, leave, finishForm, sheet, showSheet } = useNavigation(start, next => {
     setAssistance(null)
     updateRoom(null)
     if (next.page === 'home' || next.page === 'lobbies') refreshLobbies()
@@ -476,7 +476,7 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'lobby')
     content = <LobbyScreen room={room} playerId={playerId} setRoom={setRoom} isGuest={isGuest} isAssistant={isAssistant} onLogin={goAuth} onStart={() => nav('draft')} onBack={back} onViewPlayer={id => open('profile', id)} />
   else if (screen === 'draft')
-    content = <DraftScreen onDraw={draw} room={room} playerId={playerId} setRoom={setRoom} onDone={() => nav('round')} isGuest={isGuest} onLogin={goAuth} onBack={back} onHome={goHome} onEndSeries={handleEndSeries} />
+    content = <DraftScreen onDraw={draw} room={room} playerId={playerId} setRoom={setRoom} onDone={() => nav('round')} isGuest={isGuest} onLogin={goAuth} onBack={leave} onHome={goHome} onEndSeries={handleEndSeries} />
   else if (screen === 'round')
     content = <BattleScreen onDraw={draw} review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onVote={() => nav('vote')} onChronicles={() => open('chronicles')} onHome={goHome} onNextGame={handleHostNextGame} onRejoinNextGame={resumeRoom} />
   else if (screen === 'vote')
