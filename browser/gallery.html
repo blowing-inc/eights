@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eights · Visual review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f4ef;color:#202720;font:15px system-ui}
+header,main{max-width:1620px;margin:auto;padding:24px 4vw}
+h1{font:normal 38px Georgia;margin:6px 0 14px}
+small{font-weight:700;letter-spacing:.14em;color:#286052}
+nav{display:flex;flex-wrap:wrap;align-items:end;gap:14px;margin-top:20px}
+select,button{font:inherit;color:inherit;background:white;border:1px solid #ced2ca;padding:9px;border-radius:7px;cursor:pointer}
+select{display:block;margin-top:5px;max-width:85vw}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+article{min-width:0;background:white;border-radius:12px;padding:14px;border:1px solid #ddd}
+article button{width:100%;background:#e7e8e3;padding:0;overflow:hidden;height:350px;margin-top:12px}
+img{display:block;max-width:100%;margin:auto}
+article img{width:100%;height:100%;object-fit:contain;object-position:center top}
+h2{font-size:19px;margin:0 0 12px}
+section+h2{margin-top:36px}
+strong{color:#9b341a;display:block;overflow-wrap:anywhere}
+dialog{padding:16px;border:0;border-radius:12px;max-width:96vw;max-height:95vh}
+dialog::backdrop{background:#142320cd}
+dialog div{position:sticky;top:0;background:white;padding:4px;display:flex;gap:6px;flex-wrap:wrap}
+dialog button[aria-pressed=true]{background:#255b50;color:white}
+dialog img{margin:8px auto}
+</style>
+<header><small>EIGHTS / PLAYWRIGHT</small><h1>Visual review</h1><div id="summary"></div>
+<nav><label>Phase<select id="phase"></select></label><label>Screen<select id="screenFilter"></select></label>
+<label>Width<select id="widthFilter"></select></label><label>Theme<select id="theme"></select></label>
+<label><input type="checkbox" id="issues"> Issues only</label><span id="count"></span></nav></header>
+<main></main><dialog><div></div><img alt=""></dialog>
+<script>
+const {rows,failures,status:runStatus}=/*DATA*/
+const $=s=>document.querySelector(s)
+function add(parent,tag,label){
+  const node=document.createElement(tag)
+  node.textContent=label
+  parent.append(node)
+  return node
+}
+const caption=r=>r.width+' × '+r.height+' · '+r.colorScheme
+const title=s=>s.replaceAll('-',' ').replace(/^./,c=>c.toUpperCase())
+const problem=r=>r.changed||r.issues.length
+rows.sort((a,b)=>a.phase.localeCompare(b.phase)||a.name.localeCompare(b.name)||a.colorScheme.localeCompare(b.colorScheme)||a.width-b.width)
+$('#summary').textContent=title(runStatus)+' · '+rows.length+' captures · '+rows.filter(problem).length+' flagged'
+for(const failure of failures)add($('#summary'),'strong','Failed · '+failure)
+const filters={phase:'phase',screenFilter:'name',widthFilter:'width',theme:'colorScheme'}
+for(const [id,key] of Object.entries(filters)){
+  const select=$('#'+id)
+  select.add(new Option('All',''))
+  for(const value of [...new Set(rows.map(r=>r[key]))].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true})))select.add(new Option(title(String(value)),value))
+}
+function inspect(row){
+  const d=$('dialog'), bar=$('dialog div'), img=$('dialog img')
+  bar.replaceChildren()
+  add(bar,'button','Close').onclick=()=>d.close()
+  img.alt=title(row.name)+' · '+caption(row)
+  for(const [label,path] of [['Current',row.file+'.png'],['Expected',row.expected],['Difference',row.diff]]){
+    if(!path)continue
+    const b=add(bar,'button',label)
+    b.onclick=()=>{img.src=path;for(const button of bar.children)button.setAttribute('aria-pressed',button===b)}
+  }
+  bar.children[1].click()
+  d.showModal()
+  d.scrollTop=0
+}
+function render(){
+  const main=$('main')
+  main.replaceChildren()
+  let last,group,n=0
+  for(const r of rows){
+    if($('#issues').checked&&!problem(r))continue
+    if(Object.entries(filters).some(([id,k])=>$('#'+id).value&&$('#'+id).value!==String(r[k])))continue
+    if(last!==r.name){add(main,'h2',r.phase+' / '+title(r.name));group=add(main,'section','');last=r.name}
+    const item=add(group,'article',caption(r))
+    const button=add(item,'button','')
+    const img=add(button,'img','')
+    img.alt=title(r.name)+' · '+caption(r)
+    img.loading='lazy'
+    img.src=r.file+'.png'
+    button.onclick=()=>inspect(r)
+    if(r.changed)add(item,'strong','Screenshot mismatch')
+    for(const issue of r.issues)add(item,'strong',issue)
+    n++
+  }
+  $('#count').textContent=n+' shown'
+}
+$('nav').onchange=render
+render()
+</script>
+</html>

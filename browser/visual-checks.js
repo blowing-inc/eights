@@ -1,0 +1,84 @@
+import { expect, test } from '@playwright/test'
+import { writeFile } from 'node:fs/promises'
+
+// Runs in Chromium. Use the layout viewport because mobile browsers can zoom
+// out automatically when an oversized child widens the document.
+export function layoutIssues() {
+  const issues = new Set()
+  const width = document.documentElement.clientWidth
+  const over = document.documentElement.scrollWidth - width
+  if (over > 1) issues.add('Page exceeds viewport by ' + over + 'px')
+  const elements = document.querySelectorAll('button,input,textarea,select,a[href],[role=button],h1,h2,h3,label,p')
+  const boxes = []
+  for (const el of elements) {
+    const r = el.getBoundingClientRect()
+    if (!r.width || !r.height || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    const name = (el.placeholder || el.innerText || el.getAttribute('aria-label') || el.tagName).trim().slice(0, 40)
+    if (r.left < -1 || r.right > width + 1) issues.add('Outside viewport · ' + name)
+    const style = getComputedStyle(el)
+    const field = el.matches('input,textarea,select')
+    // Editable values may scroll. Allow deliberately ellipsized labels.
+    if (!field && style.textOverflow !== 'ellipsis' && el.clientWidth &&
+        (el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2)) {
+      issues.add('Text exceeds box · ' + name)
+    }
+    if (el.matches('h1,h2,h3,label,p')) continue
+    const x = r.left + r.width / 2
+    const y = r.top + r.height / 2
+    if (y >= 0 && y < innerHeight && !el.disabled && !el.contains(document.elementFromPoint(x, y))) {
+      issues.add('Covered control · ' + name)
+    }
+    for (const b of boxes) {
+      if (el.contains(b.el) || b.el.contains(el)) continue
+      if (Math.min(r.right, b.r.right) - Math.max(r.left, b.r.left) > 2 &&
+          Math.min(r.bottom, b.r.bottom) - Math.max(r.top, b.r.top) > 2) {
+        issues.add('Overlapping controls · ' + b.name + ' / ' + name)
+      }
+    }
+    boxes.push({ el, name, r })
+  }
+  // A heading may spill into a sibling button without either control moving.
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  const range = document.createRange()
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const parent = node.parentElement
+    if (!node.textContent.trim() || parent.closest('button,input,textarea,select,a,[role=button],style,script') ||
+        !parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+    range.selectNodeContents(node)
+    for (const r of range.getClientRects()) {
+      for (const b of boxes) {
+        if (Math.min(r.right, b.r.right) - Math.max(r.left, b.r.left) > 3 &&
+            Math.min(r.bottom, b.r.bottom) - Math.max(r.top, b.r.top) > 3) {
+          issues.add('Text under control · ' + node.textContent.trim().slice(0, 25) + ' / ' + b.name)
+        }
+      }
+    }
+  }
+  return [...issues]
+}
+
+export async function inspect(page, phase, name, fields = []) {
+  const info = test.info()
+  const start = info.errors.length
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    window.scrollTo(0, 0)
+  })
+  const issues = await page.evaluate(layoutIssues)
+  for (const field of fields) {
+    const input = page.getByPlaceholder(field, { exact: true })
+    if (await input.count() !== 1 || !await input.isVisible() || !await input.isEditable()) {
+      issues.push('Missing or unavailable field · ' + field)
+    }
+  }
+  const file = info.project.name + '-' + name
+  const png = await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' })
+  await writeFile('visual-gallery/' + file + '.png', png)
+  expect.soft(png).toMatchSnapshot(name + '.png', { maxDiffPixels: 0 })
+  const changed = info.errors.length > start
+  const { viewport, colorScheme } = info.project.use
+  await info.attach('capture', { contentType: 'application/json', body: JSON.stringify({
+    file, name, phase, ...viewport, colorScheme, changed, issues,
+  }) })
+  expect.soft(issues, file).toEqual([])
+}

@@ -2,16 +2,24 @@ import { defineConfig } from '@playwright/test'
 
 const baseURL = 'http://127.0.0.1:4174'
 const stack = process.env.EIGHTS_STACK
+const visual = process.env.EIGHTS_VISUAL === '1'
+const matrix = [
+  ['small', 320, 568], ['mobile', 390, 844], ['tablet', 768, 1024], ['wide', 1440, 900],
+].flatMap(([device, width, height]) => ['light', 'dark'].map(colorScheme => ({
+  name: device + '-' + colorScheme,
+  use: { viewport: { width, height }, isMobile: width < 1000, hasTouch: width < 1000, colorScheme },
+})))
 export default defineConfig({
   testDir: './browser',
-  testMatch: stack ? '**/*.live.js' : '**/*.pw.js',
+  testMatch: stack ? '**/*.live.js' : visual ? '**/*.visual.js' : '**/*.pw.js',
+  workers: visual ? 3 : undefined,
   timeout: stack ? 210_000 : 30_000,
   snapshotPathTemplate: '{testDir}/baselines/{projectName}/{arg}{ext}',
   updateSnapshots: 'none',
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: [['list'], ['html', { open: 'never' }], ...(visual ? [['./browser/gallery.js']] : [])],
   use: { baseURL, screenshot: 'only-on-failure', trace: stack ? 'off' : 'retain-on-failure' },
   expect: { toHaveScreenshot: { fullPage: true, animations: 'disabled', maxDiffPixels: 0 } },
-  projects: stack ? [{ name: 'multiplayer' }] : [
+  projects: stack ? [{ name: 'multiplayer' }] : visual ? matrix : [
     { name: 'desktop', use: { viewport: { width: 1280, height: 800 }, colorScheme: 'light' } },
     { name: 'phone', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark' } },
   ],

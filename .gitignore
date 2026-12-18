@@ -9,6 +9,7 @@ dist
 coverage
 test-results/
 playwright-report/
+visual-gallery/
 
 # Cloudflare build output, local state and secrets
 .cloudflare/
