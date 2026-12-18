@@ -39,7 +39,8 @@ Game
 Draw and merge
   Two combatants draw together. With three or more, the host can select
   which combatants tied. Those selected receive draws, or wins when they
-  all advance. Other combatants in a partial draw take losses. A merge
+  all advance. Other combatants in a partial draw take losses unless the
+  result is a merge. A completed merge scores only its parents. A merge
   creates a new form from advancing parents. The chosen primary owner
   controls it. The writer may be the host or the delegated owner.
 

@@ -29,8 +29,8 @@ export default function FighterAutocomplete({ value, onChange, onSelect, placeho
 
   // In heritage games, replace superseded originals with their active variant.
   // Deduplicate by id so the variant doesn't appear twice if already in results.
+  const seen = new Set()
   function resolveItems(list) {
-    const seen = new Set()
     const out = []
     for (const f of list) {
       const sub = substitutions[f.id]
@@ -52,16 +52,11 @@ export default function FighterAutocomplete({ value, onChange, onSelect, placeho
 
   const dbItems = value.trim() ? results : recent
 
-  // Cross-section deduplication: later sections exclude IDs already shown earlier
-  const stashedDeduped = filteredStashed.filter(s => !filteredPinned.some(p => p.id === s.id))
-  const dbDeduped = dbItems.filter(d =>
-    !filteredPinned.some(p => p.id === d.id) &&
-    !filteredStashed.some(s => s.id === d.id)
-  )
-
+  // Resolve before deduplicating across sections. A recent parent can
+  // resolve to the same form as a pinned champion.
   const resolvedPinned  = resolveItems(filteredPinned)
-  const resolvedStashed = resolveItems(stashedDeduped)
-  const resolvedDb      = resolveItems(dbDeduped)
+  const resolvedStashed = resolveItems(filteredStashed)
+  const resolvedDb      = resolveItems(dbItems)
 
   const hasAny = resolvedPinned.length > 0 || resolvedStashed.length > 0 || resolvedDb.length > 0
 

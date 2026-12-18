@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { api, button, capture, ok, test, text } from './live-fixtures.js'
+import { button, capture, seed, test, text } from './live-fixtures.js'
 
 const save = '**/rest/v1/rpc/eights_save_room_authorized'
 const pulse = '**/rest/v1/rpc/eights_room_heartbeat'
@@ -8,42 +8,6 @@ const notice = page => page.getByText(/temporarily acting for/)
 const transfer = page => button(page, 'Transfer game host')
 
 test.describe.configure({ mode: 'parallel' })
-
-// Start at a particular phase through the same authorized RPC as CreateRoom.
-// Only public seat attributes go into the room. Tokens stay in the fixtures.
-async function seed(table, code, seats, phase, spectator) {
-  function publicSeat(page) {
-    const { id, name, isGuest } = table.actor(page)
-    return { id, name, isGuest, color: '#73509c' }
-  }
-  const players = seats.map(publicSeat)
-  const host = players[0].id
-  const combatants = {}
-  const rounds = []
-  if (phase === 'voting') {
-    for (const p of players) {
-      combatants[p.id] = ['Owl', 'Fox', 'Bear'].map((animal, i) => ({
-        id: code + p.id + i, name: p.name + ' ' + animal, ownerId: p.id, ownerName: p.name,
-        wins: 0, losses: 0, draws: 0, bio: '',
-      }))
-    }
-    rounds.push({ id: code + '1', number: 1, combatants: players.map(p => combatants[p.id][0]),
-      picks: {}, winner: null, createdAt: Date.now(), arena: null })
-  }
-  const game = { id: code, code, host, seriesOwnerId: host, players, phase, combatants, rounds,
-    currentRound: rounds.length, spectators: spectator ? [publicSeat(spectator)] : [],
-    settings: { rosterSize: 3 }, createdAt: Date.now() }
-  await ok(api.rpc('eights_save_room_authorized', { p_id: code, p_data: game, p_expected_revision: null })
-    .setHeader('x-eights-session', table.actor(seats[0]).token))
-  async function enter(page) {
-    await page.goto('/?join=' + code)
-    await button(page, 'Join room').click()
-  }
-  const read = async () => (await ok(api.from('rooms').select('data').eq('id', code).single())).data
-  await Promise.all([...seats, ...(spectator ? [spectator] : [])].map(enter))
-  await expect(transfer(seats[0])).toBeVisible()
-  return { read, enter }
-}
 
 test('voting survives competing helpers, a second disconnect and a stale resolution', async ({ table }) => {
   const host = await table.seat({ username: 'Tess' })
@@ -172,7 +136,7 @@ test('lost delegates can be skipped and a disconnected spectator catches up', as
       else socket.send(message)
     })
   })
-  const { read } = await seed(table, 'TALE', [host, owner, other], 'voting', viewer)
+  const { read } = await seed(table, 'TALE', [host, owner, other], 'voting', { spectator: viewer })
   await expect(text(viewer, 'Orin Owl')).toBeVisible()
   await text(host, 'Orin Owl').click()
   await button(host, /Evolve/).click()

@@ -2495,3 +2495,51 @@ describe('retrying a draft lock', () => {
     expect(retry.combatants.map(c => c.id)).not.toContain('borrowed')
   })
 })
+
+describe('alternate round outcomes', () => {
+  it('keeps a resolved draw intact when simulating the remaining rounds', () => {
+    const room = makeRoom({ currentRound: 1 })
+    const round = { id: 'tie', number: 1, combatants: matchupForRound(room, 1), draw: true }
+    room.rounds = [round]
+    room.combatants = applyDraw(room, round)
+    const completed = simulateGameToEnd(room)
+    expect(completed.rounds[0]).toEqual(round)
+    expect(completed.rounds).toHaveLength(8)
+    expect(completed.combatants.p1[0].battles).toHaveLength(1)
+  })
+
+  it('restores the pre-round trap state on undo', () => {
+    const room = makeRoom()
+    const [a, b] = matchupForRound(room, 1)
+    a.trapTarget = { targetId: b.id }
+    b.trapTriggered = true
+    const round = { id: 'snap', winner: b, combatants: [a, b] }
+    const combatants = applyWinner(room, round, b.id)
+    expect(combatants.p1[0].trapTriggered).toBe(true)
+    expect(undoRound({ combatants }, round)).toEqual(room.combatants)
+  })
+
+  it('counts the submitted rosters after force start and keeps the missing seat', () => {
+    const room = makeRoom()
+    room.players.push({ id: 'waiting' })
+    expect(totalRoundsFor({ ...room, phase: 'draft' })).toBe(0)
+    expect(totalRoundsFor(room)).toBe(8)
+    expect(matchupForRound(room, 8)).toHaveLength(2)
+    expect(isFinalRound({ ...room, phase: 'voting', currentRound: 8 })).toBe(true)
+    expect(room.players).toHaveLength(3)
+  })
+})
+
+it('keeps series and season standings consistent with partial draw and merge scoring', () => {
+  const players = ['a', 'b', 'c'].map(id => ({ id, name: id }))
+  const combatants = players.map(p => ({ id: p.id, ownerId: p.id }))
+  const tie = { combatants, draw: { combatantIds: ['a', 'b'] } }
+  const advance = { ...tie, drawOutcome: 'all_advance' }
+  const merge = { ...advance, merge: { fromIds: ['a', 'b'] } }
+  const rows = computeSeriesStandings([{ players, rounds: [tie, advance, merge] }])
+  expect(rows).toMatchObject([
+    { playerId: 'a', wins: 2, draws: 1, losses: 0 },
+    { playerId: 'b', wins: 2, draws: 1, losses: 0 },
+    { playerId: 'c', wins: 0, draws: 0, losses: 2 },
+  ])
+})

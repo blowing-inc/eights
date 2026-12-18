@@ -1,4 +1,4 @@
-import { test as base } from '@playwright/test'
+import { expect, test as base } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 
 export const api = createClient('http://supabase_kong_' + process.env.EIGHTS_STACK + ':8000', process.env.SUPABASE_ANON_KEY)
@@ -48,3 +48,39 @@ export const test = base.extend({
     }
   },
 })
+
+// Start at a particular phase through the same authorized RPC as CreateRoom.
+// Only public seat attributes go into the room. Tokens stay in the fixtures.
+export async function seed(table, code, seats, phase, { spectator, settings, seasonId } = {}) {
+  function publicSeat(page) {
+    const { id, name, isGuest } = table.actor(page)
+    return { id, name, isGuest, color: '#73509c' }
+  }
+  const players = seats.map(publicSeat)
+  const host = players[0].id
+  const combatants = {}
+  const rounds = []
+  if (phase === 'voting') {
+    for (const p of players) {
+      combatants[p.id] = ['Owl', 'Fox', 'Bear'].map((animal, i) => ({
+        id: code + p.id + i, name: p.name + ' ' + animal, ownerId: p.id, ownerName: p.name,
+        wins: 0, losses: 0, draws: 0, bio: '',
+      }))
+    }
+    rounds.push({ id: code + '1', number: 1, combatants: players.map(p => combatants[p.id][0]),
+      picks: {}, winner: null, createdAt: Date.now(), arena: null })
+  }
+  const game = { id: code, code, host, seriesOwnerId: host, players, phase, combatants, rounds,
+    currentRound: rounds.length, spectators: spectator ? [publicSeat(spectator)] : [],
+    seasonId, settings: { rosterSize: 3, ...settings }, createdAt: Date.now() }
+  await ok(api.rpc('eights_save_room_authorized', { p_id: code, p_data: game, p_expected_revision: null })
+    .setHeader('x-eights-session', table.actor(seats[0]).token))
+  async function enter(page) {
+    await page.goto('/?join=' + code)
+    await button(page, 'Join room').click()
+  }
+  const read = async () => (await ok(api.from('rooms').select('data').eq('id', code).single())).data
+  await Promise.all([...seats, ...(spectator ? [spectator] : [])].map(enter))
+  await expect(button(seats[0], 'Transfer game host')).toBeVisible()
+  return { read, enter }
+}

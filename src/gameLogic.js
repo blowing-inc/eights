@@ -126,13 +126,13 @@ export const DEV_ROSTER_BIOS = [
  * Returns the fully updated room object (does not write to DB).
  */
 export function simulateGameToEnd(room) {
-  const totalRounds = Math.min(...room.players.map(p => (room.combatants[p.id] || []).length))
+  const totalRounds = totalRoundsFor(room)
   let updated = JSON.parse(JSON.stringify(room))
 
   // If the current round is already open (exists but has no winner), resolve it first.
   // Otherwise start from the next round.
   const currentRoundObj = updated.currentRound > 0 ? updated.rounds[updated.currentRound - 1] : null
-  const startFrom = currentRoundObj && !currentRoundObj.winner
+  const startFrom = currentRoundObj && !currentRoundObj.winner && !currentRoundObj.draw
     ? updated.currentRound
     : updated.currentRound + 1
 
@@ -142,29 +142,13 @@ export function simulateGameToEnd(room) {
     const isCurrentRound = roundNum === updated.currentRound && updated.rounds[roundNum - 1]
     const matchup = isCurrentRound
       ? updated.rounds[roundNum - 1].combatants
-      : updated.players.map(p => (updated.combatants[p.id] || [])[roundNum - 1]).filter(Boolean)
+      : matchupForRound(updated, roundNum)
 
     if (!matchup.length) break
     const winner = matchup[Math.floor(Math.random() * matchup.length)]
     const roundId = isCurrentRound ? updated.rounds[roundNum - 1].id : uid()
 
-    // Update combatant win/loss records
-    Object.keys(updated.combatants).forEach(pid => {
-      updated.combatants[pid] = updated.combatants[pid].map(c => {
-        if (!matchup.find(rc => rc.id === c.id)) return c
-        const isWin = winner.id === c.id
-        return {
-          ...c,
-          wins: c.wins + (isWin ? 1 : 0),
-          losses: c.losses + (isWin ? 0 : 1),
-          battles: [...(c.battles || []), {
-            roundId,
-            opponent: matchup.filter(rc => rc.id !== c.id).map(rc => rc.name).join(', '),
-            result: isWin ? 'win' : 'loss',
-          }],
-        }
-      })
-    })
+    updated.combatants = applyWinner(updated, { id: roundId, combatants: matchup }, winner.id)
 
     if (isCurrentRound) {
       // Resolve the open round in-place
@@ -380,10 +364,14 @@ export function extractPreviousWinners(rounds) {
 
 /**
  * Returns the number of rounds that can be played given the current combatant
- * rosters — minimum across all players.
+ * rosters — minimum across participating rosters.
  */
 export function totalRoundsFor(room) {
-  const lengths = room.players.map(p => (room.combatants[p.id] || []).length)
+  const lengths = (room.players || []).map(p => room.combatants?.[p.id]?.length || 0)
+  // A host can start with two submitted rosters. Keep absent seats for
+  // the next game without letting them end this game after one round.
+  const ready = lengths.filter(Boolean)
+  if (ready.length >= 2 && ['battle', 'voting', 'vote', 'ended'].includes(room.phase)) return Math.min(...ready)
   if (lengths.length === 0) return 0
   return Math.min(...lengths)
 }
@@ -521,6 +509,10 @@ export function undoRound(room, round) {
         }
       }
 
+      // The round captured the pre-match state, including any earlier trap.
+      const before = round.combatants.find(rc => rc.id === c.id)
+      if (before.trapTriggered === undefined) delete c.trapTriggered
+      else c.trapTriggered = before.trapTriggered
       const wasWin = round.winner.id === c.id
       return {
         ...c,
@@ -896,7 +888,15 @@ export function computeSeriesStandings(rooms) {
     for (const round of (room.rounds || [])) {
       if (round.draw) {
         for (const c of (round.combatants || [])) {
-          if (standings[c.ownerId]) standings[c.ownerId].draws++
+          const row = standings[c.ownerId]
+          if (!row) continue
+          // Match the in-room and published records. Only parents score on a merge.
+          if (round.merge) {
+            if (round.merge.fromIds.includes(c.id)) row.wins++
+          } else if (round.draw !== true && !round.draw.combatantIds?.includes(c.id)) {
+            row.losses++
+          } else if (round.drawOutcome === 'all_advance') row.wins++
+          else row.draws++
         }
       } else if (round.winner) {
         if (standings[round.winner.ownerId]) standings[round.winner.ownerId].wins++

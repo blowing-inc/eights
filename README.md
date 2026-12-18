@@ -133,6 +133,7 @@ Run `npm run test:browser` with Docker Desktop running. The first run builds a c
 Run `npm run test:playthrough` for the multiplayer rehearsal. It starts an empty, uniquely named local Supabase project, registers test accounts, grants Super Host roles through the admin functions and removes the project on exit. Run it separately from `test:stack` since both need the same local ports. Allow several minutes for startup and real host absence timers.
 
 - `browser/game.live.js` plays a complete game with four independent Chromium sessions.
+- `npm run test:playthrough -- mechanics.live.js` checks partial draws, undo and replay, three-parent merges, The Chronicles, The Cast, disabled options and a two-game heritage series with a trap and two generations of evolution. It verifies season standings in the browser and league completion through the owner API.
 - `npm run test:playthrough -- resilience.live.js` runs just the recovery scenarios. They seed specific phases through the room RPC. They cover a missing lobby host, conflicting roster locks, offline guest edits and retry, two helpers racing after 60 seconds, a second disconnect, and a helper save arriving after the host returns. They also exercise skipped evolution and merge requests and a spectator missing Realtime updates.
 - The mobile test freezes and resumes a Chromium page. Keep real phone backgrounding, screen lock and switching networks on the manual playthrough checklist.
 

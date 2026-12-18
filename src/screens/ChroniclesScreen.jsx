@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import RoundChat from '../components/RoundChat.jsx'
 import CombatantSheet from '../components/CombatantSheet.jsx'
 import { btn, tab } from '../styles.js'
-import { tallyReactions, groupRoomsForHistory, computeSeriesStandings, computeSeasonToneDisplay } from '../gameLogic.js'
+import { totalRoundsFor, tallyReactions, groupRoomsForHistory, computeSeriesStandings, computeSeasonToneDisplay } from '../gameLogic.js'
 import { AWARD_TYPE_LABELS } from '../awards.js'
 import { slist, getAwardsForScope } from '../supabase.js'
 import { downloadFile, formatRoomAsText, formatSeriesAsText } from '../export.js'
@@ -28,9 +28,7 @@ function ChroniclesRoomDetail({ room, onBack, setViewCombatant, playerId, onNext
     })
   }
 
-  const totalRounds = room.players?.length > 0
-    ? Math.min(...room.players.map(p => (room.combatants?.[p.id] || []).length))
-    : 0
+  const totalRounds = totalRoundsFor(room)
   const resolvedRounds = allRounds.filter(rd => rd.winner || rd.draw).length
   const isNaturallyComplete = (room.phase === 'ended' && !room.endedEarly) ||
     (room.phase === 'battle' && totalRounds > 0 && resolvedRounds >= totalRounds)

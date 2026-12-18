@@ -3,7 +3,7 @@ import DevBanner from '../components/DevBanner.jsx'
 import SpectatorList from '../components/SpectatorList.jsx'
 import { btn } from '../styles.js'
 import { sget, sset, subscribeToRoom } from '../supabase.js'
-import { normalizeRoomSettings, toggleReaction, tallyReactions } from '../gameLogic.js'
+import { totalRoundsFor, normalizeRoomSettings, toggleReaction, tallyReactions } from '../gameLogic.js'
 
 export default function SpectateScreen({ room: init, playerId, setRoom, onHome }) {
   const [room, setLocal] = useState(init)
@@ -95,7 +95,7 @@ export default function SpectateScreen({ room: init, playerId, setRoom, onHome }
   // Rounds (between rounds)
   if (room.phase === 'battle') {
     const completedRounds = room.rounds.filter(r => r.winner || r.draw)
-    const totalRounds = Math.min(...room.players.map(p => (room.combatants[p.id] || []).length))
+    const totalRounds = totalRoundsFor(room)
     const isComplete = completedRounds.length >= totalRounds && totalRounds > 0
 
     return (

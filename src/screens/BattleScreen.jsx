@@ -6,7 +6,7 @@ import { btn, inp } from '../styles.js'
 import { sget, sset, saveArenaVariant, subscribeToRoom, trackRoomPresence, getRandomArenaFromPool, getHeritageChain, getArena, getPlaylistForDelivery, openRoomBallot } from '../supabase.js'
 import VotingPanel from '../components/VotingPanel.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
-import { uid, canUndoLastRound, undoRound, normalizeRoomSettings } from '../gameLogic.js'
+import { totalRoundsFor, uid, canUndoLastRound, undoRound, normalizeRoomSettings } from '../gameLogic.js'
 
 // Inline form for evolving the current arena after a round resolves.
 // Pre-fills house rules from the parent arena; name and description start blank.
@@ -109,7 +109,7 @@ export default function BattleScreen({ room, playerId, setRoom, isAssistant, onV
 
   const isHost = room.host === playerId
   const round = room.rounds[room.currentRound - 1]
-  const totalRounds = Math.min(...room.players.map(p => (room.combatants[p.id] || []).length))
+  const totalRounds = totalRoundsFor(room)
   const canUndo = canUndoLastRound(isHost, room.currentRound, round)
 
   async function startRound() {

@@ -194,8 +194,20 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
     if (biosRequired && bios.some(b => !b.trim())) return
     if (myPrevWinners.length > 0 && !allPrevWinnersPlaced) return
     const ownerName = ownerLabel(myPlayer.name, isGuest)
+    // A typed champion satisfies placement just like an autocomplete pick.
+    // Keep its identity so traps and the next evolution still target that form.
+    const typedChampions = globalIds.map((id, i) => {
+      if (id) return null
+      const matches = myPrevWinners.filter(w => w.name.toLowerCase() === names[i].trim().toLowerCase())
+      return matches.length === 1 ? matches[0] : null
+    })
     const { combatants: myList, retrySlots } = prepareDraftLock(
-      { names, bios, globalIds, traps }, playerId, ownerName, attemptedRoster.current,
+      {
+        names: names.map((name, i) => typedChampions[i]?.name || name),
+        bios: bios.map((bio, i) => bio || typedChampions[i]?.bio || ''),
+        globalIds: globalIds.map((id, i) => id || typedChampions[i]?.id),
+        traps,
+      }, playerId, ownerName, attemptedRoster.current,
     )
     attemptedRoster.current = retrySlots
     setLockFailed(false)
@@ -209,7 +221,8 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
         setLockFailed(true)
         return
       }
-      await Promise.all(myList.map(c => upsertGlobalCombatant({ id: c.id, name: c.name, bio: c.bio, ownerId: playerId, ownerName })))
+      // A name match alone must never overwrite an existing Cast entry.
+      await Promise.all(myList.filter((_, i) => !typedChampions[i]).map(c => upsertGlobalCombatant({ id: c.id, name: c.name, bio: c.bio, ownerId: playerId, ownerName })))
       const { [playerId]: _removed, ...remainingDrafts } = (base.drafts || {})
       const updated = { ...base, combatants: { ...base.combatants, [playerId]: myList }, drafts: remainingDrafts }
       if (isDraftComplete(base.players, updated.combatants, rosterSize)) updated.phase = 'battle'
