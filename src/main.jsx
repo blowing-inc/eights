@@ -31,7 +31,7 @@ function SessionBootstrap() {
     return () => { active = false }
   }, [attempt])
   if (error) return <div role="alert" style={{ padding: 24 }}><p>Could not start your session: {error}</p><button onClick={() => { setError(''); setAttempt(value => value + 1) }}>Try again</button>{recoveryLink && <button onClick={() => { ignoreRecoveryLink = true; setError(''); setAttempt(value => value + 1) }}>Continue without rejoining</button>}</div>
-  if (!actor) return <p style={{ padding: 24 }}>Connecting to Eights…</p>
+  if (!actor) return <p className="page-status" role="status">Connecting to Eights…</p>
   return <App initialActor={actor} identity={identity} />
 }
 

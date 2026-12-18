@@ -29,6 +29,27 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
+test('loading text stays centered while a screen downloads', async ({ page }) => {
+  const screen = Promise.withResolvers()
+  await page.route('**/src/screens/ArchiveScreen.jsx*', async route => {
+    await screen.promise
+    await route.continue()
+  })
+  await button(page, /The Archive/).click()
+  try {
+    const status = page.getByRole('status').filter({ hasText: 'Loading...' })
+    await expect(status).toBeVisible()
+    const offset = await status.evaluate(el => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const rect = range.getBoundingClientRect()
+      return Math.abs(rect.left + rect.width / 2 - document.documentElement.clientWidth / 2)
+    })
+    expect(offset).toBeLessThan(1)
+  } finally { screen.resolve() }
+  await expect(button(page, 'All forms')).toBeVisible()
+})
+
 test('Archive preserves results across detail, reload, Back and Forward', async ({ page }) => {
   await button(page, /The Archive/).click()
   await button(page, 'All forms').click()

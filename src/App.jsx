@@ -87,7 +87,7 @@ if (_urlJoinCode || _urlSpectateCode || _params.has('pid') || _urlCode || _urlRo
 function ArchiveDetail({ entry, back, open, playerId, playerName, isSuperHost }) {
   const fighter = entry.page === 'fighter'
   const item = useRecord(entry, fighter ? getCombatant : getArena)
-  if (item === undefined) return <p>Loading...</p>
+  if (item === undefined) return <p className="page-status" role="status">Loading...</p>
   if (!item) return <div role="alert">This entry is unavailable. <button onClick={back}>Back</button></div>
   const common = { playerId, isSuperHost, onBack: back }
   return fighter
@@ -124,7 +124,7 @@ const start = initialCode
 
 function Destination({ entry, load, back, children }) {
   const record = useRecord(entry, load)
-  if (record === undefined) return <p role="status">Loading...</p>
+  if (record === undefined) return <p className="page-status" role="status">Loading...</p>
   return (record && children(record)) || <div role="alert">This entry is unavailable. <button onClick={back}>Back</button></div>
 }
 
@@ -463,5 +463,5 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'vote')
     content = <VoteScreen review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={id => open('profile', id)} onHome={goHome} isGuest={isGuest} onLogin={goAuth} />
 
-  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={updateAssistance} />}<Suspense fallback={<p role="status">Loading...</p>}>{content}</Suspense>{inRoom && renderSheet(room)}</>
+  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={updateAssistance} />}<Suspense fallback={<p className="page-status" role="status">Loading...</p>}>{content}</Suspense>{inRoom && renderSheet(room)}</>
 }

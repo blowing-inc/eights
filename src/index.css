@@ -158,6 +158,14 @@ html:has(.sheet-dialog[open]) { overflow: hidden; }
 }
 .sheet-dialog button[aria-label] { min-width: 36px; min-height: 36px; }
 
+.page-status {
+  max-width: 500px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
