@@ -51,6 +51,8 @@ Documentation updated. The [player guide](user-guide.md), in-game help and [glos
 
 ## 6. Final verification and playthrough
 
+See the [MVP roadmap](mvp-roadmap.md) for navigation, unsaved work and the remaining readiness checks.
+
 **Automated checks passed locally on Node 24.22.3. Live play is pending.** The PostgreSQL install and two isolated Supabase runs passed. The second run added simultaneous join and draft-save conflicts with retries. Coverage passed for 504 tests with 99.81% line coverage on the configured files. Four offline review tests, lint, workflow validation, dependency audit, production preview and Cloudflare dry runs passed. The build still warns about the main bundle size. No hosted CI, backup restoration or deployment was performed.
 
 ### Automated browser rehearsal
