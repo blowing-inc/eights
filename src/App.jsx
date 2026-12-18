@@ -1,6 +1,7 @@
 import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
 import { useCallback, useState, useEffect } from 'react'
-import { getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
+import { useNavigation, useRecord, useScrollRestore } from './navigation.js'
+import { getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
 // Screens
@@ -75,15 +76,21 @@ const _urlRoomCode     = _params.get('room')?.toUpperCase()     || ''
 export const recoveryLink = _params.get('recover') && _urlCode ? { roomId: _urlCode, token: _params.get('recover') } : null
 if (_urlJoinCode || _urlSpectateCode || _params.has('pid') || _urlCode || _urlRoomCode || _params.has('recover')) window.history.replaceState(null, '', window.location.pathname)
 
-// Only these screens participate in Workshop history. Room and recovery
-// links retain their own startup flow and never get copied into state.
-function workshopPage(state) {
-  const page = state?.eightsWorkshop
-  return page === 'workshop' || page === 'workshop-login' ? page : null
+function ArchiveDetail({ entry, back, open, playerId, playerName, isSuperHost }) {
+  const fighter = entry.page === 'fighter'
+  const item = useRecord(entry, fighter ? getCombatant : getArena)
+  if (item === undefined) return <p>Loading?</p>
+  if (!item) return <div role="alert">This entry is unavailable. <button onClick={back}>Back</button></div>
+  const common = { playerId, isSuperHost, onBack: back }
+  return fighter
+    ? <GlobalCombatantDetail {...common} combatant={item} playerName={playerName} onViewCombatant={c => open('fighter', c.id, c)} />
+    : <ArenaDetailScreen {...common} arena={item} onViewArena={a => open('arena', a.id, a)} />
 }
 
 export default function App({ initialActor, identity }) {
-  const [requestedScreen, setScreen] = useState(() => _urlJoinCode || _urlSpectateCode || _urlCode ? 'join' : workshopPage(window.history.state) || 'home')
+  const { entry, open, back } = useNavigation('home')
+  useScrollRestore(entry)
+  const [requestedScreen, setScreen] = useState(_urlJoinCode || _urlSpectateCode || _urlCode ? 'join' : 'home')
 
   const [guestId, setGuestId] = useState(initialActor.id)
 
@@ -129,7 +136,7 @@ export default function App({ initialActor, identity }) {
 
   const [afterAuth, setAfterAuth] = useState(null)
   const [room, updateRoom] = useState(null)
-  const screen = gameScreen(requestedScreen, room)
+  const screen = entry.page === 'home' ? gameScreen(requestedScreen, room) : entry.page
   // RoomAuthority depends on this callback. A new identity on every render
   // would restart its timer after each successful heartbeat.
   const setRoom = useCallback(value => {
@@ -141,11 +148,6 @@ export default function App({ initialActor, identity }) {
   const isAssistant = !!room && room.host !== playerId && assistance?.roomId === room.id && assistance.hostId === room.host && assistance.actingHostId === playerId
   const [viewCombatant, setViewCombatant] = useState(null)
   const [viewChronicles, setViewChronicles] = useState(false)
-  const [viewArchive, setViewArchive] = useState(false)
-  const [viewGlobalCombatant, setViewGlobalCombatant] = useState(null)
-  const [viewArena, setViewArena] = useState(null)
-  const [viewPlayers, setViewPlayers] = useState(false)
-  const [viewPlayerProfile, setViewPlayerProfile] = useState(null)
   const [viewHelp, setViewHelp] = useState(false)
   const [viewSuperHost, setViewSuperHost] = useState(false)
   const [viewRoomSummary, setViewRoomSummary] = useState(null)
@@ -165,37 +167,13 @@ export default function App({ initialActor, identity }) {
     openRoomSummary(_urlRoomCode)
   }, [])
 
-  useEffect(() => {
-    function onPopState(event) {
-      const page = workshopPage(event.state)
-      setScreen(current => {
-        if (current === 'home') return page || current
-        if (current === 'workshop' || current === 'workshop-login') return page || 'home'
-        return current
-      })
-    }
-    window.addEventListener('popstate', onPopState)
-    return () => window.removeEventListener('popstate', onPopState)
-  }, [])
-
-  function openWorkshopPage(page) {
-    window.history.pushState({ eightsWorkshop: page }, '')
-    setScreen(page)
-  }
-
-  function leaveWorkshop() {
-    // Forward can revisit the sign-in entry after login. Skip the duplicate
-    // Workshop beneath it when using the on-screen Back button.
-    window.history.go(screen === 'workshop-login' ? -2 : -1)
-  }
-
   async function login(user) {
     localStorage.setItem('eights_user', JSON.stringify(user))
     setCurrentUser(user)
     setIdentityError('')
     setAfterAuth(null)
     if (screen === 'workshop-login') {
-      if (workshopPage(window.history.state) === 'workshop-login') window.history.back()
+      back()
       return
     }
     if (!room || !activeSeat(room, guestId)) {
@@ -263,7 +241,7 @@ export default function App({ initialActor, identity }) {
   // Single entry point for all login flows. Pass an explicit target screen to
   // return to after auth; omit to return to whatever screen is currently active.
   function goAuth(target) {
-    if (screen === 'workshop') return openWorkshopPage('workshop-login')
+    if (screen === 'workshop') return open('workshop-login')
     if (screen === 'workshop-login') return
     setAfterAuth(target ?? screen)
     nav('auth')
@@ -356,21 +334,19 @@ export default function App({ initialActor, identity }) {
   if (viewSuperHost)
     content = <SuperHostScreen currentUser={currentUser} onBack={() => setViewSuperHost(false)} />
   else if (screen === 'workshop-login' && isGuest)
-    content = <AuthScreen identity={identity} onLogin={login} onBack={() => window.history.back()} />
+    content = <AuthScreen identity={identity} onLogin={login} onBack={back} />
   else if (screen === 'workshop' || screen === 'workshop-login')
-    content = <WorkshopScreen currentUser={currentUser} onBack={leaveWorkshop} onLogin={() => goAuth('workshop')} />
+    content = <WorkshopScreen currentUser={currentUser} onBack={screen === 'workshop-login' ? () => window.history.go(-2) : back} onLogin={() => goAuth('workshop')} />
   else if (viewLobbies)
     content = <MyLobbiesScreen lobbies={openLobbies} playerId={playerId} onBack={() => { setViewLobbies(false); refreshLobbies() }} onEnter={resumeRoom} onAcceptInvitation={handleAcceptInvitation} onDeclineInvitation={handleDeclineInvitation} />
-  else if (viewPlayers && viewPlayerProfile)
-    content = <PlayerProfile profileId={viewPlayerProfile} playerId={playerId} onBack={() => setViewPlayerProfile(null)} onViewCombatant={c => setViewGlobalCombatant(c)} onViewRoom={openRoomSummary} />
-  else if (viewPlayers)
-    content = <PlayersScreen playerId={playerId} onBack={() => setViewPlayers(false)} onViewPlayer={id => setViewPlayerProfile(id)} />
-  else if (viewGlobalCombatant)
-    content = <GlobalCombatantDetail key={viewGlobalCombatant?.id} combatant={viewGlobalCombatant} playerId={playerId} playerName={effectiveName} isSuperHost={isSuperHost} onBack={() => setViewGlobalCombatant(null)} onViewCombatant={setViewGlobalCombatant} />
-  else if (viewArena)
-    content = <ArenaDetailScreen key={viewArena?.id} arena={viewArena} playerId={playerId} isSuperHost={isSuperHost} onBack={() => setViewArena(null)} onViewArena={setViewArena} />
-  else if (viewArchive)
-    content = <ArchiveScreen playerId={playerId} isSuperHost={isSuperHost} onBack={() => setViewArchive(false)} onViewCombatant={c => setViewGlobalCombatant(c)} onViewArena={a => setViewArena(a)} />
+  else if (screen === 'profile')
+    content = <PlayerProfile key={entry.id} profileId={entry.id} playerId={playerId} onBack={back} onViewCombatant={c => open('fighter', c.id, c)} onViewRoom={openRoomSummary} />
+  else if (screen === 'players')
+    content = <PlayersScreen playerId={playerId} onBack={back} onViewPlayer={id => open('profile', id)} />
+  else if (screen === 'fighter' || screen === 'arena')
+    content = <ArchiveDetail key={entry.page + entry.id} entry={entry} back={back} open={open} playerId={playerId} playerName={effectiveName} isSuperHost={isSuperHost} />
+  else if (screen === 'archive')
+    content = <ArchiveScreen playerId={playerId} isSuperHost={isSuperHost} onBack={back} onViewCombatant={c => open('fighter', c.id, c)} onViewArena={a => open('arena', a.id, a)} />
   else if (viewSeasons)
     content = <SeasonScreen playerId={playerId} playerName={effectiveName} onBack={() => setViewSeasons(false)} onStartSeries={handleSeasonStartSeries} />
   else if (viewChronicles)
@@ -382,7 +358,7 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'admin')
     content = <AdminScreen onBack={() => nav('home')} />
   else if (screen === 'home')
-    content = <HomeScreen onCreate={() => nav('create')} onJoin={() => nav('join')} onChronicles={() => setViewChronicles(true)} onArchive={() => setViewArchive(true)} onPlayers={() => setViewPlayers(true)} onWorkshop={() => openWorkshopPage('workshop')} onSuperHost={() => setViewSuperHost(true)} onDev={startDevMode} currentUser={currentUser} onLogin={() => nav('auth')} onLogout={logout} onAdmin={() => nav('admin')} openLobbies={openLobbies} onLobbies={() => setViewLobbies(true)} onHelp={() => setViewHelp(true)} />
+    content = <HomeScreen onCreate={() => nav('create')} onJoin={() => nav('join')} onChronicles={() => setViewChronicles(true)} onArchive={() => open('archive')} onPlayers={() => open('players')} onWorkshop={() => open('workshop')} onSuperHost={() => setViewSuperHost(true)} onDev={startDevMode} currentUser={currentUser} onLogin={() => nav('auth')} onLogout={logout} onAdmin={() => nav('admin')} openLobbies={openLobbies} onLobbies={() => setViewLobbies(true)} onHelp={() => setViewHelp(true)} />
   else if (screen === 'create')
     content = <CreateRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} onLogin={() => goAuth('create')} onCreated={pendingSeason ? handleSeasonRoomCreated : r => { setRoom(r); nav('lobby') }} onBack={pendingSeason ? () => { setPendingSeason(null); setViewSeasons(true) } : () => nav('home')} seasonId={pendingSeason?.id} />
   else if (screen === 'join')
@@ -390,13 +366,13 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'spectate')
     content = <SpectateScreen room={room} playerId={playerId} setRoom={setRoom} onHome={goHome} />
   else if (screen === 'lobby')
-    content = <LobbyScreen room={room} playerId={playerId} setRoom={setRoom} isGuest={isGuest} isAssistant={isAssistant} onLogin={() => goAuth('lobby')} onStart={() => nav('draft')} onBack={goHome} onViewPlayer={setViewPlayerProfile} />
+    content = <LobbyScreen room={room} playerId={playerId} setRoom={setRoom} isGuest={isGuest} isAssistant={isAssistant} onLogin={() => goAuth('lobby')} onStart={() => nav('draft')} onBack={goHome} onViewPlayer={id => open('profile', id)} />
   else if (screen === 'draft')
     content = <DraftScreen room={room} playerId={playerId} setRoom={setRoom} onDone={() => nav('round')} isGuest={isGuest} onLogin={() => goAuth('draft')} onBack={goHome} onEndSeries={handleEndSeries} />
   else if (screen === 'round')
     content = <BattleScreen room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onVote={() => nav('vote')} onChronicles={() => setViewChronicles(true)} onHome={goHome} onNextGame={handleHostNextGame} onRejoinNextGame={resumeRoom} />
   else if (screen === 'vote')
-    content = <VoteScreen room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={setViewPlayerProfile} onHome={goHome} isGuest={isGuest} onLogin={() => goAuth('vote')} />
+    content = <VoteScreen room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={id => open('profile', id)} onHome={goHome} isGuest={isGuest} onLogin={() => goAuth('vote')} />
 
   return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={setAssistance} />}{content}{viewHelp && <HelpModal onClose={() => setViewHelp(false)} />}{viewRoomSummary && <GameSummaryScreen room={viewRoomSummary} onClose={() => setViewRoomSummary(null)} />}</>
 }

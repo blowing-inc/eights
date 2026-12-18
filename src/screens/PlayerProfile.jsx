@@ -1,3 +1,4 @@
+import { useBrowseState } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
 import PlayerStatsBlurb from '../components/PlayerStatsBlurb.jsx'
@@ -18,9 +19,9 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
   const [stats,     setStats]     = useState(null)
   const [combatants, setCombatants] = useState([])
   const [combTotal, setCombTotal] = useState(0)
-  const [query,     setQuery]     = useState('')
-  const [sort,      setSort]      = useState('wins')
-  const [page,      setPage]      = useState(0)
+  const [query,     setQuery]     = useBrowseState('query', '')
+  const [sort,      setSort]      = useBrowseState('sort', 'wins')
+  const [page,      setPage]      = useBrowseState('page', 0)
   const [loading,   setLoading]   = useState(true)
   const [combLoading, setCombLoading] = useState(true)
   const [savingFav, setSavingFav] = useState(null)

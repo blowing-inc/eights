@@ -1,3 +1,4 @@
+import { useBrowseState } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
 import { btn, inp, tab } from '../styles.js'
@@ -10,9 +11,9 @@ const PLAYERS_SORTS = [
 ]
 
 export default function PlayersScreen({ playerId, onBack, onViewPlayer }) {
-  const [query,   setQuery]   = useState('')
-  const [sort,    setSort]    = useState('username')
-  const [page,    setPage]    = useState(0)
+  const [query,   setQuery]   = useBrowseState('query', '')
+  const [sort,    setSort]    = useBrowseState('sort', 'username')
+  const [page,    setPage]    = useBrowseState('page', 0)
   const [items,   setItems]   = useState([])
   const [total,   setTotal]   = useState(0)
   const [loading, setLoading] = useState(true)

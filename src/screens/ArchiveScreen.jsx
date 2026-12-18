@@ -1,3 +1,4 @@
+import { useBrowseState } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
 import TagChips from '../components/TagChips.jsx'
@@ -18,16 +19,13 @@ const CAST_SORTS = [
 
 // ─── The Cast tab ─────────────────────────────────────────────────────────────
 
-function CastTab({ query, activeTag, onFilterTag, onViewCombatant }) {
+function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage }) {
   const [items, setItems]     = useState([])
   const [total, setTotal]     = useState(0)
-  const [page, setPage]       = useState(0)
-  const [sort, setSort]       = useState('wins')
+  const [sort, setSort]       = useBrowseState('sort', 'wins')
   const [loading, setLoading] = useState(true)
   // "characters" hides variants so each character appears once — story-first.
-  const [view, setView]       = useState('characters')
-
-  useEffect(() => { setPage(0) }, [query, activeTag])
+  const [view, setView]       = useBrowseState('view', 'characters')
 
   useEffect(() => {
     setLoading(true)
@@ -230,13 +228,10 @@ function GroupsTab({ query, activeTag, onFilterTag, isSuperHost }) {
 const POOL_LABEL = { standard: 'Standard', wacky: 'Wacky', league: 'League', 'weighted-liked': 'Popular' }
 const ARENA_POOLS = ['standard', 'wacky', 'league', 'weighted-liked']
 
-function ArenasTab({ query, activeTag, activePool, onFilterTag, onFilterPool, onViewArena }) {
+function ArenasTab({ query, activeTag, activePool, onFilterTag, onFilterPool, onViewArena, page, setPage }) {
   const [items, setItems]     = useState([])
   const [total, setTotal]     = useState(0)
-  const [page, setPage]       = useState(0)
   const [loading, setLoading] = useState(true)
-
-  useEffect(() => { setPage(0) }, [query, activeTag, activePool])
 
   useEffect(() => {
     setLoading(true)
@@ -439,20 +434,22 @@ const TABS = [
 ]
 
 export default function ArchiveScreen({ onBack, onViewCombatant, onViewArena, isSuperHost }) {
-  const [activeTab,  setActiveTab]  = useState('cast')
-  const [query,      setQuery]      = useState('')
-  const [activeTag,  setActiveTag]  = useState(null)
-  const [activePool, setActivePool] = useState(null)
+  const [activeTab,  setActiveTab]  = useBrowseState('activeTab', 'cast')
+  const [query,      setQuery]      = useBrowseState('query', '')
+  const [activeTag,  setActiveTag]  = useBrowseState('activeTag', null)
+  const [activePool, setActivePool] = useBrowseState('activePool', null)
+  const [page, setPage] = useBrowseState('page', 0)
   const debounceRef = useRef(null)
+  useEffect(() => () => clearTimeout(debounceRef.current), [])
 
   function handleSearch(val) {
     clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(() => setQuery(val), 280)
+    debounceRef.current = setTimeout(() => { setQuery(val); setPage(0) }, 280)
   }
 
-  function handleFilterTag(tag)   { setActiveTag(tag) }
-  function handleFilterPool(pool) { setActivePool(pool) }
-  function clearTag()             { setActiveTag(null) }
+  function handleFilterTag(tag)   { setActiveTag(tag); setPage(0) }
+  function handleFilterPool(pool) { setActivePool(pool); setPage(0) }
+  function clearTag()             { setActiveTag(null); setPage(0) }
 
   return (
     <Screen title="The Archive" onBack={onBack}>
@@ -460,6 +457,7 @@ export default function ArchiveScreen({ onBack, onViewCombatant, onViewArena, is
 
       <input
         style={{ ...inp(), margin: '0 0 0.75rem' }}
+        defaultValue={query}
         placeholder="Search by name…"
         onChange={e => handleSearch(e.target.value)}
       />
@@ -476,14 +474,14 @@ export default function ArchiveScreen({ onBack, onViewCombatant, onViewArena, is
 
       <div style={{ display: 'flex', gap: 6, marginBottom: '1.25rem', flexWrap: 'wrap' }}>
         {TABS.map(t => (
-          <button key={t.key} onClick={() => setActiveTab(t.key)} style={tab(activeTab === t.key)}>{t.label}</button>
+          <button key={t.key} onClick={() => { setActiveTab(t.key); setPage(0) }} style={tab(activeTab === t.key)}>{t.label}</button>
         ))}
       </div>
 
-      {activeTab === 'cast'   && <CastTab   query={query} activeTag={activeTag} onFilterTag={handleFilterTag} onViewCombatant={onViewCombatant} />}
+      {activeTab === 'cast'   && <CastTab page={page} setPage={setPage} query={query} activeTag={activeTag} onFilterTag={handleFilterTag} onViewCombatant={onViewCombatant} />}
       {activeTab === 'hof'    && <HofTab    onViewCombatant={onViewCombatant} />}
       {activeTab === 'groups' && <GroupsTab query={query} activeTag={activeTag} onFilterTag={handleFilterTag} isSuperHost={isSuperHost} />}
-      {activeTab === 'arenas' && <ArenasTab query={query} activeTag={activeTag} activePool={activePool} onFilterTag={handleFilterTag} onFilterPool={handleFilterPool} onViewArena={onViewArena} />}
+      {activeTab === 'arenas' && <ArenasTab page={page} setPage={setPage} query={query} activeTag={activeTag} activePool={activePool} onFilterTag={handleFilterTag} onFilterPool={handleFilterPool} onViewArena={onViewArena} />}
       {activeTab === 'tags'   && <TagsTab   activeTag={activeTag} onFilterTag={handleFilterTag} />}
     </Screen>
   )
