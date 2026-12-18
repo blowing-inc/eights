@@ -1,3 +1,4 @@
+import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect } from 'react'
 import Screen from '../components/Screen.jsx'
 import TagChips from '../components/TagChips.jsx'
@@ -227,6 +228,8 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
   const [editTags, setEditTags] = useState(init.tags || [])
   const [saving, setSaving] = useState(false)
   const [confirmPending, setConfirmPending] = useState(false)
+  useUnsavedWork(editMode && (editName !== c.name || editBio !== (c.bio || '') ||
+    JSON.stringify(editTags) !== JSON.stringify(c.tags || [])))
   const [historyOpen,   setHistoryOpen]   = useState(false)
   const [lineageStory,  setLineageStory]  = useState([])  // heritage chain (where this combatant sits)
   const [lineageTree,   setLineageTree]   = useState([])  // raw tree data for heritage — needed for branching child map + navigation
@@ -324,6 +327,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
   }
 
   function cancelEdit() {
+    if (!confirmLeave()) return
     setEditName(c.name); setEditBio(c.bio || ''); setEditTags(c.tags || [])
     setConfirmPending(false); setEditMode(false)
   }

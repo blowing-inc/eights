@@ -1,3 +1,4 @@
+import { useBrowseState, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
 import TagInput from '../components/TagInput.jsx'
@@ -134,6 +135,7 @@ function CombatantForm({ existing, onSave, onCancel, currentUser }) {
   const groupsChanged = isEdit && initialGroupIds.current !== null &&
     JSON.stringify([...groupIds].sort()) !== JSON.stringify([...initialGroupIds.current].sort())
   const hasChanges    = !isEdit || nameChanged || bioChanged || tagsChanged || groupsChanged
+  useUnsavedWork(isEdit ? hasChanges : Boolean(name || bio || groupIds.length || tags.length || status !== 'stashed'))
 
   function validate() {
     if (!name.trim()) { setError('Name is required.'); return false }
@@ -290,6 +292,7 @@ function ArenaForm({ existing, onSave, onCancel, currentUser }) {
   const rulesChanged = isEdit && rules.trim() !== (existing.rules || '').trim()
   const tagsChanged  = isEdit && JSON.stringify(tags) !== JSON.stringify(existing.tags || [])
   const hasChanges   = !isEdit || nameChanged || bioChanged || rulesChanged || tagsChanged
+  useUnsavedWork(isEdit ? hasChanges : Boolean(name || bio || rules || tags.length || status !== 'stashed'))
 
   function validate() {
     if (!name.trim()) { setError('Name is required.'); return false }
@@ -654,6 +657,7 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
     JSON.stringify(tags) !== JSON.stringify(existing.tags || []) ||
     JSON.stringify(currentSlotIds) !== JSON.stringify(initialSlotIds)
   )
+  useUnsavedWork(isEdit ? hasChanges : Boolean(name || slots.length || tags.length || status !== 'stashed'))
 
   const filteredArenas = (arenaSearch.trim()
     ? arenas.filter(a => a.name.toLowerCase().includes(arenaSearch.toLowerCase()) || (a.bio || '').toLowerCase().includes(arenaSearch.toLowerCase()))
@@ -965,6 +969,7 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
   const membersChanged   = isEdit && membersLoaded && initMemberIds !== null &&
     JSON.stringify([...currentMemberIds].sort()) !== JSON.stringify([...initMemberIds].sort())
   const hasChanges       = !isEdit || nameChanged || descChanged || tagsChanged || membersChanged
+  useUnsavedWork(isEdit ? hasChanges : Boolean(name || description || members.length || tags.length || status !== 'stashed'))
 
   const filteredCombatants = (combatantSearch.trim()
     ? combatants.filter(c => c.name.toLowerCase().includes(combatantSearch.toLowerCase()))
@@ -1217,11 +1222,10 @@ function GroupCard({ group, onEdit, onPublish, onUnpublish, onDelete }) {
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
-export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
-  const [section,    setSection]    = useState('combatants')  // 'combatants' | 'arenas' | 'playlists' | 'groups'
-  const [view,       setView]       = useState('library')     // 'library' | 'create' | 'edit'
-  const [editTarget, setEditTarget] = useState(null)
-  const [filter,     setFilter]     = useState('all')         // 'all' | 'stashed' | 'published'
+export default function WorkshopScreen({ currentUser, onBack, onLogin, form, onOpenForm, onSaved }) {
+  const [section,    setSection]    = useBrowseState('section', 'combatants')  // 'combatants' | 'arenas' | 'playlists' | 'groups'
+
+  const [filter,     setFilter]     = useBrowseState('filter', 'all')         // 'all' | 'stashed' | 'published'
 
   // Combatant section state
   const [items,   setItems]   = useState([])
@@ -1229,24 +1233,21 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
 
   // Arena section state
   const [arenaItems,      setArenaItems]      = useState([])
-  const [arenaFilter,     setArenaFilter]     = useState('all')
+  const [arenaFilter,     setArenaFilter]     = useBrowseState('arenaFilter', 'all')
   const [arenaLoading,    setArenaLoading]    = useState(false)
   const [arenaLoaded,     setArenaLoaded]     = useState(false)
-  const [arenaEditTarget, setArenaEditTarget] = useState(null)
 
   // Playlist section state
   const [playlistItems,      setPlaylistItems]      = useState([])
-  const [playlistFilter,     setPlaylistFilter]     = useState('all')
+  const [playlistFilter,     setPlaylistFilter]     = useBrowseState('playlistFilter', 'all')
   const [playlistLoading,    setPlaylistLoading]    = useState(false)
   const [playlistLoaded,     setPlaylistLoaded]     = useState(false)
-  const [playlistEditTarget, setPlaylistEditTarget] = useState(null)
 
   // Group section state
   const [groupItems,      setGroupItems]      = useState([])
-  const [groupFilter,     setGroupFilter]     = useState('all')
+  const [groupFilter,     setGroupFilter]     = useBrowseState('groupFilter', 'all')
   const [groupLoading,    setGroupLoading]    = useState(false)
   const [groupLoaded,     setGroupLoaded]     = useState(false)
-  const [groupEditTarget, setGroupEditTarget] = useState(null)
 
   useEffect(() => {
     if (!currentUser) return
@@ -1290,16 +1291,6 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
 
   // ── Combatant handlers ──────────────────────────────────────────────────────
 
-  function handleSaved(combatant) {
-    if (view === 'create') {
-      setItems(prev => [combatant, ...prev])
-    } else if (view === 'edit') {
-      setItems(prev => prev.map(c => c.id === combatant.id ? combatant : c))
-    }
-    setView('library')
-    setEditTarget(null)
-  }
-
   async function handlePublish(combatant) {
     const ok = await setWorkshopCombatantStatus(combatant.id, 'published')
     if (ok) setItems(prev => prev.map(c => c.id === combatant.id ? { ...c, status: 'published' } : c))
@@ -1317,16 +1308,6 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
   }
 
   // ── Arena handlers ──────────────────────────────────────────────────────────
-
-  function handleArenaSaved(arena) {
-    if (view === 'create') {
-      setArenaItems(prev => [arena, ...prev])
-    } else if (view === 'edit') {
-      setArenaItems(prev => prev.map(a => a.id === arena.id ? arena : a))
-    }
-    setView('library')
-    setArenaEditTarget(null)
-  }
 
   async function handleArenaPublish(arena) {
     const ok = await setWorkshopArenaStatus(arena.id, 'published')
@@ -1346,16 +1327,6 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
 
   // ── Playlist handlers ──────────────────────────────────────────────────────
 
-  function handlePlaylistSaved(playlist) {
-    if (view === 'create') {
-      setPlaylistItems(prev => [playlist, ...prev])
-    } else if (view === 'edit') {
-      setPlaylistItems(prev => prev.map(p => p.id === playlist.id ? playlist : p))
-    }
-    setView('library')
-    setPlaylistEditTarget(null)
-  }
-
   async function handlePlaylistPublish(playlist) {
     const ok = await setWorkshopPlaylistStatus(playlist.id, 'published')
     if (ok) setPlaylistItems(prev => prev.map(p => p.id === playlist.id ? { ...p, status: 'published' } : p))
@@ -1374,16 +1345,6 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
 
   // ── Group handlers ──────────────────────────────────────────────────────────
 
-  function handleGroupSaved(group) {
-    if (view === 'create') {
-      setGroupItems(prev => [group, ...prev])
-    } else if (view === 'edit') {
-      setGroupItems(prev => prev.map(g => g.id === group.id ? group : g))
-    }
-    setView('library')
-    setGroupEditTarget(null)
-  }
-
   async function handleGroupPublish(group) {
     const ok = await setWorkshopGroupStatus(group.id, 'published')
     if (ok) setGroupItems(prev => prev.map(g => g.id === group.id ? { ...g, status: 'published' } : g))
@@ -1398,14 +1359,6 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
     if (group.status !== 'stashed') return
     const ok = await deleteWorkshopGroup(group.id)
     if (ok) setGroupItems(prev => prev.filter(g => g.id !== group.id))
-  }
-
-  function cancelForm() {
-    setView('library')
-    setEditTarget(null)
-    setArenaEditTarget(null)
-    setPlaylistEditTarget(null)
-    setGroupEditTarget(null)
   }
 
   // ── Derived values ──────────────────────────────────────────────────────────
@@ -1431,38 +1384,48 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
 
   // ── Form view (shared across sections) ─────────────────────────────────────
 
-  if (view === 'create' || view === 'edit') {
+  if (form) {
+    const [list, ready] = {
+      combatants: [items, !loading], arenas: [arenaItems, arenaLoaded],
+      playlists: [playlistItems, playlistLoaded], groups: [groupItems, groupLoaded],
+    }[section]
+    const existing = form.id ? list.find(item => item.id === form.id) : null
+    if (form.id && !existing) {
+      return <Screen title="My Workshop" onBack={onBack}>
+        {ready ? <p role="alert">This item is unavailable.</p> : <p>Loading?</p>}
+      </Screen>
+    }
     return (
-      <Screen title="My Workshop" onBack={cancelForm}>
+      <Screen title="My Workshop" onBack={onBack}>
         {section === 'combatants' && (
           <CombatantForm
-            existing={view === 'edit' ? editTarget : null}
-            onSave={handleSaved}
-            onCancel={cancelForm}
+            existing={existing}
+            onSave={onSaved}
+            onCancel={onBack}
             currentUser={currentUser}
           />
         )}
         {section === 'arenas' && (
           <ArenaForm
-            existing={view === 'edit' ? arenaEditTarget : null}
-            onSave={handleArenaSaved}
-            onCancel={cancelForm}
+            existing={existing}
+            onSave={onSaved}
+            onCancel={onBack}
             currentUser={currentUser}
           />
         )}
         {section === 'playlists' && (
           <PlaylistForm
-            existing={view === 'edit' ? playlistEditTarget : null}
-            onSave={handlePlaylistSaved}
-            onCancel={cancelForm}
+            existing={existing}
+            onSave={onSaved}
+            onCancel={onBack}
             currentUser={currentUser}
           />
         )}
         {section === 'groups' && (
           <GroupForm
-            existing={view === 'edit' ? groupEditTarget : null}
-            onSave={handleGroupSaved}
-            onCancel={cancelForm}
+            existing={existing}
+            onSave={onSaved}
+            onCancel={onBack}
             currentUser={currentUser}
           />
         )}
@@ -1488,7 +1451,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
       {section === 'groups' && (
         <>
           <button
-            onClick={() => setView('create')}
+            onClick={() => onOpenForm(section)}
             style={{ ...btn('primary'), marginBottom: '1.25rem' }}
           >
             + New group
@@ -1520,7 +1483,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
             <GroupCard
               key={group.id}
               group={group}
-              onEdit={g => { setGroupEditTarget(g); setView('edit') }}
+              onEdit={item => onOpenForm(section, item.id)}
               onPublish={handleGroupPublish}
               onUnpublish={handleGroupUnpublish}
               onDelete={handleGroupDelete}
@@ -1533,7 +1496,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
       {section === 'combatants' && (
         <>
           <button
-            onClick={() => setView('create')}
+            onClick={() => onOpenForm(section)}
             style={{ ...btn('primary'), marginBottom: '1.25rem' }}
           >
             + New combatant
@@ -1565,7 +1528,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
             <WorkshopCard
               key={combatant.id}
               combatant={combatant}
-              onEdit={c => { setEditTarget(c); setView('edit') }}
+              onEdit={item => onOpenForm(section, item.id)}
               onPublish={handlePublish}
               onUnpublish={handleUnpublish}
               onDelete={handleDelete}
@@ -1578,7 +1541,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
       {section === 'arenas' && (
         <>
           <button
-            onClick={() => setView('create')}
+            onClick={() => onOpenForm(section)}
             style={{ ...btn('primary'), marginBottom: '1.25rem' }}
           >
             + New arena
@@ -1610,7 +1573,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
             <ArenaCard
               key={arena.id}
               arena={arena}
-              onEdit={a => { setArenaEditTarget(a); setView('edit') }}
+              onEdit={item => onOpenForm(section, item.id)}
               onPublish={handleArenaPublish}
               onUnpublish={handleArenaUnpublish}
               onDelete={handleArenaDelete}
@@ -1623,7 +1586,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
       {section === 'playlists' && (
         <>
           <button
-            onClick={() => setView('create')}
+            onClick={() => onOpenForm(section)}
             style={{ ...btn('primary'), marginBottom: '1.25rem' }}
           >
             + New playlist
@@ -1655,7 +1618,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
             <PlaylistCard
               key={playlist.id}
               playlist={playlist}
-              onEdit={p => { setPlaylistEditTarget(p); setView('edit') }}
+              onEdit={item => onOpenForm(section, item.id)}
               onPublish={handlePlaylistPublish}
               onUnpublish={handlePlaylistUnpublish}
               onDelete={handlePlaylistDelete}

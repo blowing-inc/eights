@@ -1,6 +1,6 @@
 import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
 import { useCallback, useState, useEffect } from 'react'
-import { useNavigation, useRecord, useScrollRestore } from './navigation.js'
+import { confirmLeave, useNavigation, useRecord, useScrollRestore } from './navigation.js'
 import { getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
@@ -88,7 +88,7 @@ function ArchiveDetail({ entry, back, open, playerId, playerName, isSuperHost })
 }
 
 export default function App({ initialActor, identity }) {
-  const { entry, open, back } = useNavigation('home')
+  const { entry, open, back, finishForm } = useNavigation('home')
   useScrollRestore(entry)
   const [requestedScreen, setScreen] = useState(_urlJoinCode || _urlSpectateCode || _urlCode ? 'join' : 'home')
 
@@ -204,6 +204,7 @@ export default function App({ initialActor, identity }) {
   }
 
   async function logout() {
+    if (!confirmLeave()) return
     const guest = await identity.logout()
     setRetryRoom(null)
     setOpenLobbies([])
@@ -241,7 +242,7 @@ export default function App({ initialActor, identity }) {
   // Single entry point for all login flows. Pass an explicit target screen to
   // return to after auth; omit to return to whatever screen is currently active.
   function goAuth(target) {
-    if (screen === 'workshop') return open('workshop-login')
+    if (screen === 'workshop' || screen === 'workshop-form') return open('workshop-login')
     if (screen === 'workshop-login') return
     setAfterAuth(target ?? screen)
     nav('auth')
@@ -335,8 +336,10 @@ export default function App({ initialActor, identity }) {
     content = <SuperHostScreen currentUser={currentUser} onBack={() => setViewSuperHost(false)} />
   else if (screen === 'workshop-login' && isGuest)
     content = <AuthScreen identity={identity} onLogin={login} onBack={back} />
-  else if (screen === 'workshop' || screen === 'workshop-login')
-    content = <WorkshopScreen currentUser={currentUser} onBack={screen === 'workshop-login' ? () => window.history.go(-2) : back} onLogin={() => goAuth('workshop')} />
+  else if (screen === 'workshop' || screen === 'workshop-login' || screen === 'workshop-form')
+    content = <WorkshopScreen key={screen + playerId} currentUser={currentUser}
+      form={screen === 'workshop-form' ? entry : null} onSaved={finishForm}
+      onOpenForm={(section, id) => open('workshop-form', id, undefined, { section })} onBack={screen === 'workshop-login' ? () => window.history.go(-2) : back} onLogin={() => goAuth('workshop')} />
   else if (viewLobbies)
     content = <MyLobbiesScreen lobbies={openLobbies} playerId={playerId} onBack={() => { setViewLobbies(false); refreshLobbies() }} onEnter={resumeRoom} onAcceptInvitation={handleAcceptInvitation} onDeclineInvitation={handleDeclineInvitation} />
   else if (screen === 'profile')

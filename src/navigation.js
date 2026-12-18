@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-const pages = new Set(['home', 'workshop', 'workshop-login', 'archive', 'fighter', 'arena', 'players', 'profile'])
+const pages = new Set(['home', 'workshop', 'workshop-login', 'workshop-form', 'archive', 'fighter', 'arena', 'players', 'profile'])
 
 function readEntry(state) {
   const entry = state?.eights
@@ -12,28 +12,60 @@ function storeEntry(entry, push = false) {
   window.history[push ? 'pushState' : 'replaceState']({ eights: entry }, '')
 }
 
+// Multiple independent editors can be mounted. Ask once before leaving any.
+export function useUnsavedWork(dirty) {
+  useLayoutEffect(() => {
+    if (!dirty) return
+    const block = event => event.preventDefault()
+    window.addEventListener('beforeunload', block)
+    window.addEventListener('eights:leaving', block)
+    return () => {
+      window.removeEventListener('beforeunload', block)
+      window.removeEventListener('eights:leaving', block)
+    }
+  }, [dirty])
+}
+
+export function confirmLeave() {
+  return window.dispatchEvent(new Event('eights:leaving', { cancelable: true })) ||
+    window.confirm('Discard unsaved changes and leave this screen?')
+}
+
 // Only public identifiers and browsing preferences go into session history.
 // The object passed by a list is a render shortcut for the initial click only.
 export function useNavigation(startPage) {
+  const saved = useRef(false)
+  const activeEntry = useRef(null)
   const [entry, setEntry] = useState(() => readEntry(window.history.state) || { page: startPage, index: 0 })
   useLayoutEffect(() => {
+    activeEntry.current = entry
     if (!readEntry(window.history.state)) storeEntry({ page: startPage, index: 0 })
     const previous = window.history.scrollRestoration
     window.history.scrollRestoration = 'manual'
     function pop(event) {
-      setEntry(readEntry(event.state) || { page: 'home', index: 0 })
+      const next = readEntry(event.state) || { page: 'home', index: 0 }
+      // popstate fires after traversal. Reverse a canceled move without
+      // remounting the editor, including when several entries were skipped.
+      if (next.index === entry.index) return
+      if (!saved.current && !confirmLeave()) {
+        window.history.go(entry.index - next.index)
+        return
+      }
+      saved.current = false
+      setEntry(next)
     }
     window.addEventListener('popstate', pop)
     return () => {
       window.history.scrollRestoration = previous
       window.removeEventListener('popstate', pop)
     }
-  }, [startPage])
+  }, [startPage, entry])
 
-  function open(page, id, record) {
+  function open(page, id, record, filters) {
+    if (!confirmLeave()) return
     const current = readEntry(window.history.state) || entry
     storeEntry({ ...current, scroll: window.scrollY })
-    const next = { page, id, index: current.index + 1 }
+    const next = { page, id, filters, index: current.index + 1 }
     storeEntry(next, true)
     setEntry({ ...next, record })
   }
@@ -43,7 +75,14 @@ export function useNavigation(startPage) {
     else setEntry({ page: 'home', index: 0 })
   }
 
-  return { entry, open, back }
+  function finishForm() {
+    // Ignore a late response if the writer already navigated away.
+    if (activeEntry.current !== entry || readEntry(window.history.state)?.page !== 'workshop-form') return
+    saved.current = true
+    back()
+  }
+
+  return { entry, open, back, finishForm }
 }
 
 // Save only explicitly opted-in controls. A late effect from the departing
