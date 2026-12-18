@@ -12,7 +12,7 @@ const matrix = [
 export default defineConfig({
   testDir: './browser',
   testMatch: stack ? '**/*.live.js' : visual ? '**/*.visual.js' : '**/*.pw.js',
-  workers: visual ? 3 : undefined,
+  workers: visual ? 3 : stack ? 2 : undefined,
   timeout: stack ? 210_000 : 30_000,
   snapshotPathTemplate: '{testDir}/baselines/{projectName}/{arg}{ext}',
   updateSnapshots: 'none',

@@ -1,5 +1,5 @@
 import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
-import { useState, useEffect } from 'react'
+import { useCallback, useState, useEffect } from 'react'
 import { getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
@@ -130,12 +130,14 @@ export default function App({ initialActor, identity }) {
   const [afterAuth, setAfterAuth] = useState(null)
   const [room, updateRoom] = useState(null)
   const screen = gameScreen(requestedScreen, room)
-  function setRoom(value) {
+  // RoomAuthority depends on this callback. A new identity on every render
+  // would restart its timer after each successful heartbeat.
+  const setRoom = useCallback(value => {
     updateRoom(current => {
       const next = typeof value === 'function' ? value(current) : value
       return current && next && current.id === next.id && current._revision > next._revision ? current : next
     })
-  }
+  }, [])
   const isAssistant = !!room && room.host !== playerId && assistance?.roomId === room.id && assistance.hostId === room.host && assistance.actingHostId === playerId
   const [viewCombatant, setViewCombatant] = useState(null)
   const [viewChronicles, setViewChronicles] = useState(false)

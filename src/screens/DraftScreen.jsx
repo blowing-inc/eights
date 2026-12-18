@@ -67,6 +67,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
 
   const saveTimer = useRef(null)
   const [saveStatus, setSaveStatus] = useState(savedDraft ? 'restored' : null)
+  const savedFields = useRef({ names, bios, globalIds, traps, stashSourceIds })
 
   // Other players' prev winners — the pool of valid trap targets
   const otherPrevWinners = Object.entries(room.prevWinners || {})
@@ -78,6 +79,10 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
 
   useEffect(() => {
     if (submitted || submitting) return
+    // Opening a saved draft must not write it back or advance the room revision.
+    const saved = savedFields.current
+    if (names === saved.names && bios === saved.bios && globalIds === saved.globalIds &&
+        traps === saved.traps && stashSourceIds === saved.stashSourceIds) return
     if (names.every(n => !n.trim())) return
     clearTimeout(saveTimer.current)
     setSaveStatus(null)
@@ -92,6 +97,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
         await sset('room:' + r.id, updated)
         if (!active) return
         setRoom(updated)
+        savedFields.current = updated.drafts[playerId]
         setSaveStatus('saved')
       } catch { if (active) setSaveStatus('failed') }
     }, 2000)
@@ -195,10 +201,18 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
     setLockFailed(false)
     setSubmitting(true)
     try {
+      // A retry can beat the Realtime update for another player's lock.
+      // Rebase only an explicit retry, keeping the same per-slot IDs.
+      const base = lockFailed ? await sget('room:' + room.id) : room
+      if (!base || base.phase !== 'draft' || base.combatants[playerId]?.length ||
+          !base.players.some(p => p.id === playerId)) {
+        setLockFailed(true)
+        return
+      }
       await Promise.all(myList.map(c => upsertGlobalCombatant({ id: c.id, name: c.name, bio: c.bio, ownerId: playerId, ownerName })))
-      const { [playerId]: _removed, ...remainingDrafts } = (room.drafts || {})
-      const updated = { ...room, combatants: { ...room.combatants, [playerId]: myList }, drafts: remainingDrafts }
-      if (isDraftComplete(room.players, updated.combatants, rosterSize)) updated.phase = 'battle'
+      const { [playerId]: _removed, ...remainingDrafts } = (base.drafts || {})
+      const updated = { ...base, combatants: { ...base.combatants, [playerId]: myList }, drafts: remainingDrafts }
+      if (isDraftComplete(base.players, updated.combatants, rosterSize)) updated.phase = 'battle'
       await sset('room:' + room.id, updated)
       setRoom(updated)
       setSubmitted(true)

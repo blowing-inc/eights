@@ -130,7 +130,11 @@ Run `npm run test:coverage`, `npm run test:review`, `npm run lint`, `npm audit` 
 
 Run `npm run test:browser` with Docker Desktop running. The first run builds a cached Linux image with the project Node version and Playwright's Chromium and fonts. The tests use a separate offline Vite server and simulated Supabase responses. They exercise Workshop navigation and registration on light desktop and dark phone layouts. They do not verify live accounts or multiplayer behavior.
 
-Run `npm run test:playthrough` for the multiplayer rehearsal. It starts an empty, uniquely named local Supabase project, registers test accounts, grants a Super Host role through the admin functions and runs four independent Chromium sessions. It removes that project on exit. Run it separately from `test:stack` since both need the same local ports. Allow a few minutes for startup and the real 60-second absence window.
+Run `npm run test:playthrough` for the multiplayer rehearsal. It starts an empty, uniquely named local Supabase project, registers test accounts, grants Super Host roles through the admin functions and removes the project on exit. Run it separately from `test:stack` since both need the same local ports. Allow several minutes for startup and real host absence timers.
+
+- `browser/game.live.js` plays a complete game with four independent Chromium sessions.
+- `npm run test:playthrough -- resilience.live.js` runs just the recovery scenarios. They seed specific phases through the room RPC. They cover a missing lobby host, conflicting roster locks, offline guest edits and retry, two helpers racing after 60 seconds, a second disconnect, and a helper save arriving after the host returns. They also exercise skipped evolution and merge requests and a spectator missing Realtime updates.
+- The mobile test freezes and resumes a Chromium page. Keep real phone backgrounding, screen lock and switching networks on the manual playthrough checklist.
 
 Open the most recent run with `npx playwright show-report`. The multiplayer report includes captures of changing screens such as the lobby, draft, temporary host, MVP ballot and game history. Stable views use saved reference images, with expected, actual and difference images for mismatches. Traces are enabled only for offline test failures to keep live session tokens out of traces. CI retains the multiplayer report and failed offline reports for seven days.
 

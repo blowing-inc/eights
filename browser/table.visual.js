@@ -87,6 +87,7 @@ for (const state of ['empty', 'partial', 'submitted']) {
       await expect(button(page, /Lock in my/)).toHaveCount(0)
       await inspect(page, 'Draft', state)
     } else {
+      if (state === 'partial') await expect(page.getByText(/Draft restored/)).toBeVisible()
       const bios = page.getByPlaceholder('Bio (optional)')
       await expect(bios).toHaveCount(3)
       for (const field of await bios.all()) await expect(field).toBeEditable()

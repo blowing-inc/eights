@@ -246,7 +246,8 @@ export default function VoteScreen({ room, playerId, setRoom, isAssistant, onRes
 
     const combatants = applyWinner(r, updatedRound, combatantId)
     const updated = { ...r, rounds, combatants, phase: 'battle' }
-    await sset('room:' + r.id, updated)
+    // sset raises the shared save alert. Stay on this matchup for a retry.
+    try { await sset('room:' + r.id, updated) } catch { return }
     setRoom(updated); onResult()
 
     ;(async () => {
@@ -292,7 +293,8 @@ export default function VoteScreen({ room, playerId, setRoom, isAssistant, onRes
     const rounds = [...r.rounds]; rounds[rdIdx] = updatedRound
     const combatants = applyDraw(r, updatedRound)
     const updated = { ...r, rounds, combatants, phase: 'battle' }
-    await sset('room:' + r.id, updated)
+    // sset raises the shared save alert. Stay on this matchup for a retry.
+    try { await sset('room:' + r.id, updated) } catch { return }
     setDrawFlow(null)
     setRoom(updated); onResult()
 
@@ -934,7 +936,7 @@ export default function VoteScreen({ room, playerId, setRoom, isAssistant, onRes
           <div style={{ padding: '12px 16px', background: 'var(--color-background-info)' }}>
             <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-info)' }}>⚡ Your combatant just won</div>
             <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2 }}>The host wants to know — how did this change <strong>{ownerPromptWinner.name}</strong>?</div>
-            <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginTop: 4 }}>You can skip this — the round result is already recorded.</div>
+            <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginTop: 4 }}>Decline to keep the win without an evolution.</div>
           </div>
           <EvolutionForm
             winner={ownerPromptWinner}

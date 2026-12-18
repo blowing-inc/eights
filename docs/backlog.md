@@ -16,6 +16,10 @@ Before extracting a framework, walk through both modes from joining to revisitin
 
 This design pass is deferred. It does not change the current testing priorities or call for a schema change or refactor now.
 
+## Portrait editor proposal
+
+See the [Klecks portrait plan](eights-klecks-portrait-plan.txt) for optional player-drawn combatant cards. Start with the integration spike before choosing persistence details. Portraits should never hold up a game.
+
 ## Future upgrade — room-scoped guest recovery
 
 For a larger group, consider limiting a host-issued recovery to the guest's seat in that game. Preserve drafting, voting, delegated evolution and merges. Check the room on every write, including creation and account linking, and keep revocation effective after redemption. Leave full history consolidation with the admin.
