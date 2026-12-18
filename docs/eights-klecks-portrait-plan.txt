@@ -1,7 +1,7 @@
 EIGHTS — COMBATANT PORTRAIT EDITOR
 MVP + FUTURE WORK PLAN
 
-Status — design proposal for a future spike. Keep the current multiplayer resilience work independent. The editor should also be usable by future game modes without importing any room or combatant logic.
+Status — deferred until the core game has a working MVP. “MVP” below means the first portrait release. See docs/backlog.md for the shared starting point with the motion plan.
 
 1. PURPOSE
 
@@ -28,6 +28,10 @@ Do not assume the embed is a complete React component or a stable headless engin
 
 Lazy-load the engine only when a player opens the editor. Reuse the existing card UI and theme tokens where practical. Pin the upstream source version, document the build and update procedure, and preserve required license notices. Brand the feature as the Eights Portrait Editor, not as Kleki; upstream's Kleki branding is not licensed with its source code.
 
+Shared card with docs/eights-motion-presentation-plan.txt
+
+Give the card the permitted combatant form, its display name and an optional reference to the display image for that revision. The game decides what can be shown. The card can render from a static fixture without Klecks or Motion. Reserve the image space on expanded cards so a late image never moves a vote button. Keep compact lists readable with names alone.
+
 3. MVP — DRAWING EXPERIENCE
 
 Core tools:
@@ -47,6 +51,8 @@ Proposed initial canvas: 1024 x 1024 working pixels, with a 512 x 512 lossless P
 Make the canvas square and responsive without changing its underlying resolution when a window resizes or a phone rotates. Desktop should favor a large drawing surface and side controls. Mobile should favor a nearly full-width canvas, compact bottom controls, accessible touch targets and a dismissible layers panel. Drawing gestures must not unintentionally scroll the page; normal page navigation must still work outside the editor.
 
 Use a light or dark Eights interface without altering the actual artwork colors. Provide visible Save and Cancel actions, dirty-state protection, and a clear indication of saving, success or failure. Portraits remain optional: a player who does not draw should be able to create and play a combatant exactly as before.
+
+At the table, let a player finish a text-only roster and draw later in the Workshop. If an upload fails, offer an explicit way to continue without attaching the portrait. Keep the unsaved drawing available for retry and distinguish a saved fighter from saved artwork. Never add a drawing deadline or a required portrait step to a delegated action.
 
 4. MVP — PAINT QUALITY AND LAYERS
 
@@ -99,6 +105,8 @@ Phase 0 — Integration spike
   - Save a reproducible fill fixture with a thin diagonal and a closed curve. Compare the same artwork with Grow at 0 and 2, at working size and card size. Check the boundary after reopening the PSD and rendering the PNG again.
   - Demonstrate drawing, mobile touch, layer management and the anti-aliased fill scenario.
   - Prove programmatic PNG and layered PSD export and PSD re-import without manual file dialogs.
+  - Treat PSD as the preferred candidate. If the embed cannot round-trip the supported properties, test a versioned manifest with one lossless PNG per layer, recording order, names, visibility and opacity. Compare the reopened composite and individual layers on a second device. Choose one editable format before persistence work. Later PSD requirements assume it passes this test.
+  - Hand a phone to a first-time player. Can they sketch, fill and save a recognizable joke in roughly 30 seconds without opening Layers? Try automatic Lines/Colors targeting against manual layer selection. Check that the next pen stroke and eraser affect the layer the player expects. The time is a usability probe, never a game timer.
   - Establish UI customization options and licensing/asset requirements.
   - Measure bundle size, memory, PNG/PSD sizes, and touch performance on a representative phone.
   - Decide on embed, wrapper or minimal fork; document the decision before broad integration.
@@ -132,6 +140,7 @@ Phase 4 — Verification and release
   - The player can ignore the layers UI entirely or add and manipulate layers when desired.
   - Saving, closing and reopening on another device restores the full supported layered drawing; the flattened card image matches its composite.
   - Editing creates a new revision without modifying artwork attached to historical snapshots.
+  - A round played before the first portrait exists stays text-only in The Chronicles. A later edit cannot change that round or trigger another reveal.
   - Normal card rendering never downloads PSD files or initializes the editor.
   - Failed uploads, canceled edits and unauthorized or stale writes cannot corrupt the last successful save.
   - Existing combatants and gameplay without artwork continue working unchanged.
@@ -140,6 +149,7 @@ Phase 4 — Verification and release
 9. FUTURE WORK
 
 A. Combatant lineage and gameplay
+  - Check permission separately for each parent before copying artwork. Control of a new form or a request to write its name does not unlock a parent's editable layers. A merge with missing or unavailable artwork must still work.
   - Evolution: initialize a new combatant drawing from a copy of the parent's editable project. Keep its original portrait immutable.
   - Merger: import parent portraits onto separate editable layers, with position/scale tools to combine them into a new creature. Initially use flattened parent PNGs if importing complete projects is too expensive. Layer groups must not be assumed; current Kleki documentation identifies them as unsupported.
   - Variants: branch a portrait from an existing revision without changing the source combatant.

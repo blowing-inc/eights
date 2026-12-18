@@ -16,9 +16,11 @@ Before extracting a framework, walk through both modes from joining to revisitin
 
 This design pass is deferred. It does not change the current testing priorities or call for a schema change or refactor now.
 
-## Portrait editor proposal
+## Portraits and motion after the game MVP
 
-See the [Klecks portrait plan](eights-klecks-portrait-plan.txt) for optional player-drawn combatant cards. Start with the integration spike before choosing persistence details. Portraits should never hold up a game.
+Defer both proposals, including technical experiments, until the core game has a working MVP. Use feedback from the friends-only playthrough to decide which feature to try first.
+
+The [Klecks portrait plan](eights-klecks-portrait-plan.txt) and [motion presentation plan](eights-motion-presentation-plan.txt) meet at the combatant card. Sketch the same card with a doodle, without artwork and with a long name on a narrow phone. Try each feature independently. A game must still work with neither.
 
 ## Future upgrade — room-scoped guest recovery
 

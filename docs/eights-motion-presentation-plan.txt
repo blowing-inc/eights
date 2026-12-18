@@ -1,9 +1,11 @@
 EIGHTS — GAMEPLAY PRESENTATION & ANIMATION
 MVP + FUTURE WORK PLAN
 
+Status — deferred until the core game has a working MVP. “MVP” below means the first presentation release. See docs/backlog.md and docs/eights-klecks-portrait-plan.txt. Use static sample portraits for experiments so the editor can ship independently.
+
 1. PURPOSE
 
-Make Eights feel like a digital tabletop game with the occasional exaggerated impact of a comic book or fighting game. The objective is game feel (juice), not continuous animation for its own sake. Players should feel the significance of a combatant being chosen, a round being decided, or two ridiculous fighters merging into a new abomination.
+Make Eights feel like a digital tabletop game with the occasional exaggerated impact of a comic book or fighting game. Try the visual language of the original notebook game. A card lifts off the table for inspection, ink frames the winner and an absurdly dramatic burst introduces a hand-drawn merge. Leave the explanation to the players. A loss might mean someone talked their opponent into going home.
 
 Ordinary interactions should feel responsive; extraordinary game events should feel theatrical. Motion should communicate changes in gameplay state, establish visual hierarchy and direct attention. Preserve the approachable nature of the existing interface, and avoid turning Eights into a simulated combat game or a continuously animated game world.
 
@@ -60,7 +62,9 @@ Use Motion shared layout/layout animations, short fades and controlled spring tr
 
 Acceptance: no clipped content, accidental page movement, inaccessible controls or awkward layout jumps; works with and without a portrait and with reduced motion.
 
-4.2 Selection elevation and rejection dissolution
+4.2 Selection elevation and candidate exits
+
+First identify an actual moment when alternatives leave the screen. A player's pick, a host highlighting a candidate and a request for someone to write an evolution are all provisional. If there is no separate confirmed selection step, prototype the effect on a resolved round. Never introduce an extra confirmation just to play it. For a draw, give all tied combatants equal emphasis and preserve the distinction between a draw and all advancing.
 
 When the existing authoritative selection or vote outcome determines which combatant moves forward, emphasize the chosen fighter relative to the other candidates. Treat this as a reveal of the real outcome, not a simulated vote or an optimistic prediction.
 
@@ -68,12 +72,12 @@ Illustrative choreography (timings are tuning targets):
   0 ms       Confirmed selection is received.
   100 ms     Chosen combatant lifts and gains visual depth.
   250 ms     Highlight or spotlight strengthens; peers recede.
-  400 ms     Rejected candidates begin a short irregular dissolve.
+  400 ms     Other cards recede, slide aside or begin an ink dissolve.
   750 ms     Selected combatant moves into its active presentation.
   1000 ms    Card expands or reveals additional permitted details.
   1200 ms    Settle into the ordinary interactive layout.
 
-The desired disappearance is reminiscent of a Thanos snap: an organic dissolution, potentially with fragments drifting away. Prototype a CSS/SVG mask with a controlled noisy edge first. Motion can choreograph its progress, opacity and accompanying movement. A fading mask is not the same as actual moving fragments; judge the result visually before declaring the effect complete.
+Compare a card sliding aside, a comic panel contracting and an organic ink dissolve on the same matchup. For the dissolve, prototype a CSS/SVG mask with a controlled noisy edge. Judge the effect on an ordinary phone and ask what the player thinks happened to the other fighters. Keep the outcome clear without implying death.
 
 If the simple dissolve is unsatisfying, consider a later short-lived Canvas 2D overlay that samples only the permitted visual content (e.g. the rendered portrait) and animates a bounded number of fragments. Avoid relying on arbitrary DOM screenshots, which may introduce extra dependencies, cross-origin issues and mobile overhead. Always provide a simple fallback if the mask or image is unavailable.
 
@@ -81,10 +85,10 @@ Only dissolve candidates that should actually leave the current view under the e
 
 4.3 Combatant merger collision and reveal
 
-Make a confirmed merger feel physical, powerful and a little absurd. Represent both parent combatants, converge them, communicate the impact, and reveal the resulting combatant.
+Make a confirmed merger feel physical, powerful and a little absurd. Use every parent in round.merge.fromIds, matched to the combatants in that round. A partial draw may exclude others. Try opposing cards for two parents and a compact fan converging on a single point for three or more. Keep the duration independent of parent count.
 
 Illustrative choreography (timings are tuning targets):
-  0 ms       Display both confirmed parent forms.
+  0 ms       Display the confirmed parent forms.
   200 ms     Anticipation: cards pull apart and tilt slightly.
   400 ms     Cards accelerate toward a common collision point.
   550 ms     Collision: squash, impact burst and localized shake.
@@ -95,7 +99,7 @@ Illustrative choreography (timings are tuning targets):
 
 Use Motion sequences and transforms, with CSS/SVG effects for the impact burst. Apply shake to the presentation surface, not the entire page, navigation or input controls. Hit stop freezes only the decorative motion, never the actual game state or application event processing.
 
-Trigger this sequence when the resulting form is authoritatively available and allowed to be revealed. A merger requiring player writing or portrait creation must not fake the result while the work is pending. If the image is delayed or absent, use the existing fallback and avoid holding up play. Honor the stored parent/result lineage rather than inferring parent forms from whatever currently happens to be displayed.
+Trigger once when the confirmed round contains merge.toId and the result is allowed to be shown. A merge also records an all-advance draw. Play just the merge reveal. A pending request, rejected save or skipped merge must never produce a collision. A skip settles as all advance. Reveal the saved name immediately if artwork is unavailable. A later image load or portrait edit cannot replay the impact.
 
 Acceptance: the merger looks forceful without being disorienting, finishes on the actual merged combatant and does not mutate or overwrite the parents. Works on a narrow phone screen and with text-only combatants.
 
@@ -125,6 +129,10 @@ Proposed intensity hierarchy:
 These ranges are initial design guidelines, not strict timing contracts. Avoid chaining small effects into a long compulsory sequence. Maintain contrast: if everything shakes, flashes and bounces, the important events lose their impact.
 
 6. GAME STATE, EVENTS AND INTERRUPTIBILITY
+
+In the current app, VoteScreen saves the result and App replaces it with BattleScreen. Observe the transition across that boundary so unmounting the voting form cannot lose the reveal. Check the separate SpectateScreen path too. A delegated writer, host, other player and spectator should see the same permitted result regardless of who submitted it.
+
+Use the round ID and confirmed resolution identity (for example resolvedAt and the resulting form ID) when testing deduplication. Undo cancels any active effect and clears the removed outcome. A fresh resolution at the same round number is eligible again, even with the same winner.
 
 Inspect the existing Eights room state, revision handling, vote visibility and combatant form/lineage models before choosing event integration points. Reuse the real gameplay transitions; do not build a second game state machine for the presentation layer.
 
@@ -208,6 +216,7 @@ Browser and integration tests:
   - Full, reduced and off settings do not alter game state or permitted actions.
   - Existing blind draft and vote visibility rules remain enforced.
   - Multiple clients observe the same outcome independent of animation timing.
+  - Extend browser/resilience.live.js with the host returning during a pending save, a missing delegate, a reconnecting spectator and a phone resuming after the reveal. Check zero false or repeated reveals. Exercise undo and re-resolution, two and three parents, a partial draw and a skipped merge.
 
 Keep the ordinary visual regression gallery deterministic by explicitly disabling decorative animations or capturing a known settled state. Add a small dedicated animation smoke-test path that exercises sequences with controlled timing and checks their final states. Capture selected intermediate frames or recordings for manual design review; ordinary screenshot comparisons alone cannot judge how an impact feels.
 
@@ -282,7 +291,7 @@ Milestone 1 — Foundation and compact/expanded card:
   integration before generalizing further.
 
 Milestone 2 — Selection impact:
-  Implement elevation, spotlight and a simple organic rejection dissolve.
+  Prototype elevation and spotlight. Compare card, panel and ink exits.
   Verify actual visibility rules, responsive layout and event deduplication.
   Tune on real phones and desktops.
 
