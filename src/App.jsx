@@ -75,8 +75,15 @@ const _urlRoomCode     = _params.get('room')?.toUpperCase()     || ''
 export const recoveryLink = _params.get('recover') && _urlCode ? { roomId: _urlCode, token: _params.get('recover') } : null
 if (_urlJoinCode || _urlSpectateCode || _params.has('pid') || _urlCode || _urlRoomCode || _params.has('recover')) window.history.replaceState(null, '', window.location.pathname)
 
+// Only these screens participate in Workshop history. Room and recovery
+// links retain their own startup flow and never get copied into state.
+function workshopPage(state) {
+  const page = state?.eightsWorkshop
+  return page === 'workshop' || page === 'workshop-login' ? page : null
+}
+
 export default function App({ initialActor, identity }) {
-  const [screen, setScreen] = useState(_urlJoinCode || _urlSpectateCode || _urlCode ? 'join' : 'home')
+  const [screen, setScreen] = useState(() => _urlJoinCode || _urlSpectateCode || _urlCode ? 'join' : workshopPage(window.history.state) || 'home')
 
   const [guestId, setGuestId] = useState(initialActor.id)
 
@@ -131,7 +138,6 @@ export default function App({ initialActor, identity }) {
   const [viewPlayers, setViewPlayers] = useState(false)
   const [viewPlayerProfile, setViewPlayerProfile] = useState(null)
   const [viewHelp, setViewHelp] = useState(false)
-  const [viewWorkshop, setViewWorkshop] = useState(false)
   const [viewSuperHost, setViewSuperHost] = useState(false)
   const [viewRoomSummary, setViewRoomSummary] = useState(null)
   const [viewSeasons, setViewSeasons] = useState(false)
@@ -150,11 +156,39 @@ export default function App({ initialActor, identity }) {
     openRoomSummary(_urlRoomCode)
   }, [])
 
+  useEffect(() => {
+    function onPopState(event) {
+      const page = workshopPage(event.state)
+      setScreen(current => {
+        if (current === 'home') return page || current
+        if (current === 'workshop' || current === 'workshop-login') return page || 'home'
+        return current
+      })
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  function openWorkshopPage(page) {
+    window.history.pushState({ eightsWorkshop: page }, '')
+    setScreen(page)
+  }
+
+  function leaveWorkshop() {
+    // Forward can revisit the sign-in entry after login. Skip the duplicate
+    // Workshop beneath it when using the on-screen Back button.
+    window.history.go(screen === 'workshop-login' ? -2 : -1)
+  }
+
   async function login(user) {
     localStorage.setItem('eights_user', JSON.stringify(user))
     setCurrentUser(user)
     setIdentityError('')
     setAfterAuth(null)
+    if (screen === 'workshop-login') {
+      if (workshopPage(window.history.state) === 'workshop-login') window.history.back()
+      return
+    }
     if (!room || !activeSeat(room, guestId)) {
       nav(afterAuth || 'home')
       return
@@ -189,7 +223,8 @@ export default function App({ initialActor, identity }) {
     setGuestId(guest.id)
     localStorage.removeItem('eights_user')
     setCurrentUser(null)
-    setRoom(null); nav('home')
+    setRoom(null)
+    if (screen !== 'workshop') nav('home')
   }
 
   const nav = s => setScreen(s)
@@ -219,6 +254,8 @@ export default function App({ initialActor, identity }) {
   // Single entry point for all login flows. Pass an explicit target screen to
   // return to after auth; omit to return to whatever screen is currently active.
   function goAuth(target) {
+    if (screen === 'workshop') return openWorkshopPage('workshop-login')
+    if (screen === 'workshop-login') return
     setAfterAuth(target ?? screen)
     nav('auth')
   }
@@ -309,8 +346,10 @@ export default function App({ initialActor, identity }) {
   let content = null
   if (viewSuperHost)
     content = <SuperHostScreen currentUser={currentUser} onBack={() => setViewSuperHost(false)} />
-  else if (viewWorkshop)
-    content = <WorkshopScreen currentUser={currentUser} onBack={() => setViewWorkshop(false)} onLogin={() => goAuth('home')} />
+  else if (screen === 'workshop-login' && isGuest)
+    content = <AuthScreen identity={identity} onLogin={login} onBack={() => window.history.back()} />
+  else if (screen === 'workshop' || screen === 'workshop-login')
+    content = <WorkshopScreen currentUser={currentUser} onBack={leaveWorkshop} onLogin={() => goAuth('workshop')} />
   else if (viewLobbies)
     content = <MyLobbiesScreen lobbies={openLobbies} playerId={playerId} onBack={() => { setViewLobbies(false); refreshLobbies() }} onEnter={resumeRoom} onAcceptInvitation={handleAcceptInvitation} onDeclineInvitation={handleDeclineInvitation} />
   else if (viewPlayers && viewPlayerProfile)
@@ -334,7 +373,7 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'admin')
     content = <AdminScreen onBack={() => nav('home')} />
   else if (screen === 'home')
-    content = <HomeScreen onCreate={() => nav('create')} onJoin={() => nav('join')} onChronicles={() => setViewChronicles(true)} onArchive={() => setViewArchive(true)} onPlayers={() => setViewPlayers(true)} onWorkshop={() => setViewWorkshop(true)} onSuperHost={() => setViewSuperHost(true)} onDev={startDevMode} currentUser={currentUser} onLogin={() => nav('auth')} onLogout={logout} onAdmin={() => nav('admin')} openLobbies={openLobbies} onLobbies={() => setViewLobbies(true)} onHelp={() => setViewHelp(true)} />
+    content = <HomeScreen onCreate={() => nav('create')} onJoin={() => nav('join')} onChronicles={() => setViewChronicles(true)} onArchive={() => setViewArchive(true)} onPlayers={() => setViewPlayers(true)} onWorkshop={() => openWorkshopPage('workshop')} onSuperHost={() => setViewSuperHost(true)} onDev={startDevMode} currentUser={currentUser} onLogin={() => nav('auth')} onLogout={logout} onAdmin={() => nav('admin')} openLobbies={openLobbies} onLobbies={() => setViewLobbies(true)} onHelp={() => setViewHelp(true)} />
   else if (screen === 'create')
     content = <CreateRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} onLogin={() => goAuth('create')} onCreated={pendingSeason ? handleSeasonRoomCreated : r => { setRoom(r); nav('lobby') }} onBack={pendingSeason ? () => { setPendingSeason(null); setViewSeasons(true) } : () => nav('home')} seasonId={pendingSeason?.id} />
   else if (screen === 'join')

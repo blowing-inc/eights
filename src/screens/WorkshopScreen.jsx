@@ -37,16 +37,16 @@ import {
 
 // ─── Guest gate ───────────────────────────────────────────────────────────────
 
-function GuestGate({ onLogin }) {
+function GuestGate({ onLogin, onBack }) {
   return (
-    <Screen title="My Workshop" onBack={null}>
+    <Screen title="My Workshop" onBack={onBack}>
       <div style={{ padding: '2rem 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, textAlign: 'center' }}>
         <div style={{ fontSize: 36 }}>🔧</div>
         <p style={{ color: 'var(--color-text-primary)', fontSize: 15, margin: 0, fontWeight: 500 }}>
           Build your bench before the battle.
         </p>
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: 0, maxWidth: 280 }}>
-          Log in to create combatants, stash them privately, and bring them out when you're ready.
+          Log in to create combatants, save them in your Stash, and bring them out when you're ready.
         </p>
         <button onClick={onLogin} style={{ ...btn('primary'), maxWidth: 200 }}>
           Log in / Register
@@ -221,7 +221,7 @@ function CombatantForm({ existing, onSave, onCancel, currentUser }) {
               onClick={() => setStatus('stashed')}
               style={{ ...tab(status === 'stashed'), fontSize: 13, padding: '6px 14px' }}
             >
-              Stash (private)
+              Stash (unpublished)
             </button>
             <button
               onClick={() => setStatus('published')}
@@ -394,7 +394,7 @@ function ArenaForm({ existing, onSave, onCancel, currentUser }) {
               onClick={() => setStatus('stashed')}
               style={{ ...tab(status === 'stashed'), fontSize: 13, padding: '6px 14px' }}
             >
-              Stash (private)
+              Stash (unpublished)
             </button>
             <button
               onClick={() => setStatus('published')}
@@ -785,7 +785,7 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
           <label style={{ ...lbl, marginBottom: 8 }}>Visibility</label>
           <div style={{ display: 'flex', gap: 8 }}>
             <button onClick={() => setStatus('stashed')} style={{ ...tab(status === 'stashed'), fontSize: 13, padding: '6px 14px' }}>
-              Stash (private)
+              Stash (unpublished)
             </button>
             <button onClick={() => setStatus('published')} style={{ ...tab(status === 'published'), fontSize: 13, padding: '6px 14px' }}>
               Publish now
@@ -1106,7 +1106,7 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
               onClick={() => setStatus('stashed')}
               style={{ ...tab(status === 'stashed'), fontSize: 13, padding: '6px 14px' }}
             >
-              Stash (private)
+              Stash (unpublished)
             </button>
             <button
               onClick={() => setStatus('published')}
@@ -1286,7 +1286,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
     })
   }, [section, groupLoaded, currentUser?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!currentUser) return <GuestGate onLogin={onLogin} />
+  if (!currentUser) return <GuestGate onLogin={onLogin} onBack={onBack} />
 
   // ── Combatant handlers ──────────────────────────────────────────────────────
 
@@ -1473,7 +1473,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin }) {
   return (
     <Screen title="My Workshop" onBack={onBack}>
       <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: '-0.75rem 0 1rem' }}>
-        Your bench. Everything stashed here is private until you publish it.
+        Your bench. Stashed creations stay out of public listings, but their data is readable.
       </p>
 
       {/* ── Section tabs: Combatants / Arenas / Playlists / Groups ── */}
