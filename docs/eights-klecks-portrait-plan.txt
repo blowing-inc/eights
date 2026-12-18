@@ -1,187 +1,205 @@
 EIGHTS — COMBATANT PORTRAIT EDITOR
-MVP + FUTURE WORK PLAN
+FIRST RELEASE + FUTURE WORK PLAN
 
-Status — deferred until the core game has a working MVP. “MVP” below means the first portrait release. See docs/backlog.md for the shared starting point with the motion plan.
+Status — deferred until the core game has a working MVP and the multi-device playthrough is done. See docs/backlog.md for the shared starting point with the motion plan.
 
 1. PURPOSE
 
-Eights is a game about creating, drafting, evolving and merging ridiculous combatants. Give players the ability to draw their own combatant card artwork directly in the game and return to it later from another session or device.
+Let players draw their own combatants in the game. A goofy character should take about 30 seconds. Someone who wants to spend longer can come back to the same drawing later, from any device.
 
-The goal is not to build a professional illustration suite. A player should be able to draw a goofy character in 30 seconds, while someone who wants to spend more time on their artwork has a capable drawing engine and optional layers available.
+Portraits are always optional. A combatant without one works exactly as it does today. There is never a drawing timer or a required drawing step.
 
-Design philosophy: Klecks under the hood, Eights on the surface. Prefer a simple interface backed by mature painting technology over a simple engine with visible quality limitations.
+2. THE RULES
 
-2. TECHNOLOGY AND ARCHITECTURE
+Editing
+  - The combatant's owner can draw or change its portrait at any time, including during a game or a vote, and after the combatant is published.
+  - The game never waits for a drawing. Opening the editor does not hold a round or a reveal.
 
-Use Klecks, the open-source painting application behind Kleki.com, as the raster drawing engine. Its existing brush, input, history, layer and paint-bucket capabilities are the reason for selecting it rather than implementing a drawing engine from scratch.
+Save for later and Submit
+  - Save for later stores the editable drawing privately. Nobody else sees that it exists.
+  - Submit stores the editable drawing and adds a new display image. The new image appears everywhere the current portrait is shown.
+  - Work saved after a submission stays private until the next Submit. Until then everyone keeps seeing the last submitted image.
 
-Integrate with the existing Eights stack: React, Vite, native CSS, Cloudflare Workers static hosting, Supabase Storage, PostgreSQL and Supabase Edge Functions. Do not introduce a separate application server or image-processing service for the MVP.
+What is kept
+  - Every submitted PNG is kept, with the time it was submitted.
+  - One editable PSD is kept per combatant. Each save replaces it, so an older image cannot be reopened with its layers.
 
-Keep the editor reusable and independent of combatants, game rules, room state and Supabase. The React integration should own its lifecycle, appearance and callbacks. A separate portrait service should own persistence and authorization. Game-specific screens should decide when the editor can be opened, what artwork to load, and where a saved revision belongs.
+What is shown
+  - Live games, the Workshop and The Cast show the latest submitted PNG.
+  - A resolved round, including in The Chronicles, shows the PNG from that time: the last one submitted at or before the round's resolvedAt.
+  - If the portrait has changed since, a small control in the image's top right corner switches between Then and Now. Leave it out when both are the same image.
+  - If there was no portrait at the time, show the current one labeled Now. If there is none at all, use the placeholder.
 
-Prefer the following integration paths, in order:
-  1. Self-host the upstream embeddable build and customize it through supported interfaces.
-  2. Wrap reusable Klecks components or internals with a thin Eights-specific integration.
-  3. Maintain a small, pinned fork if the necessary UI or persistence hooks are unavailable.
+Who can see it
+  - An unsubmitted drawing is readable only by the combatant's owner. So is the PSD, always.
+  - A submitted PNG follows the same policy as the combatant's name and bio: screens hide it wherever they hide the combatant, such as another player's draft, but it is readable through the public API.
 
-Do not assume the embed is a complete React component or a stable headless engine API. The first technical milestone must establish how to initialize artwork, extract PNG and PSD data, customize controls, and dispose of the editor. If an iframe is needed, keep the communication contract narrow and validate message origins and sources. Never pass service-role credentials into the editor.
+Who can change it
+  - Only the owner on the combatant's own database record. A room lists the drafting player as ownerId, even when they drafted someone else's published combatant, so the room's ownerId must never grant portrait access.
+  - Hosts and helpers can edit some combatant text during a game. That does not extend to portraits.
+  - Ownership is looked up on each request, so it follows a guest who registers or is linked to an account.
 
-Lazy-load the engine only when a player opens the editor. Reuse the existing card UI and theme tokens where practical. Pin the upstream source version, document the build and update procedure, and preserve required license notices. Brand the feature as the Eights Portrait Editor, not as Kleki; upstream's Kleki branding is not licensed with its source code.
+Evolutions and merges create new combatants. They start without a portrait and their owner can draw one.
 
-Shared card with docs/eights-motion-presentation-plan.txt
+3. EDITOR
 
-Give the card the permitted combatant form, its display name and an optional reference to the display image for that revision. The game decides what can be shown. The card can render from a static fixture without Klecks or Motion. Reserve the image space on expanded cards so a late image never moves a vote button. Keep compact lists readable with names alone.
+Use Klecks (MIT licensed), the open-source painting application behind Kleki.com, as the drawing engine.
 
-3. MVP — DRAWING EXPERIENCE
+Findings from reading Klecks at commit b86ba7d (2026-11-12). None of this has been run inside Eights yet.
+  - The embed provides openProject, readPSD, getPSD and getPNG, so saving and reopening need no file dialogs.
+  - Only one embed can be created per page load. It attaches itself to document.body and has no teardown call.
+  - It has no options for hiding tools, choosing a palette, changing fill defaults or limiting layers. The built-in limit is 16 layers.
+  - getPNG returns the full canvas size. Eights must make the smaller card image itself.
+  - The embed does not set up Klecks' local drawing recovery.
 
-Core tools:
-  - Freehand pen/brush with smooth, anti-aliased strokes.
-  - Eraser, paint bucket and eyedropper.
-  - Preset color palette and custom color picker.
-  - Adjustable brush thickness.
-  - Undo and redo, with bounded history.
-  - Clear canvas or active layer, with confirmation for destructive actions.
-  - Zoom, pan and fit-to-canvas controls.
-  - Mouse, touch and pressure-sensitive stylus support where available.
+Decision: run it in an iframe
+  - Serve the editor as its own page on the Eights origin and load it only when a player opens it. Removing the iframe disposes of the editor.
+  - Keep the messages between Eights and the editor few: ready, open drawing, changed, save, submit, cancel and error. Check the origin and source of each message.
+  - The editor never receives a session token, storage credentials or game state. Eights does all loading and uploading.
 
-Optional layers are part of the MVP, not deferred work. Expose them in a collapsible desktop sidebar or mobile drawer, with add, delete, duplicate, rename, reorder, visibility and opacity controls. Use Normal blending by default. Preserve supported layer properties when saving and reopening. Keep advanced blending, filters, specialty brushes and complex transforms out of the primary interface.
+Decision: maintain a small, pinned fork
+  - Limit the changes to hiding tools we do not offer, the palette, fill defaults, the layer limit and the Save, Submit and Cancel controls.
+  - Record the upstream commit, the list of changes and the build and update steps. Keep the required license notices.
+  - Call it the Eights Portrait Editor. The Kleki name is not covered by the license.
 
-Proposed initial canvas: 1024 x 1024 working pixels, with a 512 x 512 lossless PNG for cards. Start with a modest configurable layer limit (proposed: eight), rather than expose every limit of the engine. Confirm these budgets on actual phones before committing to them. A 1024-square RGBA layer alone consumes about 4 MiB uncompressed, before undo history and rendering buffers.
+4. FIRST RELEASE — DRAWING
 
-Make the canvas square and responsive without changing its underlying resolution when a window resizes or a phone rotates. Desktop should favor a large drawing surface and side controls. Mobile should favor a nearly full-width canvas, compact bottom controls, accessible touch targets and a dismissible layers panel. Drawing gestures must not unintentionally scroll the page; normal page navigation must still work outside the editor.
+Include:
+  - Pen, eraser, paint bucket, eyedropper, brush size, a preset palette and a custom color picker.
+  - Undo, redo, clear with confirmation, zoom, pan and fit to view.
+  - Mouse, touch and stylus input, with pressure where available.
+  - Klecks' existing layers panel, collapsed by default. A player can ignore it.
+  - Visible Save for later, Submit and Cancel, with clear saving, success and failure states.
+  - Recovery of unsaved work on the same device (section 6).
 
-Use a light or dark Eights interface without altering the actual artwork colors. Provide visible Save and Cancel actions, dirty-state protection, and a clear indication of saving, success or failure. Portraits remain optional: a player who does not draw should be able to create and play a combatant exactly as before.
+Leave out: filters, blending modes, shapes, text, transforms, specialty brushes, image import and a custom layers interface.
 
-At the table, let a player finish a text-only roster and draw later in the Workshop. If an upload fails, offer an explicit way to continue without attaching the portrait. Keep the unsaved drawing available for retry and distinguish a saved fighter from saved artwork. Never add a drawing deadline or a required portrait step to a delegated action.
+Start with a 1024 x 1024 canvas, a 512 x 512 lossless PNG for cards and a limit of eight layers. Confirm these on real phones. One 1024-square layer takes about 4 MiB in memory before undo history.
 
-4. MVP — PAINT QUALITY AND LAYERS
+On phones the canvas should be nearly full width with compact controls at the bottom. Drawing must not scroll the page. Rotating the phone must not change or lose the drawing.
 
-The motivating defect is the light/jagged halo left by basic flood fill around an anti-aliased black outline. This is a release criterion, not a future polish item.
+Paint bucket quality
+  - Basic flood fill leaves a light, jagged halo inside smooth black outlines. Avoiding that halo is a release requirement.
+  - Klecks defaults to sampling all layers, 20 percent tolerance and no Grow. Test those first, then tune.
+  - Grow can paint over the outline when the drawing and fill share a layer. Default to no Grow for same-layer fills.
+  - Try separate Lines and Colors layers with automatic targeting in Phase 0. Build it only if single-layer results are not good enough.
+  - Test thin and thick lines, diagonals, curves, small gaps, dark-on-dark colors and transparent areas. Fills in badly enclosed shapes may still leak.
 
-Use Klecks' existing flood-fill controls: tolerance, sampling across layers and fill expansion (Grow). Avoid blanket application of Grow because it can overwrite outlines when drawing and filling on the same layer.
+5. STORAGE AND ACCESS
 
-A proposed default setup is a white Background layer, a Colors layer, and a Lines layer. Keep the layers panel collapsed by default. Make it easy to draw on Lines and fill on Colors while sampling the line art above; the UI should clearly indicate the active layer and destination. Use a small Grow setting for that workflow, initially 1–2 working pixels, and tune it against test drawings. A simple same-layer workflow must also be available; default to no expansion there, with an appropriate tolerance. Consider a compact advanced fill control if the defaults do not handle a player's drawing.
+Data
+  - A public-read table of submitted portraits: ID, combatant ID, image path, dimensions, submitter and submission time. Rows are added by the server and never edited by clients. The latest row that has not been removed is the current portrait.
+  - A private table with one row per combatant: PSD path, version number and update time.
+  - Keep portrait references out of the room data. The room edit rules compare combatants field by field and would reject an added field. Screens look portraits up by combatant ID.
+  - Work out a past round's image by comparing submission times with the round's resolvedAt. Do not store portrait references on rounds. Keep this in one pure, tested function. resolvedAt comes from the resolving player's device, so a wrong clock could pick a neighboring image. That is acceptable here.
+  - Load the portrait history for all combatants on a Chronicles page in one request.
+  - Champions need no extra work for the same reason. The next game carries their ID, and the portrait is found from it.
 
-Use Klecks' existing stroke smoothing and input handling rather than inventing another rendering path. Test thin and thick strokes, diagonals, curves, closed shapes, deliberate gaps, dark-on-dark colors, transparent layers, same-layer fills and fills beneath separate outlines. The aim is clean boundaries without swallowing thin outlines or leaking into adjacent areas. Do not promise that every open or poorly enclosed shape can be filled correctly.
+Files
+  - A public bucket for submitted PNGs, with long random paths and no public listing. Files never change, so they can be cached permanently.
+  - A private bucket for PSDs, opened through short-lived links issued only to the owner.
+  - Store paths in the database, never expiring links or image data.
 
-5. MVP — SAVE, REOPEN AND STORAGE
+Saving
+  1. Eights asks an Edge Function to save. It checks the Eights session and the combatant's owner, then returns upload links for new paths. Eights does not use Supabase Auth, so the public anon key is never proof of identity.
+  2. The browser uploads the PSD, plus the PNG when submitting. Save for later never uploads a PNG.
+  3. The function checks the files' type, size and dimensions. One transaction rechecks ownership and the expected PSD version, points to the new PSD and adds the PNG row when submitting.
+  4. Delete the old PSD only after that succeeds. A failed save leaves the previous PSD and image working.
 
-Each successfully saved portrait revision consists of two files:
-  - portrait.png: a flattened 512 x 512 display image for combatant cards.
-  - portrait.psd: the editable full-resolution drawing with its supported layers.
+  - Retrying the same save must not add a second image. Use a request ID.
+  - If another device saved first, keep the current drawing open and let the player choose to replace the saved one or reload it.
+  - Set upload size limits and rate limits. Clean up abandoned uploads.
 
-PSD is an internal persistence format. Players do not need to download or manage files themselves. Reopening restores the PSD, including layers, names, visibility and opacity, rather than editing the reduced card image. Undo history from a prior session is not required to persist. If a legacy portrait has only a PNG, open it as a flattened layer; do not silently flatten a valid layered project if its load fails.
+Updating other screens
+  - Add the submitted portraits table to Supabase Realtime so open games pick up a new image without reloading. Also fetch portraits when a screen loads and after reconnecting, since Realtime events can be missed.
+  - Realtime connections do not carry the Eights session header. The private PSD table must never be published to Realtime.
+  - Reserve space for the image on expanded cards so a late or changed image never moves a vote button. Keep the old image until the new one has loaded.
 
-Store the binary files in Supabase Storage, not as base64 blobs or database row contents. Store stable object paths and portrait revision metadata in PostgreSQL. Use separate read/access policies for rendered artwork and editable sources. Do not persist expiring signed URLs as permanent database identifiers.
+Removal
+  - An admin can remove an inappropriate image. The previous submission then takes its place, or the placeholder if there is none. Removal deletes the file, but copies already cached by a browser or CDN may last longer.
+  - Deleting a stashed combatant deletes its PSD and images.
 
-Example immutable storage layout:
-  combatant-portraits/{artwork-id}/{revision-id}/portrait.png
-  combatant-portraits/{artwork-id}/{revision-id}/portrait.psd
+6. FIRST RELEASE — FITTING INTO EIGHTS
 
-The exact schema should follow existing Eights combatant lineage, variant and snapshot models. Conceptually, a revision records its ID, owning artwork or combatant reference, previous revision (when applicable), PNG and PSD paths, dimensions, format version, creator and creation timestamp. Avoid duplicating large files across rounds and history records; reference the appropriate immutable revision instead.
+  - The combatant must be saved before it can have a portrait. Offer drawing from the Workshop, from the combatant's page and from the player's own combatants in a game once the roster is locked. This avoids handling art for combatants that may never exist.
+  - Show portraits on the Workshop, The Cast, draft, battle, voting and Chronicles cards. Use a neutral placeholder when there is no image or it fails to load. Compact lists stay readable with names alone.
+  - Load only PNGs in normal play. Fetch a PSD only when its owner opens the editor.
+  - Use the existing unsaved-work warning when leaving the editor.
+  - Keep a local copy of the drawing in IndexedDB while the player works, and offer to restore it after a crash or a background tab reload. Clear it after a successful save. Check whether Klecks' own recovery code can be reused.
 
-A save creates a new revision; it does not overwrite the files referenced by an earlier revision. The current combatant points to its latest authorized portrait. Published round/history snapshots point to the portrait revision that was current when the snapshot was made. Existing combatants without portraits continue rendering normally.
-
-For a new fighter, stage the artwork under the verified creator until the parent form is saved. Canceling that form must leave no visible fighter or attached revision. For an existing fighter, remember which portrait revision was loaded when editing began.
-
-Authorize a pending revision, upload both files and validate both objects. In a single database transaction, recheck ownership and the expected portrait revision, attach the validated revision and advance the current pointer. A room revision cannot detect two devices editing the same portrait. On conflict, preserve the drawing and offer a deliberate choice to reload or save a separate copy. Retry a lost finalization response with the same revision ID. Clean up abandoned uploads only after checking they have no live or historical references.
-
-Only the PNG should be fetched during normal gameplay, with appropriately sized rendering, lazy loading and immutable caching where permissions allow. Fetch the PSD only on edit. Use configurable file-size and layer-count limits, and measure typical and worst-case upload sizes before establishing quotas or a retention policy.
-
-6. MVP — EIGHTS GAME AND SECURITY INTEGRATION
-
-Initial entry points are combatant creation and existing combatant editing. Display saved portraits anywhere the corresponding card is already rendered, as permitted by game state: the Workshop/Cast, draft, battle screens and the Chronicles. Use a neutral placeholder for combatants without artwork or when a display image cannot load. Do not require players to create artwork before a game can progress.
-
-Eights has custom verified guest/PIN sessions, rather than using ordinary Supabase Auth identities as its player authority. New portrait write operations must validate the current Eights session and applicable combatant ownership/host rules on the server. Do not rely on browser-only checks or treat the public anon key as a player's identity. An Edge Function that issues constrained signed upload URLs and authorized finalization is a candidate; confirm the exact approach with the existing authority model.
-
-Validate allowed file types, sizes, dimensions and storage paths. Treat generated files as untrusted client input. Deny unrestricted anonymous writes, arbitrary object overwrites and unauthorized revision attachment or source reads. Keep service-role secrets server-side. Add bounded upload quotas/rate limits and an authorized way to remove inappropriate or abandoned artwork. Ensure new images do not weaken blind draft, unpublished creation or other visibility rules. Eights currently documents public readability for some game data, so explicitly decide whether published portrait PNGs follow that same policy. Keep drafts and editable PSD access scoped to the appropriate authority.
-
-For MVP, ensure existing lineage and history behavior is not broken by introducing images. Automatic inheritance and composite artwork workflows for evolutions/mergers are future work; do not make them a prerequisite for delivering initial drawing and editing.
+Card shared with docs/eights-motion-presentation-plan.txt: give the card the permitted combatant, its display name and an optional image. It must render from a static fixture without Klecks or Motion.
 
 7. IMPLEMENTATION PLAN
 
-Phase 0 — Integration spike
-  - Pin a Klecks revision. Build it in its own checkout with npm ci and npm run build:embed. Start from examples/embed/ and verify the result in the Eights Vite build.
-  - Save a reproducible fill fixture with a thin diagonal and a closed curve. Compare the same artwork with Grow at 0 and 2, at working size and card size. Check the boundary after reopening the PSD and rendering the PNG again.
-  - Demonstrate drawing, mobile touch, layer management and the anti-aliased fill scenario.
-  - Prove programmatic PNG and layered PSD export and PSD re-import without manual file dialogs.
-  - Treat PSD as the preferred candidate. If the embed cannot round-trip the supported properties, test a versioned manifest with one lossless PNG per layer, recording order, names, visibility and opacity. Compare the reopened composite and individual layers on a second device. Choose one editable format before persistence work. Later PSD requirements assume it passes this test.
-  - Hand a phone to a first-time player. Can they sketch, fill and save a recognizable joke in roughly 30 seconds without opening Layers? Try automatic Lines/Colors targeting against manual layer selection. Check that the next pen stroke and eraser affect the layer the player expects. The time is a usability probe, never a game timer.
-  - Establish UI customization options and licensing/asset requirements.
-  - Measure bundle size, memory, PNG/PSD sizes, and touch performance on a representative phone.
-  - Decide on embed, wrapper or minimal fork; document the decision before broad integration.
+Phase 0 — Trial integration
+  - Build the pinned Klecks embed and open it in an iframe from the Eights Vite build. Open, close and reopen it without reloading Eights.
+  - Save a PSD, reopen it on a second device and compare layers, names, visibility and opacity. If it does not survive, try one lossless PNG per layer plus a small manifest. Choose one format before building storage.
+  - Compare fill settings on a saved test drawing, at canvas size and card size.
+  - Measure download size, memory, file sizes and touch performance on a representative phone, including iOS Safari.
+  - Hand a phone to a first-time player. Can they draw, fill and submit a recognizable joke in about 30 seconds without opening Layers?
+  - Write down the fork's change list and decide whether to continue.
 
-Phase 1 — Reusable editor
-  - Build the lazy-loaded React integration and responsive Eights shell.
-  - Implement the core tools and optional layers, save/cancel and local dirty-state handling.
-  - Verify fill behavior, PNG rendering and PSD round-trip before introducing persistence.
+Phase 1 — Editor
+  - Build the iframe page, the fork changes and the responsive layout.
+  - Add unsaved-work handling and local recovery.
 
-Phase 2 — Persistence and authority
-  - Add an incremental Supabase migration for portrait revision metadata and references.
-  - Configure Storage, authorization, validation, upload finalization and cleanup.
-  - Add a Storage-enabled variant of scripts/test-stack.js. The current isolated stack excludes storage-api. Verify actual object access as separate owners and guests, including guest registration, admin linking and revoked recovery sessions. Game hosting and delegated writing alone must never grant access to someone else's editable source.
-  - Test reload, cross-device editing, stale saves, permission boundaries and upload failures.
+Phase 2 — Storage and access
+  - Add the tables, buckets, Edge Function and cleanup in a new migration.
+  - Add a Storage-enabled variant of scripts/test-stack.js. The current isolated stack excludes storage-api.
+  - Test as separate owners and guests, including guest registration, admin linking, revoked recovery sessions and a player who drafted someone else's combatant.
 
-Phase 3 — Combatant integration
-  - Connect create/edit screens and card rendering to the portrait service.
-  - Preserve historical portrait references in existing publication/snapshot paths.
-  - Add feature-flagged rollout if needed; keep the no-portrait flow unchanged.
+Phase 3 — Game screens
+  - Connect the entry points, card images and live updates.
+  - Keep the flow without portraits unchanged.
 
-Phase 4 — Verification and release
-  - Extend existing Vitest, Playwright, Supabase/schema/authority and CI suites.
-  - Use deterministic browser fixtures for visual tests and real local Supabase for upload and authority integration tests.
-  - Exercise desktop, phone and tablet layouts, including orientation changes, real touch input and representative iOS Safari/Android Chrome devices.
-  - Confirm a Cloudflare production build and normal gameplay without the editor loading.
+Phase 4 — Verification
+  - Extend the Vitest, Playwright, schema, authority and multiplayer suites. Use fixed images for visual tests.
+  - Check phones, tablets and desktop with real touch input, rotation and backgrounding.
+  - Confirm the production build and normal play never load the editor.
 
-8. MVP ACCEPTANCE CRITERIA
+8. ACCEPTANCE CRITERIA
 
-  - A player can create and save a portrait from desktop or mobile without installing software or downloading files.
-  - The basic drawing tools feel responsive, and fill on the intended layered workflow does not leave the visible light halo demonstrated in the original Redraw test.
-  - The player can ignore the layers UI entirely or add and manipulate layers when desired.
-  - Saving, closing and reopening on another device restores the full supported layered drawing; the flattened card image matches its composite.
-  - Editing creates a new revision without modifying artwork attached to historical snapshots.
-  - A round played before the first portrait exists stays text-only in The Chronicles. A later edit cannot change that round or trigger another reveal.
-  - Normal card rendering never downloads PSD files or initializes the editor.
-  - Failed uploads, canceled edits and unauthorized or stale writes cannot corrupt the last successful save.
-  - Existing combatants and gameplay without artwork continue working unchanged.
-  - Existing build, lint, unit, schema, authority and multiplayer tests continue passing; new portrait tests cover the added functionality.
+  - A player can draw and submit a portrait on a phone or desktop without installing or downloading anything.
+  - Saving for later, then reopening on another device, restores the drawing and its layers. Nobody else can see or fetch it.
+  - Submitting during a vote updates the image for everyone in the game without a reload, and does not move controls or interrupt the vote.
+  - Current views show the latest submitted image. Resolved rounds show the image from that time, with a working Then and Now switch when it has changed.
+  - A round played before the first portrait shows the current one labeled Now. Every earlier PNG is still stored with its submission time.
+  - Only the combatant's owner can open its PSD or submit a portrait. Drafting, hosting or helping does not grant access.
+  - A failed, canceled, repeated or conflicting save never damages the last saved drawing or submitted image.
+  - Fills on the test drawings do not show the light halo.
+  - Combatants and games without portraits work unchanged, and existing tests still pass.
 
 9. FUTURE WORK
 
-A. Combatant lineage and gameplay
-  - Check permission separately for each parent before copying artwork. Control of a new form or a request to write its name does not unlock a parent's editable layers. A merge with missing or unavailable artwork must still work.
-  - Evolution: initialize a new combatant drawing from a copy of the parent's editable project. Keep its original portrait immutable.
-  - Merger: import parent portraits onto separate editable layers, with position/scale tools to combine them into a new creature. Initially use flattened parent PNGs if importing complete projects is too expensive. Layer groups must not be assumed; current Kleki documentation identifies them as unsupported.
-  - Variants: branch a portrait from an existing revision without changing the source combatant.
-  - Visual lineage: browse portrait changes across evolutions, mergers, variants and the Chronicles.
-  - Revision browser: restore an older portrait by publishing a new revision or reusing an authorized immutable asset reference.
-  - Optional drawing/reveal phases or art-related awards, without forcing every game to include drawing.
+Portrait history
+  - Let the owner choose which submitted image to display.
+  - Browse a combatant's earlier portraits.
 
-B. Creative tools
-  - Shapes, text, selection and transforms, additional brushes, stamps and templates.
-  - More advanced layer blending, clipping masks and layer merge controls where supported.
-  - User-selected background presets and transparent export options.
-  - Optional image import from device, subject to validation, size limits and game policy.
-  - Reusable drawing surfaces for arenas, league logos and team banners.
+Evolutions and merges
+  - Start an evolution from its parent's drawing, or a merge from its parents' images. Check permission for each parent separately. Controlling the new form does not unlock a parent's PSD. A merge with missing artwork must still work.
 
-C. Reliability and optimization
-  - Local draft recovery/autosave, then optional server-side draft sync.
-  - Additional thumbnails or lossless WebP if storage and network measurements justify them.
-  - Storage usage reporting, retention/garbage collection and revision deduplication where safe; never delete artwork referenced by protected game history.
-  - Evaluate open editable formats if supported upstream; keep PSD import backward compatible.
-  - Collaborative drawing or stroke replay only if there is a clear gameplay need. PSD snapshots alone do not retain stroke-by-stroke history.
+Creative tools
+  - Shapes, text, transforms, more brushes, stamps, templates and a simpler layers interface.
+  - Image import, with validation and limits.
+  - Drawing for arenas, league logos and team banners.
+  - Optional drawing phases or art awards, without requiring drawing in every game.
+
+Reliability
+  - Sync unsaved work to the server automatically.
+  - Extra image sizes or lossless WebP, if measurements justify them.
+  - Storage usage reporting.
 
 10. OPEN QUESTIONS AND NON-GOALS
 
-The plan assumes raster painting rather than vector drawing because the paint-bucket behavior is central and small card images do not need arbitrary scalability. No professional illustration suite, real-time collaborative editor, AI image generation or new backend infrastructure is required for the MVP.
+Phase 0 must answer: PSD round-trip through the embed, fill settings, phone performance, the canvas and layer limits, and how large the fork needs to be.
 
-The exact supported embed API, degree of UI customization, programmatic dual-format export, mobile performance, fill presets, memory/history budgets, access policies and storage costs must be validated. The proposed canvas size and eight-layer cap are starting points, not measured requirements. Klecks supports PSD layer round-trips in its standalone product; the exact programmatic embedded integration is not yet proven. No implementation or repository modification is implied by this plan.
+Not planned: a professional illustration suite, vector drawing, live collaborative drawing, AI image generation or a separate application server.
 
 REFERENCES
   Eights repository: https://github.com/blowing-inc/eights
-  Klecks upstream and embed instructions: https://github.com/bitbof/klecks
-  Paint bucket behavior and examples: https://help.kleki.com/paint-bucket/
+  Klecks source and embed example: https://github.com/bitbof/klecks
+  Paint bucket behavior: https://help.kleki.com/paint-bucket/
   Saving layered artwork: https://help.kleki.com/saving/
-  File format capabilities and limitations: https://help.kleki.com/file-formats/
+  File format limitations: https://help.kleki.com/file-formats/
   Layer controls: https://help.kleki.com/layers/
   Engine limits: https://help.kleki.com/limits/
