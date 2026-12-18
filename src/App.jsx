@@ -6,6 +6,7 @@ import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gam
 
 // Screens
 import HomeScreen from './screens/HomeScreen.jsx'
+import LobbyScreen from './screens/LobbyScreen.jsx'
 import JoinRoom from './screens/JoinRoom.jsx'
 import BattleScreen from './screens/BattleScreen.jsx'
 import VoteScreen from './screens/VoteScreen.jsx'
@@ -17,7 +18,6 @@ import { revealedHistory } from './revealedHistory.js'
 
 const MyLobbiesScreen = lazy(() => import('./screens/MyLobbiesScreen.jsx'))
 const CreateRoom = lazy(() => import('./screens/CreateRoom.jsx'))
-const LobbyScreen = lazy(() => import('./screens/LobbyScreen.jsx'))
 const DraftScreen = lazy(() => import('./screens/DraftScreen.jsx'))
 const ChroniclesScreen = lazy(() => import('./screens/ChroniclesScreen.jsx'))
 const ChroniclesRoomDetail = lazy(() => import('./screens/ChroniclesScreen.jsx').then(m => ({ default: m.ChroniclesRoomDetail })))
