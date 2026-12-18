@@ -32,6 +32,13 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm run test:browser
+      - run: npm run test:perf
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('performance-results/table.json') != ''
+        with:
+          name: phone-performance
+          path: performance-results/table.*
+          retention-days: 7
       - run: npm run test:visual
       - uses: actions/upload-artifact@v4
         if: always() && hashFiles('visual-gallery/index.html') != ''

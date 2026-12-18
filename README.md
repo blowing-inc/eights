@@ -132,6 +132,16 @@ Run `npm test -- simulation` for 500 seeded two-game series. They also run under
 
 The simulation varies 2?8 players, 3?12 roster slots, rule switches, sitting out, draft retries, traps, round outcomes and undo. It checks the game logic against independently counted results, verifies which fighters and variants should publish, then follows the champions into a second draft and checks series history. These in-memory tests use no accounts or network. The multiplayer rehearsal below exercises the UI and actual database writes.
 
+### Phone performance
+
+Run `npm run test:perf` with Docker Desktop. Open `performance-results/table.md` for a comparison with the original build, or inspect `table.json` for each run's requests, action timings, script time and layout counts. CI saves both files in the **phone-performance** artifact. Run the browser suites one at a time because they share the Playwright output directories.
+
+Each of three fresh Chromium sessions opens an invitation on a 390 x 844 viewport, rejoins Round 7, votes, opens Stats, confirms a winner and reveals Round 8. The fixture includes 40 prior games. Chromium runs with 4x CPU slowdown, 80 ms network latency and 8 Mbps down / 2 Mbps up. The offline Vite production preview shares the Cloudflare build's chunk settings. Simulated REST responses wait 80 ms. Realtime is stubbed. Action times include Playwright interaction overhead, so compare medians on the same machine. The separate multiplayer suite covers actual local Supabase and reconnects.
+
+The checks cap initial gzipped JavaScript at 185,000 bytes, uncompressed REST responses at 60,000 bytes and REST requests at 16 for this scenario. They also reject unfiltered room reads and more than two single-room reads. Payload sizes describe the fixture, not actual on-wire traffic. Keep the original measurements when adjusting budgets and explain the tradeoff in the change.
+
+For a physical phone check, open a fresh invitation, rejoin after backgrounding the browser, vote, open Stats and reveal the next round. Check for missed taps or a long wait on either device. Repeat on a slower connection before publishing.
+
 ### Browser and visual checks
 
 Run `npm run test:browser` with Docker Desktop running. The first run builds a cached Linux image with the project Node version and Playwright's Chromium and fonts. The tests use a separate offline Vite server and simulated Supabase responses. They exercise Workshop navigation and registration on light desktop and dark phone layouts. They do not verify live accounts or multiplayer behavior.

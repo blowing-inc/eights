@@ -17,8 +17,9 @@ function lateGame() {
     settings: { rosterSize: 8 }, rounds, currentRound: 7, _revision: 1 }
 }
 
-test('return by invitation, vote, check Stats, resolve and reveal', async ({ page }) => {
+async function runTable(page) {
   const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Performance.enable')
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   await cdp.send('Network.emulateNetworkConditions', {
     offline: false, latency: 80, downloadThroughput: 1_000_000, uploadThroughput: 250_000,
@@ -60,11 +61,22 @@ test('return by invitation, vote, check Stats, resolve and reveal', async ({ pag
   await page.addInitScript(() => localStorage.setItem('eights_session_token', 'fixture'))
   const button = name => page.getByRole('button', { name, exact: true })
   const timings = {}
+  const rendering = {}
+  async function metrics() {
+    const { metrics } = await cdp.send('Performance.getMetrics')
+    return Object.fromEntries(metrics.map(m => [m.name, m.value]))
+  }
   async function measure(name, act, target) {
+    const before = await metrics()
     const start = performance.now()
     await act()
     await target.waitFor({ timeout: 5000 })
     timings[name] = Math.round(performance.now() - start)
+    const after = await metrics()
+    rendering[name] = {
+      scriptMs: Math.round(1000 * (after.ScriptDuration - before.ScriptDuration)),
+      layouts: after.LayoutCount - before.LayoutCount,
+    }
   }
   await measure('startup', () => page.goto('/?join=MOON'), button('Join room'))
   const scripts = await page.evaluate(() => performance.getEntriesByType('resource')
@@ -80,7 +92,41 @@ test('return by invitation, vote, check Stats, resolve and reveal', async ({ pag
   await measure('resolve', () => button(/Confirm win/).click(), button('Reveal Round 8'))
   await measure('reveal', () => button('Reveal Round 8').click(), button('Sage 8'))
   expect(game.rounds[6].winner.id).toBe('p16')
-  const report = { startupGzip, responseBytes, calls, timings }
-  process.stdout.write(JSON.stringify(report) + '\n')
-  writeFileSync('performance-results/table.json', JSON.stringify(report, null, 2))
+  const requests = Object.values(calls).reduce((sum, count) => sum + count, 0)
+  return { startupGzip, responseBytes, requests, calls, timings, rendering }
+}
+
+const samples = []
+const limits = { startupGzip: 185000, responseBytes: 60000, requests: 16 }
+
+for (let run = 1; run <= 3; run++) {
+  test('cold invitation through Round 8, sample ' + run, async ({ page }) => {
+    const result = await runTable(page)
+    samples.push(result)
+    for (const [key, limit] of Object.entries(limits)) {
+      expect.soft(result[key], key).toBeLessThanOrEqual(limit)
+    }
+    expect.soft(result.calls['rooms:all'] || 0, 'unfiltered history reads').toBe(0)
+    expect.soft(result.calls['rooms:one']).toBeLessThanOrEqual(2)
+  })
+}
+
+test.afterAll(() => {
+  if (!samples.length) return
+  // Reference from the first production fixture run, before code splitting.
+  const original = { startupGzip: 219857, responseBytes: 869843, requests: 16 }
+  const lines = ['# Eights phone performance', '', 'Metric | Original | Current peak | Limit',
+    '--- | ---: | ---: | ---:']
+  for (const key of Object.keys(limits)) {
+    lines.push([key, original[key], Math.max(...samples.map(s => s[key])), limits[key]].join(' | '))
+  }
+  lines.push('', 'Action | Median ms | Peak ms', '--- | ---: | ---:')
+  for (const name of Object.keys(samples[0].timings)) {
+    const times = samples.map(s => s.timings[name]).sort((a, b) => a - b)
+    lines.push([name, times[Math.floor(times.length / 2)], times.at(-1)].join(' | '))
+  }
+  const summary = lines.join('\n') + '\n'
+  process.stdout.write(summary)
+  writeFileSync('performance-results/table.md', summary)
+  writeFileSync('performance-results/table.json', JSON.stringify({ limits, samples }, null, 2))
 })

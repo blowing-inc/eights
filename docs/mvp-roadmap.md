@@ -26,7 +26,7 @@ Use desktop and phone Playwright tests for each slice. Include direct entry, ref
 - [ ] **Interaction review.** Guest hosting prompts now describe temporary assistance. Failed username checks stay on sign-in. Failed chat sends retain the message for retry in the open round. Check the wording and recovery paths with the group, especially when a host or delegate leaves.
 - [ ] **Accessibility and phones.** Keyboard PIN entry, keyboard picks, focus return and dialog dismissal have automated coverage. Check zoom, touch targets, screen reader announcements, long names and bios, and on-screen keyboard behavior on real phones.
 - [x] **Administrative consistency.** Tested [stats repairs](../supabase/README.md#checking-combatant-stats) against partial draws, all advance, merges, reactions and undo. The scan rejects incomplete reads and changed previews. Stale writes fail visibly. A verified repair leaves nothing to fix.
-- [ ] **Performance.** Measure startup, bundle size, repeated requests and slow transitions on a representative phone. Prioritize delays that disrupt the table.
+- [ ] **Performance.** [Automated phone checks](../README.md#phone-performance) cover startup, response sizes, repeated requests and late-game transitions. Verify invitation, background recovery, voting, Stats and reveal on physical phones during the group playthrough.
 
 ## Release milestones
 

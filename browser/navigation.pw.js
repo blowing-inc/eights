@@ -136,12 +136,20 @@ test('Chronicles retain the source game across fighter edits and shared summarie
   await button(page, /The Chronicles/).click()
   await button(page, /MOON/).click()
   const opener = button(page, /View record for Snow Goose/)
-  await page.route('**/rest/v1/combatants?**', route => route.fulfill({ json: [
-    { id: 'bird', name: 'Snow Goose', owner_id: 'guest', bio: 'A traveller.' },
-  ] }))
+  const cast = Promise.withResolvers()
+  await page.route('**/rest/v1/combatants?**', async route => {
+    await cast.promise
+    await route.fulfill({ json: [
+      { id: 'bird', name: 'Snow Goose', owner_id: 'guest', bio: 'A traveller.' },
+    ] })
+  })
   await opener.click()
   const sheet = page.getByRole('dialog', { name: 'Combatant record' })
-  await expect(sheet).toBeVisible()
+  try {
+    await expect(sheet.getByText('Wins', { exact: true })).toBeVisible()
+    await expect(sheet.getByText(/Checking the Cast/)).toBeVisible()
+  } finally { cast.resolve() }
+  await expect(sheet.getByText('A traveller.')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(sheet).toHaveCount(0)
   await expect(opener).toBeFocused()
