@@ -59,7 +59,7 @@ The Cloudflare Vite plugin builds Eights as a single-page app with static assets
 - Run `npm run deploy:check` to build and validate the deployment without uploading. CI runs the same check with `--prebuilt` after building.
 - For a future release, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the build environment. Both values ship to browsers. The CI build reads the matching GitHub Actions secrets.
 - Before publishing, verify the Cloudflare account, the `eights` Worker name and the intended domain. Check the shared `blowing-inc/team-play-city-infra` configuration for any existing Pages or DNS mapping for `eights.team-play.city`. The local build does not configure the domain.
-- Only when ready to publish, authenticate the Cloudflare CLI and run `npm run deploy`. This runs `cf deploy`, including the Vite build. This repository's CI does not publish.
+- Set `EIGHTS_PROJECT_REF` alongside the matching public Vite URL and anon JWT in the release shell. Run `npm run release:check` for a read-only backend check, build and Cloudflare dry run. Once authorized, authenticate with `npx cf login` and run `npm run deploy` to repeat these checks and publish the checked build. CI does not publish.
 
 ---
 

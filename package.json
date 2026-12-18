@@ -28,7 +28,8 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "deploy:check": "cf deploy --dry-run",
-    "deploy": "cf deploy"
+    "release:check": "node scripts/release.js",
+    "deploy": "node scripts/release.js --publish"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.43.4",
