@@ -18,13 +18,14 @@ Use desktop and phone Playwright tests for each slice. Include direct entry, ref
 - Browser history covers Workshop, The Archive, player profiles, rooms, The Chronicles, seasons, game summaries and help. Reload restores a destination in the same tab. Sharing still uses explicit invite, spectator and summary links.
 - Reopening a seat checks the current player and room phase. A removed player gets a way home. To rehearse host loss, leave the app or close the tab. Reloading reconnects the host.
 - Workshop, fighter bios, draft entries, evolution and merge writing, and season edits have exit warnings. Canceling keeps the editor open. Only confirmed saves, including draft autosaves, can be relied on after a reload. Browser warnings cannot prevent data loss when a phone kills a tab.
-- **Next navigation pass.** Check nested dialogs and administrative tabs, focus on return, logout and identity changes, and rapid navigation with slow requests. Review room setup and other remaining text inputs for lost work. Exercise physical Back gestures and backgrounding during the live playthrough.
+- Admin tabs follow Back and Forward and recheck the admin session on return. Help and combatant records support Escape. A record has its own Back steps, including heritage links. Closing one keeps the underlying ballot mounted. Room setup warns before discarding edits.
+- **Table checks.** Exercise physical Back gestures, phone backgrounding, a slow rejoin and switching accounts on a shared browser. Confirm the keyboard returns to a useful control after closing a record or leaving a long list.
 
 ## Other pre-playthrough work
 
-- [ ] **Interaction review.** Walk host, guest, returning player, helper and spectator flows. Fix dead ends, unclear prompts, silent failures and confusing game terminology.
-- [ ] **Accessibility and phones.** Check keyboard order, visible focus, dialog dismissal, touch targets, zoom, small screens and the on-screen keyboard with long names and bios.
-- [ ] **Administrative consistency.** Compare the admin statistics preview and repair against stored outcomes for partial draws, all advance, merges, reactions and undo. The recalculation helper currently skips rounds without a single winner. Verify that a second repair proposes no changes.
+- [ ] **Interaction review.** Guest hosting prompts now describe temporary assistance. Failed username checks stay on sign-in. Failed chat sends retain the message for retry in the open round. Check the wording and recovery paths with the group, especially when a host or delegate leaves.
+- [ ] **Accessibility and phones.** Keyboard PIN entry, keyboard picks, focus return and dialog dismissal have automated coverage. Check zoom, touch targets, screen reader announcements, long names and bios, and on-screen keyboard behavior on real phones.
+- [x] **Administrative consistency.** Tested [stats repairs](../supabase/README.md#checking-combatant-stats) against partial draws, all advance, merges, reactions and undo. The scan rejects incomplete reads and changed previews. Stale writes fail visibly. A verified repair leaves nothing to fix.
 - [ ] **Performance.** Measure startup, bundle size, repeated requests and slow transitions on a representative phone. Prioritize delays that disrupt the table.
 
 ## Release milestones
