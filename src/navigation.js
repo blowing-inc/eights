@@ -68,21 +68,29 @@ export function useNavigation(start, onTravel) {
     }
   }, [entry])
 
+  // A slow rejoin can finish after Back or a second click.
+  function stillHere() {
+    const current = readEntry(window.history.state)
+    return activeEntry.current === entry && current?.index === entry.index && current.page === entry.page
+  }
+
   function open(page, id, record, filters) {
-    if (!confirmLeave()) return
+    if (!stillHere() || !confirmLeave()) return false
     const current = readEntry(window.history.state) || entry
     storeEntry({ ...current, scroll: window.scrollY })
     const next = { page, id, filters, index: current.index + 1 }
     storeEntry(next, true)
     setEntry({ ...next, record })
+    return true
   }
 
   // Successful joins replace their form, so Back never replays a submission.
   function replace(page, id) {
-    if (activeEntry.current !== entry) return
+    if (!stillHere()) return false
     const next = { page, id, index: entry.index }
     storeEntry(next)
     setEntry(next)
+    return true
   }
 
   function home() {

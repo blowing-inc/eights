@@ -20,7 +20,7 @@ import {
 import { getSeriesEvolutionNominees } from '../awards.js'
 import { buildActiveFormMap } from '../lineage.js'
 
-export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, onLogin, onBack, onEndSeries }) {
+export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, onLogin, onBack, onHome, onEndSeries }) {
   const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(room.settings)
   // substitutions: { [originalId]: combatant } — active-form overrides for heritage games
   const [substitutions, setSubstitutions] = useState({})
@@ -360,7 +360,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
                 Waiting for the series owner to close the series…
               </p>
           }
-          <button style={{ ...btn('ghost'), fontSize: 13 }} onClick={onBack}>← Home</button>
+          <button style={{ ...btn('ghost'), fontSize: 13 }} onClick={onHome}>← Home</button>
         </div>
       </Screen>
     )

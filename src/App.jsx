@@ -234,11 +234,11 @@ export default function App({ initialActor, identity }) {
   // Only deliberate room entry changes browser history. The active screen
   // continues to follow the server phase through gameScreen().
   function enterGame(game, spectating = false) {
+    const page = spectating ? 'spectate' : 'game'
+    const navigate = ['join', 'create', 'game', 'spectate'].includes(entry.page) ? replace : open
+    if (!navigate(page, game.id)) return
     setRoom(game)
     setAssistance(null)
-    const page = spectating ? 'spectate' : 'game'
-    if (['join', 'create', 'game', 'spectate'].includes(entry.page)) replace(page, game.id)
-    else open(page, game.id)
   }
 
   const nav = setScreen
@@ -414,9 +414,9 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'spectate')
     content = <SpectateScreen room={room} playerId={playerId} setRoom={setRoom} onHome={goHome} />
   else if (screen === 'lobby')
-    content = <LobbyScreen room={room} playerId={playerId} setRoom={setRoom} isGuest={isGuest} isAssistant={isAssistant} onLogin={goAuth} onStart={() => nav('draft')} onBack={goHome} onViewPlayer={id => open('profile', id)} />
+    content = <LobbyScreen room={room} playerId={playerId} setRoom={setRoom} isGuest={isGuest} isAssistant={isAssistant} onLogin={goAuth} onStart={() => nav('draft')} onBack={back} onViewPlayer={id => open('profile', id)} />
   else if (screen === 'draft')
-    content = <DraftScreen room={room} playerId={playerId} setRoom={setRoom} onDone={() => nav('round')} isGuest={isGuest} onLogin={goAuth} onBack={goHome} onEndSeries={handleEndSeries} />
+    content = <DraftScreen room={room} playerId={playerId} setRoom={setRoom} onDone={() => nav('round')} isGuest={isGuest} onLogin={goAuth} onBack={back} onHome={goHome} onEndSeries={handleEndSeries} />
   else if (screen === 'round')
     content = <BattleScreen room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onVote={() => nav('vote')} onChronicles={() => open('chronicles')} onHome={goHome} onNextGame={handleHostNextGame} onRejoinNextGame={resumeRoom} />
   else if (screen === 'vote')

@@ -196,3 +196,44 @@ test('Season edits are guarded and a later standalone room has no season', async
   await expect(heading(page, 'New room')).toBeVisible()
   expect(await page.evaluate(() => history.state.eights.id)).toBeUndefined()
 })
+
+test('Forward cannot recover a removed seat or resubmit a join', async ({ page }) => {
+  const game = { id: 'NEST', code: 'NEST', phase: 'lobby', host: 'host', _revision: 1,
+    players: [{ id: 'host', name: 'Jay' }, { id: 'guest', name: 'Finch' }],
+    combatants: {}, settings: {}, rounds: [], createdAt: 12345678 }
+  await page.routeWebSocket('**/realtime/**', () => {})
+  await page.route('**/rest/v1/rooms?**', route => route.fulfill({ json: [{ data: game }] }))
+  const writes = []
+  page.on('request', request => {
+    if (request.url().includes('/rpc/eights_save_room_authorized')) writes.push(request.url())
+  })
+  await page.reload()
+  await button(page, /My open lobbies/).click()
+  await button(page, /Rejoin/).click()
+  await expect(heading(page, 'Room NEST')).toBeVisible()
+  await button(page, /Back/).click()
+  await expect(heading(page, 'My open lobbies')).toBeVisible()
+  game.players.pop()
+  await page.goForward()
+  await expect(page.getByRole('alert').filter({ hasText: /seat is unavailable/ })).toBeVisible()
+  await page.reload()
+  await expect(page.getByText(/seat is unavailable/)).toBeVisible()
+  await button(page, 'Home').click()
+  await expect(button(page, 'Create a room')).toBeVisible()
+  expect(writes).toEqual([])
+})
+
+test('Closing a tab with an unfinished season can be canceled', async ({ page }) => {
+  await button(page, /The Chronicles/).click()
+  await button(page, /Seasons/).click()
+  await button(page, /New season/).click()
+  const field = page.getByPlaceholder(/Spring 2026/)
+  await field.fill('Midwinter')
+  const prompt = page.waitForEvent('dialog').then(async dialog => {
+    await dialog.dismiss()
+    return dialog.type()
+  })
+  await page.close({ runBeforeUnload: true })
+  expect(await prompt).toBe('beforeunload')
+  await expect(field).toHaveValue('Midwinter')
+})
