@@ -17,12 +17,22 @@ const round = { id: 'r1', number: 1, createdAt: Date.UTC(2025, 1, 1), combatants
 const game = { id: 'MOON', code: 'MOON', _revision: 1, host: 'p0', players: players.slice(0, 3),
   spectators: [{ id: 's', name: 'Jules' }], phase: 'voting', currentRound: 1, rounds: [round],
   combatants, settings: { rosterSize: 3 }, createdAt: Date.UTC(2025, 1, 1) }
-const complete = { ...game, phase: 'ended', rounds: [{ ...round, winner: fighters[0] }] }
+const resolvedAt = Date.UTC(2025, 1, 2)
+const complete = { ...game, phase: 'ended', rounds: [{ ...round, winner: fighters[0], resolvedAt }] }
 const character = { ...fighters[0], owner_id: 'p0', owner_name: 'Robin', status: 'published', created_at: '2025-02-01' }
+
+// Fixed drawings. The first fighter changed after the round, the second was first
+// drawn after it and the third has no portrait.
+const portraits = [['f0', 'before', 15], ['f0', 'after', 60], ['f1', 'first', 60]].map(([combatant_id, name, day]) =>
+  ({ id: combatant_id + name, combatant_id, image_path: name + '.png', submitted_at: new Date(Date.UTC(2025, 0, day)).toISOString(), removed_at: null }))
+const drawing = { before: '#63c8f2', after: '#e0262b', first: '#9bdc3c' }
 
 // Exercise the actual app and link entry paths with only the transport stubbed.
 async function open(page, { room, actor = 'p0', assisting = false, disconnected = false, series = false } = {}) {
   await page.routeWebSocket('**/realtime/**', () => {})
+  await page.route('**/storage/v1/object/public/portraits/*', route => route.fulfill({ contentType: 'image/svg+xml', body:
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" width="512" height="512"><path fill="#fff" d="M0 0h8v8H0z"/><path fill="${
+      drawing[route.request().url().match(/(\w+)\.png/)[1]]}" stroke="#000" stroke-width=".3" d="M1 7V3l2-2h2l2 2v4z"/><path d="M2.5 3.5h1v1h-1zm2 0h1v1h-1z"/></svg>` }))
   await page.route('**/rest/v1/**', route => {
     const url = new URL(route.request().url())
     const endpoint = url.pathname.split('/').pop()
@@ -36,6 +46,7 @@ async function open(page, { room, actor = 'p0', assisting = false, disconnected 
     }
     if (endpoint === 'users') json = players.slice(0, 2).map(p => ({ id: p.id, username: p.name, is_super_host: p.id === 'p1' }))
     if (endpoint === 'combatants') json = [character]
+    if (endpoint === 'combatant_portraits') json = portraits
     if (endpoint === 'combatants' && url.searchParams.get('or')?.includes('rootId')) {
       json.push({ ...character, id: 'f3', name: 'The Uncharted Moon', lineage: {
         rootId: 'f0', parentId: 'f0', generation: 1,
@@ -125,6 +136,8 @@ test('end of game and MVP', async ({ page }) => {
 test('combatant history', async ({ page }) => {
   await open(page)
   await button(page, /The Archive/).click()
+  await expect(page.getByText(longName, { exact: true })).toBeVisible()
+  await inspect(page, 'History', 'cast')
   await page.getByText(longName, { exact: true }).click()
   await expect(page.getByText('The Uncharted Moon', { exact: true }).first()).toBeVisible()
   await inspect(page, 'History', 'lineage')
@@ -143,6 +156,13 @@ test('history and season creation', async ({ page }) => {
   await button(page, /The Chronicles/).click()
   await expect(page.getByText('MOON', { exact: true })).toBeVisible()
   await inspect(page, 'History', 'chronicles')
+  await page.getByText('MOON', { exact: true }).click()
+  await expect(button(page, /^Then\. Show/)).toBeVisible()
+  await expect(page.getByText('Now', { exact: true })).toBeVisible()
+  await inspect(page, 'History', 'chronicles-rounds')
+  await button(page, /^Then\. Show/).click()
+  await expect(button(page, /^Now\. Show/)).toBeVisible()
+  await page.goBack()
   await button(page, /Seasons/).click()
   await button(page, /New season/).first().click()
   await expect(button(page, 'Create season')).toBeDisabled()
@@ -152,6 +172,8 @@ test('history and season creation', async ({ page }) => {
 test('Workshop editing and creation', async ({ page }) => {
   await open(page)
   await button(page, /My Workshop/).click()
+  await expect(button(page, 'Draw ' + longName)).toBeVisible()
+  await inspect(page, 'Workshop', 'workshop')
   await button(page, 'Edit').first().click()
   const fields = ['What is this fighter called?', 'Give them a line. Even one sentence.']
   await expect(page.getByPlaceholder(fields[0])).toHaveValue(longName)
@@ -185,13 +207,22 @@ test('admin access', async ({ page }) => {
 })
 
 test('revealed matchups and battle review', async ({ page }) => {
-  const first = { ...round, winner: fighters[1], arena: { name: 'The Uncharted Moon', houseRules: 'No gravity.' } }
-  const second = { ...round, id: 'r2', number: 2, draw: { combatantIds: ['f0', 'f2'] }, drawOutcome: 'all_advance' }
+  const first = { ...round, resolvedAt, winner: fighters[1], arena: { name: 'The Uncharted Moon', houseRules: 'No gravity.' } }
+  const second = { ...round, resolvedAt, id: 'r2', number: 2, draw: { combatantIds: ['f0', 'f2'] }, drawOutcome: 'all_advance' }
   const roster = Object.fromEntries(fighters.map(c => [c.ownerId, [c, c, { ...c, id: 'secret' + c.id, name: 'Unrevealed' }]]))
   await open(page, { room: { ...game, combatants: roster, phase: 'battle', currentRound: 2, rounds: [first, second] } })
   await expect(button(page, 'Reveal Round 3')).toBeVisible()
   await expect(page.getByText('Unrevealed')).toHaveCount(0)
   await inspect(page, 'Round', 'resolved')
+  await button(page, 'Stats for ' + longName).click()
+  await expect(button(page, /Draw portrait/)).toBeVisible()
+  await inspect(page, 'Round', 'record')
+  await page.route('**/functions/v1/portraits', route => route.fulfill({ status: 403, json: { error: 'not_owner' } }))
+  await button(page, /Draw portrait/).click()
+  await expect(page.getByRole('heading', { name: 'Drawing unavailable' })).toBeVisible()
+  await inspect(page, 'Round', 'drawing-unavailable')
+  await button(page, 'Close').last().click()
+  await button(page, 'Close record').click()
   await button(page, 'Review').click()
   const review = page.getByRole('dialog', { name: 'Battle review' })
   await review.getByRole('button', { name: /Round 1/ }).click()
