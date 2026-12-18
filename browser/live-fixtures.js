@@ -9,6 +9,13 @@ export async function ok(request) {
 }
 export const button = (page, name) => page.getByRole('button', { name })
 export const text = (page, name) => page.getByText(name, { exact: true }).first()
+// Other games can publish enough fighters to push a form off the first page.
+export async function findCastForm(page, name) {
+  await page.getByPlaceholder(/Search by name/).fill(name)
+  await expect(page.getByRole('button').filter({ hasText: name }).filter({ hasText: /^#1\D/ })).toBeVisible()
+  await expect(text(page, name)).toBeVisible()
+}
+
 export async function capture(page, name) {
   await test.info().attach(name, { body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png' })
 }

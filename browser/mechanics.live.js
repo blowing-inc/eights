@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { api, button, capture, ok, seed, test, text } from './live-fixtures.js'
+import { api, button, capture, findCastForm, ok, seed, test, text } from './live-fixtures.js'
 
 async function draw(host, exclude, outcome) {
   await button(host, /Declare draw/).click()
@@ -85,7 +85,7 @@ test('partial draw, undo, all advance and a three-parent merge survive publicati
   await host.goto('/')
   await button(host, /The Archive/).click()
   await button(host, 'All forms').click()
-  await expect(text(host, merge.toName)).toBeVisible()
+  await findCastForm(host, merge.toName)
 })
 
 async function roster(page, names, { champion, trap } = {}) {

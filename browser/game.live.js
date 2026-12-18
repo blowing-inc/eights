@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { api, button, capture, ok, test, text } from './live-fixtures.js'
+import { api, button, capture, findCastForm, ok, test, text } from './live-fixtures.js'
 
 test('three players and a spectator complete a game', async ({ table: { seat } }) => {
   const host = await seat({ username: 'Robin' })
@@ -110,7 +110,7 @@ test('three players and a spectator complete a game', async ({ table: { seat } }
   await host.goto('/')
   await button(host, /The Archive/).click()
   await button(host, 'All forms').click()
-  await expect(text(host, 'Phoenix')).toBeVisible()
-  await expect(text(host, 'Wildfire')).toBeVisible()
+  await findCastForm(host, 'Phoenix')
+  await findCastForm(host, 'Wildfire')
   await capture(host, 'The Cast')
 })
