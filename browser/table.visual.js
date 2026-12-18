@@ -1,0 +1,184 @@
+import { test, expect } from '@playwright/test'
+import { inspect, layoutIssues } from './visual-checks.js'
+
+const button = (page, name) => page.getByRole('button', { name })
+const longName = 'The Last Cartographer of the Unreasonably Distant Moon 🌙'
+const bio = 'Carries a map that redraws itself each time someone tells a lie. ' +
+  'Nobody has seen the original coastline. 🗺️ '.repeat(4)
+const players = ['Robin', 'Morgan', 'Sage', 'TheInfiniteStoryteller', 'June', 'Kit', 'August', 'River'].map((name, i) =>
+  ({ id: 'p' + i, name, color: '#73509c', isGuest: i > 1 }))
+const fighters = [longName, 'Moss', 'Nova ⚡'].map((name, i) => ({
+  name, id: 'f' + i, ownerId: players[i].id, ownerName: players[i].name,
+  bio: i ? 'A worthy opponent.' : bio, wins: 0, losses: 0, draws: 0, battles: [],
+}))
+const combatants = Object.fromEntries(fighters.map(c => [c.ownerId, [c]]))
+const round = { id: 'r1', number: 1, createdAt: Date.UTC(2025, 1, 1), combatants: fighters, picks: { p0: 'f0', p1: 'f1' },
+  chat: [{ playerName: 'Morgan', text: 'The map says otherwise! 🗺️' }], playerReactions: { p1: { f0: 'heart' } } }
+const game = { id: 'MOON', code: 'MOON', _revision: 1, host: 'p0', players: players.slice(0, 3),
+  spectators: [{ id: 's', name: 'Jules' }], phase: 'voting', currentRound: 1, rounds: [round],
+  combatants, settings: { rosterSize: 3 }, createdAt: Date.UTC(2025, 1, 1) }
+const complete = { ...game, phase: 'ended', rounds: [{ ...round, winner: fighters[0] }] }
+const character = { ...fighters[0], owner_id: 'p0', owner_name: 'Robin', status: 'published', created_at: '2025-02-01' }
+
+// Exercise the actual app and link entry paths with only the transport stubbed.
+async function open(page, { room, actor = 'p0', assisting = false, disconnected = false, series = false } = {}) {
+  await page.routeWebSocket('**/realtime/**', () => {})
+  await page.route('**/rest/v1/**', route => {
+    const url = new URL(route.request().url())
+    const endpoint = url.pathname.split('/').pop()
+    let json = []
+    if (endpoint === 'eights_guest_session') json = { id: actor, token: 'fixture' }
+    if (endpoint === 'eights_session') json = { id: actor, username: players.find(p => p.id === actor)?.name }
+    if (endpoint === 'rooms') json = url.searchParams.has('id') ? [{ data: room }] :
+      url.searchParams.has('data') ? [] : [{ data: complete }]
+    if (series && endpoint === 'rooms' && !url.searchParams.has('data')) {
+      json = ['MOON', 'STAR'].map((id, i) => ({ data: { ...complete, id, code: id, seriesId: 'SKY', seriesIndex: i + 1 } }))
+    }
+    if (endpoint === 'users') json = players.slice(0, 2).map(p => ({ id: p.id, username: p.name, is_super_host: p.id === 'p1' }))
+    if (endpoint === 'combatants') json = [character]
+    if (endpoint === 'combatants' && url.searchParams.get('or')?.includes('rootId')) {
+      json.push({ ...character, id: 'f3', name: 'The Uncharted Moon', lineage: {
+        rootId: 'f0', parentId: 'f0', generation: 1,
+        bornFrom: { gameCode: 'MOON', roundNumber: 1, parentName: longName, opponentName: 'Moss' },
+      } })
+    }
+    if (endpoint === 'awards' && url.searchParams.has('id')) json = { id: 'mvp', result: [fighters[0]] }
+    if (endpoint === 'eights_room_heartbeat') {
+      if (disconnected) return route.abort()
+      json = { revision: 1, host_id: 'p0', acting_host_id: assisting ? 'p1' : null }
+    }
+    return route.fulfill({ json })
+  })
+  await page.addInitScript(() => localStorage.setItem('eights_session_token', 'fixture'))
+  await page.goto(room ? '/?join=MOON' : '/')
+  if (room) await button(page, 'Join room').click()
+}
+
+test('the checker detects broken layouts', async ({ page }) => {
+  await page.setContent('<meta name="viewport" content="width=device-width"><button style="width:101vw">Wide</button>' +
+    '<button style="position:absolute;left:5px;top:50px;width:20px;overflow:hidden;white-space:nowrap">Truncated</button>' +
+    '<input style="position:absolute;left:5px;top:50px">' +
+    '<span style="position:absolute;left:10px;top:52px">Hidden label</span>')
+  const findings = (await page.evaluate(layoutIssues)).join(' ')
+  for (const name of ['Outside viewport', 'Text exceeds box', 'Covered control', 'Overlapping controls', 'Text under control']) expect(findings).toContain(name)
+})
+
+test('crowded lobby and invitations', async ({ page }) => {
+  await open(page, { room: { ...game, phase: 'lobby', players, rounds: [], currentRound: 0, combatants: {} } })
+  await expect(button(page, 'Transfer game host')).toBeVisible()
+  await inspect(page, 'Lobby', 'full-table')
+  await button(page, /Invite a player/).click()
+  await expect(page.getByPlaceholder(/Search by username/)).toBeVisible()
+  await inspect(page, 'Lobby', 'invitation', ['Search by username…'])
+  await button(page, 'Transfer game host').click()
+  await page.getByRole('combobox').selectOption('p3')
+  await expect(button(page, /^Transfer$/)).toBeEnabled()
+  await inspect(page, 'Lobby', 'transfer')
+})
+
+for (const state of ['empty', 'partial', 'submitted']) {
+  test('draft · ' + state, async ({ page }) => {
+    const drafts = state === 'partial' ? { p0: { names: [longName], bios: [bio] } } : {}
+    const roster = state === 'submitted' ? { p0: fighters } : {}
+    await open(page, { room: { ...game, phase: 'draft', currentRound: 0, rounds: [], drafts, combatants: roster } })
+    await expect(button(page, 'Transfer game host')).toBeVisible()
+    if (state === 'submitted') {
+      await expect(page.getByText('Draft submitted!')).toBeVisible()
+      await expect(button(page, /Lock in my/)).toHaveCount(0)
+      await inspect(page, 'Draft', state)
+    } else {
+      const bios = page.getByPlaceholder('Bio (optional)')
+      await expect(bios).toHaveCount(3)
+      for (const field of await bios.all()) await expect(field).toBeEditable()
+      await expect(button(page, /Lock in my 3/)).toBeDisabled()
+      await expect(page.getByPlaceholder('Combatant 1')).toHaveValue(state === 'partial' ? longName : '')
+      await inspect(page, 'Draft', state, ['Combatant 1', 'Combatant 2', 'Combatant 3'])
+    }
+  })
+}
+
+for (const state of ['voting', 'blind', 'assisting', 'disconnected']) {
+  test('matchup · ' + state, async ({ page }) => {
+    const blind = state === 'blind'
+    await open(page, { room: { ...game, settings: { ...game.settings, blindVoting: blind } },
+      actor: 'p1', assisting: state === 'assisting', disconnected: state === 'disconnected' })
+    await expect(page.getByText(longName, { exact: true })).toBeVisible()
+    await expect(button(page, /❤.*1/)).toBeVisible()
+    await expect(page.getByText('Votes hidden until everyone picks')).toHaveCount(blind ? 3 : 0)
+    if (state === 'assisting') {
+      await expect(page.getByText(/temporarily acting/)).toBeVisible()
+      await expect(button(page, /Confirm win/)).toBeEnabled()
+    } else await expect(button(page, /Confirm win/)).toHaveCount(0)
+    if (state === 'disconnected') await expect(page.getByText(/Checking the host/)).toBeVisible()
+    await inspect(page, 'Round', state, ['Add context or commentary…'])
+  })
+}
+
+test('end of game and MVP', async ({ page }) => {
+  await open(page, { room: { ...complete, phase: 'battle', mvpVote: { awardId: 'mvp' } } })
+  await expect(button(page, /Complete game/)).toBeEnabled()
+  await expect(page.getByText('MVP', { exact: true })).toBeVisible()
+  await inspect(page, 'Round', 'results')
+})
+
+test('combatant history', async ({ page }) => {
+  await open(page)
+  await button(page, /The Archive/).click()
+  await page.getByText(longName, { exact: true }).click()
+  await expect(page.getByText('The Uncharted Moon', { exact: true }).first()).toBeVisible()
+  await inspect(page, 'History', 'lineage')
+})
+
+test('series standings', async ({ page }) => {
+  await open(page, { series: true })
+  await button(page, /The Chronicles/).click()
+  await button(page, /Expand/).click()
+  await expect(page.getByText('STAR', { exact: true })).toBeVisible()
+  await inspect(page, 'History', 'series')
+})
+
+test('history and season creation', async ({ page }) => {
+  await open(page)
+  await button(page, /The Chronicles/).click()
+  await expect(page.getByText('MOON', { exact: true })).toBeVisible()
+  await inspect(page, 'History', 'chronicles')
+  await button(page, /Seasons/).click()
+  await button(page, /New season/).first().click()
+  await expect(button(page, 'Create season')).toBeDisabled()
+  await inspect(page, 'History', 'new-season', ['e.g. Spring 2026', 'Add a player name'])
+})
+
+test('Workshop editing and creation', async ({ page }) => {
+  await open(page)
+  await button(page, /My Workshop/).click()
+  await button(page, 'Edit').first().click()
+  const fields = ['What is this fighter called?', 'Give them a line. Even one sentence.']
+  await expect(page.getByPlaceholder(fields[0])).toHaveValue(longName)
+  await inspect(page, 'Workshop', 'edit-fighter', fields)
+  await button(page, /Cancel/).first().click()
+  await button(page, /New combatant/).click()
+  await expect(page.getByPlaceholder(fields[0])).toHaveValue('')
+  await inspect(page, 'Workshop', 'new-fighter', fields)
+  await button(page, /Cancel/).first().click()
+  await button(page, 'Arenas').click()
+  await button(page, /New arena/).click()
+  await inspect(page, 'Workshop', 'new-arena', ['What is this place called?',
+    'The setting, the vibe, what makes this place interesting.', 'Optional rules for fights in this arena. Not enforced by the app.'])
+})
+
+test('admin access', async ({ page }) => {
+  await open(page)
+  await button(page, /Admin/).click()
+  await expect(page.getByText(/Enter the admin PIN/)).toBeVisible()
+  for (const name of '0123456789') await expect(page.getByRole('button', { name, exact: true })).toBeEnabled()
+  await inspect(page, 'Admin', 'pin')
+  await page.route('**/functions/v1/verify-admin-pin', route => route.fulfill({ json: { token: 'fixture' } }))
+  for (const name of '12345') await page.getByRole('button', { name, exact: true }).click()
+  await button(page, 'Users').click()
+  await expect(page.getByText('Super Hosts', { exact: true })).toBeVisible()
+  await expect(button(page, 'Revoke')).toBeVisible()
+  await expect(button(page, 'Reset PIN')).toHaveCount(2)
+  await expect(page.getByPlaceholder(/Search by username/)).toHaveCount(2)
+  await expect(page.getByRole('combobox')).toHaveCount(3)
+  await inspect(page, 'Admin', 'users', ['e.g. abc1234'])
+})

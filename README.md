@@ -134,4 +134,12 @@ Run `npm run test:playthrough` for the multiplayer rehearsal. It starts an empty
 
 Open the most recent run with `npx playwright show-report`. The multiplayer report includes captures of changing screens such as the lobby, draft, temporary host, MVP ballot and game history. Stable views use saved reference images, with expected, actual and difference images for mismatches. Traces are enabled only for offline test failures to keep live session tokens out of traces. CI retains the multiplayer report and failed offline reports for seven days.
 
-For intentional design changes, inspect the differences first. Run `npm run test:browser -- --update-snapshots` or `npm run test:playthrough -- --update-snapshots` locally, review the changed PNGs under `browser/baselines/`, rerun without the flag and commit the accepted images with the change. Keep fixtures free of real credentials and player data.
+### Visual review gallery
+
+Run `npm run test:visual`, then open `visual-gallery/index.html` directly in your browser. CI also provides a downloadable `visual-gallery` artifact. Extract the whole directory before opening it. Filter by phase, screen, width, theme or issues. Select a capture to enlarge it and switch between current, expected and difference images when a mismatch occurs. A failed navigation can stop a test before capture. Check the failure list and Playwright report for those cases.
+
+The gallery runs the app against deterministic, offline fixtures. Chromium renders 320 × 568, 390 × 844, 768 × 1024 and 1440 × 900 in light and dark mode. The scenarios in `browser/table.visual.js` cover the lobby, draft, rounds, assistance, history, Workshop and administration. To focus on one scenario, try `npm run test:visual -- --project=small-dark -g "draft"`. Each run replaces the gallery index and Playwright report.
+
+In addition to screenshot comparisons, the suite checks specified inputs, button states, page overflow, control overlap, text crossing controls, and covered control centers in the visible viewport. Editable text may scroll and some labels intentionally use ellipses. Review new baselines for readability, content errors and subtle clipping. Real keyboards, browser zoom, physical touch and different browser engines still need separate testing.
+
+For intentional design changes, inspect the differences first. Append `-- --update-snapshots` to the relevant npm test command locally, review the changed PNGs under `browser/baselines/`, rerun without the flag and commit the accepted images with the change. Keep fixtures free of real credentials and player data.
