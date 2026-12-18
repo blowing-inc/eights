@@ -1887,3 +1887,19 @@ export async function listAllDistinctTags() {
     return result
   } catch (e) { console.error('listAllDistinctTags exception', e); return [] }
 }
+
+export async function roundWriters(roomId, roundId, editor = null, fighter = null) {
+  const { data, error } = await supabase.rpc('eights_round_writers', {
+    p_room: roomId, p_round: roundId, p_editor: editor, p_fighter: fighter,
+  })
+  if (error) throw error
+  return data
+}
+
+export async function overrideReveal(game) {
+  const { data, error } = await supabase.rpc('eights_override_reveal', {
+    p_id: game.id, p_data: game, p_expected_revision: game._revision,
+  })
+  if (error) throw error
+  game._revision = data
+}
