@@ -22,7 +22,7 @@ test('voting survives competing helpers, a second disconnect and a stale resolut
   await host.waitForResponse(r => r.url().endsWith('/eights_room_heartbeat') && Date.now() - mounted > 2000, { timeout: 16_000 })
   await host.waitForResponse(pulse, { timeout: 16_000 })
   expect(pulses.at(-1) - pulses.at(-2)).toBeGreaterThan(8000)
-  await host.goto('/')
+  await host.goto('about:blank')
   await Promise.all(helpers.map(page => expect(claim(page)).toBeVisible({ timeout: 85_000 })))
   expect(Date.now() - pulses.at(-1)).toBeGreaterThanOrEqual(59_000)
   const results = await Promise.all(helpers.map(async page => {
@@ -85,7 +85,7 @@ test('a guest keeps a draft across host loss, failed writes and a phone reload',
   const first = guest.getByPlaceholder('Combatant 1')
   await first.fill('Weather Vane')
   await expect(guest.getByText(/Draft saved/)).toBeVisible()
-  await host.goto('/')
+  await host.goto('about:blank')
   await guest.context().setOffline(true)
   await guest.getByPlaceholder('Combatant 2').fill('Blackbird')
   await expect(guest.getByText(/Draft not saved/)).toBeVisible({ timeout: 15_000 })

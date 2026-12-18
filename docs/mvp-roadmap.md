@@ -13,6 +13,13 @@ Build refresh recovery and protection for unsaved work into each slice. Use brow
 
 Use desktop and phone Playwright tests for each slice. Include direct entry, refresh, browser and in-app navigation, canceled exits, failed saves and stale destinations. Keep the existing visual references and real Supabase rehearsals as regression checks. Verify physical phone gestures and backgrounding at the table.
 
+### Navigation progress
+
+- Browser history covers Workshop, The Archive, player profiles, rooms, The Chronicles, seasons, game summaries and help. Reload restores a destination in the same tab. Sharing still uses explicit invite, spectator and summary links.
+- Reopening a seat checks the current player and room phase. A removed player gets a way home. To rehearse host loss, leave the app or close the tab. Reloading reconnects the host.
+- Workshop, fighter bios, draft entries, evolution and merge writing, and season edits have exit warnings. Canceling keeps the editor open. Only confirmed saves, including draft autosaves, can be relied on after a reload. Browser warnings cannot prevent data loss when a phone kills a tab.
+- **Next navigation pass.** Check nested dialogs and administrative tabs, focus on return, logout and identity changes, and rapid navigation with slow requests. Review room setup and other remaining text inputs for lost work. Exercise physical Back gestures and backgrounding during the live playthrough.
+
 ## Other pre-playthrough work
 
 - [ ] **Interaction review.** Walk host, guest, returning player, helper and spectator flows. Fix dead ends, unclear prompts, silent failures and confusing game terminology.
