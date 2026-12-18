@@ -8,7 +8,9 @@ export function layoutIssues() {
   const width = document.documentElement.clientWidth
   const over = document.documentElement.scrollWidth - width
   if (over > 1) issues.add('Page exceeds viewport by ' + over + 'px')
-  const elements = document.querySelectorAll('button,input,textarea,select,a[href],[role=button],h1,h2,h3,label,p')
+  // A native modal makes the rest of the document inert and intentionally covers it.
+  const surface = Array.from(document.querySelectorAll('dialog[open]')).at(-1) || document.body
+  const elements = surface.querySelectorAll('button,input,textarea,select,a[href],[role=button],h1,h2,h3,label,p')
   const boxes = []
   for (const el of elements) {
     const r = el.getBoundingClientRect()
@@ -38,7 +40,7 @@ export function layoutIssues() {
     boxes.push({ el, name, r })
   }
   // A heading may spill into a sibling button without either control moving.
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT)
   const range = document.createRange()
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement
@@ -72,7 +74,7 @@ export async function inspect(page, phase, name, fields = []) {
     }
   }
   const file = info.project.name + '-' + name
-  const png = await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' })
+  const png = await page.screenshot({ fullPage: !(await page.locator('dialog[open]').count()), animations: 'disabled', caret: 'hide' })
   await writeFile('visual-gallery/' + file + '.png', png)
   expect.soft(png).toMatchSnapshot(name + '.png', { maxDiffPixels: 0 })
   const changed = info.errors.length > start

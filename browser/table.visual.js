@@ -183,3 +183,25 @@ test('admin access', async ({ page }) => {
   await expect(page.getByRole('combobox')).toHaveCount(3)
   await inspect(page, 'Admin', 'users', ['e.g. abc1234'])
 })
+
+test('revealed matchups and battle review', async ({ page }) => {
+  const first = { ...round, winner: fighters[1], arena: { name: 'The Uncharted Moon', houseRules: 'No gravity.' } }
+  const second = { ...round, id: 'r2', number: 2, draw: { combatantIds: ['f0', 'f2'] }, drawOutcome: 'all_advance' }
+  const roster = Object.fromEntries(fighters.map(c => [c.ownerId, [c, c, { ...c, id: 'secret' + c.id, name: 'Unrevealed' }]]))
+  await open(page, { room: { ...game, combatants: roster, phase: 'battle', currentRound: 2, rounds: [first, second] } })
+  await expect(button(page, 'Reveal Round 3')).toBeVisible()
+  await expect(page.getByText('Unrevealed')).toHaveCount(0)
+  await inspect(page, 'Round', 'resolved')
+  await button(page, 'Review').click()
+  const review = page.getByRole('dialog', { name: 'Battle review' })
+  await review.getByRole('button', { name: /Round 1/ }).click()
+  await expect(review.getByText('No gravity.', { exact: false })).toBeVisible()
+  await expect(review.getByText('Unrevealed')).toHaveCount(0)
+  for (const c of fighters) {
+    const row = review.getByRole('button', { name: 'View record for ' + c.name })
+    await expect(row).toContainText(c.name)
+    await expect(row).toContainText('Stats')
+  }
+  await review.locator('.review-list').evaluate(list => { list.scrollTop = 0 })
+  await inspect(page, 'Round', 'review')
+})
