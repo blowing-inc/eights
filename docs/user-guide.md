@@ -32,7 +32,15 @@ Registering closes other guest sessions and cancels unused links. The device tha
 
 If you played under several guest identities, an admin can link them to one registered account one at a time. This transfers creations and updates game history. If both identities played in the same game, the link is blocked to protect the separate rosters.
 
+### Keyboard and browser controls
+
+You can type your PIN or use the keypad. Backspace removes a digit. During a matchup, focus a combatant's name and press Enter or Space to pick them. Opening their record keeps your pick. Escape or Back steps out of the record.
+
+In round chat, press Enter or use the send arrow. If a message is unconfirmed, check the chat for a copy before retrying. Unsent text stays in the open round until you leave or the round changes.
+
 ### Returning to a game
+
+Refresh reopens the current screen in the same tab. If your seat is still active, you return to the current phase. Back leaves the screen without giving up your seat. Cancel a discard warning to keep editing. Only confirmed saves can be relied on after reload.
 
 Choose **My open lobbies** on the home screen and select your game to return to the lobby, draft, rounds or vote. On a new device, sign in with your username and five-digit PIN. If you forget the PIN, ask an admin to set a replacement and share it privately. This signs out existing sessions.
 

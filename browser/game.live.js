@@ -59,7 +59,7 @@ test('three players and a spectator complete a game', async ({ table: { seat } }
   await button(host, /Next/).click()
   await button(host, /All advance/).click()
   await button(host, /^Merge/).click()
-  await button(host, /Morgan.*Moss/).click()
+  await button(host, /Morgan.*Moss[)]$/).click()
   await button(host, /Next/).click()
   await button(host, /Let Morgan write/).click()
   await helper.getByPlaceholder('What are they called now?').fill('Wildfire')
@@ -93,7 +93,8 @@ test('three players and a spectator complete a game', async ({ table: { seat } }
   await expect(button(host, /Luna/)).toBeVisible()
   await capture(host, 'MVP ballot')
   await Promise.all(players.map(async page => {
-    await button(page, /Luna/).click()
+    await expect(text(page, 'Your nomination:')).toBeVisible()
+    await button(page, /^Luna$/).click()
     await button(page, /^Lock in$/).click()
   }))
   await expect(button(host, /Complete game/)).toBeVisible({ timeout: 15_000 })

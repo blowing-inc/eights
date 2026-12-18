@@ -596,6 +596,7 @@ export default function VoteScreen({ room, showSheet, playerId, setRoom, isAssis
     const updated = { ...r, rounds }
     await sset('room:' + r.id, updated)
     setRoom(updated)
+    return true
   }
 
   // ── Derived values ────────────────────────────────────────────────────────
@@ -768,7 +769,8 @@ export default function VoteScreen({ room, showSheet, playerId, setRoom, isAssis
               {/* Card body */}
               <div onClick={() => !isEditing && !isEvolving && castPick(c.id)} style={{ padding: '14px 16px', cursor: isEditing || isEvolving ? 'default' : 'pointer' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 }}>
-                  <div style={{ fontSize: 17, fontWeight: 500, color: 'var(--color-text-primary)' }}>{c.name}</div>
+                  <button aria-pressed={isPicked} disabled={isEditing || isEvolving}
+                    style={{ textAlign: 'left', overflowWrap: 'anywhere', padding: 0, border: 'none', background: 'none', cursor: 'inherit', fontSize: 17, fontWeight: 500, color: 'var(--color-text-primary)' }}>{c.name}</button>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0, marginLeft: 8 }}>
                     {owner?.isBot && <Pill>bot</Pill>}
                     <button aria-label={'View record for ' + c.name} onClick={e => { e.stopPropagation(); showSheet(c) }} style={{ background: 'transparent', border: 'none', fontSize: 13, cursor: 'pointer', padding: '2px 4px', color: 'var(--color-text-tertiary)', lineHeight: 1 }}>📊</button>
@@ -1188,7 +1190,7 @@ export default function VoteScreen({ room, showSheet, playerId, setRoom, isAssis
       {/* ── Round chat ────────────────────────────────────────────────────── */}
       <div style={{ marginTop: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
         <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 10px' }}>Round chat</h3>
-        <RoundChat messages={round.chat} onSend={sendChat} />
+        <RoundChat key={round.id} messages={round.chat} onSend={sendChat} />
       </div>
     </div>
   </>)

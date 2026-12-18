@@ -3,7 +3,7 @@ import { api, button, capture, findCastForm, ok, seed, test, text } from './live
 
 async function draw(host, exclude, outcome) {
   await button(host, /Declare draw/).click()
-  if (exclude) await button(host, new RegExp(exclude + '$')).click()
+  if (exclude) await host.getByRole('button', { name: '✓ ' + exclude, exact: true }).click()
   await button(host, /Next/).click()
   await button(host, outcome).click()
 }
@@ -57,7 +57,7 @@ test('partial draw, undo, all advance and a three-parent merge survive publicati
   expect(await fighter(c.id)).toMatchObject({ wins: 1, losses: 0 })
   await draw(host, null, /All advance/)
   await button(host, /^Merge/).click()
-  await button(host, /Iris.*Fox/).click()
+  await button(host, /Iris.*Fox[)]$/).click()
   await button(host, /Next/).click()
   await host.getByPlaceholder('What are they called now?').fill('Three Foxes in a Trenchcoat')
   await button(host, /Confirm merge/).click()
