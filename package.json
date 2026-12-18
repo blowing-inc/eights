@@ -11,6 +11,7 @@
     "build": "vite build",
     "preview": "npm run build && vite preview",
     "test": "vitest run",
+    "test:perf": "node scripts/test-browser.js --perf",
     "test:browser": "node scripts/test-browser.js",
     "test:visual": "node scripts/test-browser.js --visual",
     "test:playthrough": "node scripts/test-stack.js --browser",

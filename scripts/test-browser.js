@@ -12,10 +12,15 @@ const build = spawnSync('docker', ['build', '-f', 'browser/Dockerfile', '-t', im
 if (build.error) throw build.error
 if (build.status !== 0) process.exit(build.status ?? 1)
 const project = process.env.EIGHTS_STACK
+const perf = process.argv[2] === '--perf'
 const visual = process.argv[2] === '--visual'
 if (project && !/^eights-test-[a-f0-9]{8}-[a-f0-9]{3}$/.test(project)) throw new Error('Expected an isolated test stack')
 const args = ['run', '--rm', '--network', project ? 'supabase_network_' + project : 'none', '--shm-size=1g']
 if (project) args.push('-e', 'EIGHTS_STACK', '-e', 'SUPABASE_ANON_KEY', '-e', 'EIGHTS_TEST_ADMIN_PIN')
+if (perf) {
+  mkdirSync('performance-results', { recursive: true })
+  args.push('-e', 'EIGHTS_PERF=1', '-v', resolve('performance-results') + ':/app/performance-results')
+}
 if (visual) {
   mkdirSync('visual-gallery', { recursive: true })
   args.push('-e', 'EIGHTS_VISUAL=1', '-v', resolve('visual-gallery') + ':/app/visual-gallery')
@@ -30,7 +35,7 @@ for (const path of ['src', 'public', 'index.html', 'browser', 'playwright.config
 for (const path of ['test-results', 'playwright-report', ...(update ? ['browser/baselines'] : [])]) {
   args.push('-v', resolve(path) + ':/app/' + path)
 }
-args.push(image, ...process.argv.slice(visual ? 3 : 2))
+args.push(image, ...process.argv.slice(visual || perf ? 3 : 2))
 const result = spawnSync('docker', args, { stdio: 'inherit' })
 if (result.error) throw result.error
 process.exitCode = result.status ?? 1

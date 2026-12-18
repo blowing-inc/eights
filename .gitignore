@@ -17,3 +17,5 @@ visual-gallery/
 .dev.vars*
 !.dev.vars.example
 !.env.example
+
+performance-results/
