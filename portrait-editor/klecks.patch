@@ -305,6 +305,44 @@ index 54fe3dc..53c23c9 100644
      /**
       * draw geometric shape (circle, line, rect)
       * @param layerIndex
+diff --git a/src/app/script/klecks/events/line-smoothing.ts b/src/app/script/klecks/events/line-smoothing.ts
+index 3258c31..d46b94f 100644
+--- a/src/app/script/klecks/events/line-smoothing.ts
++++ b/src/app/script/klecks/events/line-smoothing.ts
+@@ -20,6 +20,7 @@ export class LineSmoothing {
+               pressure: number;
+           }
+         | undefined;
++    private lastInput: TDrawMoveEvent | undefined;
+     private interval: ReturnType<typeof setInterval> | undefined;
+     private timeout: ReturnType<typeof setTimeout> | undefined;
+ 
+@@ -35,6 +36,12 @@ export class LineSmoothing {
+         clearTimeout(this.timeout);
+         clearInterval(this.interval);
+ 
++        // Finish where the pointer was lifted, so a quick stroke is not cut short.
++        if (event.type === 'up' && this.lastInput && this.smoothing > 0) {
++            this.chainOut?.(this.lastInput);
++        }
++        this.lastInput = event.type === 'move' ? BB.copyObj(event) : undefined;
++
+         if (event.type === 'down') {
+             this.lastMixedInput = {
+                 x: event.x,
+diff --git a/src/app/script/klecks/ui/easel/easel.config.ts b/src/app/script/klecks/ui/easel/easel.config.ts
+index e2e1fd5..60f5bef 100644
+--- a/src/app/script/klecks/ui/easel/easel.config.ts
++++ b/src/app/script/klecks/ui/easel/easel.config.ts
+@@ -1,6 +1,7 @@
+ import { TPointerType } from '../../../bb/input/event.types';
+ 
+-export const DEFAULT_DOUBLE_TAP_POINTER_TYPES: TPointerType[] = ['touch'];
++// Waiting for a second tap would delay fills and dots, and swallow two close ones.
++export const DEFAULT_DOUBLE_TAP_POINTER_TYPES: TPointerType[] = [];
+ 
+ // triggers for switching into temp tool
+ export const TEMP_TRIGGERS_KEYS = ['space', 'alt', 'r', 'z'] as const;
 diff --git a/src/app/script/klecks/ui/tool-tabs/layers-ui/layers-ui.ts b/src/app/script/klecks/ui/tool-tabs/layers-ui/layers-ui.ts
 index edd5a56..ede951f 100644
 --- a/src/app/script/klecks/ui/tool-tabs/layers-ui/layers-ui.ts

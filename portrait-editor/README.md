@@ -42,6 +42,10 @@ Needs Node 24, Git and npm. The same commit gives identical files each time.
 - `kl-canvas.ts`: 8 layers instead of 16. New `portraitFill`, which fills line edges without a halo.
 - `kl-app.ts`: an optional `portrait` mode. It hides Klecks' own toolbars, sizes the canvas to its parent
   element, limits shortcuts to the offered tools, and leaves unsaved-work warnings to Eights.
+- `line-smoothing.ts`: a stroke ends where the pointer was lifted. Klecks stops short when a quick stroke ends,
+  which left outlines open and let fills leak.
+- `easel.config.ts`: no double-tap to fit the view. Waiting for a second tap delayed every fill and dot by 300 ms,
+  so a fill could land in the next color. The View panel has a Fit button.
 - `layers-ui.ts`: in `portrait` mode the panel has no blending, clipping or advanced merge menu.
 
 Filters, shapes, text, transforms, image import and the other brushes are hidden, not removed, which keeps the patch small.
@@ -60,6 +64,9 @@ session token, a storage address or game state.
 
 The page is on the Eights origin, so the browser does not stop its code from reading Eights' own storage.
 It is pinned, self-hosted and limited by a content security policy that only allows its own files. Review changes to it like any other Eights code.
+
+Touches on the canvas never become browser gestures. Otherwise Chromium reads a quick stroke as a scroll that is
+still moving and ignores the next tap on a color.
 
 ## Trial results (2026-12-18)
 

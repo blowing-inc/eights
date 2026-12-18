@@ -201,6 +201,9 @@ function start(project: TKlProject): void {
         }
     });
     stage.addEventListener('pointerdown', () => togglePanel(), true);
+    // Drawing uses pointer events. Without this, a browser can read a quick stroke as a
+    // scroll that is still moving, and the next tap on a color only stops it.
+    stage.addEventListener('touchstart', (event) => event.preventDefault(), { passive: false });
 
     undoButton.disabled = redoButton.disabled = true;
     showColor('#000000');
@@ -244,6 +247,9 @@ function start(project: TKlProject): void {
             return;
         }
         isBusy = true;
+        // Eights now has this drawing. Only later changes count as unsaved.
+        window.clearTimeout(snapshotTimer);
+        snapshotCount = api!.getChangeCount();
         showStatus('Preparing your drawing...');
         // let the message paint before the main thread is busy
         await new Promise((resolve) => setTimeout(resolve, 30));

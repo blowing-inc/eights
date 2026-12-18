@@ -186,3 +186,58 @@ test('the editor build names its source and carries its notices', async ({ page 
   expect(html).toContain('<title>Eights Portrait Editor</title>')
   expect(html).not.toMatch(/kleki/i)
 })
+
+test('a tap works right after a quick touch stroke', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone')
+  await openEditor(page)
+  const box = await canvas(page)
+  const cdp = await page.context().newCDPSession(page)
+  const at = i => [{ x: box.cx + box.r * .6 * Math.cos(i / 24 * Math.PI), y: box.cy + box.r * .6 * Math.sin(i / 24 * Math.PI) }]
+  for (const color of ['Red', 'Blue', 'Green']) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) })
+    for (let i = 1; i < 20; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i) })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await tool(page, color).tap()
+    await expect(tool(page, color)).toHaveAttribute('aria-pressed', 'true')
+  }
+  await expect(tool(page, 'Undo')).toBeEnabled()
+})
+
+test('a quick stroke ends where the pointer is lifted', async ({ page }) => {
+  await openEditor(page)
+  const box = await canvas(page)
+  await page.mouse.move(box.cx - box.r * .5, box.cy); await page.mouse.down()
+  await page.mouse.move(box.cx + box.r * .5, box.cy); await page.mouse.up()
+  await tool(page, 'Submit').click()
+  await heard(page, 'submit')
+  expect(await page.evaluate(async () => {
+    const { data } = await window.pixels(window.heard.findLast(m => m.type === 'submit').png)
+    return [270, 512, 700, 760, 790].map(x => data[(512 * 1024 + x) * 4] < 128)
+  })).toEqual([true, true, true, true, false])
+})
+
+test('quick taps fill at once, in the color chosen', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone')
+  await openEditor(page)
+  const box = await canvas(page)
+  const cdp = await page.context().newCDPSession(page)
+  const tap = async () => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.cx, y: box.cy }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  await circle(page, box, 0, 0, .6)
+  await tool(page, 'Red').tap()
+  await tool(page, 'Fill').tap()
+  for (const [name, color] of [['Sky', [99, 200, 242]], ['Yellow', [255, 220, 46]]]) {
+    await tap()
+    await tool(page, name).tap()
+    await tap()
+    await page.evaluate(() => { window.heard.length = 0 })
+    await tool(page, 'Submit').tap()
+    await heard(page, 'submit')
+    expect(await page.evaluate(async () => {
+      const { data } = await window.pixels(window.heard.findLast(m => m.type === 'submit').png)
+      return [...data.slice((512 * 1024 + 512) * 4, (512 * 1024 + 512) * 4 + 3)]
+    })).toEqual(color)
+  }
+})
