@@ -18,7 +18,7 @@ import { buildStoryFromLineageTree } from '../lineage.js'
  * If combatantId resolves to null (unpublished / not yet in DB), renders a
  * lightweight in-room view using the combatant prop instead.
  */
-export default function CombatantSheet({ combatantId, combatant: inRoom, playerId, playerName, onClose, onBack, depth, onViewCombatant }) {
+export default function CombatantSheet({ combatantId, combatant: inRoom, playerId, playerName, onEdit, onClose, onBack, depth, onViewCombatant }) {
   const [record, setRecord] = useState(undefined)
   useEffect(() => {
     let active = true
@@ -52,6 +52,7 @@ export default function CombatantSheet({ combatantId, combatant: inRoom, playerI
 
         {/* Sheet body */}
         <div style={{ overflowY: 'auto', flex: 1 }}>
+          {onEdit && <button style={{ ...btn('ghost'), margin: 12 }} onClick={onEdit}>Edit in this round</button>}
           {loading && <p style={{ padding: '2rem', color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
           {!loading && !current && <p style={{ padding: '2rem', color: 'var(--color-text-secondary)', fontSize: 14 }}>No record found.</p>}
           {!loading && !record && inRoom && <InRoomView combatant={inRoom} />}
@@ -207,7 +208,7 @@ function GlobalView({ combatant: init, playerId, playerName, onViewCombatant }) 
   }, [init.id])
 
   useUnsavedWork(editMode && (editName !== c.name || editBio !== (c.bio || '')), 'sheet')
-  const canEdit    = c.owner_id === playerId
+  const canEdit    = !!playerId && c.owner_id === playerId
   const totalRounds = (c.wins || 0) + (c.losses || 0) + (c.draws || 0)
   const history    = c.bio_history || []
   const isVariant  = !!c.lineage

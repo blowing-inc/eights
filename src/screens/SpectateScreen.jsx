@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
+import { RoundRecord } from '../components/RoundRecord.jsx'
 import DevBanner from '../components/DevBanner.jsx'
 import SpectatorList from '../components/SpectatorList.jsx'
 import { btn } from '../styles.js'
 import { sget, sset, subscribeToRoom } from '../supabase.js'
 import { totalRoundsFor, normalizeRoomSettings, toggleReaction, tallyReactions } from '../gameLogic.js'
 
-export default function SpectateScreen({ room: init, playerId, setRoom, onHome }) {
+export default function SpectateScreen({ room: init, review, showSheet, playerId, setRoom, onHome }) {
   const [room, setLocal] = useState(init)
 
   useEffect(() => {
@@ -34,10 +35,11 @@ export default function SpectateScreen({ room: init, playerId, setRoom, onHome }
 
   function Header({ title, right }) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: '1.5rem' }}>
         <h2 style={{ fontSize: 22, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>{title}</h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {right}
+          {round && <button onClick={review} style={{ ...btn('ghost'), padding: '6px 10px', fontSize: 13 }}>Review</button>}
           <SpectatorList spectators={spectators} />
           <button onClick={onHome} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13 }}>← Home</button>
         </div>
@@ -105,21 +107,8 @@ export default function SpectateScreen({ room: init, playerId, setRoom, onHome }
         {completedRounds.length === 0 && (
           <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Waiting for the first round to begin…</p>
         )}
-        {completedRounds.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: '1.5rem' }}>
-            {room.rounds.map(r => (
-              <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
-                <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', minWidth: 52 }}>Round {r.number}</span>
-                <span style={{ fontSize: 13, color: 'var(--color-text-primary)', flex: 1 }}>{r.combatants.map(c => c.name).join(' vs ')}</span>
-                {r.winner
-                  ? <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-success)', flexShrink: 0 }}>🏆 {r.winner.name}</span>
-                  : r.draw
-                    ? <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', flexShrink: 0 }}>🤝 Draw</span>
-                    : <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', flexShrink: 0 }}>deliberating…</span>}
-              </div>
-            ))}
-          </div>
-        )}
+        {round && <RoundRecord round={round} showSheet={showSheet} />}
+        {round && !isComplete && <p role="status">Waiting for the host to reveal Round {round.number + 1}.</p>}
         {isComplete && (
           <div style={{ textAlign: 'center', padding: '1.5rem', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
             <div style={{ fontSize: 28, marginBottom: 6 }}>🏆</div>

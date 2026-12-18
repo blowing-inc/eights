@@ -1,8 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
+import { RoundRecord } from '../components/RoundRecord.jsx'
+import RevealButton from '../components/RevealButton.jsx'
+import { useUnsavedWork } from '../navigation.js'
 import DevBanner from '../components/DevBanner.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { btn, inp } from '../styles.js'
-import { sget, sset, saveArenaVariant, subscribeToRoom, trackRoomPresence, getRandomArenaFromPool, getHeritageChain, getArena, getPlaylistForDelivery, openRoomBallot } from '../supabase.js'
+import { overrideReveal, sget, sset, saveArenaVariant, subscribeToRoom, trackRoomPresence, getRandomArenaFromPool, getHeritageChain, getArena, getPlaylistForDelivery, openRoomBallot } from '../supabase.js'
 import VotingPanel from '../components/VotingPanel.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
 import { totalRoundsFor, uid, canUndoLastRound, undoRound, normalizeRoomSettings } from '../gameLogic.js'
@@ -13,6 +16,7 @@ function ArenaEvolveForm({ currentArena, onSubmit, onCancel, error, submitting }
   const [name,       setName]       = useState('')
   const [description, setDescription] = useState('')
   const [houseRules,  setHouseRules]  = useState(currentArena.houseRules || '')
+  useUnsavedWork(Boolean(name || description || houseRules !== (currentArena.houseRules || '')))
 
   return (
     <div style={{ padding: '12px 16px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)', marginBottom: 8 }}>
@@ -62,7 +66,7 @@ function ArenaEvolveForm({ currentArena, onSubmit, onCancel, error, submitting }
   )
 }
 
-export default function BattleScreen({ room, showSheet, playerId, setRoom, isAssistant, onVote, onChronicles, onHome, onNextGame, onRejoinNextGame }) {
+export default function BattleScreen({ room, review, showSheet, playerId, setRoom, isAssistant, onVote, onChronicles, onHome, onNextGame, onRejoinNextGame }) {
   const [confirmUndo, setConfirmUndo] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [undoNotice, setUndoNotice] = useState(null) // "Host undid Round X"
@@ -110,7 +114,7 @@ export default function BattleScreen({ room, showSheet, playerId, setRoom, isAss
   const totalRounds = totalRoundsFor(room)
   const canUndo = canUndoLastRound(isHost, room.currentRound, round)
 
-  async function startRound() {
+  async function startRound(override = false) {
     const roundNum = room.currentRound + 1
     const matchup = room.players.map(p => (room.combatants[p.id] || [])[roundNum - 1]).filter(Boolean)
 
@@ -140,7 +144,8 @@ export default function BattleScreen({ room, showSheet, playerId, setRoom, isAss
 
     const newRound = { id: uid(), number: roundNum, combatants: matchup, picks: {}, winner: null, createdAt: Date.now(), arena }
     const updated = { ...room, phase: 'voting', currentRound: roundNum, rounds: [...room.rounds, newRound] }
-    await sset('room:' + room.id, updated)
+    if (override === true) await overrideReveal(updated)
+    else await sset('room:' + room.id, updated)
     setRoom(updated); onVote()
   }
 
@@ -276,9 +281,9 @@ export default function BattleScreen({ room, showSheet, playerId, setRoom, isAss
       <ConnectionStatus players={room.players} presentIds={presentIds} isHost={isHost} roomCode={room.code} />
       <ContextStrip room={room} currentArena={null} />
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-        <h2 style={{ fontSize: 22, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>Battle arena</h2>
+        <h2 style={{ fontSize: 22, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>{round ? 'Round ' + round.number : 'Battle arena'}</h2>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button onClick={onChronicles} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13 }}>The Chronicles</button>
+          <button onClick={round ? review : onChronicles} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13 }}>{round ? 'Review' : 'The Chronicles'}</button>
           <button onClick={onHome} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13 }}>← Home</button>
         </div>
       </div>
@@ -286,59 +291,18 @@ export default function BattleScreen({ room, showSheet, playerId, setRoom, isAss
       {room.currentRound === 0 && (
         <div style={{ textAlign: 'center', padding: '3rem 0' }}>
           <p style={{ color: 'var(--color-text-secondary)', marginBottom: '1.5rem' }}>All combatants are ready. Let the battles begin!</p>
-          {isHost || isAssistant ? <button style={btn('primary')} onClick={startRound}>Begin Round 1 ⚔️</button>
+          {isHost || isAssistant ? <button style={btn('primary')} onClick={() => startRound()}>Begin Round 1 ⚔️</button>
                   : <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Waiting for host to begin…</p>}
         </div>
       )}
 
       {room.currentRound > 0 && <>
-        <div style={{ marginBottom: '1.5rem' }}>
-          <h3 style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', margin: '0 0 12px' }}>Rounds</h3>
-          {room.rounds.map(r => (
-            <div className="round-summary" key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8, border: '0.5px solid var(--color-border-tertiary)' }}>
-              <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', minWidth: 52 }}>Round {r.number}</span>
-              {r.draw ? (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 6px', flex: 1, alignItems: 'center' }}>
-                  {r.combatants.map((c, i) => (
-                    <span key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 0 }}>
-                      {i > 0 && <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 4px' }}>vs</span>}
-                      <span style={{ fontSize: 13, color: 'var(--color-text-primary)' }}>{c.name}</span>
-                      <button aria-label={'View record for ' + c.name} onClick={() => showSheet(c)}
-                        title={c.name}
-                        style={{ background: 'transparent', border: 'none', fontSize: 13, cursor: 'pointer', padding: '2px 4px', color: 'var(--color-text-tertiary)', lineHeight: 1 }}>📊</button>
-                    </span>
-                  ))}
-                  {r.arena && <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginLeft: 2 }}>@ {r.arena.name}</span>}
-                </div>
-              ) : (
-                <span style={{ fontSize: 13, color: 'var(--color-text-primary)', flex: 1 }}>
-                  {r.combatants.map(c => c.name).join(' vs ')}
-                  {r.arena && <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginLeft: 6 }}>@ {r.arena.name}</span>}
-                </span>
-              )}
-              {r.winner
-                ? <>
-                    <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-success)', flexShrink: 0 }}>🏆 {r.winner.name}</span>
-                    {r.evolution && <span style={{ fontSize: 11, color: 'var(--color-text-info)', flexShrink: 0 }}>⚡ → {r.evolution.toName}</span>}
-                  </>
-                : r.draw
-                  ? <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', flexShrink: 0 }}>🤝 Draw</span>
-                  : <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', flexShrink: 0 }}>deliberating…</span>}
-              {r.arenaEvolution && <span style={{ fontSize: 11, color: 'var(--color-text-info)', flexShrink: 0 }}>🏟️ → {r.arenaEvolution.variantName}</span>}
-              {!r.draw && (
-                <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                  {r.combatants.map(c => (
-                    <button key={c.id} onClick={() => showSheet(c)}
-                      title={c.name}
-                      style={{ background: 'transparent', border: 'none', fontSize: 13, cursor: 'pointer', padding: '2px 4px', color: 'var(--color-text-tertiary)', lineHeight: 1 }}>📊</button>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+        <RoundRecord round={round} showSheet={showSheet} />
+        {(isHost || isAssistant) && room.currentRound < totalRounds && (round?.winner || round?.draw) && !arenaEvolveFlow && !confirmUndo && !confirmEnd && (
+          <RevealButton key={round.id} room={room} startRound={startRound} isHost={isHost} />
+        )}
 
-        {canUndo && !confirmUndo && (
+        {canUndo && !arenaEvolveFlow && !confirmUndo && (
           <button onClick={() => setConfirmUndo(true)} style={{ ...btn('ghost'), width: '100%', fontSize: 13, marginBottom: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>
             ↩ Undo last round
           </button>
@@ -380,11 +344,7 @@ export default function BattleScreen({ room, showSheet, playerId, setRoom, isAss
           </>
         )}
 
-        {(isHost || isAssistant) && room.currentRound < totalRounds && (round?.winner || round?.draw) && !arenaEvolveFlow && (
-          <button style={btn('primary')} onClick={startRound}>Round {room.currentRound + 1} ⚔️</button>
-        )}
-
-        {isHost && !confirmEnd && room.currentRound < totalRounds && (
+        {isHost && !confirmEnd && !arenaEvolveFlow && room.currentRound < totalRounds && (
           <button onClick={() => setConfirmEnd(true)} style={{ ...btn('ghost'), width: '100%', fontSize: 13, marginTop: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>
             End game early
           </button>

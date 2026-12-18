@@ -69,7 +69,7 @@ export default function CombatantScreen({ room, combatant, playerId, onBack, onV
           <p style={{ color: c.bio ? 'var(--color-text-primary)' : 'var(--color-text-tertiary)', fontSize: 14, margin: 0 }}>{c.bio || 'No bio yet.'}</p>
         )}
       </div>
-      {c.trapTarget && (
+      {c.trapTarget && (room?.phase === 'ended' || room?.rounds?.some(r => r.combatants?.some(x => x.id === c.trapTarget.targetId))) && (
         <div style={{ marginBottom: '1.5rem' }}>
           <h3 style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', margin: '0 0 8px' }}>Trap</h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

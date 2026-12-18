@@ -7,9 +7,28 @@ import { AWARD_TYPE_LABELS } from '../awards.js'
 import { slist, getAwardsForScope } from '../supabase.js'
 import { downloadFile, formatRoomAsText, formatSeriesAsText } from '../export.js'
 
+// Project only for display and export. Never write a filtered roster to a room.
+export function revealedHistory(room) {
+  if (room.phase === 'ended') return room
+  const rounds = (room.rounds || []).slice(0, room.currentRound)
+  const seen = new Set(rounds.flatMap(r => (r.combatants || []).map(c => c.id)))
+  function revealedFighter(c) {
+    return c?.trapTarget && !seen.has(c.trapTarget.targetId) ? { ...c, trapTarget: null } : c
+  }
+  const combatants = Object.fromEntries(Object.entries(room.combatants || {}).map(([id, roster]) =>
+    [id, roster.filter(c => seen.has(c.id)).map(revealedFighter)]))
+  return {
+    ...room, drafts: undefined, combatants,
+    rounds: rounds.map(rd => ({
+      ...rd, combatants: (rd.combatants || []).map(revealedFighter), winner: revealedFighter(rd.winner),
+    })),
+  }
+}
+
 // NOTE: The round display logic in ChroniclesRoomDetail is partially duplicated with RoundCard
 // in GameSummaryScreen.jsx. If you're updating either, consider extracting a shared component.
-export function ChroniclesRoomDetail({ room, showSheet, onBack, setViewCombatant, playerId, onNextGame }) {
+export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewCombatant, playerId, onNextGame }) {
+  const room = revealedHistory(source)
   const completedRounds = (room.rounds || []).filter(r => r.winner || r.merge || r.drawOutcome === 'all_advance')
   const allRounds = room.rounds || []
   const players = (room.players || []).filter(p => !p.isBot)
@@ -27,7 +46,7 @@ export function ChroniclesRoomDetail({ room, showSheet, onBack, setViewCombatant
     })
   }
 
-  const totalRounds = totalRoundsFor(room)
+  const totalRounds = totalRoundsFor(source)
   const resolvedRounds = allRounds.filter(rd => rd.winner || rd.draw).length
   const isNaturallyComplete = (room.phase === 'ended' && !room.endedEarly) ||
     (room.phase === 'battle' && totalRounds > 0 && resolvedRounds >= totalRounds)
@@ -59,7 +78,7 @@ export function ChroniclesRoomDetail({ room, showSheet, onBack, setViewCombatant
       {canReopen && (
         <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-info)', border: '0.5px solid var(--color-border-info)', borderRadius: 'var(--border-radius-lg)' }}>
           <p style={{ fontSize: 13, color: 'var(--color-text-info)', margin: '0 0 10px' }}>You hosted this game. Continue the series with the same players.</p>
-          <button onClick={() => onNextGame(room)} style={{ ...btn('ghost'), padding: '6px 14px', fontSize: 13, color: 'var(--color-text-info)', borderColor: 'var(--color-border-info)' }}>Continue series ⚔️</button>
+          <button onClick={() => onNextGame(source)} style={{ ...btn('ghost'), padding: '6px 14px', fontSize: 13, color: 'var(--color-text-info)', borderColor: 'var(--color-border-info)' }}>Continue series ⚔️</button>
         </div>
       )}
 
@@ -403,7 +422,7 @@ function SeriesRow({ item, onSelect, playerId }) {
   function exportSeries() {
     const sorted = [...rooms].sort((a, b) => (a.seriesIndex || 0) - (b.seriesIndex || 0))
     const slug   = seriesId.slice(0, 6).toUpperCase()
-    downloadFile(`eights-series-${slug}.txt`, formatSeriesAsText(sorted))
+    downloadFile(`eights-series-${slug}.txt`, formatSeriesAsText(sorted.map(revealedHistory)))
   }
 
   const resolvedAwards = (awards || []).filter(a => a.awarded_at)

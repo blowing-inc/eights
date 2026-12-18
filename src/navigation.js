@@ -47,10 +47,11 @@ export function useNavigation(start, onTravel) {
   const [sheet, setSheet] = useState(entry.sheet)
   const depth = sheet?.depth || 0
 
-  function showSheet(combatant) {
+  function showSheet(combatant, kind = 'record', roundId) {
     const current = readEntry(window.history.state)
     if (!stillHere() || (depth && !confirmLeave('sheet'))) return
-    const next = { id: combatant.id, depth: depth + 1 }
+    const next = { id: combatant?.id, depth: depth + 1, kind, roundId,
+      review: kind === 'review' || sheet?.review }
     storeEntry({ ...current, sheet: next }, true)
     setSheet({ ...next, combatant })
   }

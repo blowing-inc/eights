@@ -111,11 +111,7 @@ function MergeForm({ parents, primaryOwnerName, hostIsOwner, error, submitting, 
   )
 }
 
-export default function VoteScreen({ room, showSheet, playerId, setRoom, isAssistant, onResult, onViewPlayer, onHome, isGuest, onLogin }) {
-  const [editingId, setEditingId] = useState(null)
-  const [editName, setEditName] = useState('')
-  const [editBio,  setEditBio]  = useState('')
-  const [saving, setSaving] = useState(false)
+export default function VoteScreen({ room, review, showSheet, playerId, setRoom, isAssistant, onResult, onViewPlayer, onHome, isGuest, onLogin }) {
   const [simulating, setSimulating] = useState(false)
 
   // Evolution flow state machine.
@@ -145,8 +141,6 @@ export default function VoteScreen({ room, showSheet, playerId, setRoom, isAssis
   const [mergeSubmitting, setMergeSubmitting] = useState(false)
 
   const round   = room.rounds[room.currentRound - 1]
-  const editing = round?.combatants.find(c => c.id === editingId)
-  useUnsavedWork(editing && (editName !== editing.name || editBio !== (editing.bio || '')))
   const isHost  = room.host === playerId
   const { allowEvolutions, allowDraws, allowMerges } = normalizeRoomSettings(room.settings)
 
@@ -550,33 +544,6 @@ export default function VoteScreen({ room, showSheet, playerId, setRoom, isAssis
     } finally { setEvolveSubmitting(false) }
   }
 
-  // ── Inline combatant editing ──────────────────────────────────────────────
-
-  function startEdit(c) { setEditingId(c.id); setEditName(c.name); setEditBio(c.bio || '') }
-
-  async function saveEdit(c) {
-    setSaving(true)
-    const r = await loadMatchup()
-    if (!r) { setSaving(false); return }
-    const combatants = JSON.parse(JSON.stringify(r.combatants))
-    const newName = editName.trim() || c.name
-    const newBio  = editBio.trim()
-    const matchesEditable = fighter => fighter?.id === c.id && (isHost || fighter.ownerId === playerId)
-    Object.keys(combatants).forEach(pid => {
-      combatants[pid] = combatants[pid].map(x => matchesEditable(x) ? { ...x, name: newName, bio: newBio } : x)
-    })
-    const rounds = r.rounds.map(rd => ({
-      ...rd,
-      combatants: rd.combatants.map(x => matchesEditable(x) ? { ...x, name: newName, bio: newBio } : x),
-      winner: matchesEditable(rd.winner) ? { ...rd.winner, name: newName } : rd.winner,
-    }))
-    const updated = { ...r, combatants, rounds }
-    await sset('room:' + r.id, updated)
-    setRoom(updated); setEditingId(null); setSaving(false)
-  }
-
-  // ── Dev helper ────────────────────────────────────────────────────────────
-
   async function simulateToEnd() {
     setSimulating(true)
     const r = await loadMatchup()
@@ -673,9 +640,10 @@ export default function VoteScreen({ room, showSheet, playerId, setRoom, isAssis
       )}
       <ContextStrip room={room} currentArena={round.arena} />
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between', marginBottom: '0.25rem' }}>
         <h2 style={{ fontSize: 22, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>Round {round.number}</h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button style={{ ...btn('ghost'), padding: '6px 10px', fontSize: 13 }} onClick={review}>Review</button>
           <SpectatorList spectators={room.spectators} />
           <button onClick={isHost ? () => setConfirmLeave(true) : onHome} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13 }}>← Home</button>
         </div>
@@ -758,7 +726,6 @@ export default function VoteScreen({ room, showSheet, playerId, setRoom, isAssis
           const isPicked   = myPick === c.id
           const pickers    = pickerNames(c.id)
           const canEdit    = canEditCombatant(c.ownerId, playerId, room.host)
-          const isEditing  = editingId === c.id
           const isEvolving = evolveFlow?.combatantId === c.id
 
           const ephemeralBadges = getEphemeralBadges(c)
@@ -767,17 +734,17 @@ export default function VoteScreen({ room, showSheet, playerId, setRoom, isAssis
             <div key={c.id} style={{ background: isPicked ? 'var(--color-background-info)' : 'var(--color-background-secondary)', border: isPicked ? '2px solid var(--color-border-info)' : '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)', overflow: 'hidden', transition: 'border 0.15s' }}>
 
               {/* Card body */}
-              <div onClick={() => !isEditing && !isEvolving && castPick(c.id)} style={{ padding: '14px 16px', cursor: isEditing || isEvolving ? 'default' : 'pointer' }}>
+              <div onClick={() => !isEvolving && castPick(c.id)} style={{ padding: '14px 16px', cursor: isEvolving ? 'default' : 'pointer' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 }}>
-                  <button aria-pressed={isPicked} disabled={isEditing || isEvolving}
+                  <button aria-pressed={isPicked} disabled={isEvolving}
                     style={{ textAlign: 'left', overflowWrap: 'anywhere', padding: 0, border: 'none', background: 'none', cursor: 'inherit', fontSize: 17, fontWeight: 500, color: 'var(--color-text-primary)' }}>{c.name}</button>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0, marginLeft: 8 }}>
                     {owner?.isBot && <Pill>bot</Pill>}
                     <button aria-label={'View record for ' + c.name} onClick={e => { e.stopPropagation(); showSheet(c) }} style={{ background: 'transparent', border: 'none', fontSize: 13, cursor: 'pointer', padding: '2px 4px', color: 'var(--color-text-tertiary)', lineHeight: 1 }}>📊</button>
-                    {canEdit && !isEvolving && <button onClick={e => { e.stopPropagation(); if (confirmLeave()) { if (isEditing) setEditingId(null); else startEdit(c) } }} style={{ fontSize: 11, padding: '2px 8px', background: 'transparent', color: 'var(--color-text-secondary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 99, cursor: 'pointer' }}>{isEditing ? 'cancel' : 'edit'}</button>}
+                    {canEdit && !isEvolving && <button onClick={e => { e.stopPropagation(); showSheet(c, 'edit', round.id) }} style={{ fontSize: 11, padding: '2px 8px', background: 'transparent', color: 'var(--color-text-secondary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 99, cursor: 'pointer' }}>edit</button>}
                   </div>
                 </div>
-                {!isEditing && c.bio && <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 6 }}>{c.bio}</div>}
+                {c.bio && <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 6 }}>{c.bio}</div>}
                 {!anonymous && (
                   <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', display: 'flex', alignItems: 'center', gap: 5 }}>
                     by {owner && !owner.isBot ? <AvatarWithHover player={owner} onViewProfile={onViewPlayer} /> : null}
@@ -817,15 +784,6 @@ export default function VoteScreen({ room, showSheet, playerId, setRoom, isAssis
                 )}
               </div>
 
-              {/* Inline edit form */}
-              {isEditing && (
-                <div style={{ padding: '0 16px 14px', borderTop: '0.5px solid var(--color-border-tertiary)' }}>
-                  <input style={{ ...inp(), margin: '10px 0 8px', fontSize: 14 }} value={editName} onChange={e => setEditName(e.target.value)} placeholder="Name" />
-                  <textarea style={{ ...inp(), margin: 0, resize: 'none', height: 64, fontSize: 13, width: '100%' }} value={editBio} onChange={e => setEditBio(e.target.value)} placeholder="Bio (optional)" />
-                  <button onClick={() => saveEdit(c)} disabled={saving} style={{ ...btn('primary'), marginTop: 8, padding: '8px', fontSize: 13 }}>{saving ? 'Saving…' : 'Save changes'}</button>
-                </div>
-              )}
-
               {/* Vote pickers */}
               {showPickers && pickers.length > 0 && (
                 <div style={{ padding: '6px 16px 10px', borderTop: '0.5px solid var(--color-border-tertiary)', display: 'flex', gap: 4, flexWrap: 'wrap' }}>
@@ -859,7 +817,7 @@ export default function VoteScreen({ room, showSheet, playerId, setRoom, isAssis
               {/* ── Host confirm/evolve buttons ──────────────────────────────── */}
 
               {/* Normal: two-button decision */}
-              {(isHost || isAssistant) && isPicked && !evolutionPending && !isEvolving && (
+              {(isHost || isAssistant) && isPicked && !evolutionPending && !mergePending && !isEvolving && (
                 <div style={{ padding: '0 16px 14px', display: 'flex', gap: 8 }}>
                   <button onClick={() => confirmWinner(c.id)} style={{ ...btn('primary'), flex: 2, padding: '10px', fontSize: 14 }}>
                     Confirm win ✓

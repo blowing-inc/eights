@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { button, capture, seed, test, text } from './live-fixtures.js'
+import { api, button, capture, seed, test, text } from './live-fixtures.js'
 
 const save = '**/rest/v1/rpc/eights_save_room_authorized'
 const pulse = '**/rest/v1/rpc/eights_room_heartbeat'
@@ -278,4 +278,63 @@ test('a failed chat send keeps the message and keyboard voting survives checking
   await guest.goBack()
   await expect(guest.getByRole('dialog')).toHaveCount(0)
   await expect(pick).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('a bio holds the reveal through resolution and refresh for players and spectators', async ({ table }) => {
+  const host = await table.seat({ username: 'Selby' })
+  const writer = await table.seat({ guestName: 'Pip', phone: true })
+  const viewer = await table.seat({ guestName: 'Lookout' })
+  const { read } = await seed(table, 'HOLD', [host, writer], 'voting', { spectator: viewer })
+  await button(writer, /^edit$/).click()
+  const editor = writer.getByRole('dialog', { name: 'Edit combatant' })
+  await editor.getByLabel('Bio').fill('Retired after a narrow escape.')
+  await expect(editor.getByText(/Waiting for an editing hold/)).toHaveCount(0)
+  await text(host, 'Selby Owl').click()
+  await button(host, /Confirm win/).click()
+  const reveal = button(host, 'Reveal Round 2')
+  await expect(host.getByText(/Pip is editing/)).toBeVisible()
+  await expect(reveal).toBeDisabled()
+  const game = await read()
+  const next = { id: 'next', number: 2, picks: {}, winner: null, createdAt: Date.now(),
+    combatants: game.players.map(p => game.combatants[p.id][1]), arena: null }
+  const params = { p_id: game.id, p_expected_revision: game._revision,
+    p_data: { ...game, phase: 'voting', currentRound: 2, rounds: [...game.rounds, next] } }
+  const blocked = await api.rpc('eights_save_room_authorized', params).setHeader('x-eights-session', table.actor(host).token)
+  expect(blocked.error?.message).toContain('still editing')
+  const unauthorized = await api.rpc('eights_override_reveal', params).setHeader('x-eights-session', table.actor(writer).token)
+  expect(unauthorized.error?.message).toContain('Game host required')
+  await host.reload()
+  await expect(host.getByText(/Pip is editing/)).toBeVisible()
+  await button(host, /Reveal anyway/).click()
+  await expect(reveal).toBeDisabled()
+  for (const page of [host, viewer]) {
+    await button(page, 'Review').click()
+    const dialog = page.getByRole('dialog', { name: 'Battle review' })
+    await expect(dialog.getByRole('button', { name: 'View record for Pip Owl' })).toContainText('Pip Owl')
+    await expect(page.getByText(/Pip Fox/)).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'View record for Pip Owl' }).click()
+    await expect(page.getByRole('dialog', { name: 'Combatant record' })).toBeVisible()
+    await page.goBack()
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: 'Close' }).click()
+  }
+  await expect(editor.getByLabel('Bio')).toHaveValue('Retired after a narrow escape.')
+  await editor.getByRole('button', { name: 'Save changes' }).click()
+  await expect(editor).toHaveCount(0)
+  await expect(host.getByText(/Retired after/)).toBeVisible()
+  await expect(reveal).toBeEnabled()
+  expect((await read()).rounds).toHaveLength(1)
+  await reveal.click()
+  for (const page of [host, writer, viewer]) await expect(text(page, 'Pip Fox')).toBeVisible()
+  await text(host, 'Selby Fox').click()
+  await button(host, /Confirm win/).click()
+  await button(writer, 'View record for Pip Fox').click()
+  await button(writer, 'Edit in this round').click()
+  await editor.getByLabel('Bio').fill('Still writing')
+  await expect(host.getByText(/Pip is editing/)).toBeVisible()
+  host.once('dialog', dialog => dialog.accept())
+  await button(host, /Reveal anyway/).click()
+  await expect(text(viewer, 'Pip Bear')).toBeVisible()
+  await expect(editor.getByLabel('Bio')).toHaveValue('Still writing')
+  await expect(editor.getByRole('button', { name: 'Save changes' })).toBeDisabled()
 })

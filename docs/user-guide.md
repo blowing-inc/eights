@@ -99,7 +99,11 @@ The host sees a readiness tracker once they've submitted their own draft. When a
 
 ## Rounds
 
-The rounds screen shows the full round list as it fills up. Rounds are started by the host — tap the round button to advance.
+The host starts Round 1. After each decision the matchup stays visible with the result. Choose **Review** to revisit revealed rounds, arena rules and chat. Each combatant has a **Stats** control on their own row. Back returns to the review. Spectators can review too.
+
+When the table is ready, the host or acting Super Host chooses **Reveal Round**. A delegated merge or evolution must be finished or skipped first. An open combatant edit holds the reveal, even if the result arrives while the writer is typing. Save or cancel to release it. Chat never holds up play.
+
+If a writer disconnects, the hold expires 30 seconds after their last check-in. Only the game host can confirm **Reveal anyway**. After an override the writer can copy unfinished text before closing the editor. Refreshing discards unconfirmed text.
 
 Each round shows one combatant per player. Pick your favorite. Blind voting hides the names behind picks until all human players have picked. The host decides the result. If a save fails, check the current round and your saved pick before trying again.
 
@@ -111,7 +115,7 @@ If merges are enabled, the host can combine advancing combatants. Choose the pla
 
 ### Undo
 
-On the rounds screen the game host can undo the last result before starting another round. This reverses its recorded stats. Undoing the final round also removes that game's MVP ballot and credits.
+The game host can undo the last result before revealing another round. This reverses its recorded stats. Undoing the final round also removes that game's MVP ballot and credits.
 
 ### End Game Early
 
