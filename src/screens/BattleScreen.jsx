@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
 import DevBanner from '../components/DevBanner.jsx'
-import CombatantSheet from '../components/CombatantSheet.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { btn, inp } from '../styles.js'
 import { sget, sset, saveArenaVariant, subscribeToRoom, trackRoomPresence, getRandomArenaFromPool, getHeritageChain, getArena, getPlaylistForDelivery, openRoomBallot } from '../supabase.js'
@@ -63,10 +62,9 @@ function ArenaEvolveForm({ currentArena, onSubmit, onCancel, error, submitting }
   )
 }
 
-export default function BattleScreen({ room, playerId, setRoom, isAssistant, onVote, onChronicles, onHome, onNextGame, onRejoinNextGame }) {
+export default function BattleScreen({ room, showSheet, playerId, setRoom, isAssistant, onVote, onChronicles, onHome, onNextGame, onRejoinNextGame }) {
   const [confirmUndo, setConfirmUndo] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
-  const [sheetCombatant, setSheetCombatant] = useState(null) // { id, inRoom }
   const [undoNotice, setUndoNotice] = useState(null) // "Host undid Round X"
   const [hostOnline, setHostOnline] = useState(null) // null = not yet synced; false = host absent
   const [presentIds, setPresentIds] = useState([])
@@ -305,7 +303,7 @@ export default function BattleScreen({ room, playerId, setRoom, isAssistant, onV
                     <span key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 0 }}>
                       {i > 0 && <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 4px' }}>vs</span>}
                       <span style={{ fontSize: 13, color: 'var(--color-text-primary)' }}>{c.name}</span>
-                      <button onClick={() => setSheetCombatant({ id: c.id, inRoom: c })}
+                      <button aria-label={'View record for ' + c.name} onClick={() => showSheet(c)}
                         title={c.name}
                         style={{ background: 'transparent', border: 'none', fontSize: 13, cursor: 'pointer', padding: '2px 4px', color: 'var(--color-text-tertiary)', lineHeight: 1 }}>📊</button>
                     </span>
@@ -330,7 +328,7 @@ export default function BattleScreen({ room, playerId, setRoom, isAssistant, onV
               {!r.draw && (
                 <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
                   {r.combatants.map(c => (
-                    <button key={c.id} onClick={() => setSheetCombatant({ id: c.id, inRoom: c })}
+                    <button key={c.id} onClick={() => showSheet(c)}
                       title={c.name}
                       style={{ background: 'transparent', border: 'none', fontSize: 13, cursor: 'pointer', padding: '2px 4px', color: 'var(--color-text-tertiary)', lineHeight: 1 }}>📊</button>
                   ))}
@@ -525,14 +523,6 @@ export default function BattleScreen({ room, playerId, setRoom, isAssistant, onV
         )}
       </>}
     </div>
-    {sheetCombatant && (
-      <CombatantSheet
-        combatantId={sheetCombatant.id}
-        combatant={sheetCombatant.inRoom}
-        playerId={playerId}
-        onClose={() => setSheetCombatant(null)}
-      />
-    )}
     </>
   )
 }

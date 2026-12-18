@@ -15,21 +15,24 @@ function storeEntry(entry, push = false) {
 }
 
 // Multiple independent editors can be mounted. Ask once before leaving any.
-export function useUnsavedWork(dirty) {
+export function useUnsavedWork(dirty, scope) {
   useLayoutEffect(() => {
     if (!dirty) return
     const block = event => event.preventDefault()
+    if (scope) window.addEventListener('eights:leaving-' + scope, block)
     window.addEventListener('beforeunload', block)
     window.addEventListener('eights:leaving', block)
     return () => {
+      if (scope) window.removeEventListener('eights:leaving-' + scope, block)
       window.removeEventListener('beforeunload', block)
       window.removeEventListener('eights:leaving', block)
     }
-  }, [dirty])
+  }, [dirty, scope])
 }
 
-export function confirmLeave() {
-  return window.dispatchEvent(new Event('eights:leaving', { cancelable: true })) ||
+export function confirmLeave(scope) {
+  const event = scope ? 'eights:leaving-' + scope : 'eights:leaving'
+  return window.dispatchEvent(new Event(event, { cancelable: true })) ||
     window.confirm('Discard unsaved changes and leave this screen?')
 }
 
@@ -40,6 +43,18 @@ export function useNavigation(start, onTravel) {
   const saved = useRef(false)
   const activeEntry = useRef(null)
   const [entry, setEntry] = useState(() => readEntry(window.history.state) || start)
+  // Sheets add Back steps without remounting the room or leaving a ballot.
+  const [sheet, setSheet] = useState(entry.sheet)
+  const depth = sheet?.depth || 0
+
+  function showSheet(combatant) {
+    const current = readEntry(window.history.state)
+    if (!stillHere() || (depth && !confirmLeave('sheet'))) return
+    const next = { id: combatant.id, depth: depth + 1 }
+    storeEntry({ ...current, sheet: next }, true)
+    setSheet({ ...next, combatant })
+  }
+
   useLayoutEffect(() => {
     activeEntry.current = entry
     if (!readEntry(window.history.state)) {
@@ -52,12 +67,19 @@ export function useNavigation(start, onTravel) {
       const next = readEntry(event.state) || { page: 'home', index: 0 }
       // popstate fires after traversal. Reverse a canceled move without
       // remounting the editor, including when several entries were skipped.
-      if (next.index === entry.index) return
+      const distance = entry.index + depth - next.index - (next.sheet?.depth || 0)
+      if (!distance) return
+      if (next.index === entry.index) {
+        if (depth && !confirmLeave('sheet')) window.history.go(distance)
+        else setSheet(next.sheet)
+        return
+      }
       if (!saved.current && !confirmLeave()) {
-        window.history.go(entry.index - next.index)
+        window.history.go(distance)
         return
       }
       saved.current = false
+      setSheet(next.sheet)
       travel(next)
       setEntry(next)
     }
@@ -66,7 +88,7 @@ export function useNavigation(start, onTravel) {
       window.history.scrollRestoration = previous
       window.removeEventListener('popstate', pop)
     }
-  }, [entry])
+  }, [entry, depth])
 
   // A slow rejoin can finish after Back or a second click.
   function stillHere() {
@@ -77,9 +99,10 @@ export function useNavigation(start, onTravel) {
   function open(page, id, record, filters) {
     if (!stillHere() || !confirmLeave()) return false
     const current = readEntry(window.history.state) || entry
-    storeEntry({ ...current, scroll: window.scrollY })
-    const next = { page, id, filters, index: current.index + 1 }
+    storeEntry({ ...current, scroll: window.scrollY, focus: document.activeElement?.dataset.focusKey })
+    const next = { page, id, filters, index: current.index + depth + 1 }
     storeEntry(next, true)
+    setSheet(undefined)
     setEntry({ ...next, record })
     return true
   }
@@ -87,14 +110,15 @@ export function useNavigation(start, onTravel) {
   // Successful joins replace their form, so Back never replays a submission.
   function replace(page, id) {
     if (!stillHere()) return false
-    const next = { page, id, index: entry.index }
+    const next = { page, id, index: entry.index + depth }
+    setSheet(undefined)
     storeEntry(next)
     setEntry(next)
     return true
   }
 
   function home() {
-    if (entry.index) window.history.go(-entry.index)
+    if (entry.index + depth) window.history.go(-entry.index - depth)
     else if (confirmLeave()) replace('home')
   }
 
@@ -110,7 +134,7 @@ export function useNavigation(start, onTravel) {
     back()
   }
 
-  return { entry, open, replace, home, back, finishForm }
+  return { entry, open, replace, home, back, finishForm, sheet, showSheet }
 }
 
 // Save only explicitly opted-in controls. A late effect from the departing
@@ -129,6 +153,21 @@ export function useBrowseState(key, initial) {
 // Results arrive after mount. Restore once the document can scroll to the
 // saved position, and stop if the user starts interacting first.
 export function useScrollRestore(entry) {
+  useLayoutEffect(() => {
+    if (!entry.focus) return
+    const observer = new MutationObserver(restore)
+    function restore() {
+      if (document.activeElement !== document.body) return observer.disconnect()
+      const target = document.querySelector('[data-focus-key="' + CSS.escape(entry.focus) + '"]')
+      if (!target) return
+      observer.disconnect()
+      target.focus({ preventScroll: true })
+    }
+    observer.observe(document.body, { childList: true, subtree: true })
+    restore()
+    return () => observer.disconnect()
+  }, [entry])
+
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
     if (!entry.scroll) return

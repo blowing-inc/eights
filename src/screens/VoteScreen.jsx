@@ -10,7 +10,6 @@ import { btn, inp } from '../styles.js'
 import { sget, sset, pickRound, saveRoomVariant, publishCombatants, publishArenas, publishPlaylist, subscribeToRoom, checkCombatantNameExists, getCombatant, trackRoomPresence, getArenaReaction, upsertArenaReaction, deleteArenaReaction, getGroupsForCombatants } from '../supabase.js'
 import SpectatorList from '../components/SpectatorList.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
-import CombatantSheet from '../components/CombatantSheet.jsx'
 import { uid, canEditCombatant, simulateGameToEnd, applyWinner, applyDraw, applyMerge, toggleReaction, tallyReactions, isFinalRound, normalizeRoomSettings, buildEvolutionRound, getEphemeralBadges, getCombatantsToPublish, resolveAllAdvanceSelection } from '../gameLogic.js'
 
 // Form for naming a merged combatant. Used both by the host (inline) and
@@ -112,13 +111,12 @@ function MergeForm({ parents, primaryOwnerName, hostIsOwner, error, submitting, 
   )
 }
 
-export default function VoteScreen({ room, playerId, setRoom, isAssistant, onResult, onViewPlayer, onHome, isGuest, onLogin }) {
+export default function VoteScreen({ room, showSheet, playerId, setRoom, isAssistant, onResult, onViewPlayer, onHome, isGuest, onLogin }) {
   const [editingId, setEditingId] = useState(null)
   const [editName, setEditName] = useState('')
   const [editBio,  setEditBio]  = useState('')
   const [saving, setSaving] = useState(false)
   const [simulating, setSimulating] = useState(false)
-  const [sheetCombatant, setSheetCombatant] = useState(null)
 
   // Evolution flow state machine.
   // null                              — no evolution in progress
@@ -773,7 +771,7 @@ export default function VoteScreen({ room, playerId, setRoom, isAssistant, onRes
                   <div style={{ fontSize: 17, fontWeight: 500, color: 'var(--color-text-primary)' }}>{c.name}</div>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0, marginLeft: 8 }}>
                     {owner?.isBot && <Pill>bot</Pill>}
-                    <button onClick={e => { e.stopPropagation(); setSheetCombatant({ id: c.id, inRoom: c }) }} style={{ background: 'transparent', border: 'none', fontSize: 13, cursor: 'pointer', padding: '2px 4px', color: 'var(--color-text-tertiary)', lineHeight: 1 }}>📊</button>
+                    <button aria-label={'View record for ' + c.name} onClick={e => { e.stopPropagation(); showSheet(c) }} style={{ background: 'transparent', border: 'none', fontSize: 13, cursor: 'pointer', padding: '2px 4px', color: 'var(--color-text-tertiary)', lineHeight: 1 }}>📊</button>
                     {canEdit && !isEvolving && <button onClick={e => { e.stopPropagation(); if (confirmLeave()) { if (isEditing) setEditingId(null); else startEdit(c) } }} style={{ fontSize: 11, padding: '2px 8px', background: 'transparent', color: 'var(--color-text-secondary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 99, cursor: 'pointer' }}>{isEditing ? 'cancel' : 'edit'}</button>}
                   </div>
                 </div>
@@ -1193,13 +1191,5 @@ export default function VoteScreen({ room, playerId, setRoom, isAssistant, onRes
         <RoundChat messages={round.chat} onSend={sendChat} />
       </div>
     </div>
-    {sheetCombatant && (
-      <CombatantSheet
-        combatantId={sheetCombatant.id}
-        combatant={sheetCombatant.inRoom}
-        playerId={playerId}
-        onClose={() => setSheetCombatant(null)}
-      />
-    )}
   </>)
 }

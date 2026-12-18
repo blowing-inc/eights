@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useBrowseState } from '../navigation.js'
+import Modal from './Modal.jsx'
 import { btn } from '../styles.js'
 
 const SECTIONS = [
@@ -71,10 +72,11 @@ For a lasting handoff, the host can choose Transfer game host and confirm anothe
 ]
 
 export default function HelpModal({ onClose }) {
-  const [section, setSection] = useState(0)
+  const [section, setSection] = useBrowseState('section', 0)
   const s = SECTIONS[section]
 
   return (
+    <Modal label="How to play" onDismiss={onClose}>
     <div
       onClick={onClose}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 1000, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', padding: '0 0 env(safe-area-inset-bottom)' }}
@@ -86,7 +88,7 @@ export default function HelpModal({ onClose }) {
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px 12px', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
           <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--color-text-primary)' }}>How to play</span>
-          <button onClick={onClose} style={{ background: 'transparent', border: 'none', fontSize: 20, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '0 4px', lineHeight: 1 }}>×</button>
+          <button aria-label="Close help" onClick={onClose} style={{ background: 'transparent', border: 'none', fontSize: 20, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '0 4px', lineHeight: 1 }}>×</button>
         </div>
 
         {/* Section tabs */}
@@ -129,5 +131,6 @@ export default function HelpModal({ onClose }) {
         </div>
       </div>
     </div>
+    </Modal>
   )
 }

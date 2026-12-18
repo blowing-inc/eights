@@ -70,7 +70,7 @@ function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage
         const isVariant = !!c.lineage
         const tags = c.tags || []
         return (
-          <button key={c.id} onClick={() => onViewCombatant(c)}
+          <button key={c.id} data-focus-key={c.id} onClick={() => onViewCombatant(c)}
             style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', background: 'var(--color-background-secondary)', border: `0.5px solid ${isVariant ? 'var(--color-border-info)' : 'var(--color-border-tertiary)'}`, borderRadius: 'var(--border-radius-md)', marginBottom: 8, cursor: 'pointer' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 3 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -272,7 +272,7 @@ function ArenasTab({ query, activeTag, activePool, onFilterTag, onFilterPool, on
         const pools  = (a.pools || []).filter(p => POOL_LABEL[p])
         const hasRules = !!a.rules?.trim()
         return (
-          <button key={a.id} onClick={() => onViewArena(a)}
+          <button key={a.id} data-focus-key={a.id} onClick={() => onViewArena(a)}
             style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px',
               background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)',
               borderRadius: 'var(--border-radius-md)', marginBottom: 8, cursor: 'pointer' }}>
@@ -345,7 +345,7 @@ function HofTab({ onViewCombatant }) {
       {items.map((c, idx) => {
         const isVariant = !!c.lineage
         return (
-          <button key={c.id} onClick={() => onViewCombatant(c)}
+          <button key={c.id} data-focus-key={c.id} onClick={() => onViewCombatant(c)}
             style={{ display: 'block', width: '100%', textAlign: 'left', padding: '14px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', marginBottom: 10, cursor: 'pointer' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 3 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

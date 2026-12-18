@@ -45,7 +45,7 @@ export default function HomeScreen({ onCreate, onJoin, onChronicles, onArchive, 
 
   return (
     <div className="home-screen" style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem', position: 'relative' }}>
-      <button onClick={onHelp} title="How to play" style={{ position: 'absolute', top: '1rem', left: '1rem', background: 'transparent', border: '0.5px solid var(--color-border-tertiary)', borderRadius: '50%', width: 28, height: 28, fontSize: 13, color: 'var(--color-text-tertiary)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>?</button>
+      <button data-focus-key="onHelp" onClick={onHelp} title="How to play" style={{ position: 'absolute', top: '1rem', left: '1rem', background: 'transparent', border: '0.5px solid var(--color-border-tertiary)', borderRadius: '50%', width: 28, height: 28, fontSize: 13, color: 'var(--color-text-tertiary)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>?</button>
       {kickedNotice && (
         <div style={{ position: 'absolute', top: '1rem', left: '50%', transform: 'translateX(-50%)', width: 'calc(100% - 2rem)', maxWidth: 320, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', zIndex: 10 }}>
           <span style={{ flex: 1, fontSize: 13, color: 'var(--color-text-warning)' }}>
@@ -62,31 +62,31 @@ export default function HomeScreen({ onCreate, onJoin, onChronicles, onArchive, 
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%', maxWidth: 280 }}>
         {openLobbies.length > 0 && (
-          <button onClick={onLobbies} style={{ ...btn('primary'), background: 'var(--color-text-success)', position: 'relative' }}>
+          <button data-focus-key="onLobbies" onClick={onLobbies} style={{ ...btn('primary'), background: 'var(--color-text-success)', position: 'relative' }}>
             My open lobbies
             <span style={{ position: 'absolute', top: -6, right: -6, minWidth: 18, height: 18, borderRadius: 99, background: 'var(--color-text-danger)', color: '#fff', fontSize: 11, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px' }}>{openLobbies.length}</span>
           </button>
         )}
-        <button onClick={onCreate} style={btn('primary')}>Create a room</button>
-        <button onClick={onJoin}   style={btn()}>Join a room</button>
-        <button onClick={onChronicles} style={btn('ghost')}>The Chronicles ↗</button>
-        <button onClick={onArchive} style={btn('ghost')}>The Archive ↗</button>
-        <button onClick={onPlayers} style={btn('ghost')}>Players ↗</button>
-        <button onClick={onWorkshop} style={btn('ghost')}>My Workshop ↗</button>
+        <button data-focus-key="onCreate" onClick={onCreate} style={btn('primary')}>Create a room</button>
+        <button data-focus-key="onJoin" onClick={onJoin}   style={btn()}>Join a room</button>
+        <button data-focus-key="onChronicles" onClick={onChronicles} style={btn('ghost')}>The Chronicles ↗</button>
+        <button data-focus-key="onArchive" onClick={onArchive} style={btn('ghost')}>The Archive ↗</button>
+        <button data-focus-key="onPlayers" onClick={onPlayers} style={btn('ghost')}>Players ↗</button>
+        <button data-focus-key="onWorkshop" onClick={onWorkshop} style={btn('ghost')}>My Workshop ↗</button>
         {currentUser?.is_super_host && (
-          <button onClick={onSuperHost} style={btn('ghost')}>Super Host Tools ↗</button>
+          <button data-focus-key="onSuperHost" onClick={onSuperHost} style={btn('ghost')}>Super Host Tools ↗</button>
         )}
         <div style={{ borderTop: '0.5px solid var(--color-border-tertiary)', paddingTop: 12, marginTop: 4, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {currentUser ? (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
               <span style={{ fontSize: 14, color: 'var(--color-text-primary)' }}>⚔ {currentUser.username}</span>
-              <button onClick={onLogout} style={{ background: 'transparent', border: 'none', fontSize: 12, color: 'var(--color-text-secondary)', cursor: 'pointer', padding: '8px 10px' }}>Log out</button>
+              <button data-focus-key="onLogout" onClick={onLogout} style={{ background: 'transparent', border: 'none', fontSize: 12, color: 'var(--color-text-secondary)', cursor: 'pointer', padding: '8px 10px' }}>Log out</button>
             </div>
           ) : (
-            <button onClick={onLogin} style={{ ...btn('ghost'), width: '100%', fontSize: 13 }}>Log in / Register</button>
+            <button data-focus-key="onLogin" onClick={onLogin} style={{ ...btn('ghost'), width: '100%', fontSize: 13 }}>Log in / Register</button>
           )}
-          <button onClick={onDev} style={{ ...btn('ghost'), width: '100%', fontSize: 13 }}>🧪 Dev mode — solo test</button>
-          <button onClick={onAdmin} style={{ background: 'transparent', border: 'none', fontSize: 11, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '4px', alignSelf: 'center' }}>⚙ Admin</button>
+          <button data-focus-key="onDev" onClick={onDev} style={{ ...btn('ghost'), width: '100%', fontSize: 13 }}>🧪 Dev mode — solo test</button>
+          <button data-focus-key="onAdmin" onClick={onAdmin} style={{ background: 'transparent', border: 'none', fontSize: 11, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '4px', alignSelf: 'center' }}>⚙ Admin</button>
         </div>
       </div>
     </div>

@@ -1,7 +1,6 @@
 import { useBrowseState } from '../navigation.js'
 import { useState, useEffect } from 'react'
 import RoundChat from '../components/RoundChat.jsx'
-import CombatantSheet from '../components/CombatantSheet.jsx'
 import { btn, tab } from '../styles.js'
 import { totalRoundsFor, tallyReactions, groupRoomsForHistory, computeSeriesStandings, computeSeasonToneDisplay } from '../gameLogic.js'
 import { AWARD_TYPE_LABELS } from '../awards.js'
@@ -10,7 +9,7 @@ import { downloadFile, formatRoomAsText, formatSeriesAsText } from '../export.js
 
 // NOTE: The round display logic in ChroniclesRoomDetail is partially duplicated with RoundCard
 // in GameSummaryScreen.jsx. If you're updating either, consider extracting a shared component.
-export function ChroniclesRoomDetail({ room, onBack, setViewCombatant, playerId, onNextGame }) {
+export function ChroniclesRoomDetail({ room, showSheet, onBack, setViewCombatant, playerId, onNextGame }) {
   const completedRounds = (room.rounds || []).filter(r => r.winner || r.merge || r.drawOutcome === 'all_advance')
   const allRounds = room.rounds || []
   const players = (room.players || []).filter(p => !p.isBot)
@@ -18,7 +17,6 @@ export function ChroniclesRoomDetail({ room, onBack, setViewCombatant, playerId,
   const dateStr = new Date(room.createdAt).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
   const [roundIdx, setRoundIdx] = useBrowseState('round', 0)
   const [rosterPlayer, setRosterPlayer] = useBrowseState('roster', null)
-  const [sheetCombatant, setSheetCombatant] = useState(null)
   const [linkCopied, setLinkCopied] = useState(false)
 
   function copyShareLink() {
@@ -282,7 +280,7 @@ export function ChroniclesRoomDetail({ room, onBack, setViewCombatant, playerId,
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 2 }}>by {owner?.name || c.ownerName}</div>
                     </button>
-                    <button onClick={() => setSheetCombatant({ id: c.id, inRoom: c })} title={c.name}
+                    <button aria-label={'View record for ' + c.name} onClick={() => showSheet(c)} title={c.name}
                       style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderLeft: 'none', borderRadius: '0 var(--border-radius-md) var(--border-radius-md) 0', padding: '0 10px', fontSize: 13, cursor: 'pointer', color: 'var(--color-text-tertiary)' }}>📊</button>
                   </div>
                 )
@@ -311,7 +309,7 @@ export function ChroniclesRoomDetail({ room, onBack, setViewCombatant, playerId,
                       {roundEntry?.opponent && <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 3, paddingLeft: 60 }}>vs {roundEntry.opponent}</div>}
                       {c.bio && <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2, paddingLeft: 60 }}>{c.bio}</div>}
                     </button>
-                    <button onClick={() => setSheetCombatant({ id: c.id, inRoom: c })} title={c.name}
+                    <button aria-label={'View record for ' + c.name} onClick={() => showSheet(c)} title={c.name}
                       style={{ background: bg, border, borderLeft: 'none', borderRadius: '0 var(--border-radius-md) var(--border-radius-md) 0', padding: '0 10px', fontSize: 13, cursor: 'pointer', color: 'var(--color-text-tertiary)' }}>📊</button>
                   </div>
                 )
@@ -320,14 +318,6 @@ export function ChroniclesRoomDetail({ room, onBack, setViewCombatant, playerId,
         </div>
       </>}
     </div>
-    {sheetCombatant && (
-      <CombatantSheet
-        combatantId={sheetCombatant.id}
-        combatant={sheetCombatant.inRoom}
-        playerId={playerId}
-        onClose={() => setSheetCombatant(null)}
-      />
-    )}
   </>)
 }
 

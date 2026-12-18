@@ -1,3 +1,5 @@
+import Modal from './Modal.jsx'
+import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect } from 'react'
 import { btn, inp, lbl } from '../styles.js'
 import { getCombatant, updateGlobalCombatant, getLineageTree, getCombatantRoundHistory, getGroupsForCombatants } from '../supabase.js'
@@ -16,40 +18,19 @@ import { buildStoryFromLineageTree } from '../lineage.js'
  * If combatantId resolves to null (unpublished / not yet in DB), renders a
  * lightweight in-room view using the combatant prop instead.
  */
-export default function CombatantSheet({ combatantId, combatant: inRoom, playerId, playerName, onClose }) {
-  // Back-stack: array of combatant records so heritage links can navigate in-sheet
-  const [stack, setStack] = useState(null)  // null = loading
-  const [loading, setLoading] = useState(true)
-
+export default function CombatantSheet({ combatantId, combatant: inRoom, playerId, playerName, onClose, onBack, depth, onViewCombatant }) {
+  const [record, setRecord] = useState(undefined)
   useEffect(() => {
-    if (!combatantId) {
-      setStack(inRoom ? [{ type: 'inroom', data: inRoom }] : [])
-      setLoading(false)
-      return
-    }
-    getCombatant(combatantId).then(record => {
-      if (record) {
-        setStack([{ type: 'global', data: record }])
-      } else {
-        // No global record yet — fall back to in-room object
-        setStack(inRoom ? [{ type: 'inroom', data: inRoom }] : [])
-      }
-      setLoading(false)
-    })
-  }, [combatantId]) // eslint-disable-line react-hooks/exhaustive-deps
+    let active = true
+    getCombatant(combatantId).then(value => { if (active) setRecord(value) })
+    return () => { active = false }
+  }, [combatantId])
 
-  function pushCombatant(record) {
-    setStack(s => [...s, { type: 'global', data: record }])
-  }
-
-  function popCombatant() {
-    setStack(s => s.slice(0, -1))
-  }
-
-  const current = stack && stack.length > 0 ? stack[stack.length - 1] : null
-  const canGoBack = stack && stack.length > 1
+  const loading = record === undefined
+  const current = record || inRoom
 
   return (
+    <Modal label="Combatant record" onDismiss={onBack}>
     <div
       onClick={onClose}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 500, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
@@ -60,31 +41,32 @@ export default function CombatantSheet({ combatantId, combatant: inRoom, playerI
       >
         {/* Sheet header */}
         <div style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', borderBottom: '0.5px solid var(--color-border-tertiary)', flexShrink: 0, gap: 8 }}>
-          {canGoBack && (
-            <button onClick={popCombatant} style={{ background: 'transparent', border: 'none', fontSize: 18, color: 'var(--color-text-secondary)', cursor: 'pointer', padding: '0 6px 0 0', lineHeight: 1 }}>←</button>
+          {depth > 1 && (
+            <button aria-label="Previous combatant" onClick={onBack} style={{ background: 'transparent', border: 'none', fontSize: 18, color: 'var(--color-text-secondary)', cursor: 'pointer', padding: '0 6px 0 0', lineHeight: 1 }}>←</button>
           )}
           <span style={{ flex: 1, fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {loading ? 'Loading…' : current?.data?.name || current?.data?.name || '—'}
+            {loading ? 'Loading…' : current?.name || '—'}
           </span>
-          <button onClick={onClose} style={{ background: 'transparent', border: 'none', fontSize: 20, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '0 0 0 8px', lineHeight: 1 }}>×</button>
+          <button aria-label="Close record" onClick={onClose} style={{ background: 'transparent', border: 'none', fontSize: 20, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '0 0 0 8px', lineHeight: 1 }}>×</button>
         </div>
 
         {/* Sheet body */}
         <div style={{ overflowY: 'auto', flex: 1 }}>
           {loading && <p style={{ padding: '2rem', color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
           {!loading && !current && <p style={{ padding: '2rem', color: 'var(--color-text-secondary)', fontSize: 14 }}>No record found.</p>}
-          {!loading && current?.type === 'inroom' && <InRoomView combatant={current.data} />}
-          {!loading && current?.type === 'global' && (
+          {!loading && !record && inRoom && <InRoomView combatant={inRoom} />}
+          {!loading && record && (
             <GlobalView
-              combatant={current.data}
+              combatant={record}
               playerId={playerId}
               playerName={playerName}
-              onViewCombatant={pushCombatant}
+              onViewCombatant={onViewCombatant}
             />
           )}
         </div>
       </div>
     </div>
+    </Modal>
   )
 }
 
@@ -165,6 +147,13 @@ function LineageSection({ title, story, rawTree, currentId, onViewCombatant }) {
           </div>
         )}
         <div
+          role={canTap ? 'button' : undefined} tabIndex={canTap ? 0 : undefined}
+          onKeyDown={event => {
+            if (canTap && ['Enter', ' '].includes(event.key)) {
+              event.preventDefault()
+              onViewCombatant(rawRecord)
+            }
+          }}
           onClick={canTap ? () => onViewCombatant(rawRecord) : undefined}
           style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0', paddingLeft: indent, cursor: canTap ? 'pointer' : 'default' }}
         >
@@ -195,6 +184,7 @@ function GlobalView({ combatant: init, playerId, playerName, onViewCombatant }) 
   const [editMode, setEditMode] = useState(false)
   const [editName, setEditName] = useState(init.name)
   const [editBio,  setEditBio]  = useState(init.bio || '')
+  const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
   const [historyOpen,   setHistoryOpen]   = useState(false)
   const [lineageStory,  setLineageStory]  = useState([])
@@ -216,6 +206,7 @@ function GlobalView({ combatant: init, playerId, playerName, onViewCombatant }) 
     getGroupsForCombatants([init.id]).then(map => setGroups(map[init.id] || []))
   }, [init.id])
 
+  useUnsavedWork(editMode && (editName !== c.name || editBio !== (c.bio || '')), 'sheet')
   const canEdit    = c.owner_id === playerId
   const totalRounds = (c.wins || 0) + (c.losses || 0) + (c.draws || 0)
   const history    = c.bio_history || []
@@ -244,6 +235,7 @@ function GlobalView({ combatant: init, playerId, playerName, onViewCombatant }) 
 
   async function saveEdit() {
     if (!editName.trim()) return
+    setSaveError('')
     setSaving(true)
     const newName = editName.trim(); const newBio = editBio.trim()
     const entry = { name: c.name, bio: c.bio || '', updatedAt: new Date().toISOString(), updatedBy: playerName || 'unknown' }
@@ -252,7 +244,7 @@ function GlobalView({ combatant: init, playerId, playerName, onViewCombatant }) 
       await updateGlobalCombatant(c.id, { name: newName, bio: newBio, bio_history: newHistory })
       setC({ ...c, name: newName, bio: newBio, bio_history: newHistory })
       setEditMode(false)
-    } catch { /* The shared save notice is shown by updateGlobalCombatant. */ }
+    } catch { setSaveError('Could not save this record. Your edits are still here.') }
     finally { setSaving(false) }
   }
 
@@ -317,12 +309,13 @@ function GlobalView({ combatant: init, playerId, playerName, onViewCombatant }) 
         {editMode ? (
           <>
             <label style={lbl}>Name</label>
-            <input style={inp()} value={editName} onChange={e => setEditName(e.target.value)} />
+            {saveError && <p role="alert">{saveError}</p>}
+            <input aria-label="Combatant name" disabled={saving} style={inp()} value={editName} onChange={e => setEditName(e.target.value)} />
             <label style={lbl}>Bio</label>
-            <textarea style={{ ...inp(), width: '100%', resize: 'none', height: 72 }} value={editBio} onChange={e => setEditBio(e.target.value)} />
+            <textarea aria-label="Bio" disabled={saving} style={{ ...inp(), width: '100%', resize: 'none', height: 72 }} value={editBio} onChange={e => setEditBio(e.target.value)} />
             <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
               <button style={{ ...btn('primary'), flex: 2 }} onClick={saveEdit} disabled={saving || !editName.trim()}>{saving ? 'Saving…' : 'Save'}</button>
-              <button style={{ ...btn('ghost'), flex: 1 }} onClick={() => { setEditName(c.name); setEditBio(c.bio || ''); setEditMode(false) }}>Cancel</button>
+              <button style={{ ...btn('ghost'), flex: 1 }} disabled={saving} onClick={() => { if (!confirmLeave('sheet')) return; setEditName(c.name); setEditBio(c.bio || ''); setEditMode(false) }}>Cancel</button>
             </div>
           </>
         ) : (

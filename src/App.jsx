@@ -27,6 +27,7 @@ import GameSummaryScreen from './screens/GameSummaryScreen.jsx'
 import WorkshopScreen from './screens/WorkshopScreen.jsx'
 import SuperHostScreen from './screens/SuperHostScreen.jsx'
 import SeasonScreen, { SeasonDetail, CreateSeasonForm } from './screens/SeasonScreen.jsx'
+import CombatantSheet from './components/CombatantSheet.jsx'
 import HelpModal from './components/HelpModal.jsx'
 import RoomAuthority from './components/RoomAuthority.jsx'
 
@@ -121,7 +122,7 @@ function Destination({ entry, load, back, children }) {
 }
 
 export default function App({ initialActor, identity }) {
-  const { entry, open, replace, home, back, finishForm } = useNavigation(start, next => {
+  const { entry, open, replace, home, back, finishForm, sheet, showSheet } = useNavigation(start, next => {
     setAssistance(null)
     updateRoom(null)
     if (next.page === 'home' || next.page === 'lobbies') refreshLobbies()
@@ -362,6 +363,14 @@ export default function App({ initialActor, identity }) {
       onCreated={r => handleSeasonRoomCreated(r, season)} seasonId={season?.id} />
   }
 
+  function renderSheet(game) {
+    if (!sheet || !game) return null
+    const fallback = sheet.combatant || Object.values(game.combatants || {}).flat().find(c => c.id === sheet.id)
+    return <CombatantSheet key={sheet.id} combatantId={sheet.id} combatant={fallback}
+      playerId={playerId} playerName={effectiveName} onViewCombatant={showSheet}
+      onBack={back} depth={sheet.depth} onClose={() => window.history.go(-sheet.depth)} />
+  }
+
   let content = null
   if (inRoom && !room)
     content = <RestoreRoom entry={entry} playerId={playerId} onHome={goHome} onReady={(game, seat) => {
@@ -405,7 +414,7 @@ export default function App({ initialActor, identity }) {
       if (screen === 'summary') return <GameSummaryScreen room={game} onClose={back} />
       const view = c => open('history-fighter', game.id, undefined, { fighterId: c.id })
       if (screen === 'history-room')
-        return <ChroniclesRoomDetail room={game} onBack={back} setViewCombatant={view} playerId={playerId} onNextGame={handleHostNextGame} />
+        return <><ChroniclesRoomDetail showSheet={showSheet} room={game} onBack={back} setViewCombatant={view} playerId={playerId} onNextGame={handleHostNextGame} />{renderSheet(game)}</>
       const fighter = Object.values(game.combatants || {}).flat().find(c => c.id === entry.filters?.fighterId)
       return fighter && <CombatantScreen key={fighter.id} room={game} combatant={fighter} playerId={playerId} onBack={back} onViewCombatant={view} />
     }}</Destination>
@@ -426,9 +435,9 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'draft')
     content = <DraftScreen room={room} playerId={playerId} setRoom={setRoom} onDone={() => nav('round')} isGuest={isGuest} onLogin={goAuth} onBack={back} onHome={goHome} onEndSeries={handleEndSeries} />
   else if (screen === 'round')
-    content = <BattleScreen room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onVote={() => nav('vote')} onChronicles={() => open('chronicles')} onHome={goHome} onNextGame={handleHostNextGame} onRejoinNextGame={resumeRoom} />
+    content = <BattleScreen showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onVote={() => nav('vote')} onChronicles={() => open('chronicles')} onHome={goHome} onNextGame={handleHostNextGame} onRejoinNextGame={resumeRoom} />
   else if (screen === 'vote')
-    content = <VoteScreen room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={id => open('profile', id)} onHome={goHome} isGuest={isGuest} onLogin={goAuth} />
+    content = <VoteScreen showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={id => open('profile', id)} onHome={goHome} isGuest={isGuest} onLogin={goAuth} />
 
-  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={setAssistance} />}{content}</>
+  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={setAssistance} />}{content}{entry.page === 'game' && renderSheet(room)}</>
 }
