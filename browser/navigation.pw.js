@@ -353,3 +353,38 @@ test('Stats refuses an incomplete scan and shows a rejected repair', async ({ pa
   await scan.click()
   await expect(page.getByText(/Nothing to fix/)).toBeVisible()
 })
+
+test('Chronicles and downloads hide future draft slots until the reveal', async ({ page }) => {
+  const bird = { id: 'bird', ownerId: 'guest', name: 'Snow Goose', trapTarget: { targetId: 'owl', targetName: 'Hidden Owl' } }
+  const owl = { id: 'owl', ownerId: 'guest', name: 'Hidden Owl' }
+  const game = { id: 'MOON', code: 'MOON', phase: 'battle', createdAt: 12345678, currentRound: 1,
+    rounds: [{ id: 'one', number: 1, winner: bird, combatants: [bird], picks: {} }],
+    players: [{ id: 'guest', name: 'Finch' }], drafts: { guest: { names: ['Hidden Owl'] } },
+    combatants: { guest: [bird, owl] } }
+  await page.route('**/rest/v1/rooms?**', route => route.fulfill({ json: [{ data: game }] }))
+  await button(page, /The Chronicles/).click()
+  await button(page, /MOON/).click()
+  await expect(heading(page, 'Combatant roster')).toBeVisible()
+  await expect(page.getByText(/Hidden Owl/)).toHaveCount(0)
+  // Inspect the exact Blob passed to Chromium. The isolated runner may cancel disk writes.
+  await page.evaluate(() => {
+    const create = URL.createObjectURL.bind(URL)
+    URL.createObjectURL = blob => {
+      window.lastExport = blob
+      return create(blob)
+    }
+  })
+  for (const format of [/JSON/, /Plain text/]) {
+    const download = page.waitForEvent('download')
+    await button(page, format).click()
+    const file = await download
+    expect(file.suggestedFilename()).toMatch(format.test('JSON') ? /\.json$/ : /\.txt$/)
+    const contents = await page.evaluate(() => window.lastExport.text())
+    expect(contents).toContain('Snow Goose')
+    expect(contents).not.toContain('Hidden Owl')
+  }
+  game.currentRound = 2
+  game.rounds.push({ id: 'two', number: 2, combatants: [owl], picks: {} })
+  await page.reload()
+  await expect(button(page, 'View record for Hidden Owl')).toBeVisible()
+})
