@@ -631,6 +631,10 @@ if (process.env.EIGHTS_TEST_ADMIN_PIN) {
   const auth = await client.functions.invoke('verify-admin-pin', { body: { pin: process.env.EIGHTS_TEST_ADMIN_PIN } })
   assert.ifError(auth.error)
   assert.ok(auth.data.token)
+  const invalid = await client.functions.invoke('admin-action', { body: {
+    action: 'set-combatant-stats', token: auth.data.token + 'x', params: {},
+  } })
+  assert.equal(invalid.error?.context?.status, 401)
   const repair = params => client.functions.invoke('admin-action', { body: {
     action: 'set-combatant-stats', token: auth.data.token, params,
   } })

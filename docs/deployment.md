@@ -59,11 +59,12 @@ select has_table_privilege('anon', 'public.rooms', 'INSERT,UPDATE,DELETE'),
 |---|---|---|
 | `VITE_SUPABASE_URL` | Frontend build environment | HTTPS URL of the new project |
 | `VITE_SUPABASE_ANON_KEY` | Frontend build environment | Public anon key for that same project, as tested locally |
+| `ADMIN_SIGNING_SECRET` | Supabase Edge Function secrets | Generate 32 random bytes encoded as hex. Use a different secret per project. |
 | `ADMIN_PIN` | Supabase Edge Function secrets | Unique five-digit value for the admin keypad. Preserve leading zeros. |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Edge runtime only | Confirm the project provides both to `admin-action` |
 | `EIGHTS_TEST_ADMIN_PIN` | Local test process only | Only needed for running the separate local suites manually |
 
-- [ ] Set `ADMIN_PIN` through the new project's Edge Function secrets dashboard. Store it in the operator's password manager. Never put it, the service role key, session tokens or recovery URLs in frontend variables, tickets, logs or Git. The two Vite values are public in the bundle. Configure the matching GitHub Actions secrets for CI as needed.
+- [ ] Set `ADMIN_PIN` and `ADMIN_SIGNING_SECRET` through the new project's Edge Function secrets dashboard. Store both in the operator's password manager. Never put them, the service role key, session tokens or recovery URLs in frontend variables, tickets, logs or Git. The two Vite values are public in the bundle. Configure the matching GitHub Actions secrets for CI as needed.
 - [ ] Deploy both functions to the same project. Keep the gateway JWT check used by the local setup. The app also verifies the admin PIN and signed token. A public API key alone grants no admin action. See [Supabase function headers](https://supabase.com/docs/guides/functions/auth-headers) and [function secrets](https://supabase.com/docs/guides/functions/secrets).
 
 ```sh
@@ -72,7 +73,7 @@ npx supabase functions deploy admin-action --remote=NEW_PROJECT_REF
 ```
 
 - [ ] Test a wrong PIN, a successful admin login and a reversible Super Host grant and revocation on a test account. For a gateway rejection, check the project URL, client key and function logs before changing authentication settings.
-- [ ] Record the admin limitation. The five-digit admin PIN also signs the eight-hour session token. Admin throttling is per IP in a warm function instance and can reset on restart. This is a weak safeguard for privileged operations. Keep the audience small. Rotate the secret if access is in doubt and verify old tokens fail. Before wider use, separate signing from PIN verification and add durable admin throttling.
+- [ ] Record the admin limitation. Admin sessions last eight hours. Rotating either admin secret invalidates existing tokens. Admin throttling is per IP in a warm function instance and can reset on restart. This is a weak safeguard for privileged operations. Keep the audience small. Rotate the secret if access is in doubt and verify old tokens fail. Before wider use, add durable admin throttling.
 
 ## 4. Protect future history
 

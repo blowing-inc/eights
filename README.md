@@ -26,7 +26,7 @@ From the repository root run `npm ci`.
 
 ### 2. Start local Supabase
 
-Set a local `ADMIN_PIN` in the ignored `supabase/functions/.env` file before starting if you need admin actions. Run `npm run supabase:start`. Get the local API URL and anon key from `npx supabase status`. Keep admin and service keys out of the frontend.
+Set a local `ADMIN_PIN` and `ADMIN_SIGNING_SECRET` (32 random bytes encoded as hex) in the ignored `supabase/functions/.env` file before starting if you need admin actions. Run `npm run supabase:start`. Get the local API URL and anon key from `npx supabase status`. Keep admin and service keys out of the frontend.
 
 ### 3. Set up environment variables
 

@@ -44,11 +44,11 @@ async function hmacSign(payload: string, secret: string): Promise<string> {
     .replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
 }
 
-async function verifyAdminToken(token: string, adminPin: string): Promise<boolean> {
+async function verifyAdminToken(token: string, signingKey: string): Promise<boolean> {
   try {
     const [payload, sig] = token.split('.')
     if (!payload || !sig) return false
-    const expectedSig = await hmacSign(payload, adminPin)
+    const expectedSig = await hmacSign(payload, signingKey)
     if (sig !== expectedSig) return false
     const { exp } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))
     return Date.now() < exp
@@ -79,8 +79,9 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return err('Method not allowed', 405)
 
   const adminPin = Deno.env.get('ADMIN_PIN')?.trim()
-  if (!adminPin) {
-    console.error('ADMIN_PIN secret is not set')
+  const signingSecret = Deno.env.get('ADMIN_SIGNING_SECRET')?.trim()
+  if (!adminPin || !signingSecret || signingSecret.length < 32) {
+    console.error('Admin secrets are not configured')
     return err('Server misconfigured.', 500)
   }
 
@@ -94,7 +95,7 @@ Deno.serve(async (req: Request) => {
     return err('Invalid request body.')
   }
 
-  if (!await verifyAdminToken(token, adminPin)) {
+  if (!await verifyAdminToken(token, signingSecret + ':' + adminPin)) {
     return err('Invalid or expired admin session.', 401)
   }
 

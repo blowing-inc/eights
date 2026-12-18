@@ -1,6 +1,6 @@
 // Run against an empty, separately named Supabase stack. Never reset the developer's DB.
 import { spawnSync } from 'node:child_process'
-import { randomInt, randomUUID } from 'node:crypto'
+import { randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -32,7 +32,7 @@ try {
     recursive: true, filter: path => !path.split(/[\\/]/).pop().startsWith('.'),
   })
   writeFileSync(join(local, 'config.jsonc'), config)
-  writeFileSync(join(local, 'functions/.env'), 'ADMIN_PIN=' + pin + '\n', { mode: 0o600 })
+  writeFileSync(join(local, 'functions/.env'), 'ADMIN_PIN=' + pin + '\nADMIN_SIGNING_SECRET=' + randomBytes(32).toString('hex') + '\n', { mode: 0o600 })
   configured = true
   run(command('start', '-x', 'studio,postgres-meta,inbucket,storage-api,imgproxy,logflare,vector'), process.env, true)
   const status = JSON.parse(run(command('status', '-o', 'json'), process.env, true))

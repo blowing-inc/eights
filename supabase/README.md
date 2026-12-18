@@ -14,7 +14,7 @@ For hosted setup, see the [fresh deployment checklist](../docs/deployment.md). K
 
 ## Local development
 
-Run `npm run supabase:start` and use the local API URL and anon key in the frontend's `.env.local`. Set a separate five-digit `ADMIN_PIN` in `supabase/functions/.env` for local admin actions. Use `npm run supabase:stop` when finished. An existing Docker volume keeps its old schema. Use an empty project for a fresh installation. No data migration is provided.
+Run `npm run supabase:start` and use the local API URL and anon key in the frontend's `.env.local`. Set a separate five-digit `ADMIN_PIN` and a random `ADMIN_SIGNING_SECRET` (32 bytes encoded as hex) in `supabase/functions/.env` for local admin actions. Use `npm run supabase:stop` when finished. An existing Docker volume keeps its old schema. Use an empty project for a fresh installation. No data migration is provided.
 
 ## Verification
 

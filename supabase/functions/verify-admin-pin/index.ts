@@ -3,7 +3,7 @@
 // POST { pin: string } → { token: string } on match, 401 on mismatch.
 //
 // The PIN lives in Supabase secrets (never in the client bundle):
-//   supabase secrets set ADMIN_PIN=your-pin
+// Configure ADMIN_PIN and ADMIN_SIGNING_SECRET together. See docs/deployment.md.
 //
 // The returned token is a signed payload: base64url(JSON{exp}).hmacSig
 // The client stores it in sessionStorage and checks exp to avoid stale sessions.
@@ -91,8 +91,9 @@ Deno.serve(async (req: Request) => {
   }
 
   const adminPin = Deno.env.get('ADMIN_PIN')?.trim()
-  if (!adminPin) {
-    console.error('ADMIN_PIN secret is not set')
+  const signingSecret = Deno.env.get('ADMIN_SIGNING_SECRET')?.trim()
+  if (!adminPin || !signingSecret || signingSecret.length < 32) {
+    console.error('Admin secrets are not configured')
     return new Response(JSON.stringify({ error: 'Server misconfigured.' }), {
       status: 500,
       headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
@@ -121,10 +122,10 @@ Deno.serve(async (req: Request) => {
   // out after a few mistyped entries earlier in the same window.
   clearRateLimit(ip)
 
-  // Signed session token: base64url(payload).hmac(payload, adminPin)
+  // The PIN alone must never be enough to sign a token.
   // Rotating ADMIN_PIN invalidates outstanding tokens.
   const payload = b64urlEncode(JSON.stringify({ exp: Date.now() + SESSION_TTL_MS }))
-  const sig     = await hmacSign(payload, adminPin)
+  const sig     = await hmacSign(payload, signingSecret + ':' + adminPin)
   const token   = `${payload}.${sig}`
 
   return new Response(JSON.stringify({ token }), {
