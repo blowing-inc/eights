@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 
 const pages = new Set(['home', 'workshop', 'workshop-login', 'workshop-form', 'archive', 'fighter', 'arena', 'players', 'profile',
+  'chronicles', 'history-room', 'history-fighter', 'seasons', 'season', 'new-season', 'summary', 'help',
   'create', 'join', 'lobbies', 'game', 'spectate', 'auth', 'superhost', 'admin'])
 
 function readEntry(state) {
@@ -78,6 +79,7 @@ export function useNavigation(start, onTravel) {
 
   // Successful joins replace their form, so Back never replays a submission.
   function replace(page, id) {
+    if (activeEntry.current !== entry) return
     const next = { page, id, index: entry.index }
     storeEntry(next)
     setEntry(next)

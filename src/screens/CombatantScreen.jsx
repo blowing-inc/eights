@@ -6,6 +6,9 @@ import { sset } from '../supabase.js'
 import { canEditCombatant } from '../gameLogic.js'
 
 export default function CombatantScreen({ room, combatant, playerId, onBack, onViewCombatant }) {
+  const [savedRoom, setSavedRoom] = useState(room)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
   const [c, setC] = useState(combatant)
   const [editBio, setEditBio] = useState(false)
   const [bio, setBio] = useState(combatant.bio || '')
@@ -15,10 +18,20 @@ export default function CombatantScreen({ room, combatant, playerId, onBack, onV
 
   async function saveBio() {
     if (!room) return
-    const updated = { ...room }
+    const updated = { ...savedRoom, combatants: { ...savedRoom.combatants } }
     updated.combatants[c.ownerId] = updated.combatants[c.ownerId].map(x => x.id === c.id ? { ...x, bio } : x)
-    await sset('room:' + room.id, updated)
-    setC({ ...c, bio }); setEditBio(false)
+    setSaving(true)
+    setError('')
+    try {
+      await sset('room:' + room.id, updated)
+      setSavedRoom(updated)
+      setC({ ...c, bio })
+      setEditBio(false)
+    } catch {
+      setError('Bio could not be saved. Your changes are still here.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -45,9 +58,10 @@ export default function CombatantScreen({ room, combatant, playerId, onBack, onV
         </div>
         {editBio ? (
           <>
-            <textarea style={{ ...inp(), width: '100%', resize: 'none', height: 80 }} value={bio} onChange={e => setBio(e.target.value)} />
+            {error && <p role="alert">{error}</p>}
+            <textarea disabled={saving} style={{ ...inp(), width: '100%', resize: 'none', height: 80 }} value={bio} onChange={e => setBio(e.target.value)} />
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-              <button style={btn('primary')} onClick={saveBio}>Save</button>
+              <button style={btn('primary')} disabled={saving} onClick={saveBio}>Save</button>
               <button style={btn()} onClick={() => { if (confirmLeave()) { setBio(c.bio || ''); setEditBio(false) } }}>Cancel</button>
             </div>
           </>

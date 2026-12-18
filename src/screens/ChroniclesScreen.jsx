@@ -1,3 +1,4 @@
+import { useBrowseState } from '../navigation.js'
 import { useState, useEffect } from 'react'
 import RoundChat from '../components/RoundChat.jsx'
 import CombatantSheet from '../components/CombatantSheet.jsx'
@@ -9,14 +10,14 @@ import { downloadFile, formatRoomAsText, formatSeriesAsText } from '../export.js
 
 // NOTE: The round display logic in ChroniclesRoomDetail is partially duplicated with RoundCard
 // in GameSummaryScreen.jsx. If you're updating either, consider extracting a shared component.
-function ChroniclesRoomDetail({ room, onBack, setViewCombatant, playerId, onNextGame }) {
+export function ChroniclesRoomDetail({ room, onBack, setViewCombatant, playerId, onNextGame }) {
   const completedRounds = (room.rounds || []).filter(r => r.winner || r.merge || r.drawOutcome === 'all_advance')
   const allRounds = room.rounds || []
   const players = (room.players || []).filter(p => !p.isBot)
   const allCombatants = Object.values(room.combatants || {}).flat().filter(c => !c.isBot)
   const dateStr = new Date(room.createdAt).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
-  const [roundIdx, setRoundIdx] = useState(0)
-  const [rosterPlayer, setRosterPlayer] = useState(null)
+  const [roundIdx, setRoundIdx] = useBrowseState('round', 0)
+  const [rosterPlayer, setRosterPlayer] = useBrowseState('roster', null)
   const [sheetCombatant, setSheetCombatant] = useState(null)
   const [linkCopied, setLinkCopied] = useState(false)
 
@@ -495,9 +496,8 @@ function SeriesRow({ item, onSelect, playerId }) {
   )
 }
 
-export default function ChroniclesScreen({ onBack, setViewCombatant, playerId, onNextGame, onSeasons }) {
+export default function ChroniclesScreen({ onBack, onSelect, playerId, onSeasons }) {
   const [rooms, setRooms] = useState(null)
-  const [selected, setSelected] = useState(null)
 
   useEffect(() => {
     slist().then(all => {
@@ -512,10 +512,6 @@ export default function ChroniclesScreen({ onBack, setViewCombatant, playerId, o
       setRooms(valid)
     })
   }, [])
-
-  if (selected) {
-    return <ChroniclesRoomDetail room={selected} onBack={() => setSelected(null)} setViewCombatant={setViewCombatant} playerId={playerId} onNextGame={onNextGame} />
-  }
 
   const items = rooms ? groupRoomsForHistory(rooms) : []
 
@@ -537,8 +533,8 @@ export default function ChroniclesScreen({ onBack, setViewCombatant, playerId, o
       )}
       {items.map(item =>
         item.type === 'series'
-          ? <SeriesRow key={item.seriesId} item={item} onSelect={setSelected} playerId={playerId} />
-          : <RoomRow   key={item.room.id}  room={item.room} onSelect={setSelected} playerId={playerId} />
+          ? <SeriesRow key={item.seriesId} item={item} onSelect={onSelect} playerId={playerId} />
+          : <RoomRow   key={item.room.id}  room={item.room} onSelect={onSelect} playerId={playerId} />
       )}
     </div>
   )

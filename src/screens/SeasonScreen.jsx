@@ -1,3 +1,4 @@
+import { useUnsavedWork } from '../navigation.js'
 import { useState, useEffect } from 'react'
 import Screen from '../components/Screen.jsx'
 import TagInput from '../components/TagInput.jsx'
@@ -68,7 +69,7 @@ function StandingsTable({ rooms }) {
   )
 }
 
-function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }) {
+export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }) {
   const [season, setSeason] = useState(initialSeason)
   const [seasonRooms, setSeasonRooms] = useState(null)
   const [closing, setClosing] = useState(false)
@@ -102,6 +103,10 @@ function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }
     getAwardsForScope(season.id, 'season').then(setSeasonAwards).catch(() => setAwardError('Could not load season awards. Reopen the season to retry.'))
   }, [season.id, season.status])
 
+  useUnsavedWork(toneEnabled !== !!season.tone ||
+    JSON.stringify(toneTags) !== JSON.stringify(season.tone?.tags || []) ||
+    tonePremise !== (season.tone?.premise || ''))
+
   async function handleSaveTone() {
     setSavingTone(true)
     const tone = toneEnabled && toneTags.length > 0
@@ -110,6 +115,12 @@ function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }
     try {
       const updated = await updateSeason(season.id, { tone })
       setSeason(updated)
+      setToneEnabled(!!updated.tone)
+      setToneTags(updated.tone?.tags || [])
+      setTonePremise(updated.tone?.premise || '')
+      setAwardError('')
+    } catch (error) {
+      setAwardError(error.message)
     } finally {
       setSavingTone(false)
     }
@@ -408,7 +419,7 @@ function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }
   )
 }
 
-function CreateSeasonForm({ playerId, playerName, onBack, onCreate }) {
+export function CreateSeasonForm({ playerId, playerName, onBack, onCreate }) {
   const [name, setName]                       = useState('')
   const [players, setPlayers]                 = useState(playerName ? [{ name: playerName }] : [])
   const [playerInput, setPlayerInput]         = useState('')
@@ -416,6 +427,9 @@ function CreateSeasonForm({ playerId, playerName, onBack, onCreate }) {
   const [latestEvosOnly, setLatestEvosOnly]   = useState(false)
   const [saving, setSaving]                   = useState(false)
   const [error, setError]                     = useState(null)
+
+  useUnsavedWork(!!(name || playerInput || latestEvosOnly || seriesCount !== 3 ||
+    JSON.stringify(players) !== JSON.stringify(playerName ? [{ name: playerName }] : [])))
 
   function addPlayer() {
     const trimmed = playerInput.trim()
@@ -547,48 +561,12 @@ function SeasonRow({ season, onSelect }) {
   )
 }
 
-export default function SeasonScreen({ playerId, playerName, onBack, onStartSeries }) {
-  const [view, setView]           = useState('list')
+export default function SeasonScreen({ playerId, onBack, onSelect, onCreate }) {
   const [seasons, setSeasons]     = useState(null)
-  const [selected, setSelected]   = useState(null)
-
   useEffect(() => {
     if (!playerId) return
     getSeasons(playerId).then(setSeasons)
   }, [playerId])
-
-  function handleCreated(season) {
-    setSeasons(prev => [season, ...(prev || [])])
-    setSelected(season)
-    setView('detail')
-  }
-
-  function handleSelectSeason(season) {
-    setSelected(season)
-    setView('detail')
-  }
-
-  if (view === 'create') {
-    return (
-      <CreateSeasonForm
-        playerId={playerId}
-        playerName={playerName}
-        onBack={() => setView('list')}
-        onCreate={handleCreated}
-      />
-    )
-  }
-
-  if (view === 'detail' && selected) {
-    return (
-      <SeasonDetail
-        season={selected}
-        playerId={playerId}
-        onBack={() => { setSelected(null); setView('list') }}
-        onStartSeries={onStartSeries}
-      />
-    )
-  }
 
   // List view
   return (
@@ -596,7 +574,7 @@ export default function SeasonScreen({ playerId, playerName, onBack, onStartSeri
       title="Seasons"
       onBack={onBack}
       right={
-        <button style={{ ...btn('ghost'), padding: '5px 12px', fontSize: 13 }} onClick={() => setView('create')}>
+        <button style={{ ...btn('ghost'), padding: '5px 12px', fontSize: 13 }} onClick={onCreate}>
           + New season
         </button>
       }
@@ -605,13 +583,13 @@ export default function SeasonScreen({ playerId, playerName, onBack, onStartSeri
       {seasons !== null && seasons.length === 0 && (
         <div style={{ textAlign: 'center', padding: '2rem 0' }}>
           <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', marginBottom: 16 }}>No seasons yet.</p>
-          <button style={{ ...btn(), display: 'inline-block', width: 'auto', padding: '10px 20px' }} onClick={() => setView('create')}>
+          <button style={{ ...btn(), display: 'inline-block', width: 'auto', padding: '10px 20px' }} onClick={onCreate}>
             Create your first season
           </button>
         </div>
       )}
       {(seasons || []).map(s => (
-        <SeasonRow key={s.id} season={s} onSelect={handleSelectSeason} />
+        <SeasonRow key={s.id} season={s} onSelect={onSelect} />
       ))}
     </Screen>
   )

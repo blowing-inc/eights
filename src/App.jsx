@@ -1,7 +1,7 @@
 import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
 import { useCallback, useState, useEffect, useEffectEvent } from 'react'
 import { confirmLeave, useNavigation, useRecord, useScrollRestore } from './navigation.js'
-import { getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
+import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
 // Screens
@@ -13,7 +13,7 @@ import LobbyScreen from './screens/LobbyScreen.jsx'
 import DraftScreen from './screens/DraftScreen.jsx'
 import BattleScreen from './screens/BattleScreen.jsx'
 import VoteScreen from './screens/VoteScreen.jsx'
-import ChroniclesScreen from './screens/ChroniclesScreen.jsx'
+import ChroniclesScreen, { ChroniclesRoomDetail } from './screens/ChroniclesScreen.jsx'
 import CombatantScreen from './screens/CombatantScreen.jsx'
 import AuthScreen from './screens/AuthScreen.jsx'
 import AdminScreen from './screens/AdminScreen.jsx'
@@ -26,7 +26,7 @@ import SpectateScreen from './screens/SpectateScreen.jsx'
 import GameSummaryScreen from './screens/GameSummaryScreen.jsx'
 import WorkshopScreen from './screens/WorkshopScreen.jsx'
 import SuperHostScreen from './screens/SuperHostScreen.jsx'
-import SeasonScreen from './screens/SeasonScreen.jsx'
+import SeasonScreen, { SeasonDetail, CreateSeasonForm } from './screens/SeasonScreen.jsx'
 import HelpModal from './components/HelpModal.jsx'
 import RoomAuthority from './components/RoomAuthority.jsx'
 
@@ -111,17 +111,19 @@ function RestoreRoom({ entry, playerId, onReady, onHome }) {
 const initialCode = _urlJoinCode || _urlSpectateCode || _urlCode
 const start = initialCode
   ? { page: 'join', index: 1, id: initialCode, watching: !!_urlSpectateCode }
-  : { page: 'home', index: 0 }
+  : _urlRoomCode ? { page: 'summary', index: 1, id: _urlRoomCode }
+    : { page: 'home', index: 0 }
+
+function Destination({ entry, load, back, children }) {
+  const record = useRecord(entry, load)
+  if (record === undefined) return <p role="status">Loading...</p>
+  return (record && children(record)) || <div role="alert">This entry is unavailable. <button onClick={back}>Back</button></div>
+}
 
 export default function App({ initialActor, identity }) {
   const { entry, open, replace, home, back, finishForm } = useNavigation(start, next => {
     setAssistance(null)
     updateRoom(null)
-    setViewRoomSummary(null)
-    setViewHelp(false)
-    setViewCombatant(null)
-    setViewChronicles(false)
-    setViewSeasons(false)
     if (next.page === 'home' || next.page === 'lobbies') refreshLobbies()
   })
   useScrollRestore(entry)
@@ -180,26 +182,6 @@ export default function App({ initialActor, identity }) {
     })
   }, [])
   const isAssistant = !!room && room.host !== playerId && assistance?.roomId === room.id && assistance.hostId === room.host && assistance.actingHostId === playerId
-  const [viewCombatant, setViewCombatant] = useState(null)
-  const [viewChronicles, setViewChronicles] = useState(false)
-  const [viewHelp, setViewHelp] = useState(false)
-  const [viewRoomSummary, setViewRoomSummary] = useState(null)
-  const [viewSeasons, setViewSeasons] = useState(false)
-  // When a season's "Start series" is tapped, store the season here so the created room
-  // can carry the seasonId and series_played can increment after the room is created.
-  const [pendingSeason, setPendingSeason] = useState(null)
-
-  async function openRoomSummary(roomId) {
-    const r = await sget('room:' + roomId)
-    if (r) setViewRoomSummary(r)
-  }
-
-  // Open a shareable ?room=CODE link directly to the game summary overlay
-  useEffect(() => {
-    if (!_urlRoomCode) return
-    openRoomSummary(_urlRoomCode)
-  }, [])
-
   async function login(user) {
     localStorage.setItem('eights_user', JSON.stringify(user))
     setCurrentUser(user)
@@ -285,7 +267,7 @@ export default function App({ initialActor, identity }) {
   function goAuth() {
     if (screen === 'workshop' || screen === 'workshop-form') return open('workshop-login')
     if (screen !== 'auth' && screen !== 'workshop-login') {
-      open('auth', activeSeat(room, guestId) ? room.id : undefined)
+      open('auth', inRoom && activeSeat(room, guestId) ? room.id : undefined)
     }
   }
 
@@ -353,25 +335,24 @@ export default function App({ initialActor, identity }) {
     replace('home')
   }
 
-  function handleSeasonStartSeries(season) {
-    setPendingSeason(season)
-    setViewSeasons(false)
-    open('create')
-  }
-
-  async function handleSeasonRoomCreated(r) {
+  async function handleSeasonRoomCreated(r, pendingSeason) {
     if (pendingSeason) {
       try {
         await updateSeason(pendingSeason.id, { series_played: pendingSeason.series_played + 1 })
       } catch (e) {
         console.error('updateSeason series_played failed', e)
       }
-      setPendingSeason(null)
     }
     enterGame(r)
   }
 
   const isSuperHost = !!currentUser?.is_super_host
+
+  function createRoom(season) {
+    return <CreateRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName}
+      lockedName={!isGuest} isGuest={isGuest} onLogin={goAuth} onBack={back}
+      onCreated={r => handleSeasonRoomCreated(r, season)} seasonId={season?.id} />
+  }
 
   let content = null
   if (inRoom && !room)
@@ -390,27 +371,44 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'lobbies')
     content = <MyLobbiesScreen lobbies={openLobbies} playerId={playerId} onBack={back} onEnter={resumeRoom} onAcceptInvitation={handleAcceptInvitation} onDeclineInvitation={handleDeclineInvitation} />
   else if (screen === 'profile')
-    content = <PlayerProfile key={entry.id} profileId={entry.id} playerId={playerId} onBack={back} onViewCombatant={c => open('fighter', c.id, c)} onViewRoom={openRoomSummary} />
+    content = <PlayerProfile key={entry.id} profileId={entry.id} playerId={playerId} onBack={back} onViewCombatant={c => open('fighter', c.id, c)} onViewRoom={id => open('summary', id)} />
   else if (screen === 'players')
     content = <PlayersScreen playerId={playerId} onBack={back} onViewPlayer={id => open('profile', id)} />
   else if (screen === 'fighter' || screen === 'arena')
     content = <ArchiveDetail key={entry.page + entry.id} entry={entry} back={back} open={open} playerId={playerId} playerName={effectiveName} isSuperHost={isSuperHost} />
   else if (screen === 'archive')
     content = <ArchiveScreen playerId={playerId} isSuperHost={isSuperHost} onBack={back} onViewCombatant={c => open('fighter', c.id, c)} onViewArena={a => open('arena', a.id, a)} />
-  else if (viewSeasons)
-    content = <SeasonScreen playerId={playerId} playerName={effectiveName} onBack={() => setViewSeasons(false)} onStartSeries={handleSeasonStartSeries} />
-  else if (viewChronicles)
-    content = <ChroniclesScreen onBack={() => setViewChronicles(false)} setViewCombatant={c => { setViewCombatant(c); setViewChronicles(false) }} playerId={playerId} onNextGame={r => { setViewChronicles(false); handleHostNextGame(r) }} onSeasons={() => { setViewChronicles(false); setViewSeasons(true) }} />
-  else if (viewCombatant)
-    content = <CombatantScreen room={room} combatant={viewCombatant} playerId={playerId} onBack={() => setViewCombatant(null)} onViewCombatant={setViewCombatant} />
+  else if (screen === 'seasons')
+    content = <SeasonScreen playerId={playerId} onBack={back} onSelect={s => open('season', s.id, s)} onCreate={() => open('new-season')} />
+  else if (screen === 'new-season')
+    content = <CreateSeasonForm playerId={playerId} playerName={effectiveName} onBack={back} onCreate={s => replace('season', s.id)} />
+  else if (screen === 'season' || (screen === 'create' && entry.id))
+    content = <Destination key={entry.id} entry={entry} load={getSeason} back={back}>{season => {
+      if (season.owner_id !== playerId) return null
+      return screen === 'create' ? createRoom(season) :
+        <SeasonDetail season={season} playerId={playerId} onBack={back} onStartSeries={s => open('create', s.id)} />
+    }}</Destination>
+  else if (screen === 'chronicles')
+    content = <ChroniclesScreen onBack={back} onSelect={r => open('history-room', r.id, r)} playerId={playerId} onSeasons={() => open('seasons')} />
+  else if (screen === 'help')
+    content = <HelpModal onClose={back} />
+  else if (['summary', 'history-room', 'history-fighter'].includes(screen))
+    content = <Destination key={entry.page + entry.id + entry.filters?.fighterId} entry={entry} load={readRoom} back={back}>{game => {
+      if (screen === 'summary') return <GameSummaryScreen room={game} onClose={back} />
+      const view = c => open('history-fighter', game.id, undefined, { fighterId: c.id })
+      if (screen === 'history-room')
+        return <ChroniclesRoomDetail room={game} onBack={back} setViewCombatant={view} playerId={playerId} onNextGame={handleHostNextGame} />
+      const fighter = Object.values(game.combatants || {}).flat().find(c => c.id === entry.filters?.fighterId)
+      return fighter && <CombatantScreen key={fighter.id} room={game} combatant={fighter} playerId={playerId} onBack={back} onViewCombatant={view} />
+    }}</Destination>
   else if (screen === 'auth')
     content = <AuthScreen identity={identity} onLogin={login} onBack={back} />
   else if (screen === 'admin')
     content = <AdminScreen onBack={back} />
   else if (screen === 'home' || screen === 'superhost')
-    content = <HomeScreen onCreate={() => open('create')} onJoin={() => open('join')} onChronicles={() => setViewChronicles(true)} onArchive={() => open('archive')} onPlayers={() => open('players')} onWorkshop={() => open('workshop')} onSuperHost={() => open('superhost')} onDev={startDevMode} currentUser={currentUser} onLogin={goAuth} onLogout={logout} onAdmin={() => open('admin')} openLobbies={openLobbies} onLobbies={() => open('lobbies')} onHelp={() => setViewHelp(true)} />
+    content = <HomeScreen onCreate={() => open('create')} onJoin={() => open('join')} onChronicles={() => open('chronicles')} onArchive={() => open('archive')} onPlayers={() => open('players')} onWorkshop={() => open('workshop')} onSuperHost={() => open('superhost')} onDev={startDevMode} currentUser={currentUser} onLogin={goAuth} onLogout={logout} onAdmin={() => open('admin')} openLobbies={openLobbies} onLobbies={() => open('lobbies')} onHelp={() => open('help')} />
   else if (screen === 'create')
-    content = <CreateRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} onLogin={goAuth} onCreated={pendingSeason ? handleSeasonRoomCreated : r => enterGame(r)} onBack={pendingSeason ? () => { setPendingSeason(null); back() } : back} seasonId={pendingSeason?.id} />
+    content = createRoom()
   else if (screen === 'join')
     content = <JoinRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} initialCode={entry.id || ''} spectateMode={!!entry.watching} onJoined={r => enterGame(r)} onSpectated={r => enterGame(r, true)} onBack={back} onLogin={goAuth} openLobbies={openLobbies} onLobbies={() => open('lobbies')} />
   else if (screen === 'spectate')
@@ -420,9 +418,9 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'draft')
     content = <DraftScreen room={room} playerId={playerId} setRoom={setRoom} onDone={() => nav('round')} isGuest={isGuest} onLogin={goAuth} onBack={goHome} onEndSeries={handleEndSeries} />
   else if (screen === 'round')
-    content = <BattleScreen room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onVote={() => nav('vote')} onChronicles={() => setViewChronicles(true)} onHome={goHome} onNextGame={handleHostNextGame} onRejoinNextGame={resumeRoom} />
+    content = <BattleScreen room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onVote={() => nav('vote')} onChronicles={() => open('chronicles')} onHome={goHome} onNextGame={handleHostNextGame} onRejoinNextGame={resumeRoom} />
   else if (screen === 'vote')
     content = <VoteScreen room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={id => open('profile', id)} onHome={goHome} isGuest={isGuest} onLogin={goAuth} />
 
-  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={setAssistance} />}{content}{viewHelp && <HelpModal onClose={() => setViewHelp(false)} />}{viewRoomSummary && <GameSummaryScreen room={viewRoomSummary} onClose={() => setViewRoomSummary(null)} />}</>
+  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={setAssistance} />}{content}</>
 }
