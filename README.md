@@ -144,6 +144,8 @@ For a physical phone check, open a fresh invitation, rejoin after backgrounding 
 
 ### Browser and visual checks
 
+Run `npm run test:a11y` with Docker Desktop to scan the small dark phone and wide light desktop fixtures with axe-core. This uses the same interaction paths as the visual suite, including loading, failure and retry on Join, plus guest entry and setup. The Playwright report attaches findings for each state with the rule, target and failure details. CI runs this separately from pixel comparisons. The selected automated WCAG A and AA rules cover only part of accessibility. Check screen reader announcements, zoom, virtual keyboards and real touch input during the group playthrough.
+
 Run `npm run test:browser` with Docker Desktop running. The first run builds a cached Linux image with the project Node version and Playwright's Chromium and fonts. The tests use a separate offline Vite server and simulated Supabase responses. They exercise Workshop navigation and registration on light desktop and dark phone layouts. They do not verify live accounts or multiplayer behavior.
 
 Run `npm run test:playthrough` for the multiplayer rehearsal. It starts an empty, uniquely named local Supabase project, registers test accounts, grants Super Host roles through the admin functions and removes the project on exit. Run it separately from `test:stack` since both need the same local ports. Allow several minutes for startup and real host absence timers.

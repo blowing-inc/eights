@@ -338,3 +338,29 @@ test('a bio holds the reveal through resolution and refresh for players and spec
   await expect(editor.getByLabel('Bio')).toHaveValue('Still writing')
   await expect(editor.getByRole('button', { name: 'Save changes' })).toBeDisabled()
 })
+
+test('a host can inspect recovery by keyboard and cancel revocation', async ({ table }) => {
+  const host = await table.seat({ username: 'Halley' })
+  const guest = await table.seat({ guestName: 'Juniper', phone: true })
+  await seed(table, 'KEYS', [host, guest], 'voting')
+  let revoked = false
+  await host.route('**/rpc/eights_revoke_guest_recovery', route => {
+    revoked = true
+    return route.fulfill({ json: true })
+  })
+  const opener = button(host, /Juniper.*rejoin options/)
+  await opener.press('Enter')
+  const revoke = button(host, 'Revoke recovery access')
+  await expect(revoke).toBeVisible()
+  const confirmation = host.waitForEvent('dialog')
+  const press = revoke.press('Enter')
+  const dialog = await confirmation
+  const message = dialog.message()
+  await dialog.dismiss()
+  await press
+  expect(message).toContain('Juniper')
+  await revoke.press('Escape')
+  await expect(opener).toBeFocused()
+  await expect(revoke).toHaveCount(0)
+  expect(revoked).toBe(false)
+})

@@ -79,6 +79,16 @@ button {
 ::placeholder { color: var(--color-text-tertiary); opacity: 1; }
 input, textarea, select { font-family: var(--font-sans); }
 
+button:disabled {
+  cursor: not-allowed !important;
+  opacity: 0.55;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticker-window { overflow-x: auto !important; }
+  .home-ticker { animation: none !important; }
+  .home-ticker [aria-hidden] { display: none; }
+}
+
 .account-menu { position: fixed; top: 12px; right: 14px; z-index: 999; }
 .room-authority { position: fixed; bottom: 12px; right: 12px; z-index: 900; max-width: min(360px, calc(50vw - 270px)); }
 .room-authority select { max-width: 100%; }

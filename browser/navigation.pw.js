@@ -433,3 +433,49 @@ test('Chronicles and downloads hide future draft slots until the reveal', async 
   await page.reload()
   await expect(button(page, 'View record for Hidden Owl')).toBeVisible()
 })
+
+test('a slow lobby list distinguishes failed reads, retry and empty results', async ({ page }) => {
+  const pending = Promise.withResolvers()
+  let failed = false
+  await page.route('**/rest/v1/rooms?**', async route => {
+    const query = new URL(route.request().url()).searchParams
+    if (query.has('id')) return route.fulfill({ status: 403, json: {} })
+    if (query.get('data->>phase') !== 'eq.lobby' || failed) return route.fulfill({ json: [] })
+    await pending.promise
+    failed = true
+    await route.fulfill({ status: 403, json: {} })
+  })
+  await button(page, 'Join a room').click()
+  try {
+    await expect(page.getByRole('status').filter({ hasText: /Checking open lobbies/ })).toBeVisible()
+    await page.getByLabel('Room code').fill('MOON')
+  } finally { pending.resolve() }
+  await expect(page.getByText(/Could not load open lobbies/)).toBeVisible()
+  await expect(page.getByText(/No open lobbies/)).toHaveCount(0)
+  await button(page, 'Retry lobbies').click()
+  await expect(page.getByText(/No open lobbies/)).toBeVisible()
+  await expect(page.getByLabel('Room code')).toHaveValue('MOON')
+  await button(page, 'Join room').click()
+  await expect(page.getByRole('alert')).toContainText('Could not check the room')
+  await expect(page.getByLabel('Room code')).toHaveValue('MOON')
+})
+
+test('room setup and Join reflow at double size', async ({ page }) => {
+  // Double the rendered size with a 320 CSS pixel content area.
+  await page.setViewportSize({ width: 640, height: 960 })
+  await page.addStyleTag({ content: 'html { zoom: 2 }' })
+  for (const [action, title] of [['Create a room', 'New room'], ['Join a room', 'Join room']]) {
+    await button(page, action).click()
+    await expect(heading(page, title)).toBeVisible()
+    const overflow = await page.evaluate(() => {
+      const viewport = document.documentElement.clientWidth
+      return Array.from(document.querySelectorAll('button,input,select,textarea,h2'))
+        .filter(el => {
+          const box = el.getBoundingClientRect()
+          return box.left < -1 || box.right > viewport + 1
+        }).map(el => el.outerHTML.slice(0, 100))
+    })
+    expect(overflow).toEqual([])
+    await page.goBack()
+  }
+})

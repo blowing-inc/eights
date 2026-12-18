@@ -44,13 +44,17 @@ function getCached(key) {
 function setCached(key, data) { _cache[key] = { data, ts: Date.now() } }
 function bustCache(key) { delete _cache[key] }
 
-export async function sget(key) {
+export async function sget(key, { throwOnError = false } = {}) {
   try {
     const id = key.replace(/^room:/, '')
     const { data, error } = await supabase.from('rooms').select('data').eq('id', id).maybeSingle()
-    if (error) { console.error('sget error', error); return null }
+    if (error) throw error
     return data?.data ?? null
-  } catch (e) { console.error('sget exception', e); return null }
+  } catch (e) {
+    if (throwOnError) throw e
+    console.error('sget exception', e)
+    return null
+  }
 }
 
 export async function sset(key, val) {
@@ -223,7 +227,7 @@ export async function getPublicLobbies(playerId = null) {
         b.playerCount - a.playerCount ||
         b.createdAt - a.createdAt
       )
-  } catch (e) { console.error('getPublicLobbies exception', e); return [] }
+  } catch (e) { console.error('getPublicLobbies exception', e); return null }
 }
 
 // ─── Realtime ────────────────────────────────────────────────────────────────

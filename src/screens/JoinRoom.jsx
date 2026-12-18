@@ -40,14 +40,31 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
   const [lobbiesLoading, setLobbiesLoading] = useState(true)
   const [sort, setSort] = useState('familiar')
 
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
+    let active = true
     getPublicLobbies(playerId).then(data => {
+      if (!active) return
       setPublicLobbies(data)
       setLobbiesLoading(false)
     })
-  }, [playerId])
+    return () => { active = false }
+  }, [playerId, attempt])
 
-  const sortedLobbies = sortLobbies(publicLobbies, sort)
+  const sortedLobbies = sortLobbies(publicLobbies || [], sort)
+
+  async function checkRoom(id, missing) {
+    try {
+      const room = await sget('room:' + id, { throwOnError: true })
+      if (room) return room
+      setError(missing)
+      setSpectateRoom(null)
+    } catch {
+      setError('Could not check the room. Check your connection and try again.')
+    }
+    setLoading(false)
+    return null
+  }
 
   async function saveSeat(room) {
     try {
@@ -65,8 +82,8 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
   async function join() {
     if (!code.trim() || loading) return
     setLoading(true); setError(''); setSpectateRoom(null)
-    const room = await sget('room:' + code.toUpperCase())
-    if (!room) { setError('Room not found. Check the code and try again.'); setLoading(false); return }
+    const room = await checkRoom(code.trim().toUpperCase(), 'Room not found. Check the code and try again.')
+    if (!room) return
 
     if (!roomScreen(room.phase) || room.nextRoomId) {
       setError('This game has ended. Check your open games for a continuation.')
@@ -117,8 +134,8 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
     if (!spectateRoom) return
     setLoading(true); setError('')
     // Re-fetch in case room changed, then add spectator
-    const room = await sget('room:' + spectateRoom.id)
-    if (!room) { setError('Room no longer available.'); setLoading(false); setSpectateRoom(null); return }
+    const room = await checkRoom(spectateRoom.id, 'Room no longer available.')
+    if (!room) return
     const alreadySpectator = (room.spectators || []).find(s => s.id === playerId)
     if (!alreadySpectator) {
       const updated = { ...room, spectators: [...(room.spectators || []), { id: playerId, name: name.trim() }] }
@@ -192,9 +209,14 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
         </div>
 
         {lobbiesLoading ? (
-          <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0 }}>Loading…</p>
+          <p role="status" style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0 }}>Checking open lobbies...</p>
+        ) : publicLobbies === null ? (
+          <div role="alert">
+            <p>Could not load open lobbies. You can still enter a room code.</p>
+            <button style={btn('ghost')} onClick={() => { setLobbiesLoading(true); setAttempt(n => n + 1) }}>Retry lobbies</button>
+          </div>
         ) : sortedLobbies.length === 0 ? (
-          <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0 }}>No open lobbies right now.</p>
+          <p role="status" style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0 }}>No open lobbies right now.</p>
         ) : (
           <div style={{ border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
             {sortedLobbies.map((lobby, i) => (

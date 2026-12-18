@@ -111,7 +111,7 @@ for (const state of ['voting', 'blind', 'assisting', 'disconnected']) {
       await expect(button(page, /Confirm win/)).toBeEnabled()
     } else await expect(button(page, /Confirm win/)).toHaveCount(0)
     if (state === 'disconnected') await expect(page.getByText(/Checking the host/)).toBeVisible()
-    await inspect(page, 'Round', state, ['Add context or commentary…'])
+    await inspect(page, 'Round', state, ['Add a message…'])
   })
 }
 
@@ -228,3 +228,26 @@ if (process.env.EIGHTS_A11Y) {
     await inspect(page, 'Entry', 'login')
   })
 }
+
+test('join feedback during a slow read, failure and retry', async ({ page }) => {
+  await open(page)
+  const pending = Promise.withResolvers()
+  let reject = true
+  await page.route('**/rest/v1/rooms?**', async route => {
+    if (new URL(route.request().url()).searchParams.get('data->>phase') !== 'eq.lobby') return route.fallback()
+    await pending.promise
+    return route.fulfill(reject ? { status: 403, json: {} } : { json: [] })
+  })
+  await button(page, 'Join a room').click()
+  try {
+    await expect(page.getByText(/Checking open lobbies/)).toBeVisible()
+    await inspect(page, 'Entry', 'lobbies-loading')
+  } finally { pending.resolve() }
+  const retry = button(page, 'Retry lobbies')
+  await expect(retry).toBeVisible()
+  await inspect(page, 'Entry', 'lobbies-failed')
+  reject = false
+  await retry.click()
+  await expect(page.getByText(/No open lobbies/)).toBeVisible()
+  await inspect(page, 'Entry', 'lobbies-empty')
+})

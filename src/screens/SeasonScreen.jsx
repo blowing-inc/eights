@@ -437,7 +437,7 @@ export function CreateSeasonForm({ playerId, playerName, onBack, onCreate }) {
   }
 
   async function handleCreate() {
-    if (!name.trim()) return
+    if (saving || !name.trim()) return
     setSaving(true)
     setError(null)
     try {
@@ -515,13 +515,13 @@ export function CreateSeasonForm({ playerId, playerName, onBack, onCreate }) {
         </div>
         <ToggleRow
           label="Latest evolutions only"
-          description="Stored now — draft-time enforcement coming in a follow-up."
+          description="Saved as a preference. Players can still draft earlier forms."
           value={latestEvosOnly}
           onToggle={() => setLatestEvosOnly(v => !v)}
         />
       </div>
 
-      {error && <p style={{ fontSize: 13, color: 'var(--color-text-danger)', marginBottom: 12 }}>{error}</p>}
+      {error && <p role="alert" style={{ fontSize: 13, color: 'var(--color-text-danger)', marginBottom: 12 }}>{error}</p>}
       <button style={btn('primary')} onClick={handleCreate} disabled={!name.trim() || saving}>
         {saving ? 'Creating…' : 'Create season'}
       </button>

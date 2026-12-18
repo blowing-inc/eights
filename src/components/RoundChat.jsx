@@ -49,8 +49,8 @@ export default function RoundChat({ messages, onSend }) {
       {onSend && (
         <div style={{ display: 'flex', gap: 6 }}>
           <input aria-label="Round message" readOnly={sending}
-            style={{ ...inp(), margin: 0, flex: 1, fontSize: 15 }}
-            placeholder="Add context or commentary…"
+            style={{ ...inp(), margin: 0, flex: 1, minWidth: 0 }}
+            placeholder="Add a message…"
             value={text}
             onChange={e => setText(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) send() }}

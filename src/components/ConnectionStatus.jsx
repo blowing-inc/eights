@@ -54,6 +54,7 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
   }
 
   async function revoke(player) {
+    if (!window.confirm("Revoke recovery access for " + player.name + "? This ends links and sessions restored through this game. Their original device keeps access.")) return
     setBusy(true)
     setCopied(false)
     try {
