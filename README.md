@@ -125,3 +125,11 @@ Game logic is split across pure modules with no Supabase imports, no React, no s
 ## Running tests
 
 Run `npm run test:coverage`, `npm run test:review`, `npm run lint`, `npm audit` and `npm run deploy:check`. With Docker running, use `npm run test:schema` and `npm run test:stack` for the [isolated database and service checks](supabase/README.md#verification).
+
+### Browser and visual checks
+
+Run `npm run test:browser` with Docker Desktop running. The first run builds a cached Linux image with the project Node version and Playwright's Chromium and fonts. The tests use a separate offline Vite server and simulated Supabase responses. They exercise Workshop navigation and registration on light desktop and dark phone layouts. They do not verify live accounts or multiplayer behavior.
+
+Review a failure with `npx playwright show-report`. The HTML report includes screenshots and traces, with expected, actual and difference images for visual mismatches. CI saves the failed report for seven days.
+
+For intentional design changes, inspect the differences first. Run `npm run test:browser -- --update-snapshots` locally, review the changed PNGs under `browser/baselines/`, rerun without the flag and commit the accepted images with the change. Keep fixtures free of real credentials and player data.

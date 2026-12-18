@@ -7,6 +7,8 @@ dist
 .vercel
 .claude
 coverage
+test-results/
+playwright-report/
 
 # Cloudflare build output, local state and secrets
 .cloudflare/

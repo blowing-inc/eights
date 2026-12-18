@@ -1,0 +1,28 @@
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+const version = JSON.parse(readFileSync('package.json')).devDependencies['@playwright/test']
+const update = process.argv.includes('--update-snapshots')
+if (update && process.env.CI) throw new Error('Review screenshot updates locally')
+const node = readFileSync('.nvmrc', 'utf8').trim()
+const image = 'eights-browser:local'
+const build = spawnSync('docker', ['build', '-f', 'browser/Dockerfile', '-t', image,
+  '--build-arg', 'NODE_VERSION=' + node, '--build-arg', 'PLAYWRIGHT_VERSION=' + version, '.'], { stdio: 'inherit' })
+if (build.error) throw build.error
+if (build.status !== 0) process.exit(build.status ?? 1)
+const args = ['run', '--rm', '--network=none', '--shm-size=1g']
+for (const path of ['test-results', 'playwright-report', 'browser/baselines']) {
+  mkdirSync(path, { recursive: true })
+}
+// Only mount the frontend and fixtures. Never pass through local credentials.
+for (const path of ['src', 'public', 'index.html', 'browser', 'playwright.config.js']) {
+  args.push('-v', resolve(path) + ':/app/' + path + ':ro')
+}
+for (const path of ['test-results', 'playwright-report', ...(update ? ['browser/baselines'] : [])]) {
+  args.push('-v', resolve(path) + ':/app/' + path)
+}
+args.push(image, ...process.argv.slice(2))
+const result = spawnSync('docker', args, { stdio: 'inherit' })
+if (result.error) throw result.error
+process.exitCode = result.status ?? 1

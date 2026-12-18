@@ -13,6 +13,8 @@ export default [
       "build/**",
       "node_modules/**",
       "coverage/**",
+      "test-results/**",
+      "playwright-report/**",
       "scripts/coverage/**",
       ".claude/**",
       "supabase/functions/**",
