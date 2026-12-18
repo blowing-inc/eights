@@ -15,12 +15,7 @@ function ToggleRow({ label, description, value, onToggle }) {
         <div style={{ fontSize: 14, color: 'var(--color-text-primary)' }}>{label}</div>
         {description && <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 1 }}>{description}</div>}
       </div>
-      <button
-        onClick={onToggle}
-        style={{ flexShrink: 0, marginLeft: 16, width: 40, height: 22, borderRadius: 99, border: 'none', outline: value ? 'none' : '0.5px solid var(--color-border-secondary)', padding: 0, background: value ? 'var(--color-text-info)' : 'var(--color-background-tertiary)', cursor: 'pointer', position: 'relative', transition: 'background 0.15s' }}
-      >
-        <span style={{ position: 'absolute', top: 3, left: value ? 20 : 3, width: 16, height: 16, borderRadius: '50%', background: '#fff', transition: 'left 0.15s', display: 'block' }} />
-      </button>
+      <button type="button" className="setting-switch" role="switch" aria-label={label} aria-checked={value} onClick={onToggle} />
     </div>
   )
 }
@@ -271,12 +266,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
         <div style={{ marginBottom: '1.5rem', padding: '12px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: toneEnabled ? 12 : 0 }}>
             <div style={{ fontSize: 14, color: 'var(--color-text-primary)' }}>Season tone</div>
-            <button
-              onClick={() => setToneEnabled(v => !v)}
-              style={{ flexShrink: 0, marginLeft: 16, width: 40, height: 22, borderRadius: 99, border: 'none', outline: toneEnabled ? 'none' : '0.5px solid var(--color-border-secondary)', padding: 0, background: toneEnabled ? 'var(--color-text-info)' : 'var(--color-background-tertiary)', cursor: 'pointer', position: 'relative', transition: 'background 0.15s' }}
-            >
-              <span style={{ position: 'absolute', top: 3, left: toneEnabled ? 20 : 3, width: 16, height: 16, borderRadius: '50%', background: '#fff', transition: 'left 0.15s', display: 'block' }} />
-            </button>
+            <button type="button" className="setting-switch" role="switch" aria-label="Season tone" aria-checked={toneEnabled} onClick={() => setToneEnabled(v => !v)} />
           </div>
           {toneEnabled && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

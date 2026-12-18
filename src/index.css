@@ -132,12 +132,54 @@ input:focus, textarea:focus {
   box-shadow: 0 0 0 3px rgba(55,138,221,0.15);
 }
 
-/* Ensure tap targets are comfortably large on mobile */
-@media (pointer: coarse) {
-  button:not([style]) {
-    min-height: 44px;
-  }
+/* The hit area includes the space around the switch track. */
+.setting-switch {
+  flex: none;
+  margin-left: 16px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
+.setting-switch::before, .setting-switch::after {
+  content: "";
+  grid-area: 1 / 1;
+  border-radius: 99px;
+}
+.setting-switch::before {
+  width: 40px;
+  height: 22px;
+  background: var(--color-background-tertiary);
+  box-shadow: inset 0 0 0 1px var(--color-text-secondary);
+}
+.setting-switch::after {
+  width: 16px;
+  height: 16px;
+  transform: translateX(-9px);
+  background: var(--color-text-secondary);
+}
+.setting-switch[aria-checked=true]::before {
+  background: var(--color-text-info);
+  box-shadow: none;
+}
+.setting-switch[aria-checked=true]::after {
+  transform: translateX(9px);
+  background: var(--color-background-primary);
+}
+
+@media (pointer: coarse) {
+  button, select { min-height: 36px; min-width: 32px; }
+  input:not([type=checkbox]):not([type=radio]), textarea, select {
+    font-size: max(16px, 1rem);
+  }
+  .room-authority select { font-size: 16px; }
+  button:not([style]), .room-authority button { min-height: 44px; }
+  button { overflow-wrap: anywhere; }
+}
+
 
 .sheet-dialog {
   width: 100%;

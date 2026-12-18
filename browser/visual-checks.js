@@ -26,6 +26,10 @@ export function layoutIssues() {
       issues.add('Text exceeds box · ' + name)
     }
     if (el.matches('h1,h2,h3,label,p')) continue
+    if (matchMedia('(pointer: coarse)').matches && el.matches('button,select') &&
+        (r.width < 31.5 || r.height < 35.5)) {
+      issues.add('Small touch target ' + name)
+    }
     const x = r.left + r.width / 2
     const y = r.top + r.height / 2
     if (y >= 0 && y < innerHeight && !el.disabled && !el.contains(document.elementFromPoint(x, y))) {
