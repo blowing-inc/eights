@@ -897,6 +897,52 @@ try {
     END IF;
   END $$;` })
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
+  // Rehearse a data-only restore on a second database. Keep the dump inside
+  // this disposable container and never connect to the developer's stack.
+  run(psql, { input: `
+    DO $$ DECLARE guest jsonb := public.eights_guest_session();
+    BEGIN
+      PERFORM public.eights_register(guest->>'token', 'Restore Player', '24680');
+      INSERT INTO public.combatants(id, name, owner_id, lineage)
+        VALUES ('restore-fox', 'Lantern Fox', guest->>'id', '{"rootId":"restore-fox"}');
+    END $$;
+    CREATE DATABASE rehearsal;
+  ` })
+  const target = [...psql, '-d', 'rehearsal']
+  run(target, { input: 'CREATE PUBLICATION supabase_realtime;' })
+  for (const file of readdirSync(migrations).filter(name => name.endsWith('.sql')).sort()) {
+    run([...target, '-1', '-f', '-'], { input: readFileSync(new URL(file, migrations), 'utf8') })
+  }
+  run(['exec', container, 'pg_dump', '-U', 'postgres', '-d', 'postgres', '-n', 'public',
+    '-n', 'eights_private', '--data-only', '--disable-triggers', '-f', '/tmp/game.sql'])
+  run([...target, '-1', '-f', '/tmp/game.sql'])
+  // Compare every row, including award history and private identity mappings,
+  // without printing game records or credential material to CI logs.
+  const fingerprint = `
+    SELECT format('SELECT %L, count(*), md5(string_agg(to_jsonb(r)::text, chr(10) ORDER BY to_jsonb(r)::text)) FROM %I.%I r',
+      schemaname || '.' || tablename, schemaname, tablename)
+    FROM pg_tables WHERE schemaname IN ('public','eights_private') ORDER BY schemaname, tablename
+    \\gexec
+  `
+  const source = run([...psql, '-At'], { input: fingerprint })
+  if (!source || source !== run([...target, '-At'], { input: fingerprint })) {
+    throw new Error('Restored data differs from source')
+  }
+  run(target, { input: checks })
+  run(target, { input: `
+    TRUNCATE eights_private.sessions, eights_private.guest_recovery,
+      eights_private.host_assists, eights_private.host_watch,
+      eights_private.room_presence, eights_private.round_writers;
+    SET ROLE anon;
+    DO $$ DECLARE actor jsonb := public.eights_login('Restore Player', '24680');
+    BEGIN
+      IF actor->>'token' IS NULL OR NOT EXISTS (
+        SELECT FROM public.combatants WHERE id = 'restore-fox'
+          AND owner_id = actor->>'id' AND lineage->>'rootId' = 'restore-fox'
+      ) THEN RAISE EXCEPTION 'Restored sign-in, ownership or lineage failed'; END IF;
+    END $$;
+  ` })
+  process.stdout.write('Isolated restore, data comparison and fresh sign-in passed.\n')
 } finally {
   if (container) run(['rm', '-f', container], { stdio: 'ignore' })
 }

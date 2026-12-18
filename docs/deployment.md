@@ -83,6 +83,8 @@ npx supabase functions deploy admin-action --remote=NEW_PROJECT_REF
 npx supabase db dump --remote=NEW_PROJECT_REF --schema public,eights_private --data-only --use-copy --file BACKUP_PATH
 ```
 
+The automated rehearsal in `npm run test:schema` dumps both schemas from a populated disposable PostgreSQL 17 database into a second fresh database. It compares every table, clears restored sessions, guest links, presence, assistance and editor holds, then checks login, ownership, lineage and Realtime publication. This validates the local PostgreSQL procedure. Managed Supabase restore privileges and off-site backup retention still need verification.
+
 - [ ] Rehearse a restore into a separate restricted project before relying on the backup. Apply the matching schema, then restore data with a PostgreSQL operator who can manage triggers and foreign keys. Check row counts, lineage, ownership, award history, Realtime membership and sign-in. A data-only dump can fire game triggers during restore. Validate the restored state before opening access.
 - [ ] Treat backups as sensitive. Restoring can revive previously revoked sessions and pending guest links. Invalidate restored session and recovery records before reopening, rotate the admin secret and plan for guest access recovery. Preserve identities and game history. Keep the original database intact until the replacement is verified.
 
