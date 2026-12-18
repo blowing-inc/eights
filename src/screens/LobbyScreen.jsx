@@ -416,7 +416,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
           {guestStartPrompt === 'confirming' ? (
             <div style={{ padding: '12px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', marginBottom: 10 }}>
               <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: '0 0 10px' }}>
-                You're the host but not logged in. If you disappear, your players will be stuck — the arena waits for its host.
+                You're hosting as a guest. Return in this browser, or transfer the game before leaving. A participating Super Host can step in after 60 seconds away.
               </p>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button style={{ ...btn('ghost'), flex: 1, fontSize: 13, padding: '7px 10px', color: 'var(--color-text-warning)', borderColor: 'var(--color-border-warning)' }}

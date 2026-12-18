@@ -183,6 +183,7 @@ export default function App({ initialActor, identity }) {
   }, [])
   const isAssistant = !!room && room.host !== playerId && assistance?.roomId === room.id && assistance.hostId === room.host && assistance.actingHostId === playerId
   async function login(user) {
+    sessionStorage.removeItem('adminSession')
     localStorage.setItem('eights_user', JSON.stringify(user))
     setCurrentUser(user)
     setIdentityError('')
@@ -220,7 +221,14 @@ export default function App({ initialActor, identity }) {
 
   async function logout() {
     if (!confirmLeave()) return
-    const guest = await identity.logout()
+    sessionStorage.removeItem('adminSession')
+    let guest
+    try {
+      guest = await identity.logout()
+    } catch {
+      setIdentityError('Could not finish logging out. Reload to check your session before handing over this device.')
+      return
+    }
     setRetryRoom(null)
     setOpenLobbies([])
     setGuestId(guest.id)
@@ -339,8 +347,8 @@ export default function App({ initialActor, identity }) {
     if (pendingSeason) {
       try {
         await updateSeason(pendingSeason.id, { series_played: pendingSeason.series_played + 1 })
-      } catch (e) {
-        console.error('updateSeason series_played failed', e)
+      } catch {
+        setIdentityError('Room created, but the season count could not be updated. Check the season before starting another series.')
       }
     }
     enterGame(r)
@@ -404,7 +412,7 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'auth')
     content = <AuthScreen identity={identity} onLogin={login} onBack={back} />
   else if (screen === 'admin')
-    content = <AdminScreen onBack={back} />
+    content = <AdminScreen key={entry.index} tab={entry.id || 'Games'} onTab={tab => open('admin', tab)} onBack={back} />
   else if (screen === 'home' || screen === 'superhost')
     content = <HomeScreen onCreate={() => open('create')} onJoin={() => open('join')} onChronicles={() => open('chronicles')} onArchive={() => open('archive')} onPlayers={() => open('players')} onWorkshop={() => open('workshop')} onSuperHost={() => open('superhost')} onDev={startDevMode} currentUser={currentUser} onLogin={goAuth} onLogout={logout} onAdmin={() => open('admin')} openLobbies={openLobbies} onLobbies={() => open('lobbies')} onHelp={() => open('help')} />
   else if (screen === 'create')

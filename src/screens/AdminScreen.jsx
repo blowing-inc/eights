@@ -20,50 +20,64 @@ function getValidSession() {
     if (!token) return null
     const [payload] = token.split('.')
     const { exp } = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))
-    return Date.now() < exp ? token : null
+    return Number.isFinite(exp) && Date.now() < exp ? exp : null
   } catch {
     return null
   }
 }
 
-export default function AdminScreen({ onBack }) {
-  const [phase,    setPhase]    = useState(() => getValidSession() ? 'admin' : 'pin')
+export default function AdminScreen({ onBack, tab, onTab }) {
+  const [expires, setExpires] = useState(getValidSession)
   const [pin,      setPin]      = useState('')
   const [pinError, setPinError] = useState('')
   const [loading,  setLoading]  = useState(false)
-  const [tab,      setTab]      = useState('Games')
+
+  useEffect(() => {
+    if (!expires) return
+    const timer = setTimeout(() => {
+      sessionStorage.removeItem(SESSION_KEY)
+      setExpires(null)
+      setPinError('Admin session expired. Enter the PIN again.')
+    }, expires - Date.now())
+    return () => clearTimeout(timer)
+  }, [expires])
 
   useEffect(() => {
     if (pin.length < 5) return
+    let active = true
 
     async function verify() {
       setLoading(true)
       setPinError('')
       const { data, error } = await supabase.functions.invoke('verify-admin-pin', { body: { pin } })
+      if (!active) return
       setLoading(false)
+      setPin('')
       if (error || !data?.token) {
         const msg = data?.error === 'Too many attempts. Try again later.'
           ? 'Too many attempts. Try again in 15 minutes.'
           : 'Wrong admin PIN.'
         setPinError(msg)
-        setPin('')
         return
       }
       sessionStorage.setItem(SESSION_KEY, data.token)
-      setPhase('admin')
+      const exp = getValidSession()
+      if (!exp) setPinError('Admin session could not be verified. Please retry.')
+      setExpires(exp)
     }
 
     verify()
+    return () => { active = false }
   }, [pin])
 
-  if (phase === 'pin') {
+  if (!expires) {
     return (
       <Screen title="Admin" onBack={onBack}>
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, margin: '-0.5rem 0 1.5rem', textAlign: 'center' }}>
           Enter the admin PIN to continue.
         </p>
         {pinError && (
-          <p style={{ color: 'var(--color-text-danger)', fontSize: 13, textAlign: 'center', margin: '-8px 0 16px' }}>
+          <p role="alert" style={{ color: 'var(--color-text-danger)', fontSize: 13, textAlign: 'center', margin: '-8px 0 16px' }}>
             {pinError}
           </p>
         )}
@@ -81,7 +95,7 @@ export default function AdminScreen({ onBack }) {
     <Screen title="Admin" onBack={onBack}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 0, marginBottom: '1.25rem', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
         {TABS.map(t => (
-          <button key={t} onClick={() => setTab(t)}
+          <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => { if (tab !== t) onTab(t) }}
             style={{
               background: 'none', border: 'none', whiteSpace: 'nowrap',
               borderBottom: tab === t ? '2px solid var(--color-text-primary)' : '2px solid transparent',

@@ -173,7 +173,7 @@ test('admin access', async ({ page }) => {
   await expect(page.getByText(/Enter the admin PIN/)).toBeVisible()
   for (const name of '0123456789') await expect(page.getByRole('button', { name, exact: true })).toBeEnabled()
   await inspect(page, 'Admin', 'pin')
-  await page.route('**/functions/v1/verify-admin-pin', route => route.fulfill({ json: { token: 'fixture' } }))
+  await page.route('**/functions/v1/verify-admin-pin', route => route.fulfill({ json: { token: btoa(JSON.stringify({ exp: Date.now() + 60000 })) + '.fixture' } }))
   for (const name of '12345') await page.getByRole('button', { name, exact: true }).click()
   await button(page, 'Users').click()
   await expect(page.getByText('Super Hosts', { exact: true })).toBeVisible()

@@ -1,3 +1,4 @@
+import { useUnsavedWork } from '../navigation.js'
 import { useState } from 'react'
 import Screen from '../components/Screen.jsx'
 import { btn, inp, lbl, tab } from '../styles.js'
@@ -63,10 +64,13 @@ const POOL_OPTIONS = [
   { value: 'weighted-liked', label: 'Fan favourites' },
 ]
 
+const defaults = { rosterSize: 8, isPublic: false, spectatorsAllowed: true, anonymousCombatants: false, blindVoting: false, biosRequired: false, allowEvolutions: true, allowDraws: true, allowMerges: true, arenaMode: 'none', arenaConfig: null, arenaEvolutionEnabled: false }
+
 export default function CreateRoom({ playerId, playerName, setPlayerName, lockedName, isGuest, onLogin, onCreated, onBack, seasonId }) {
   const [name, setName] = useState(playerName)
   const [loading, setLoading] = useState(false)
-  const [settings, setSettings] = useState({ rosterSize: 8, isPublic: false, spectatorsAllowed: true, anonymousCombatants: false, blindVoting: false, biosRequired: false, allowEvolutions: true, allowDraws: true, allowMerges: true, arenaMode: 'none', arenaConfig: null, arenaEvolutionEnabled: false })
+  const [settings, setSettings] = useState(defaults)
+  useUnsavedWork(name !== playerName || JSON.stringify(settings) !== JSON.stringify(defaults))
 
   // Arena picker state for single mode
   const [arenas,       setArenas]       = useState([])
@@ -120,7 +124,7 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
   }
 
   async function create() {
-    if (!name.trim()) return
+    if (loading || !name.trim()) return
     setLoading(true)
     const roomCode = Math.random().toString(36).slice(2, 6).toUpperCase()
     const room = {
@@ -156,13 +160,13 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
 
   return (
     <Screen title="New room" onBack={onBack}>
-      <label style={lbl}>Your name</label>
-      <input style={{ ...inp(), opacity: lockedName ? 0.65 : 1 }} value={name} onChange={e => { if (!lockedName) setName(e.target.value) }} placeholder="Enter your name" onKeyDown={e => e.key === 'Enter' && create()} autoFocus={!lockedName} readOnly={lockedName} />
+      <label htmlFor="host-name" style={lbl}>Your name</label>
+      <input id="host-name" style={{ ...inp(), opacity: lockedName ? 0.65 : 1 }} value={name} onChange={e => { if (!lockedName) setName(e.target.value) }} placeholder="Enter your name" onKeyDown={e => e.key === 'Enter' && create()} autoFocus={!lockedName} readOnly={lockedName} />
       {lockedName && <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '-8px 0 8px' }}>Logged in — name set by account.</p>}
 
       {isGuest && (
         <p style={{ fontSize: 12, color: 'var(--color-text-warning)', margin: '-8px 0 8px' }}>
-          You're creating as a guest. If you disappear, the game has no host — nobody moves forward.{' '}
+          Hosting as a guest? Return in this browser to keep your seat. A participating Super Host can step in after 60 seconds away.{' '}
           <button onClick={onLogin} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-warning)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>Log in first →</button>
         </p>
       )}
