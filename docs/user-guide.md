@@ -97,6 +97,23 @@ The host sees a readiness tracker once they've submitted their own draft. When a
 
 ---
 
+## Portraits
+
+Draw your own combatants whenever you like. Portraits are optional, and the game never waits for one. The combatant must be saved first. Choose **Draw** in the Workshop, on the combatant's page, in its Stats record or under **Draw your combatants** once your draft is locked.
+
+Pen, Eraser, Fill and Pick work with a mouse, finger or stylus. Pinch or use **View** to zoom. **Layers** is there if you want it.
+
+- **Save for later** keeps the drawing private. Open it again from any device where you are signed in.
+- **Submit** shows the new image to everyone, including in a game already in progress. Later changes stay private until you submit again.
+- If a save fails, your drawing stays open. Try again. If another device saved first, choose whether to replace that drawing or open it.
+- If the tab is lost, open the drawing again on the same device and choose **Restore it**.
+
+Only the player who owns the combatant can draw it. Drafting or hosting it does not count. A new form made by an evolution or merge starts without a portrait.
+
+A finished round shows how each combatant looked at the time. If the portrait has changed, tap **Then** to switch to **Now**. A round from before the first portrait shows the current one, marked **Now**.
+
+---
+
 ## Rounds
 
 The host starts Round 1. After each decision the matchup stays visible with the result. Choose **Review** to revisit revealed rounds, arena rules and chat. Each combatant has a **Stats** control on their own row. Back returns to the review. Spectators can review too.

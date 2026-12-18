@@ -12,6 +12,16 @@ Repairs apply one combatant at a time. The client checks the preview again befor
 
 For hosted setup, see the [fresh deployment checklist](../docs/deployment.md). Keep the admin secret and service role out of the frontend.
 
+## Portraits
+
+The [portraits migration](migrations/20261218020000_combatant_portraits.sql) adds a public list of submitted images, private tables for editable drawings and two Storage buckets. It needs no backfill. Deploy the `portraits` and `admin-action` functions with it.
+
+- Every read or save of a drawing goes through the `portraits` function. It checks the Eights session and the owner on the combatant's own record each time. Room roles grant nothing.
+- `portrait-drawings` is private and has no Storage policies. Only the function can issue links to it, and they expire. `portraits` is public, with random file names and no listing. Files never change.
+- Files no longer in use are queued in the same transaction that replaces them, then deleted. Each save also clears uploads abandoned for a day. A failed deletion stays queued for the next one.
+- A player can start 20 saves in 10 minutes and 150 in a day.
+- To remove an image, open **Admin > Combatants**, search, and choose **Remove portrait**. The previous image returns. Browsers and the CDN may keep a copy for a while.
+
 ## Local development
 
 Run `npm run supabase:start` and use the local API URL and anon key in the frontend's `.env.local`. Set a separate five-digit `ADMIN_PIN` and a random `ADMIN_SIGNING_SECRET` (32 bytes encoded as hex) in `supabase/functions/.env` for local admin actions. Use `npm run supabase:stop` when finished. An existing Docker volume keeps its old schema. Use an empty project for a fresh installation. No data migration is provided.
@@ -20,6 +30,7 @@ Run `npm run supabase:start` and use the local API URL and anon key in the front
 
 - `npm run test:schema` applies all active migrations in order to a temporary PostgreSQL 17 container. It exercises game rules, ownership, permission checks and publication membership.
 - `npm run test:stack` starts an isolated local Supabase project on ports 55320–55329 and 8183. It supplies a temporary admin PIN, runs the API and authority suites, and discards that test project. Allow time for Docker downloads and real host and helper absence intervals.
+- `npm run test:portraits` starts the same isolated project with Storage included. It runs the portrait API checks in `scripts/test-portraits.js` and the live drawing tests in `browser/portraits.storage.js`. It uses the same ports, so run one stack at a time.
 - To run the suites separately against an existing **local test database**, set `SUPABASE_URL` and `SUPABASE_ANON_KEY` from local status. Match `EIGHTS_TEST_ADMIN_PIN` to the admin functions' `ADMIN_PIN`. Run `npm run test:supabase` and `npm run test:authority`. These create test records. Without the admin PIN, the first suite skips admin checks and the second refuses to run.
 
-Eights uses its own verified sessions for guests and PIN accounts. The Auth test checks that a Supabase anonymous sign-in cannot impersonate a player or grant administrative access. Room updates, votes and awards use the Realtime publication. Live multi-device testing remains in the [revival checklist](../docs/revival-remaining-work.md).
+Eights uses its own verified sessions for guests and PIN accounts. The Auth test checks that a Supabase anonymous sign-in cannot impersonate a player or grant administrative access. Room updates, votes, awards and submitted portraits use the Realtime publication. Private drawings must never be added to it. Live multi-device testing remains in the [revival checklist](../docs/revival-remaining-work.md).

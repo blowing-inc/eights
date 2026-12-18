@@ -159,6 +159,8 @@ Run `npm run test:playthrough` for the multiplayer rehearsal. It starts an empty
 - `npm run test:playthrough -- resilience.live.js` runs just the recovery scenarios. They seed specific phases through the room RPC. They cover a missing lobby host, conflicting roster locks, offline guest edits and retry, two helpers racing after 60 seconds, a second disconnect, and a helper save arriving after the host returns. They also exercise skipped evolution and merge requests and a spectator missing Realtime updates.
 - The mobile test freezes and resumes a Chromium page. Keep real phone backgrounding, screen lock and switching networks on the manual playthrough checklist.
 
+Run `npm run test:portraits` for drawing and saving portraits against real Storage. It draws with touch events on an emulated phone, submits during a vote, reopens the drawing in a second browser and checks conflicts, lost replies and recovery. It also needs the shared local ports. `browser/portrait-editor.pw.js` tests the [portrait editor](portrait-editor/README.md) on its own.
+
 Open the most recent run with `npx playwright show-report`. The multiplayer report includes captures of changing screens such as the lobby, draft, temporary host, MVP ballot and game history. Stable views use saved reference images, with expected, actual and difference images for mismatches. Traces are enabled only for offline test failures to keep live session tokens out of traces. CI retains the multiplayer report and failed offline reports for seven days.
 
 ### Visual review gallery

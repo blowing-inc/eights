@@ -190,6 +190,17 @@ The Stash
   public listings. The API allows reading them. Editing and deletion
   still require authority over the creation.
 
+Portrait
+  An optional drawing of a combatant, made by its owner in the Eights
+  Portrait Editor. Lineage does not pass it on. An evolution or merge starts
+  without one.
+
+  Save for later — stores the editable drawing privately.
+  Submit — also publishes an image. Every submitted image is kept with its
+    time, unless an admin removes it.
+  Then / Now — a resolved round shows the image from that time (Then) and can
+    switch to the current one (Now).
+
 Bio History
   Every bio edit appends the previous bio to bio_history with a timestamp and
   the userId/name of who made the change. The bio log is visible as a

@@ -38,12 +38,12 @@ npx supabase db push --remote=NEW_PROJECT_REF --dry-run
 npx supabase db push --remote=NEW_PROJECT_REF
 ```
 
-- [ ] Run these read-only checks in that project's SQL editor. Expect three published tables, no public game tables with RLS disabled and two false privilege results. The migration already adds the tables. Avoid adding them a second time.
+- [ ] Run these read-only checks in that project's SQL editor. Expect four published tables, no public game tables with RLS disabled and two false privilege results. The migration already adds the tables. Avoid adding them a second time.
 
 ```sql
 select tablename from pg_publication_tables
 where pubname = 'supabase_realtime' and schemaname = 'public'
-  and tablename in ('rooms', 'awards', 'votes') order by tablename;
+  and tablename in ('rooms', 'awards', 'votes', 'combatant_portraits') order by tablename;
 
 select tablename from pg_tables where schemaname = 'public' and not rowsecurity;
 
@@ -51,6 +51,7 @@ select has_table_privilege('anon', 'public.rooms', 'INSERT,UPDATE,DELETE'),
        has_function_privilege('authenticated', 'public.eights_admin_reset_pin(text,text)', 'EXECUTE');
 ```
 
+- [ ] In Storage, confirm `portraits` is public, `portrait-drawings` is private, and neither has any policies. The migration creates both. Check that the project's upload limit is at least 40 MB.
 - [ ] Confirm guest sessions, registration and PIN login work with the app. Eights uses the server-issued session in `x-eights-session` on database requests. Player PINs are salted hashes. Login attempts persist per normalized username with a five-attempt, 15-minute window. Supabase Auth anonymous sign-in is exercised separately by local tests. A Supabase Auth identity alone grants no game seat.
 
 ## 3. Configure secrets and admin functions
@@ -61,15 +62,16 @@ select has_table_privilege('anon', 'public.rooms', 'INSERT,UPDATE,DELETE'),
 | `VITE_SUPABASE_ANON_KEY` | Frontend build environment | Public anon key for that same project, as tested locally |
 | `ADMIN_SIGNING_SECRET` | Supabase Edge Function secrets | Generate 32 random bytes encoded as hex. Use a different secret per project. |
 | `ADMIN_PIN` | Supabase Edge Function secrets | Unique five-digit value for the admin keypad. Preserve leading zeros. |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Edge runtime only | Confirm the project provides both to `admin-action` |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Edge runtime only | Confirm the project provides both to `admin-action` and `portraits` |
 | `EIGHTS_TEST_ADMIN_PIN` | Local test process only | Only needed for running the separate local suites manually |
 
 - [ ] Set `ADMIN_PIN` and `ADMIN_SIGNING_SECRET` through the new project's Edge Function secrets dashboard. Store both in the operator's password manager. Never put them, the service role key, session tokens or recovery URLs in frontend variables, tickets, logs or Git. The two Vite values are public in the bundle. Configure the matching GitHub Actions secrets for CI as needed.
-- [ ] Deploy both functions to the same project. Keep the gateway JWT check used by the local setup. The app also verifies the admin PIN and signed token. A public API key alone grants no admin action. See [Supabase function headers](https://supabase.com/docs/guides/functions/auth-headers) and [function secrets](https://supabase.com/docs/guides/functions/secrets).
+- [ ] Deploy all three functions to the same project. Keep the gateway JWT check used by the local setup. The app also verifies the admin PIN and signed token. A public API key alone grants no admin action. See [Supabase function headers](https://supabase.com/docs/guides/functions/auth-headers) and [function secrets](https://supabase.com/docs/guides/functions/secrets).
 
 ```sh
 npx supabase functions deploy verify-admin-pin --remote=NEW_PROJECT_REF
 npx supabase functions deploy admin-action --remote=NEW_PROJECT_REF
+npx supabase functions deploy portraits --remote=NEW_PROJECT_REF
 ```
 
 - [ ] Test a wrong PIN, a successful admin login and a reversible Super Host grant and revocation on a test account. For a gateway rejection, check the project URL, client key and function logs before changing authentication settings.
@@ -84,6 +86,8 @@ npx supabase functions deploy admin-action --remote=NEW_PROJECT_REF
 npx supabase db dump --remote=NEW_PROJECT_REF --schema public,eights_private --data-only --use-copy --file BACKUP_PATH
 ```
 
+- [ ] Back up the files in the `portraits` and `portrait-drawings` buckets at the same time. A database dump holds only their paths. Without the files, restored combatants show the placeholder and their drawings cannot be opened. Treat the private drawings as sensitive.
+
 The automated rehearsal in `npm run test:schema` dumps both schemas from a populated disposable PostgreSQL 17 database into a second fresh database. It compares every table, clears restored sessions, guest links, presence, assistance and editor holds, then checks login, ownership, lineage and Realtime publication. This validates the local PostgreSQL procedure. Managed Supabase restore privileges and off-site backup retention still need verification.
 
 - [ ] Rehearse a restore into a separate restricted project before relying on the backup. Apply the matching schema, then restore data with a PostgreSQL operator who can manage triggers and foreign keys. Check row counts, lineage, ownership, award history, Realtime membership and sign-in. A data-only dump can fire game triggers during restore. Validate the restored state before opening access.
@@ -95,7 +99,7 @@ The automated rehearsal in `npm run test:schema` dumps both schemas from a popul
 - [ ] Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY for Eights in the infrastructure repository secrets and verify the corresponding Pages environment after applying. The app repository CI secrets are separate. Only the public anon JWT belongs in the browser.
 - [ ] Rehearse with CF_PAGES=1 and both public variables exported. Run npm run build and verify dist/index.html and its referenced assets. [Pages supplies CF_PAGES](https://developers.cloudflare.com/pages/configuration/build-configuration/) automatically. Unset it after local testing.
 - [ ] Verify the production build on eights.pages.dev after a main push. Check DNS and TLS separately before using eights.team-play.city. Terraform leaves DNS for this application unmanaged.
-- [ ] Check guest reconnect, a second device joining, live updates and admin access. Record the deployment ID and backup location. If needed, roll back to a compatible Pages deployment. A build referencing a deleted database cannot restore service.
+- [ ] Check guest reconnect, a second device joining, live updates, a submitted portrait and admin access. Record the deployment ID and backup location. If needed, roll back to a compatible Pages deployment. A build referencing a deleted database cannot restore service.
 
 ## Alternative Worker deployment
 

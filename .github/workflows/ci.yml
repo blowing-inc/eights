@@ -76,6 +76,7 @@ jobs:
       - run: npm run test:schema
       - run: npm run test:stack
       - run: npm run test:playthrough
+      - run: npm run test:portraits
       - uses: actions/upload-artifact@v4
         if: always() && hashFiles('playwright-report/index.html') != ''
         with:

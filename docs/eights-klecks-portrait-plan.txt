@@ -1,7 +1,7 @@
 EIGHTS — COMBATANT PORTRAIT EDITOR
 FIRST RELEASE + FUTURE WORK PLAN
 
-Status — deferred until the core game has a working MVP and the multi-device playthrough is done. See docs/backlog.md for the shared starting point with the motion plan.
+Status — the first release (phases 0 to 4) is built and tested locally. It has not been deployed. Real phones, a stylus and a first-time player still need a check. Section 9 stays future work. Measurements and the fork's change list are in portrait-editor/README.md.
 
 1. PURPOSE
 
@@ -189,9 +189,9 @@ Reliability
   - Extra image sizes or lossless WebP, if measurements justify them.
   - Storage usage reporting.
 
-10. OPEN QUESTIONS AND NON-GOALS
+10. ANSWERS AND NON-GOALS
 
-Phase 0 must answer: PSD round-trip through the embed, fill settings, phone performance, the canvas and layer limits, and how large the fork needs to be.
+Phase 0 chose PSD. No Klecks fill setting removed the halo, so the fork has its own edge fill and needs no Lines and Colors layers. The canvas, card and layer limits stay as planned. Phone performance has only been emulated.
 
 Not planned: a professional illustration suite, vector drawing, live collaborative drawing, AI image generation or a separate application server.
 
