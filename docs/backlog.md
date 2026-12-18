@@ -6,6 +6,16 @@ Canonical terminology: [docs/glossary.md](glossary.md). The glossary wins over a
 
 ---
 
+## Future game modes and minigames
+
+The long-term goal is to let friends bring the same Eights identity and creations into different narrative games. A new mode should be mostly about writing its rules and screens. Players should recognize how to join, play as a guest, sign in, find their creations and get back into a game.
+
+Use a bracket tournament as a design exercise. Can it reuse guest and PIN sessions, profiles, ownership checks, the Workshop, navigation, lobby, spectator views and host recovery? Let the mode decide how entrants are paired, how a draw affects advancement, when the next matchup starts and what concludes the tournament. Keep the existing game playable with its current rules and vocabulary.
+
+Before extracting a framework, walk through both modes from joining to revisiting the results. Decide which UI and services they actually share, how each records outcomes in The Chronicles and how character lineage carries across modes. Preserve the loose, collaborative storytelling at the table. The choice of a second mode remains open.
+
+This design pass is deferred. It does not change the current testing priorities or call for a schema change or refactor now.
+
 ## Future upgrade — room-scoped guest recovery
 
 For a larger group, consider limiting a host-issued recovery to the guest's seat in that game. Preserve drafting, voting, delegated evolution and merges. Check the room on every write, including creation and account linking, and keep revocation effective after redemption. Leave full history consolidation with the admin.
