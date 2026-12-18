@@ -12,6 +12,7 @@
     "preview": "npm run build && vite preview",
     "test": "vitest run",
     "test:browser": "node scripts/test-browser.js",
+    "test:playthrough": "node scripts/test-stack.js --browser",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:schema": "node scripts/test-schema.js",

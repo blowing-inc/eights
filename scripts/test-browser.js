@@ -11,7 +11,10 @@ const build = spawnSync('docker', ['build', '-f', 'browser/Dockerfile', '-t', im
   '--build-arg', 'NODE_VERSION=' + node, '--build-arg', 'PLAYWRIGHT_VERSION=' + version, '.'], { stdio: 'inherit' })
 if (build.error) throw build.error
 if (build.status !== 0) process.exit(build.status ?? 1)
-const args = ['run', '--rm', '--network=none', '--shm-size=1g']
+const project = process.env.EIGHTS_STACK
+if (project && !/^eights-test-[a-f0-9]{8}-[a-f0-9]{3}$/.test(project)) throw new Error('Expected an isolated test stack')
+const args = ['run', '--rm', '--network', project ? 'supabase_network_' + project : 'none', '--shm-size=1g']
+if (project) args.push('-e', 'EIGHTS_STACK', '-e', 'SUPABASE_ANON_KEY', '-e', 'EIGHTS_TEST_ADMIN_PIN')
 for (const path of ['test-results', 'playwright-report', 'browser/baselines']) {
   mkdirSync(path, { recursive: true })
 }

@@ -51,7 +51,11 @@ Documentation updated. The [player guide](user-guide.md), in-game help and [glos
 
 ## 6. Final verification and playthrough
 
-**Automated checks passed locally on Node 24.22.3. Live play is pending.** The PostgreSQL install and two isolated Supabase runs passed. The second run added simultaneous join and draft-save conflicts with retries. Coverage passed for 501 game tests with 99.81% line coverage on the configured files. Four offline review tests, lint, workflow validation, dependency audit, production preview and Cloudflare dry runs passed. The build still warns about the main bundle size. No hosted CI, backup restoration or deployment was performed.
+**Automated checks passed locally on Node 24.22.3. Live play is pending.** The PostgreSQL install and two isolated Supabase runs passed. The second run added simultaneous join and draft-save conflicts with retries. Coverage passed for 504 tests with 99.81% line coverage on the configured files. Four offline review tests, lint, workflow validation, dependency audit, production preview and Cloudflare dry runs passed. The build still warns about the main bundle size. No hosted CI, backup restoration or deployment was performed.
+
+### Automated browser rehearsal
+
+See [browser and visual checks](../README.md#browser-and-visual-checks) for commands and screenshot review. The multiplayer run uses real local sessions in four Chromium profiles. It exercises three roster slots, spectator reactions, simultaneous picks, a host-written evolution, a delegated merge, temporary assistance, host return, MVP voting and completed-game history. The host leaves the room by returning to Home. Keep the physical network interruption, backgrounded phones, competing helpers, guest recovery, host transfer and series continuation in the human playthrough.
 
 ### Set up the table
 

@@ -38,8 +38,12 @@ try {
   const status = JSON.parse(run(command('status', '-o', 'json'), process.env, true))
   if (status.API_URL !== 'http://127.0.0.1:55321') throw new Error('Unexpected test API URL')
   const env = { ...process.env, SUPABASE_URL: status.API_URL, SUPABASE_ANON_KEY: status.ANON_KEY, EIGHTS_TEST_ADMIN_PIN: pin }
-  run(['scripts/test-supabase.js'], env)
-  run(['scripts/test-authority.js'], env)
+  if (process.argv[2] === '--browser') {
+    run(['scripts/test-browser.js', ...process.argv.slice(3)], { ...env, EIGHTS_STACK: project })
+  } else {
+    run(['scripts/test-supabase.js'], env)
+    run(['scripts/test-authority.js'], env)
+  }
 } finally {
   if (configured) run(command('stop', '--no-backup', '--project-id', project))
   rmSync(work, { recursive: true, force: true })
