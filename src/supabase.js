@@ -174,27 +174,26 @@ export async function slist() {
 export async function getActiveRoomsForPlayer(playerId) {
   if (!playerId) return []
   const { data, error } = await supabase.from('rooms').select('data')
+    .in('data->>phase', ['lobby', 'draft', 'battle', 'vote', 'voting'])
     .contains('data', { players: [{ id: playerId }] }).order('updated_at', { ascending: false })
   if (error) throw error
   return data.map(row => row.data).filter(r => !r.devMode && activeSeat(r, playerId))
 }
 
 // Public lobbies for the join screen browser.
-// One table scan: collects open public rooms and (if playerId given) computes
-// how many completed games the current player has had with each host, used for
-// the default "familiar" sort order.
+// Only return playable public lobbies. Fetch familiar host IDs separately so
+// a returning player never needs to download old rosters, votes and chat here.
 export async function getPublicLobbies(playerId = null) {
   try {
-    const { data, error } = await supabase.from('rooms').select('data').order('updated_at', { ascending: false })
-    if (error) { console.error('getPublicLobbies error', error); return [] }
-    const hostFrequency = {}
+    const { data, error } = await supabase.from('rooms').select('data')
+      .eq('data->>phase', 'lobby').eq('data->settings->>isPublic', 'true')
+      .order('updated_at', { ascending: false })
+    if (error) throw error
+    const hostFrequency = new Map()
     const publicLobbies = []
     for (const row of (data || [])) {
       const r = row.data
       if (!r || r.devMode) continue
-      if (playerId && r.phase === 'ended' && (r.players || []).some(p => p.id === playerId && !p.isBot)) {
-        hostFrequency[r.host] = (hostFrequency[r.host] || 0) + 1
-      }
       if (r.phase === 'lobby' && r.settings?.isPublic && !r.nextRoomId) {
         publicLobbies.push({
           code:        r.id,
@@ -206,8 +205,19 @@ export async function getPublicLobbies(playerId = null) {
         })
       }
     }
+    if (playerId && publicLobbies.length) {
+      const { data: past, error: historyError } = await supabase.from('rooms')
+        .select('host:data->>host,dev:data->devMode')
+        .eq('data->>phase', 'ended').contains('data', { players: [{ id: playerId }] })
+        .not('data', 'cs', JSON.stringify({ players: [{ id: playerId, isBot: true }] }))
+        .order('updated_at', { ascending: false })
+      if (historyError) console.error('Could not rank familiar hosts', historyError)
+      for (const { host, dev } of past || []) {
+        if (!dev) hostFrequency.set(host, (hostFrequency.get(host) || 0) + 1)
+      }
+    }
     return publicLobbies
-      .map(lobby => ({ ...lobby, timesPlayedWithHost: hostFrequency[lobby.hostId] || 0 }))
+      .map(lobby => ({ ...lobby, timesPlayedWithHost: hostFrequency.get(lobby.hostId) || 0 }))
       .sort((a, b) =>
         b.timesPlayedWithHost - a.timesPlayedWithHost ||
         b.playerCount - a.playerCount ||

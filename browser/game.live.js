@@ -1,7 +1,8 @@
 import { expect } from '@playwright/test'
-import { api, button, capture, findCastForm, ok, test, text } from './live-fixtures.js'
+import { api, button, capture, findCastForm, ok, seed, test, text } from './live-fixtures.js'
 
-test('three players and a spectator complete a game', async ({ table: { seat } }) => {
+test('three players and a spectator complete a game', async ({ table }) => {
+  const { seat } = table
   const host = await seat({ username: 'Robin' })
   const helper = await seat({ username: 'Morgan', phone: true, superHost: true })
   const guest = await seat({ phone: true })
@@ -118,4 +119,9 @@ test('three players and a spectator complete a game', async ({ table: { seat } }
   await findCastForm(host, 'Phoenix')
   await findCastForm(host, 'Wildfire')
   await capture(host, 'The Cast')
+
+  // Ranking needs the old host ID, never the old game's full contents.
+  await seed(table, 'MEET', [host, helper], 'lobby', { settings: { isPublic: true } })
+  await helper.goto('/?join=MEET')
+  await expect(button(helper, /Robin.*played together 1/)).toBeVisible()
 })

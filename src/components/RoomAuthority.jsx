@@ -10,6 +10,7 @@ export default function RoomAuthority({ room, playerId, setRoom, spectating, onN
   const [status, setStatus] = useState(null)
   const [sessionEnded, setSessionEnded] = useState(false)
   const isPlayer = (room.players || []).some(player => player.id === playerId && !player.isBot)
+  const ended = room.phase === 'ended'
   const isHost = room.host === playerId
 
   const leave = useEffectEvent(onLeave)
@@ -19,7 +20,7 @@ export default function RoomAuthority({ room, playerId, setRoom, spectating, onN
   useEffect(() => { revision.current = room._revision }, [room._revision])
 
   useEffect(() => {
-    if ((!isPlayer && !spectating) || room.phase === 'ended') return
+    if ((!isPlayer && !spectating) || ended) return
     let active = true
     const heartbeat = async () => {
       const check = ++request.current
@@ -77,7 +78,7 @@ export default function RoomAuthority({ room, playerId, setRoom, spectating, onN
       window.removeEventListener('offline', disconnected)
       window.removeEventListener('focus', heartbeat)
     }
-  }, [room.id, room.host, room.phase, isPlayer, playerId, spectating, onAuthorityChange, setRoom, onNavigate])
+  }, [room.id, room.host, ended, isPlayer, playerId, spectating, onAuthorityChange, setRoom, onNavigate])
 
   const candidates = (room.players || []).filter(player => player.id !== playerId && !player.isBot)
 

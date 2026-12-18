@@ -33,11 +33,16 @@ test('return by invitation, vote, check Stats, resolve and reveal', async ({ pag
     const url = new URL(req.url())
     const endpoint = url.pathname.split('/').pop()
     const q = url.searchParams
-    const key = endpoint === 'rooms' ? 'rooms:' + (q.has('id') ? 'one' : q.has('data') ? 'mine' : 'all') : endpoint
+    const phase = q.get('data->>phase')
+    const key = endpoint === 'rooms' ? 'rooms:' + (q.has('id') ? 'one' : phase || 'all') : endpoint
     calls[key] = (calls[key] || 0) + 1
     let json = []
     if (endpoint === 'eights_session') json = { id: 'p0', username: 'Robin' }
-    if (endpoint === 'rooms') json = (q.has('id') ? [game] : [game, ...history]).map(data => ({ data }))
+    if (endpoint === 'rooms') {
+      const rows = q.has('id') ? [game] : [game, ...history]
+      json = rows.filter(r => !phase || phase === 'eq.' + r.phase ||
+        (phase.startsWith('in.(') && phase.slice(4, -1).split(',').includes(r.phase))).map(data => ({ data }))
+    }
     if (endpoint === 'eights_room_heartbeat') json = { host_id: game.host, revision: game._revision }
     if (endpoint === 'eights_pick_round') {
       game.rounds.at(-1).picks.p0 = req.postDataJSON().p_fighter_id
