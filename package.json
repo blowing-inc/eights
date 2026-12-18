@@ -16,6 +16,7 @@
     "test:browser": "node scripts/test-browser.js",
     "test:visual": "node scripts/test-browser.js --visual",
     "test:playthrough": "node scripts/test-stack.js --browser",
+    "test:portraits": "node scripts/test-stack.js --storage",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:schema": "node scripts/test-schema.js",

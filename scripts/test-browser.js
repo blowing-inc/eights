@@ -17,7 +17,7 @@ const perf = process.argv[2] === '--perf'
 const visual = process.argv[2] === '--visual'
 if (project && !/^eights-test-[a-f0-9]{8}-[a-f0-9]{3}$/.test(project)) throw new Error('Expected an isolated test stack')
 const args = ['run', '--rm', '--network', project ? 'supabase_network_' + project : 'none', '--shm-size=1g']
-if (project) args.push('-e', 'EIGHTS_STACK', '-e', 'SUPABASE_ANON_KEY', '-e', 'EIGHTS_TEST_ADMIN_PIN')
+if (project) args.push('-e', 'EIGHTS_STACK', '-e', 'EIGHTS_STORAGE', '-e', 'SUPABASE_ANON_KEY', '-e', 'EIGHTS_TEST_ADMIN_PIN')
 if (a11y) args.push('-e', 'EIGHTS_A11Y=1')
 if (perf) {
   mkdirSync('performance-results', { recursive: true })

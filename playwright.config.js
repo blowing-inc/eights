@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test'
 
 const baseURL = 'http://127.0.0.1:4174'
 const stack = process.env.EIGHTS_STACK
+const storage = process.env.EIGHTS_STORAGE === '1'
 const a11y = process.env.EIGHTS_A11Y === '1'
 const perf = process.env.EIGHTS_PERF === '1'
 const visual = process.env.EIGHTS_VISUAL === '1'
@@ -13,7 +14,7 @@ const matrix = [
 })))
 export default defineConfig({
   testDir: './browser',
-  testMatch: perf ? '**/*.perf.js' : stack ? '**/*.live.js' : visual || a11y ? '**/*.visual.js' : '**/*.pw.js',
+  testMatch: perf ? '**/*.perf.js' : stack ? storage ? '**/*.storage.js' : '**/*.live.js' : visual || a11y ? '**/*.visual.js' : '**/*.pw.js',
   workers: a11y ? 2 : visual ? 3 : stack ? 2 : undefined,
   timeout: stack ? 210_000 : 30_000,
   snapshotPathTemplate: '{testDir}/baselines/{projectName}/{arg}{ext}',
