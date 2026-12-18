@@ -7,6 +7,8 @@ import RoundChat from '../components/RoundChat.jsx'
 import EvolutionForm from '../components/EvolutionForm.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { btn, inp } from '../styles.js'
+import LiveCombatantCard from '../components/LiveCombatantCard.jsx'
+import OwnCombatants from '../components/OwnCombatants.jsx'
 import { sget, sset, pickRound, saveRoomVariant, publishCombatants, publishArenas, publishPlaylist, subscribeToRoom, checkCombatantNameExists, getCombatant, trackRoomPresence, getArenaReaction, upsertArenaReaction, deleteArenaReaction, getGroupsForCombatants } from '../supabase.js'
 import SpectatorList from '../components/SpectatorList.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
@@ -111,7 +113,7 @@ function MergeForm({ parents, primaryOwnerName, hostIsOwner, error, submitting, 
   )
 }
 
-export default function VoteScreen({ room, review, showSheet, playerId, setRoom, isAssistant, onResult, onViewPlayer, onHome, isGuest, onLogin }) {
+export default function VoteScreen({ room, review, showSheet, playerId, setRoom, isAssistant, onResult, onViewPlayer, onHome, isGuest, onLogin, onDraw }) {
   const [simulating, setSimulating] = useState(false)
 
   // Evolution flow state machine.
@@ -735,7 +737,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
               {/* Card body */}
               <div onClick={() => !isEvolving && castPick(c.id)} style={{ padding: '14px 16px', cursor: isEvolving ? 'default' : 'pointer' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 }}>
+                <LiveCombatantCard combatant={c} name={<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <button aria-pressed={isPicked} disabled={isEvolving}
                     style={{ textAlign: 'left', overflowWrap: 'anywhere', padding: 0, border: 'none', background: 'none', cursor: 'inherit', fontSize: 17, fontWeight: 500, color: 'var(--color-text-primary)' }}>{c.name}</button>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0, marginLeft: 8 }}>
@@ -743,10 +745,9 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
                     <button aria-label={'View record for ' + c.name} onClick={e => { e.stopPropagation(); showSheet(c) }} style={{ background: 'transparent', border: 'none', fontSize: 13, cursor: 'pointer', padding: '2px 4px', color: 'var(--color-text-tertiary)', lineHeight: 1 }}>📊</button>
                     {canEdit && !isEvolving && <button onClick={e => { e.stopPropagation(); showSheet(c, 'edit', round.id) }} style={{ fontSize: 11, padding: '2px 8px', background: 'transparent', color: 'var(--color-text-secondary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 99, cursor: 'pointer' }}>edit</button>}
                   </div>
-                </div>
-                {c.bio && <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 6 }}>{c.bio}</div>}
+                </div>}>
                 {!anonymous && (
-                  <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', display: 'flex', alignItems: 'center', gap: 5, marginTop: 6 }}>
                     by {owner && !owner.isBot ? <AvatarWithHover player={owner} onViewProfile={onViewPlayer} /> : null}
                     {owner?.name}
                   </div>
@@ -782,6 +783,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
                     ))}
                   </div>
                 )}
+                </LiveCombatantCard>
               </div>
 
               {/* Vote pickers */}
@@ -1150,6 +1152,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
         <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 10px' }}>Round chat</h3>
         <RoundChat key={round.id} messages={round.chat} onSend={sendChat} />
       </div>
+      <OwnCombatants room={room} playerId={playerId} onDraw={onDraw} />
     </div>
   </>)
 }

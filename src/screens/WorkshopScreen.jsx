@@ -4,6 +4,7 @@ import Screen from '../components/Screen.jsx'
 import TagInput from '../components/TagInput.jsx'
 import TagChips from '../components/TagChips.jsx'
 import { btn, tab, inp, lbl } from '../styles.js'
+import LivePortrait from '../components/LivePortrait.jsx'
 import { uid } from '../gameLogic.js'
 import {
   getWorkshopCombatants,
@@ -448,7 +449,7 @@ function ArenaForm({ existing, onSave, onCancel, currentUser }) {
 
 // ─── Combatant Workshop card ──────────────────────────────────────────────────
 
-function WorkshopCard({ combatant, onEdit, onPublish, onUnpublish, onDelete }) {
+function WorkshopCard({ combatant, onDraw, onEdit, onPublish, onUnpublish, onDelete }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const isStashed   = combatant.status === 'stashed'
   const isPublished = combatant.status === 'published'
@@ -456,7 +457,8 @@ function WorkshopCard({ combatant, onEdit, onPublish, onUnpublish, onDelete }) {
 
   return (
     <div style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 8 }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+        <LivePortrait combatantId={combatant.id} name={combatant.name} size={72} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{combatant.name}</span>
@@ -498,6 +500,7 @@ function WorkshopCard({ combatant, onEdit, onPublish, onUnpublish, onDelete }) {
       ) : (
         <div style={{ marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <button onClick={() => onEdit(combatant)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>Edit</button>
+          <button aria-label={'Draw ' + combatant.name} onClick={() => onDraw(combatant)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>✏️ Draw</button>
           {isStashed && (
             <button onClick={() => onPublish(combatant)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12, color: 'var(--color-text-success)', borderColor: 'var(--color-border-success)' }}>Publish</button>
           )}
@@ -1222,7 +1225,7 @@ function GroupCard({ group, onEdit, onPublish, onUnpublish, onDelete }) {
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
-export default function WorkshopScreen({ currentUser, onBack, onLogin, form, onOpenForm, onSaved }) {
+export default function WorkshopScreen({ currentUser, onBack, onLogin, form, onOpenForm, onDraw, onSaved }) {
   const [section,    setSection]    = useBrowseState('section', 'combatants')  // 'combatants' | 'arenas' | 'playlists' | 'groups'
 
   const [filter,     setFilter]     = useBrowseState('filter', 'all')         // 'all' | 'stashed' | 'published'
@@ -1528,6 +1531,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, form, onO
             <WorkshopCard
               key={combatant.id}
               combatant={combatant}
+              onDraw={onDraw}
               onEdit={item => onOpenForm(section, item.id)}
               onPublish={handlePublish}
               onUnpublish={handleUnpublish}

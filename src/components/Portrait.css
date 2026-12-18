@@ -1,0 +1,34 @@
+.portrait {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--border-radius-md);
+  border: 1px solid var(--color-border-tertiary);
+  background: var(--color-background-tertiary);
+}
+.portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.portrait img[data-loaded="true"] { opacity: 1; }
+.portrait-empty { display: block; width: 100%; height: 100%; padding: 14%; fill: var(--color-border-secondary); }
+.portrait-time { position: absolute; top: 0; right: 0; border: 0; background: none; }
+/* The label stays small on the image. The area that responds to touch is larger. */
+button.portrait-time { min-width: 48px; min-height: 40px; padding: 0; cursor: pointer; display: flex; align-items: flex-start; justify-content: flex-end; }
+.portrait-time span {
+  display: block;
+  margin: 3px;
+  padding: 2px 6px;
+  border-radius: 99px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #fff;
+  background: #000b;
+  white-space: nowrap;
+}
+
+.combatant-card { display: flex; gap: 12px; align-items: flex-start; }
+.combatant-card-text { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: left; }
+.combatant-card-name { font-weight: 500; color: var(--color-text-primary); }
+.combatant-card-bio { font-size: 13px; color: var(--color-text-secondary); margin: 3px 0 0; }
+
+.own-combatants { margin: 1.5rem 0; padding: 4px 14px; border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
+.own-combatants summary { cursor: pointer; padding: 10px 0; font-size: 14px; color: var(--color-text-secondary); }
+.own-combatants .combatant-card { padding: 10px 0; }

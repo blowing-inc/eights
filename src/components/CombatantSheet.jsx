@@ -1,6 +1,7 @@
 import Modal from './Modal.jsx'
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect } from 'react'
+import LivePortrait from './LivePortrait.jsx'
 import { btn, inp, lbl } from '../styles.js'
 import { getCombatant, updateGlobalCombatant, getLineageTree, getCombatantRoundHistory, getGroupsForCombatants } from '../supabase.js'
 import { buildStoryFromLineageTree } from '../lineage.js'
@@ -18,7 +19,7 @@ import { buildStoryFromLineageTree } from '../lineage.js'
  * If combatantId resolves to null (unpublished / not yet in DB), renders a
  * lightweight in-room view using the combatant prop instead.
  */
-export default function CombatantSheet({ combatantId, combatant: inRoom, playerId, playerName, onEdit, onClose, onBack, depth, onViewCombatant }) {
+export default function CombatantSheet({ combatantId, combatant: inRoom, playerId, playerName, viewerId, onDraw, onEdit, onClose, onBack, depth, onViewCombatant }) {
   const [record, setRecord] = useState(undefined)
   useEffect(() => {
     let active = true
@@ -62,6 +63,7 @@ export default function CombatantSheet({ combatantId, combatant: inRoom, playerI
               combatant={record}
               playerId={playerId}
               playerName={playerName}
+              onDraw={record.owner_id === viewerId ? onDraw : undefined}
               onViewCombatant={onViewCombatant}
             />
           )}
@@ -181,7 +183,7 @@ function LineageSection({ title, story, rawTree, currentId, onViewCombatant }) {
   )
 }
 
-function GlobalView({ combatant: init, playerId, playerName, onViewCombatant }) {
+function GlobalView({ combatant: init, playerId, playerName, onDraw, onViewCombatant }) {
   const [c, setC] = useState(init)
   const [editMode, setEditMode] = useState(false)
   const [editName, setEditName] = useState(init.name)
@@ -254,15 +256,14 @@ function GlobalView({ combatant: init, playerId, playerName, onViewCombatant }) 
     <div style={{ padding: '16px' }}>
       {/* Identity */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: '1rem' }}>
-        <div style={{ width: 44, height: 44, borderRadius: 'var(--border-radius-md)', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, flexShrink: 0 }}>
-          {isVariant ? '⚡' : '⚔️'}
-        </div>
+        <LivePortrait combatantId={c.id} name={c.name} alt={'Portrait of ' + c.name} size={112} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 17, fontWeight: 500, color: 'var(--color-text-primary)' }}>{c.name}</div>
           <div style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>
             by {c.owner_name || 'unknown'}
             {isVariant && <span style={{ color: 'var(--color-text-info)', marginLeft: 6 }}>· gen {c.lineage.generation}</span>}
           </div>
+          {onDraw && <button type="button" onClick={() => onDraw(c)} style={{ ...btn('ghost'), marginTop: 8, padding: '8px 14px', fontSize: 13 }}>✏️ Draw portrait</button>}
         </div>
       </div>
 

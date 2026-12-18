@@ -32,7 +32,7 @@
 .review-list .record-stats { align-self: center; }
 .review-panel header h2 { font-size: 20px; margin: 0; }
 .review-panel header button { width: auto !important; min-height: 40px; }
-.review-heading, .record-fighter {
+.review-heading, .record-fighter, .record-card {
   width: 100%;
   padding: 14px;
   color: inherit;
@@ -46,7 +46,7 @@
   overflow-wrap: anywhere;
 }
 .review-heading { background: transparent; }
-.review-heading small, .record-bio, .round-arena p {
+.review-heading small, .round-arena p {
   color: var(--color-text-secondary);
   display: block;
   font-size: 14px;
@@ -55,9 +55,10 @@
 .round-record { margin-bottom: 16px; overflow-wrap: anywhere; }
 .round-record h3 { font-weight: 500; font-size: 18px; color: var(--color-text-success); margin: 10px 0 16px; }
 .round-arena { padding: 10px 14px; font-size: 14px; margin-bottom: 10px; border-left: 3px solid var(--color-border-info); }
-.record-fighter[data-result="true"] { border-color: var(--color-border-success); background: var(--color-background-success); }
-.record-fighter small { display: block; margin-bottom: 4px; color: var(--color-text-success); }
+.record-fighter[data-result="true"], .record-card[data-result="true"] { border-color: var(--color-border-success); background: var(--color-background-success); }
+.record-fighter small, .record-card > small { display: block; margin-bottom: 4px; color: var(--color-text-success); }
 .record-stats { align-self: flex-start; flex-shrink: 0; font-size: 13px; color: var(--color-text-secondary); padding: 8px; background: var(--color-background-primary); border-radius: 8px; }
+button.record-stats { margin-top: 8px; border: 0.5px solid var(--color-border-secondary); cursor: pointer; }
 .round-record summary { cursor: pointer; padding: 10px 0; }
 
 @media (max-height: 640px) {

@@ -675,7 +675,7 @@ export async function getCombatantsByIds(ids) {
   if (!ids.length) return []
   try {
     const { data, error } = await supabase
-      .from('combatants').select('id, name, bio, wins, losses, owner_name')
+      .from('combatants').select('id, name, bio, wins, losses, owner_id, owner_name')
       .in('id', ids)
     if (error) { console.error('getCombatantsByIds error', error); return [] }
     return data || []
@@ -819,6 +819,10 @@ export async function adminDeleteCombatant(id) {
   try {
     await callAdminAction('delete-combatant', { id })
   } catch (e) { console.error('adminDeleteCombatant error', e) }
+}
+
+export async function adminRemovePortrait(id) {
+  await callAdminAction('remove-portrait', { id })
 }
 
 export async function adminUpdateCombatant(id, updates) {
@@ -1268,6 +1272,8 @@ export async function deleteWorkshopCombatant(id) {
   try {
     const { data, error } = await supabase.rpc('eights_delete_stashed_combatant', { p_id: id })
     if (error || data !== true) throw error || new Error('Combatant could not be deleted')
+    // The records are gone. Ask the server to delete any portrait files now.
+    supabase.functions.invoke('portraits', { body: { action: 'cleanup' } }).catch(() => {})
     return true
   } catch (e) {
     console.error('deleteWorkshopCombatant error', e)

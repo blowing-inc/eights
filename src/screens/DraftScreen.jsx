@@ -7,6 +7,8 @@ import Pill from '../components/Pill.jsx'
 import DevBanner from '../components/DevBanner.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
 import FighterAutocomplete from '../components/FighterAutocomplete.jsx'
+import LivePortrait from '../components/LivePortrait.jsx'
+import OwnCombatants from '../components/OwnCombatants.jsx'
 import CombatantStatsPill from '../components/CombatantStatsPill.jsx'
 import { btn, inp } from '../styles.js'
 import { sget, sset, trackRoomPresence, removeDraftPlayer, upsertGlobalCombatant, subscribeToRoom, getHeritageChain, getCombatantsByIds, getPlayerStashedCombatants, createWorkshopCombatant, openRoomBallot } from '../supabase.js'
@@ -20,7 +22,7 @@ import {
 import { getSeriesEvolutionNominees } from '../awards.js'
 import { buildActiveFormMap } from '../lineage.js'
 
-export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, onLogin, onBack, onHome, onEndSeries }) {
+export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, isGuest, onLogin, onBack, onHome, onEndSeries }) {
   const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(room.settings)
   // substitutions: { [originalId]: combatant } — active-form overrides for heritage games
   const [substitutions, setSubstitutions] = useState({})
@@ -413,6 +415,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
             )
           })}
         </div>
+        <OwnCombatants room={room} playerId={playerId} onDraw={onDraw} open />
         {canForce && (
           <div style={{ padding: '12px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
             <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: '0 0 4px' }}>
@@ -550,12 +553,15 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
               )}
             </div>
 
+            <div style={{ display: 'flex', gap: 8 }}>
+            {globalIds[i] && <LivePortrait key={globalIds[i]} combatantId={globalIds[i]} name={names[i]} size={52} />}
             <textarea
               style={{ ...inp(), margin: 0, width: '100%', resize: 'none', height: 52, fontSize: 13, ...(biosRequired && !bios[i].trim() ? { borderColor: 'var(--color-border-warning)' } : {}) }}
               aria-label={`Bio for combatant ${i + 1}`} placeholder={biosRequired ? 'Bio (required)' : 'Bio (optional)'}
               value={bios[i]}
               onChange={e => { const b = [...bios]; b[i] = e.target.value; setBios(b) }}
             />
+            </div>
 
             {confirmClearFor === i && (
               <div style={{ marginTop: 8, padding: '8px 10px', background: 'var(--color-background-primary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
