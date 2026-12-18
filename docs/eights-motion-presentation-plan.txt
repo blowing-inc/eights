@@ -1,0 +1,322 @@
+EIGHTS — GAMEPLAY PRESENTATION & ANIMATION
+MVP + FUTURE WORK PLAN
+
+1. PURPOSE
+
+Make Eights feel like a digital tabletop game with the occasional exaggerated impact of a comic book or fighting game. The objective is game feel (juice), not continuous animation for its own sake. Players should feel the significance of a combatant being chosen, a round being decided, or two ridiculous fighters merging into a new abomination.
+
+Ordinary interactions should feel responsive; extraordinary game events should feel theatrical. Motion should communicate changes in gameplay state, establish visual hierarchy and direct attention. Preserve the approachable nature of the existing interface, and avoid turning Eights into a simulated combat game or a continuously animated game world.
+
+The first pass should concentrate on a few high-impact moments during a battle rather than animating every existing screen. Player-created portraits from the separately planned Klecks editor should make these moments even more expressive, but animation must work equally well with combatants that have no artwork.
+
+2. TECHNOLOGY AND ARCHITECTURE
+
+Adopt Motion (formerly Framer Motion, npm package: motion, MIT license) as the only new general-purpose animation dependency. Integrate with the existing React + Vite frontend, native CSS theme system and Supabase-backed gameplay. Do not introduce new backend infrastructure for animation.
+
+Use the following capabilities where appropriate:
+  - Motion: React component transitions, shared layout animations, springs,
+    keyframes, gestures and coordinated sequences (useAnimate).
+  - CSS: existing theme tokens, highlights, shadows, gradients, masks,
+    perspective, lighting and inexpensive decorative effects.
+  - SVG: authored impact bursts, speed lines, shockwaves and dissolve masks.
+  - Canvas 2D: narrowly scoped pixel effects only if a later prototype
+    demonstrates a genuine need. Not required for the initial MVP.
+
+Do not adopt tsParticles, GSAP, React Spring, PixiJS, WebGL or a general-purpose game rendering engine for the first pass. Revisit additional dependencies only when a specific desired effect cannot reasonably be produced with the chosen stack. Generic animated backgrounds are not a design goal.
+
+Confirm the selected Motion version builds with Eights' actual React/Vite versions and lockfile. Evaluate LazyMotion and feature-specific lazy loading where beneficial. Measure the production bundle delta instead of assuming the full library is lightweight. Preserve upstream license notices as required.
+
+Keep presentation independent of authoritative game logic. Do not move rule evaluation, vote resolution, state transitions or combatant lineage into the animation system. Existing Supabase authority and revision behavior must remain intact. Use local presentation state for transient choreography only.
+
+3. MVP — COMBATANTS AS PERSISTENT VISUAL OBJECTS
+
+Eights currently represents combatants with compact pills. Preserve that density and usability where needed, but establish a consistent visual identity that can transition between compact and expanded presentations.
+
+Proposed visual states:
+  - Compact: existing pill, appropriate for a list or selection surface.
+  - Expanded: portrait or fallback, name, bio and existing relevant details.
+  - Nominated: restrained highlight indicating a candidate or active choice.
+  - Selected: elevated visual prominence relative to other candidates.
+  - Rejected: temporary receding or dissolving representation when a
+    selection has actually been resolved.
+  - Active: full battle presentation for the chosen combatant.
+  - Victorious / defeated: expressive emphasis after a confirmed outcome.
+  - Evolving / merging: temporary theatrical representation of a transition
+    into a newly published combatant form.
+
+Use shared layout IDs and coordinated layout/opacity animations to preserve the feeling that the same object is being expanded or moved, rather than disappearing and being replaced by unrelated UI. Scope layout IDs by screen, room and relevant presentation instance to avoid collisions when the same combatant appears in multiple places. Use stable entity identifiers and form/revision identifiers rather than list indexes.
+
+The expanded card must be usable without hover. On desktop, hover may provide optional feedback; a deliberate click/tap and keyboard activation should expose details on all devices. Preserve accessible disclosure semantics, focus behavior, and existing information visibility. Do not allow animation to reveal a hidden draft choice, portrait, vote or other data before the current game rules permit it.
+
+Avoid unnecessary global card redesign. Identify the actual existing pill/card rendering sites and consolidate only the shared visual behavior needed to support the MVP. Retain a compact rendering path for dense lists and historical views.
+
+4. MVP — THREE PRIMARY EXPERIENCE PROTOTYPES
+
+4.1 Pill-to-card expansion
+
+A combatant pill smoothly expands into a detailed card when requested. Its name and visual identity remain recognizable throughout the transition. The portrait and biography appear naturally as space becomes available. Closing reverses the effect and restores the compact layout.
+
+Use Motion shared layout/layout animations, short fades and controlled spring transitions. The final card should have predictable size, readable text and stable scrolling on mobile. Opening an item is a normal interaction, not a cinematic event.
+
+Acceptance: no clipped content, accidental page movement, inaccessible controls or awkward layout jumps; works with and without a portrait and with reduced motion.
+
+4.2 Selection elevation and rejection dissolution
+
+When the existing authoritative selection or vote outcome determines which combatant moves forward, emphasize the chosen fighter relative to the other candidates. Treat this as a reveal of the real outcome, not a simulated vote or an optimistic prediction.
+
+Illustrative choreography (timings are tuning targets):
+  0 ms       Confirmed selection is received.
+  100 ms     Chosen combatant lifts and gains visual depth.
+  250 ms     Highlight or spotlight strengthens; peers recede.
+  400 ms     Rejected candidates begin a short irregular dissolve.
+  750 ms     Selected combatant moves into its active presentation.
+  1000 ms    Card expands or reveals additional permitted details.
+  1200 ms    Settle into the ordinary interactive layout.
+
+The desired disappearance is reminiscent of a Thanos snap: an organic dissolution, potentially with fragments drifting away. Prototype a CSS/SVG mask with a controlled noisy edge first. Motion can choreograph its progress, opacity and accompanying movement. A fading mask is not the same as actual moving fragments; judge the result visually before declaring the effect complete.
+
+If the simple dissolve is unsatisfying, consider a later short-lived Canvas 2D overlay that samples only the permitted visual content (e.g. the rendered portrait) and animates a bounded number of fragments. Avoid relying on arbitrary DOM screenshots, which may introduce extra dependencies, cross-origin issues and mobile overhead. Always provide a simple fallback if the mask or image is unavailable.
+
+Only dissolve candidates that should actually leave the current view under the existing game rules. Do not imply a rejected fighter was permanently destroyed or delete access to historical candidates. Preserve the final selection result in accessible text and static UI.
+
+4.3 Combatant merger collision and reveal
+
+Make a confirmed merger feel physical, powerful and a little absurd. Represent both parent combatants, converge them, communicate the impact, and reveal the resulting combatant.
+
+Illustrative choreography (timings are tuning targets):
+  0 ms       Display both confirmed parent forms.
+  200 ms     Anticipation: cards pull apart and tilt slightly.
+  400 ms     Cards accelerate toward a common collision point.
+  550 ms     Collision: squash, impact burst and localized shake.
+  650 ms     Brief visual hit stop to emphasize force.
+  800 ms     Parent representations recede behind a reveal silhouette.
+  1000 ms    Merged form emerges with controlled overshoot.
+  1400 ms    Name, portrait and bio settle into the final presentation.
+
+Use Motion sequences and transforms, with CSS/SVG effects for the impact burst. Apply shake to the presentation surface, not the entire page, navigation or input controls. Hit stop freezes only the decorative motion, never the actual game state or application event processing.
+
+Trigger this sequence when the resulting form is authoritatively available and allowed to be revealed. A merger requiring player writing or portrait creation must not fake the result while the work is pending. If the image is delayed or absent, use the existing fallback and avoid holding up play. Honor the stored parent/result lineage rather than inferring parent forms from whatever currently happens to be displayed.
+
+Acceptance: the merger looks forceful without being disorienting, finishes on the actual merged combatant and does not mutate or overwrite the parents. Works on a narrow phone screen and with text-only combatants.
+
+5. MVP — REUSABLE ANIMATION VOCABULARY
+
+Build a small vocabulary through the three prototypes, rather than pre-implementing a large animation framework. Extract primitives when an effect is demonstrably reusable.
+
+Candidate primitives:
+  - Elevate: raise importance through scale, translation and shadow.
+  - Expand: preserve identity across compact and detailed layouts.
+  - Spotlight: emphasize a subject without hiding essential controls.
+  - Anticipate / Lunge: create a sense of preparation and acceleration.
+  - Impact / Recoil: communicate force with squash, burst and reaction.
+  - Hit stop: short pause in visual choreography.
+  - Dissolve: organic exit or disappearance.
+  - Converge: bring multiple subjects together.
+  - Reveal / Transform: introduce a new visual form.
+  - Settle: return to a stable, usable resting state.
+
+Define shared durations, easing and spring presets. Individual sequences may override them when justified, but avoid each screen inventing unrelated motion conventions.
+
+Proposed intensity hierarchy:
+  - Micro (80–200 ms): frequent interactions, button feedback, disclosure.
+  - Gameplay (250–600 ms): ordinary selections, roster changes, vote feedback.
+  - Cinematic (600–1500 ms): rare, important reveals, victories and mergers.
+
+These ranges are initial design guidelines, not strict timing contracts. Avoid chaining small effects into a long compulsory sequence. Maintain contrast: if everything shakes, flashes and bounces, the important events lose their impact.
+
+6. GAME STATE, EVENTS AND INTERRUPTIBILITY
+
+Inspect the existing Eights room state, revision handling, vote visibility and combatant form/lineage models before choosing event integration points. Reuse the real gameplay transitions; do not build a second game state machine for the presentation layer.
+
+Suggested flow:
+  Confirmed room state / authoritative outcome
+    -> identify a newly observed, eligible presentation event
+    -> resolve sequence and visual participants
+    -> play local, interruptible choreography
+    -> settle to current authoritative UI
+
+Use stable event identities derived from the actual outcome (room, round, event type and authoritative event/revision identity as appropriate). Deduplicate repeated subscription deliveries, React re-renders and Strict Mode effects. A generic room revision alone may advance for unrelated changes, so it should not blindly trigger every animation.
+
+On initial load, browser refresh, reconnect, rejoin or navigation to historical content, render the current state directly rather than replaying old events. If several transitions arrive rapidly, prefer the newest valid resting state over maintaining a long animation queue. Cancel or skip stale choreography when state changes, the screen unmounts or the user navigates away.
+
+Animations must not write to Supabase, decide outcomes, delay state propagation, or be a prerequisite for entering the next game phase. Completion callbacks may clean up local visuals only. Other players must never wait for someone's animation to finish. Full, reduced and disabled effects all produce the same authoritative result.
+
+Preserve input responsiveness. Decorative overlays must not intercept taps, obscure critical status or steal keyboard focus. Ensure disappearing or moved interactive elements leave focus in a meaningful location. Where a short visual staging area is used, the outcome must remain available to assistive technology and non-animated users.
+
+7. SUGGESTED FRONTEND STRUCTURE
+
+Adapt names and placement to existing Eights conventions. Start with the smallest structure that supports the prototypes; do not create a file or provider merely because it appears in this outline.
+
+  src/presentation/
+    motionPresets.js          Shared durations, easings and springs
+    presentationEvents.js    Pure detection/identity helpers
+    motionPreferences.js     Full/reduced/off preferences and defaults
+    primitives/              Reusable visual building blocks
+    sequences/
+      CombatantSelection.jsx
+      CombatantMerger.jsx
+    effects/
+      Dissolve.jsx
+      ImpactBurst.jsx
+    presentation.css          Shared decorative styles
+
+  Existing combatant UI components
+    Shared compact/expanded representations and identity hooks
+
+  Future, when needed:
+    themes/themeRegistry.js
+    themes/arenaThemeResolver.js
+    themes/arenaThemes.css
+    sequences/BattleIntro.jsx
+    sequences/Victory.jsx
+    sequences/Evolution.jsx
+
+A scoped PresentationProvider or hook is an option if lifecycle and preference handling become shared across screens. Avoid a global provider or large event bus until there is a concrete need. Keep pure detection, preset selection and state helpers unit-testable without React or Supabase.
+
+8. DESKTOP, MOBILE, PERFORMANCE AND ACCESSIBILITY
+
+Treat mobile as a primary target. Animations must work on touch screens and narrow layouts, not just large desktop displays. Avoid desktop-only hover-dependent interactions, forced horizontal scroll and large overlays that extend beyond the viewport.
+
+Prefer transform and opacity animation over per-frame layout changes, except where a deliberate shared layout transition warrants measurement. Avoid animating expensive full-screen blur/filter/shadow effects continuously. Keep overlays bounded to the battle region and remove them after completion. Load specialized effects and artwork only when needed. Do not leave animation loops running in inactive tabs or hidden screens.
+
+Provide presentation preferences:
+  Full: expressive transitions and rare cinematic sequences.
+  Reduced: brief fades or simple emphasis; no strong shake, large travel,
+           flashing bursts, elaborate dissolution or continuous effects.
+  Off: immediate, fully functional static states.
+
+Honor prefers-reduced-motion by default and make the preference available through the existing settings approach where practical. Use Motion's reduced-motion facilities plus explicit handling for CSS/SVG/custom sequences. Motion's global setting alone does not automatically suppress every possible effect. Avoid rapid or repeated flashes even in Full mode. Preserve readable contrast and use text/status as well as color and movement to indicate outcomes.
+
+Target smooth animation on representative phones and desktops. Measure frame pacing, long tasks and asset decode behavior rather than treating 60 FPS as a guarantee. If a complex effect performs poorly, use a simpler preset or fallback. Suspend ambient effects while the Klecks portrait editor is open in any future version that introduces them.
+
+9. VERIFICATION AND ACCEPTANCE
+
+Use Eights' existing Vitest, Playwright, ESLint, browser/visual gallery and isolated Supabase testing infrastructure. Do not replace the test stack.
+
+Unit tests:
+  - Newly observed outcomes select the correct presentation event.
+  - Unrelated state revisions and duplicate deliveries do not replay effects.
+  - Initial hydration/reconnect and stale events settle without replay.
+  - Preference/preset resolution is deterministic and safe for unknown values.
+
+Browser and integration tests:
+  - Compact/expanded card behavior with mouse, touch and keyboard.
+  - Selection and merger sequences resolve to the correct final combatants.
+  - Both portrait-bearing and text-only combatants render correctly.
+  - A missing/slow portrait or unsupported decorative effect has a fallback.
+  - Navigation/unmount, reconnect and rapid consecutive events cancel cleanly.
+  - Full, reduced and off settings do not alter game state or permitted actions.
+  - Existing blind draft and vote visibility rules remain enforced.
+  - Multiple clients observe the same outcome independent of animation timing.
+
+Keep the ordinary visual regression gallery deterministic by explicitly disabling decorative animations or capturing a known settled state. Add a small dedicated animation smoke-test path that exercises sequences with controlled timing and checks their final states. Capture selected intermediate frames or recordings for manual design review; ordinary screenshot comparisons alone cannot judge how an impact feels.
+
+Reuse the existing light/dark and desktop/mobile viewport coverage. Supplement with real-device touch and performance checks, including a lower-powered phone. Do not depend on arbitrary sleeps in gameplay tests when a meaningful state or animation completion signal can be observed.
+
+MVP is complete when the three prototypes are integrated into real eligible Eights interactions, feel intentional, remain responsive on desktop/mobile, and preserve all existing gameplay semantics and visibility constraints. Keep the effect set small enough to tune carefully before adding more.
+
+10. FUTURE WORK — EXPAND THE GAMEPLAY PRESENTATION
+
+After the three primary sequences are validated, extend the established visual language to other meaningful events. Candidate priorities:
+  - Versus introduction: combatants enter from opposing sides with a VS reveal.
+  - Vote resolution: permitted staggered reveals and animated totals.
+  - Victory: localized impact, winner elevation and defeated fighter recoil.
+  - Evolution: old form transforms into the new form using approved artwork.
+  - Draft selection: selected card moves naturally into its roster position.
+  - MVP / series champion: rare ceremonial reveal, trophy or confetti burst.
+  - Lobby changes and navigation: restrained layout transitions as needed.
+
+Use the Klecks portrait integration to animate whole portraits/cards, not individual limbs or skeletal rigs. For evolutions and mergers, use the appropriate immutable artwork revisions where available. Do not assume that an editable PSD must be downloaded to animate a card; use the flattened display image.
+
+Consider a true pixel-fragment dissolution if the mask prototype falls short. A specialized short-lived Canvas effect may be preferable to a generic particle framework. Evaluate optional synchronized sound effects only after the visual language is working; sounds should have independent preferences, volume control and accessible alternatives.
+
+11. FUTURE WORK — ARENA-REACTIVE PRESENTATION
+
+Eights already has arena names, descriptions, rules and tags, and uses semantic CSS variables for light/dark themes. Build on those conventions instead of creating an unrelated theme system.
+
+Separate three layers:
+  Base theme: existing readability, light/dark mode and semantic UI colors.
+  Arena theme: decorative accents, lighting, atmosphere and optional motion
+               characteristics, scoped to the battle presentation.
+  Event effects: short-lived emphasis triggered by confirmed gameplay events.
+
+Examples of curated arena profiles:
+  Frozen: icy highlights and frosted borders.
+  Volcanic: warm radial lighting and sharper impact accents.
+  Haunted: muted colors, drifting shadows and ghostly reveals.
+  Underwater: soft caustic-like patterns and fluid movement.
+  Cosmic: subtle depth and floating entrances.
+  Industrial: abrupt, mechanical transitions.
+  Cartoon: exaggerated springs and comic impact shapes.
+  Neutral: existing Eights visual language.
+
+Start with a small finite registry of curated themes using CSS variables and existing Motion presets. Arena profiles may affect presentation timing, spring character or impact styling, but never mechanics, rules, vote results or access to information. Keep semantic error/success and interactive control colors readable. Ambient effects should be restrained, scoped and optional, not a permanent animated wallpaper.
+
+Theme resolution roadmap:
+  1. Explicit optional creator-selected visual theme, with a neutral default.
+  2. Deterministic inference from existing arena tags, then name/description
+     keywords. Use stable scoring/tie-breaking, a confidence threshold and
+     fallback; explicit choices override inferred themes.
+  3. Optional motion profiles: fluid, mechanical, comic, heavy, etc., using
+     the same underlying choreography and accessibility requirements.
+  4. Optional AI-assisted theme suggestions at arena creation/edit time.
+     Constrain output to validated, predefined theme IDs and bounded values;
+     never generate executable code, arbitrary CSS or per-frame effects.
+     Persist an accepted selection if needed and avoid a model request every
+     time a battle loads. AI is not an MVP dependency.
+
+If themes need persistence, integrate with existing arena ownership, variant and snapshot models. Decide whether historical rounds should retain the theme/profile that was active at the time. Avoid storing arbitrary animation state or requiring a database migration for the initial UI-only animation MVP.
+
+Specialized environmental effects such as snow, embers, dust or bubbles are optional extensions. Reconsider a modular particle library only if curated CSS/SVG/Motion effects or small native Canvas implementations cannot meet a specific desired experience within a reasonable maintenance budget.
+
+12. IMPLEMENTATION ORDER AND OPEN QUESTIONS
+
+Milestone 0 — Technical spike:
+  Verify Motion integration, bundle impact, real mobile input and shared
+  layout behavior. Locate the actual pill/card components and eligible
+  selection and merger state transitions. Establish reliable event identity.
+
+Milestone 1 — Foundation and compact/expanded card:
+  Introduce shared motion presets, reduced/off behavior, stable card identity
+  and a deterministic resting-state test mode. Deliver the first real UI
+  integration before generalizing further.
+
+Milestone 2 — Selection impact:
+  Implement elevation, spotlight and a simple organic rejection dissolve.
+  Verify actual visibility rules, responsive layout and event deduplication.
+  Tune on real phones and desktops.
+
+Milestone 3 — Merger impact:
+  Implement anticipation, convergence, collision, localized shake, hit stop
+  and result reveal. Ensure delayed artwork and rapid state changes are safe.
+
+Milestone 4 — MVP hardening:
+  Complete unit, browser, multiplayer and visual coverage; review bundle
+  size, accessibility, reduced-motion behavior and performance. Refine timing
+  and intensity before expanding the number of sequences.
+
+Later milestones — Additional gameplay sequences, arena themes and motion
+profiles, then optional advanced effects and intelligent theme selection.
+
+Open questions to resolve through the spike and review:
+  - Exact Motion version and minimal feature-loading approach.
+  - Whether existing compact card components can share an identity cleanly
+    without broad UI refactoring.
+  - Exact authoritative event keys and reveal boundaries for selections
+    and mergers in the current code.
+  - Whether CSS/SVG dissolution is visually convincing and performant enough
+    across target browsers; genuine drifting fragments may require more work.
+  - Final timing, intensity, portrait layout and responsive behavior based
+    on hands-on review rather than theoretical animation parameters.
+
+Reference documentation:
+  Motion: https://motion.dev/docs/react
+  Shared layout: https://motion.dev/docs/react-layout-animations
+  Choreography: https://motion.dev/docs/react-use-animate
+  Lazy loading: https://motion.dev/docs/react-lazy-motion
+  Motion configuration: https://motion.dev/docs/react-motion-config
+
+This is a feature design outline, not a claim that Motion has already been
+installed or the proposed animations have been tested in Eights. The timing,
+file structure and effect details are starting points to validate against
+the actual repository. No repository or deployment changes are implied.
