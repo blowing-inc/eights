@@ -75,7 +75,7 @@ test('return by invitation, vote, check Stats, resolve and reveal', async ({ pag
   await measure('join', () => button('Join room').click(), button('Sage 7'))
   await measure('vote', () => button('Sage 7').click(), button(/Confirm win/))
   await measure('stats', () => button('View record for Sage 7').click(),
-    page.getByRole('dialog').getByText('Sage 7', { exact: true }).first())
+    page.getByRole('dialog').getByText('Wins', { exact: true }).first())
   await button('Close record').click()
   await measure('resolve', () => button(/Confirm win/).click(), button('Reveal Round 8'))
   await measure('reveal', () => button('Reveal Round 8').click(), button('Sage 8'))

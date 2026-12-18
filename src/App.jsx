@@ -143,6 +143,11 @@ export default function App({ initialActor, identity }) {
   const [currentUser, setCurrentUser] = useState(initialActor.username ? initialActor : null)
   const [identityError, setIdentityError] = useState('')
   const [assistance, setAssistance] = useState(null)
+  // A successful heartbeat need not render the entire table every ten seconds.
+  const updateAssistance = useCallback(next => {
+    setAssistance(prev => prev?.roomId === next?.roomId && prev?.hostId === next?.hostId &&
+      prev?.actingHostId === next?.actingHostId ? prev : next)
+  }, [])
   const playerId    = currentUser?.id   || guestId
   const isGuest     = !currentUser
   const [playerName, setPlayerName] = useState(() => sessionStorage.getItem('eights_pname') || '')
@@ -458,5 +463,5 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'vote')
     content = <VoteScreen review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={id => open('profile', id)} onHome={goHome} isGuest={isGuest} onLogin={goAuth} />
 
-  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={setAssistance} />}<Suspense fallback={<p role="status">Loading...</p>}>{content}</Suspense>{inRoom && renderSheet(room)}</>
+  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={updateAssistance} />}<Suspense fallback={<p role="status">Loading...</p>}>{content}</Suspense>{inRoom && renderSheet(room)}</>
 }

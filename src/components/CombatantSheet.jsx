@@ -28,6 +28,7 @@ export default function CombatantSheet({ combatantId, combatant: inRoom, playerI
 
   const loading = record === undefined
   const current = record || inRoom
+  const waiting = loading && !inRoom?.name
 
   return (
     <Modal label="Combatant record" onDismiss={onBack}>
@@ -45,7 +46,7 @@ export default function CombatantSheet({ combatantId, combatant: inRoom, playerI
             <button aria-label="Previous combatant" onClick={onBack} style={{ background: 'transparent', border: 'none', fontSize: 18, color: 'var(--color-text-secondary)', cursor: 'pointer', padding: '0 6px 0 0', lineHeight: 1 }}>←</button>
           )}
           <span style={{ flex: 1, fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {loading ? 'Loading…' : current?.name || '—'}
+            {waiting ? 'Loading…' : current?.name || '—'}
           </span>
           <button aria-label="Close record" onClick={onClose} style={{ background: 'transparent', border: 'none', fontSize: 20, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '0 0 0 8px', lineHeight: 1 }}>×</button>
         </div>
@@ -53,9 +54,9 @@ export default function CombatantSheet({ combatantId, combatant: inRoom, playerI
         {/* Sheet body */}
         <div style={{ overflowY: 'auto', flex: 1 }}>
           {onEdit && <button style={{ ...btn('ghost'), margin: 12 }} onClick={onEdit}>Edit in this round</button>}
-          {loading && <p style={{ padding: '2rem', color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
+          {waiting && <p style={{ padding: '2rem', color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
           {!loading && !current && <p style={{ padding: '2rem', color: 'var(--color-text-secondary)', fontSize: 14 }}>No record found.</p>}
-          {!loading && !record && inRoom && <InRoomView combatant={inRoom} />}
+          {!waiting && !record && inRoom && <InRoomView combatant={inRoom} loading={loading} />}
           {!loading && record && (
             <GlobalView
               combatant={record}
@@ -73,12 +74,12 @@ export default function CombatantSheet({ combatantId, combatant: inRoom, playerI
 
 // ── In-room fallback view (unpublished combatant) ─────────────────────────────
 
-function InRoomView({ combatant: c }) {
+function InRoomView({ combatant: c, loading }) {
   const totalRounds = (c.wins || 0) + (c.losses || 0) + (c.draws || 0)
   return (
     <div style={{ padding: '16px' }}>
       <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px', fontStyle: 'italic' }}>
-        This combatant hasn't been published yet — full Cast stats are available after the game ends.
+        {loading ? 'This game only. Checking the Cast record...' : 'This game only. No Cast record available.'}
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8, marginBottom: '1rem' }}>
         {[['Wins', c.wins || 0, 'var(--color-text-success)'], ['Losses', c.losses || 0, 'var(--color-text-danger)'], ['Draws', c.draws || 0, 'var(--color-text-secondary)'], ['Rounds', totalRounds, 'var(--color-text-tertiary)']].map(([label, val, color]) => (
