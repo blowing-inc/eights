@@ -1,0 +1,293 @@
+// Eights Portrait Editor. Runs in an iframe and talks only to the Eights page that opened it.
+//
+//   to Eights:   ready, changed, save, submit, cancel, error
+//   from Eights: open
+//
+// Drawings travel as Blobs. No session, storage address or game state is ever sent here.
+
+import '../bb/base/polyfills';
+import { KlApp } from '../app/kl-app';
+import { getIconSvg, IconName, initIconCss } from '../icon/icon';
+import { loadAgPsd } from '../klecks/storage/load-ag-psd';
+import { klPsdToKlProject, psdToKlPsd } from '../klecks/storage/psd';
+import type { TKlProject, TRgb } from '../klecks/kl-types';
+import type { TPortraitApi, TPortraitTool } from './portrait-api';
+
+const CANVAS_SIZE = 1024;
+const FILL_TOLERANCE = 24;
+const SNAPSHOT_AFTER_MS = 1200;
+const PALETTE: [string, string][] = [
+    ['Black', '#000000'],
+    ['Gray', '#8a8a8a'],
+    ['White', '#ffffff'],
+    ['Brown', '#7a4a21'],
+    ['Tan', '#c98f5a'],
+    ['Peach', '#ffd2ad'],
+    ['Pink', '#ff8fc0'],
+    ['Purple', '#8c4fd1'],
+    ['Red', '#e0262b'],
+    ['Orange', '#ff8a1f'],
+    ['Yellow', '#ffdc2e'],
+    ['Lime', '#9bdc3c'],
+    ['Green', '#1f8f43'],
+    ['Sky', '#63c8f2'],
+    ['Blue', '#2158d6'],
+    ['Navy', '#1b2559'],
+];
+
+const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const stage = byId('stage');
+const statusEl = byId('status');
+const sizeInput = byId<HTMLInputElement>('size');
+const colorInput = byId<HTMLInputElement>('color');
+const actions = ['cancel', 'save', 'submit'].map((id) => byId<HTMLButtonElement>(id));
+
+const send = (type: string, data: object = {}) =>
+    window.parent.postMessage({ source: 'eights-portrait', type, ...data }, window.location.origin);
+const toHex = (c: TRgb) =>
+    '#' + [c.r, c.g, c.b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+const toRgb = (hex: string): TRgb => ({
+    r: parseInt(hex.slice(1, 3), 16),
+    g: parseInt(hex.slice(3, 5), 16),
+    b: parseInt(hex.slice(5, 7), 16),
+});
+
+function showStatus(text: string): void {
+    statusEl.textContent = text;
+    statusEl.hidden = !text;
+    actions.slice(1).forEach((button) => (button.disabled = !!text));
+}
+
+async function readDrawing(psd: Blob | undefined): Promise<TKlProject> {
+    if (psd) {
+        const agPsd = await loadAgPsd();
+        const project = klPsdToKlProject(psdToKlPsd(agPsd.readPsd(await psd.arrayBuffer())));
+        if (project.width !== CANVAS_SIZE || project.height !== CANVAS_SIZE) {
+            throw new Error('Unexpected drawing size');
+        }
+        return project;
+    }
+    return {
+        projectId: crypto.randomUUID(),
+        width: CANVAS_SIZE,
+        height: CANVAS_SIZE,
+        layers: [
+            {
+                name: 'Drawing',
+                isVisible: true,
+                opacity: 1,
+                hasClipping: false,
+                mixModeStr: 'source-over',
+                image: { fill: '#fff' },
+            },
+        ],
+    };
+}
+
+function button(parent: HTMLElement, label: string, onClick: () => void, icon?: IconName) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    icon && el.append(getIconSvg(icon));
+    el.append(label);
+    el.onclick = onClick;
+    parent.append(el);
+    return el;
+}
+
+function start(project: TKlProject): void {
+    let api: TPortraitApi | undefined;
+    let tool: TPortraitTool = 'pen';
+    let drawingTool: TPortraitTool = 'pen'; // what the color picker returns to
+
+    const toolsEl = byId('tools');
+    const toolButtons = new Map<TPortraitTool, HTMLButtonElement>();
+    const addTool = (id: TPortraitTool, label: string, icon: IconName) =>
+        toolButtons.set(
+            id,
+            button(toolsEl, label, () => api!.setTool(id), icon),
+        );
+    addTool('pen', 'Pen', 'brush-pen');
+    addTool('eraser', 'Eraser', 'brush-eraser');
+    addTool('fill', 'Fill', 'tool-fill');
+    addTool('picker', 'Pick', 'tool-picker');
+    const undoButton = button(toolsEl, 'Undo', () => api!.undo(), 'tool-undo');
+    const redoButton = button(toolsEl, 'Redo', () => api!.redo(), 'tool-undo');
+    redoButton.className = 'flip';
+
+    // Only one panel is open at a time. Layers stays out of the way until asked for.
+    const panels = (['layers', 'view'] as const).map((id) => ({
+        id,
+        el: byId(id),
+        button: button(
+            toolsEl,
+            id === 'layers' ? 'Layers' : 'View',
+            () => togglePanel(id),
+            id === 'layers' ? 'tab-layers' : 'tool-zoom-in',
+        ),
+    }));
+    const togglePanel = (id?: string) =>
+        panels.forEach((panel) => {
+            const isOpen = panel.id === id && panel.el.hidden;
+            panel.el.hidden = !isOpen;
+            panel.button.setAttribute('aria-expanded', '' + isOpen);
+            panel.id === 'layers' && api?.showLayers(isOpen);
+        });
+
+    const paletteEl = byId('palette');
+    const swatches = PALETTE.map(([name, hex]) => {
+        const el = button(paletteEl, '', () => pickColor(hex));
+        el.title = name;
+        el.setAttribute('aria-label', name);
+        el.style.background = hex;
+        return { el, hex };
+    });
+    const pickColor = (hex: string) => {
+        api!.setColor(toRgb(hex));
+        if (tool === 'eraser' || tool === 'picker' || tool === 'hand') {
+            api!.setTool(drawingTool);
+        }
+    };
+    const showColor = (hex: string) => {
+        colorInput.value = hex;
+        swatches.forEach((s) => s.el.setAttribute('aria-pressed', '' + (s.hex === hex)));
+    };
+    colorInput.oninput = () => pickColor(colorInput.value);
+
+    const setSize = () => {
+        const radius = 1.5 + (Number(sizeInput.value) / 100) ** 2 * 70;
+        api!.setSize(radius);
+        const dot = byId('dot').firstElementChild as HTMLElement;
+        dot.style.width = dot.style.height = Math.max(2, radius * 0.6) + 'px';
+    };
+
+    const app = new KlApp({
+        project,
+        embed: { url: '', onSubmit: () => {} },
+        portrait: {
+            parent: stage,
+            fillTolerance: FILL_TOLERANCE,
+            onTool: (next) => {
+                tool = next;
+                if (next === 'pen' || next === 'fill') {
+                    drawingTool = next;
+                }
+                toolButtons.forEach((el, id) => el.setAttribute('aria-pressed', '' + (id === next)));
+                moveButton?.setAttribute('aria-pressed', '' + (next === 'hand'));
+            },
+            onColor: (color) => showColor(toHex(color)),
+            onPicked: () => tool === 'picker' && api!.setTool(drawingTool),
+            onUndoRedo: (canUndo, canRedo) => {
+                undoButton.disabled = !canUndo;
+                redoButton.disabled = !canRedo;
+            },
+        },
+    });
+    api = app.portraitApi!;
+    stage.append(app.getElement());
+
+    byId('layers').append(api.layersEl);
+    const viewEl = byId('view');
+    button(viewEl, 'Fit to screen', () => api!.fit());
+    button(viewEl, 'Zoom in', () => api!.zoom(1.5));
+    button(viewEl, 'Zoom out', () => api!.zoom(1 / 1.5));
+    const moveButton = button(viewEl, 'Move around', () => {
+        api!.setTool('hand');
+        togglePanel();
+    });
+    button(viewEl, 'Clear drawing', () => {
+        togglePanel();
+        if (window.confirm('Clear the whole drawing? You can still undo it.')) {
+            api!.clear();
+        }
+    });
+    stage.addEventListener('pointerdown', () => togglePanel(), true);
+
+    undoButton.disabled = redoButton.disabled = true;
+    showColor('#000000');
+    sizeInput.value = '30';
+    sizeInput.oninput = setSize;
+    setSize();
+    new ResizeObserver(() =>
+        document.body.style.setProperty('--controls-height', byId('controls').offsetHeight + 'px'),
+    ).observe(byId('controls'));
+
+    // ---- changes and saving ----
+    let snapshotTimer = 0;
+    let snapshotCount = api.getChangeCount();
+    let isBusy = false;
+
+    // Eights keeps the latest snapshot on this device in case the tab is lost.
+    const snapshot = async () => {
+        window.clearTimeout(snapshotTimer);
+        if (isBusy || snapshotCount === api!.getChangeCount()) {
+            return;
+        }
+        if (app.isDrawing()) {
+            snapshotTimer = window.setTimeout(snapshot, SNAPSHOT_AFTER_MS);
+            return;
+        }
+        snapshotCount = api!.getChangeCount();
+        send('changed', { psd: await app.getPSD() });
+    };
+    api.onChange(() => {
+        if (snapshotCount === api!.getChangeCount()) {
+            return;
+        }
+        send('changed');
+        window.clearTimeout(snapshotTimer);
+        snapshotTimer = window.setTimeout(snapshot, SNAPSHOT_AFTER_MS);
+    });
+    document.addEventListener('visibilitychange', () => document.hidden && snapshot());
+
+    const deliver = async (type: 'save' | 'submit') => {
+        if (isBusy || app.isDrawing()) {
+            return;
+        }
+        isBusy = true;
+        showStatus('Preparing your drawing...');
+        // let the message paint before the main thread is busy
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        try {
+            const psd = await app.getPSD();
+            send(type, type === 'submit' ? { psd, png: await app.getPNG() } : { psd });
+        } catch (e) {
+            console.error(e);
+            send('error', { message: 'Could not prepare the drawing. Try again.' });
+        } finally {
+            isBusy = false;
+            showStatus('');
+        }
+    };
+    actions[1].onclick = () => deliver('save');
+    actions[2].onclick = () => deliver('submit');
+    showStatus('');
+}
+
+let isOpened = false;
+window.addEventListener('message', async (event) => {
+    if (
+        event.source !== window.parent ||
+        event.origin !== window.location.origin ||
+        event.data?.source !== 'eights' ||
+        event.data.type !== 'open' ||
+        isOpened
+    ) {
+        return;
+    }
+    isOpened = true;
+    byId('name').textContent = event.data.name ?? '';
+    try {
+        start(await readDrawing(event.data.psd));
+        send('changed', { opened: true });
+    } catch (e) {
+        console.error(e);
+        showStatus('This drawing could not be opened.');
+        send('error', { message: 'This drawing could not be opened.', fatal: true });
+    }
+});
+actions[0].onclick = () => send('cancel');
+actions[1].disabled = actions[2].disabled = true;
+initIconCss();
+send('ready');
+// Needed for the first snapshot. Loading it early also keeps saving quick.
+void loadAgPsd();

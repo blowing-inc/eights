@@ -1,0 +1,94 @@
+# Eights Portrait Editor
+
+The drawing page players open to draw a combatant. It is a small, pinned fork of
+[Klecks](https://github.com/bitbof/klecks) (MIT), the painting application behind Kleki.com.
+Do not use the Kleki name for it. The license does not cover that name.
+
+The decisions behind it are in [the plan](../docs/eights-klecks-portrait-plan.txt).
+
+## What is here
+
+| Path | Purpose |
+|---|---|
+| `klecks.patch` | Every change to Klecks' own files |
+| `src/` | New files: the page, its controls, the message handling and the fill |
+| `build.js` | Fetches Klecks, applies both, and writes `public/portrait-editor/` |
+| `../public/portrait-editor/` | The committed build, with `LICENSES.txt` |
+
+The build is committed so `npm run build` needs no network and no Klecks toolchain. Never edit it by hand.
+
+**Upstream commit:** `b86ba7d0edb2c48ad21ca58aae4775fccf329632` (2026-11-12), the one the plan examined.
+
+## Build
+
+```bash
+node portrait-editor/build.js
+npm run test -- portrait-editor && npm run test:browser -- portrait-editor
+```
+
+Needs Node 24, Git and npm. The same commit gives identical files each time.
+`--klecks <checkout>` reads the commit from a local clone. `--out <dir>` builds elsewhere.
+
+## Update Klecks
+
+1. Change `COMMIT` in `build.js`.
+2. In a Klecks checkout at that commit, run `git apply --3way klecks.patch`, resolve conflicts, and save
+   `git diff` over `klecks.patch`.
+3. Compare `licenses.ts` and the dependencies with `BUNDLED` in `build.js`.
+4. Build, run the tests above, and open a drawing saved by the old version.
+
+## Changes to Klecks
+
+- `kl-canvas.ts`: 8 layers instead of 16. New `portraitFill`, which fills line edges without a halo.
+- `kl-app.ts`: an optional `portrait` mode. It hides Klecks' own toolbars, sizes the canvas to its parent
+  element, limits shortcuts to the offered tools, and leaves unsaved-work warnings to Eights.
+- `layers-ui.ts`: in `portrait` mode the panel has no blending, clipping or advanced merge menu.
+
+Filters, shapes, text, transforms, image import and the other brushes are hidden, not removed, which keeps the patch small.
+
+## Messages
+
+Both sides check the sender's window and origin. Drawings travel as Blobs. The editor never receives a
+session token, a storage address or game state.
+
+| Direction | Message |
+|---|---|
+| Editor to Eights | `ready`, `changed`, `save {psd}`, `submit {psd, png}`, `cancel`, `error {message, fatal}` |
+| Eights to editor | `open {name, psd}` |
+
+`changed` carries a `psd` after a short pause in drawing. Eights keeps it as the local recovery copy.
+
+The page is on the Eights origin, so the browser does not stop its code from reading Eights' own storage.
+It is pinned, self-hosted and limited by a content security policy that only allows its own files. Review changes to it like any other Eights code.
+
+## Trial results (2026-12-18)
+
+Measured in headless Chromium and WebKit in a container, not on a phone.
+
+| Question | Result |
+|---|---|
+| PSD round trip | Layer order, names, visibility and pixels identical in a separate browser. Opacity rounds to 1/255. **PSD is the saved format.** |
+| Open and reopen | 0.26 to 0.38 s to open. Five reopens without reloading Eights, nothing left behind |
+| Download when opened | 1.2 MB, about 330 KB compressed |
+| File sizes, six-layer drawing | PSD 0.5 MB, 1024 px PNG 54 to 84 KB, 512 px PNG 26 to 35 KB |
+| File sizes, eight layers of dense noise | PSD 14 MB, taking 5.4 s to write in Chromium and 0.5 s in WebKit |
+| Memory | About 5 MB of page heap, unchanged after nine openings. Canvas memory is not included |
+
+Fill comparison on one drawing with thin, medium and thick curves and diagonals. The numbers are pixels that differ
+visibly from a perfect fill, at canvas size and card size (Chromium, WebKit was similar).
+
+| Fill | Canvas | Card |
+|---|---|---|
+| Klecks default, 20% tolerance | 4956 | 2106 |
+| 50% tolerance | 4956 | 1356 |
+| 80% tolerance | 5188 | 2564 |
+| 20%, Grow 1 | 15863 | 5634 |
+| 20%, Grow 2 | 24936 | 7580 |
+| **`edge-fill.ts`** | **0** | **0** |
+| `edge-fill.ts`, recolored through navy and brown | 0 | 0 |
+| Separate Lines and Colors layers, Grow 2 | 0 | 0 |
+
+No Klecks setting removes the halo on a single layer, and Grow eats the outline. `edge-fill.ts` works out how much of each
+edge pixel is line and replaces only the rest. That makes separate Lines and Colors layers unnecessary, so a drawing starts with one layer.
+Gaps in an outline still leak, as in any flood fill. Parts of a line thinner than the smallest pen can pick up some of the old color
+when recolored from a very dark one.
