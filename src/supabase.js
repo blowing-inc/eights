@@ -297,13 +297,11 @@ export function trackRoomPresence(roomId, userId, role, callbacks) {
 
 // Returns { id, username, needs_reset } or null — does NOT return pin
 export async function lookupUser(username) {
-  try {
-    const { data, error } = await supabase
-      .from('users').select('id, username, needs_reset')
-      .ilike('username', username).maybeSingle()
-    if (error) { console.error('lookupUser error', error); return null }
-    return data ?? null
-  } catch (e) { console.error('lookupUser exception', e); return null }
+  const { data, error } = await supabase
+    .from('users').select('id, username, needs_reset')
+    .ilike('username', username).maybeSingle()
+  if (error) throw error
+  return data ?? null
 }
 
 // Admin: assign a new PIN through the authenticated admin action.

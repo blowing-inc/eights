@@ -157,3 +157,12 @@ html:has(.sheet-dialog[open]) { overflow: hidden; }
   outline-offset: 2px;
 }
 .sheet-dialog button[aria-label] { min-width: 36px; min-height: 36px; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
