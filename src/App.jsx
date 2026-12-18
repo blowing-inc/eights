@@ -1,4 +1,4 @@
-import { activeSeat, roomScreen } from './roomNavigation.js'
+import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
 import { useState, useEffect } from 'react'
 import { getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
@@ -83,7 +83,7 @@ function workshopPage(state) {
 }
 
 export default function App({ initialActor, identity }) {
-  const [screen, setScreen] = useState(() => _urlJoinCode || _urlSpectateCode || _urlCode ? 'join' : workshopPage(window.history.state) || 'home')
+  const [requestedScreen, setScreen] = useState(() => _urlJoinCode || _urlSpectateCode || _urlCode ? 'join' : workshopPage(window.history.state) || 'home')
 
   const [guestId, setGuestId] = useState(initialActor.id)
 
@@ -128,7 +128,14 @@ export default function App({ initialActor, identity }) {
   useEffect(() => { refreshLobbies() }, [playerId, currentUser?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [afterAuth, setAfterAuth] = useState(null)
-  const [room, setRoom] = useState(null)
+  const [room, updateRoom] = useState(null)
+  const screen = gameScreen(requestedScreen, room)
+  function setRoom(value) {
+    updateRoom(current => {
+      const next = typeof value === 'function' ? value(current) : value
+      return current && next && current.id === next.id && current._revision > next._revision ? current : next
+    })
+  }
   const isAssistant = !!room && room.host !== playerId && assistance?.roomId === room.id && assistance.hostId === room.host && assistance.actingHostId === playerId
   const [viewCombatant, setViewCombatant] = useState(null)
   const [viewChronicles, setViewChronicles] = useState(false)

@@ -149,7 +149,7 @@ export default function VoteScreen({ room, playerId, setRoom, isAssistant, onRes
   const { allowEvolutions, allowDraws, allowMerges } = normalizeRoomSettings(room.settings)
 
   useEffect(() => {
-    return subscribeToRoom(room.id, r => {
+    return subscribeToRoom(room, r => {
       if (r.phase === 'ended') return onHome()
       const rd = r.rounds[r.currentRound - 1]
       if (rd?.winner || rd?.draw) {

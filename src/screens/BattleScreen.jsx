@@ -81,7 +81,7 @@ export default function BattleScreen({ room, playerId, setRoom, isAssistant, onV
   const undoTimerRef = useRef(null)
 
   useEffect(() => {
-    return subscribeToRoom(room.id, async r => {
+    return subscribeToRoom(room, async r => {
       if (r.nextRoomId) {
         const nextRoom = await sget('room:' + r.nextRoomId)
         if (nextRoom) { onRejoinNextGame(nextRoom); return }

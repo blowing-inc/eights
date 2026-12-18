@@ -9,7 +9,7 @@ export default function SpectateScreen({ room: init, playerId, setRoom, onHome }
   const [room, setLocal] = useState(init)
 
   useEffect(() => {
-    return subscribeToRoom(room.id, r => { setLocal(r); setRoom(r) })
+    return subscribeToRoom(room, r => { setLocal(r); setRoom(r) })
   }, [room.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const spectators   = room.spectators || []

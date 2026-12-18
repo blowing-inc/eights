@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { activeSeat, roomScreen } from './roomNavigation.js'
+import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
+
+it('shows the latest matchup even when a previous result requested the summary', () => {
+  const game = { phase: 'voting' }
+  expect(gameScreen('round', game)).toBe('vote')
+  expect(gameScreen('vote', { phase: 'battle' })).toBe('round')
+  for (const screen of ['home', 'spectate', 'auth']) expect(gameScreen(screen, game)).toBe(screen)
+})
 
 describe('rejoining a game', () => {
   it.each([['vote','vote'], ['voting','vote'], ['battle','round'], ['draft','draft'], ['lobby','lobby']])(

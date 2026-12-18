@@ -168,7 +168,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   const isHost = room.host === playerId
 
   useEffect(() => {
-    return subscribeToRoom(room.id, r => {
+    return subscribeToRoom(room, r => {
       if (!(r.players || []).some(p => p.id === playerId)) {
         localStorage.setItem('eights_kicked', JSON.stringify({ code: r.code, at: Date.now() }))
         onBack(); return

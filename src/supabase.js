@@ -225,16 +225,31 @@ export async function getPublicLobbies(playerId = null) {
 // Prerequisites: enable Realtime for the `rooms` table in the Supabase
 // dashboard (Table Editor → rooms → Realtime toggle), and ensure row-level
 // security allows SELECT for anon/authenticated as appropriate.
-export function subscribeToRoom(roomId, onUpdate) {
+export function subscribeToRoom(room, onUpdate) {
+  const roomId = room.id
+  let revision = room._revision ?? -1
+  let active = true
+  // A previous round can arrive after the next screen mounts. Keep the
+  // subscription and its reconnect read on the same revision timeline.
+  function deliver(next) {
+    if (!active || !Number.isInteger(next?._revision) || next._revision <= revision) return
+    revision = next._revision
+    onUpdate(next)
+  }
   const channel = supabase
     .channel('room-' + roomId)
     .on(
       'postgres_changes',
       { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${roomId}` },
-      payload => { if (payload.new?.data) onUpdate(payload.new.data) }
+      payload => deliver(payload.new?.data)
     )
-    .subscribe()
-  return () => supabase.removeChannel(channel)
+    .subscribe(async status => {
+      if (active && status === 'SUBSCRIBED') deliver(await sget('room:' + roomId))
+    })
+  return () => {
+    active = false
+    supabase.removeChannel(channel)
+  }
 }
 
 // Track a user's presence in a room. Every participant calls this — the host

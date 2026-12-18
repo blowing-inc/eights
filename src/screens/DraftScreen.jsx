@@ -99,7 +99,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
   }, [names, bios, globalIds, traps, stashSourceIds, submitted, submitting]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    return subscribeToRoom(room.id, r => {
+    return subscribeToRoom(room, r => {
       if (r.phase === 'ended') return onBack()
       if (!(r.players || []).some(p => p.id === playerId)) {
         localStorage.setItem('eights_kicked', JSON.stringify({ code: r.code, at: Date.now() }))
