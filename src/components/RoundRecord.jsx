@@ -26,13 +26,13 @@ export function RoundRecord({ round, showSheet, compact = false }) {
       const tied = round.draw === true || round.draw?.combatantIds?.includes(c.id)
       const result = winner ? '🏆 Winner' : tied ? (round.merge ? 'Merged' : round.drawOutcome === 'all_advance' ? 'Advances' : 'Draw') : ''
       return <button key={c.id} className="record-fighter" data-result={Boolean(result)}
-        onClick={() => showSheet(c)} aria-label={'View record for ' + c.name}>
+        onClick={() => showSheet(c)}>
         <span>
           {result && <small>{result}</small>}
           <strong>{c.name}</strong>
           {!compact && c.bio && <span className="record-bio">{c.bio}</span>}
         </span>
-        <span className="record-stats" aria-hidden="true">📊 Stats</span>
+        <span className="record-stats">📊 Stats</span>
       </button>
     })}
     {round.merge?.mergeNote && <p>{round.merge.mergeNote}</p>}

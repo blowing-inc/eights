@@ -459,8 +459,8 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
         <h2 style={{ fontSize: 22, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>Your {rosterSize} combatants</h2>
         {saveStatus === 'saving'   && <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)' }}>Saving…</span>}
         {saveStatus === 'failed' && <span role="alert">Draft not saved. Edit to retry.</span>}
-        {saveStatus === 'saved'    && <span style={{ fontSize: 11, color: 'var(--color-text-success)' }}>Draft saved ✓</span>}
-        {saveStatus === 'restored' && <span style={{ fontSize: 11, color: 'var(--color-text-info)' }}>Draft restored ↩</span>}
+        {saveStatus === 'saved'    && <span role="status" style={{ fontSize: 11, color: 'var(--color-text-success)' }}>Draft saved ✓</span>}
+        {saveStatus === 'restored' && <span role="status" style={{ fontSize: 11, color: 'var(--color-text-info)' }}>Draft restored ↩</span>}
       </div>
       <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: '0 0 1.5rem' }}>
         Keep them secret — anything goes.{' '}
@@ -526,7 +526,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
                   const s = [...stashSourceIds]; s[i] = stashedCombatants.some(sc => sc.id === f.id) ? f.id : null; setStashSourceIds(s)
                   setConfirmClearFor(null)
                 }}
-                placeholder={`Combatant ${i + 1}`}
+                aria-label={`Combatant ${i + 1}`} placeholder={`Combatant ${i + 1}`}
                 playerId={playerId}
                 substitutions={substitutions}
                 pinnedItems={myPrevWinners.map(w => ({ ...w, wins: w.wins || 0, losses: w.losses || 0, owner_name: myPlayer?.name || '' }))}
@@ -552,7 +552,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
 
             <textarea
               style={{ ...inp(), margin: 0, width: '100%', resize: 'none', height: 52, fontSize: 13, ...(biosRequired && !bios[i].trim() ? { borderColor: 'var(--color-border-warning)' } : {}) }}
-              placeholder={biosRequired ? 'Bio (required)' : 'Bio (optional)'}
+              aria-label={`Bio for combatant ${i + 1}`} placeholder={biosRequired ? 'Bio (required)' : 'Bio (optional)'}
               value={bios[i]}
               onChange={e => { const b = [...bios]; b[i] = e.target.value; setBios(b) }}
             />

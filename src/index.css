@@ -6,7 +6,7 @@
 
   --color-text-primary:    #0f0f0f;
   --color-text-secondary:  #5a5a5a;
-  --color-text-tertiary:   #9a9a9a;
+  --color-text-tertiary:   #646464;
   --color-text-info:       #185FA5;
   --color-text-danger:     #A32D2D;
   --color-text-warning:    #854F0B;
@@ -36,8 +36,8 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --color-text-primary:    #f0f0ef;
-    --color-text-secondary:  #a0a09e;
-    --color-text-tertiary:   #606060;
+    --color-text-secondary:  #b9b9b7;
+    --color-text-tertiary:   #a6a6a6;
     --color-text-info:       #85B7EB;
     --color-text-danger:     #F09595;
     --color-text-warning:    #EF9F27;
@@ -76,6 +76,7 @@ button {
   /* Eliminate 300ms tap delay on mobile; prevents accidental double-tap zoom */
   touch-action: manipulation;
 }
+::placeholder { color: var(--color-text-tertiary); opacity: 1; }
 input, textarea, select { font-family: var(--font-sans); }
 
 .account-menu { position: fixed; top: 12px; right: 14px; z-index: 999; }

@@ -105,7 +105,6 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
               <span style={{
                 fontSize: 11,
                 color: online ? 'var(--color-text-secondary)' : 'var(--color-text-tertiary)',
-                opacity: online ? 1 : 0.55,
               }}>
                 {player.name}
                 {!actionable && <span className="sr-only">{online ? ' connected' : ' offline'}</span>}

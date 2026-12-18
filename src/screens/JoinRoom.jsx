@@ -138,8 +138,8 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
 
   return (
     <Screen title="Join room" onBack={onBack}>
-      <label style={lbl}>Your name</label>
-      <input style={{ ...inp(), opacity: lockedName ? 0.65 : 1 }} value={name} onChange={e => { if (!lockedName) setName(e.target.value) }} placeholder="Enter your name" autoFocus={!lockedName} readOnly={lockedName} />
+      <label htmlFor="join-name" style={lbl}>Your name</label>
+      <input id="join-name" style={{ ...inp(), opacity: lockedName ? 0.65 : 1 }} value={name} onChange={e => { if (!lockedName) setName(e.target.value) }} placeholder="Enter your name" autoFocus={!lockedName} readOnly={lockedName} />
       {lockedName
         ? <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '-8px 0 8px' }}>Logged in — name set by account.</p>
         : onLogin && (
@@ -150,8 +150,8 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
             )}
           </p>
         )}
-      <label style={{ ...lbl, marginTop: 16 }}>Room code</label>
-      <input style={{ ...inp(), textTransform: 'uppercase', letterSpacing: 4, fontSize: 22 }} value={code} onChange={e => { setCode(e.target.value.toUpperCase()); setSpectateRoom(null); setError('') }} placeholder="XXXX" maxLength={4} onKeyDown={e => e.key === 'Enter' && join()} autoFocus={lockedName} />
+      <label htmlFor="join-code" style={{ ...lbl, marginTop: 16 }}>Room code</label>
+      <input id="join-code" style={{ ...inp(), textTransform: 'uppercase', letterSpacing: 4, fontSize: 22 }} value={code} onChange={e => { setCode(e.target.value.toUpperCase()); setSpectateRoom(null); setError('') }} placeholder="XXXX" maxLength={4} onKeyDown={e => e.key === 'Enter' && join()} autoFocus={lockedName} />
 
       {error && <p role="alert" style={{ color: 'var(--color-text-danger)', fontSize: 13, margin: '8px 0 0' }}>{error}</p>}
 

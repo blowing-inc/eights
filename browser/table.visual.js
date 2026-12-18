@@ -198,7 +198,7 @@ test('revealed matchups and battle review', async ({ page }) => {
   await expect(review.getByText('No gravity.', { exact: false })).toBeVisible()
   await expect(review.getByText('Unrevealed')).toHaveCount(0)
   for (const c of fighters) {
-    const row = review.getByRole('button', { name: 'View record for ' + c.name })
+    const row = review.getByRole('button', { name: c.name }).filter({ hasText: 'Stats' })
     await expect(row).toContainText(c.name)
     await expect(row).toContainText('Stats')
   }

@@ -115,8 +115,8 @@ function MergeSection() {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
           <div>
-            <label style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 4 }}>Keep (destination)</label>
-            <select
+            <label htmlFor="merge-keep" style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 4 }}>Keep (destination)</label>
+            <select id="merge-keep"
               value={keepId}
               onChange={e => { setKeepId(e.target.value); setPreview(null) }}
               style={{ ...inp(), margin: 0, fontSize: 14 }}
@@ -128,8 +128,8 @@ function MergeSection() {
             </select>
           </div>
           <div>
-            <label style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 4 }}>Drop (source, will be deleted)</label>
-            <select
+            <label htmlFor="merge-drop" style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 4 }}>Drop (source, will be deleted)</label>
+            <select id="merge-drop"
               value={dropId}
               onChange={e => { setDropId(e.target.value); setPreview(null) }}
               style={{ ...inp(), margin: 0, fontSize: 14 }}
@@ -230,8 +230,8 @@ function GuestSection() {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
         <div>
-          <label style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 4 }}>Guest ID (from Inspector)</label>
-          <input
+          <label htmlFor="link-guest" style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 4 }}>Guest ID (from Inspector)</label>
+          <input id="link-guest"
             style={{ ...inp(), margin: 0, fontSize: 13, fontFamily: 'monospace' }}
             placeholder="e.g. abc1234"
             value={guestId}
@@ -240,8 +240,8 @@ function GuestSection() {
           />
         </div>
         <div>
-          <label style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 4 }}>Destination account</label>
-          <select
+          <label htmlFor="link-account" style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 4 }}>Destination account</label>
+          <select id="link-account"
             value={destId}
             disabled={loading || linking}
             onChange={e => { setDestId(e.target.value); setPreview(null) }}

@@ -465,8 +465,8 @@ export function CreateSeasonForm({ playerId, playerName, onBack, onCreate }) {
 
   return (
     <Screen title="New season" onBack={onBack}>
-      <label style={lbl}>Season name</label>
-      <input
+      <label htmlFor="season-name" style={lbl}>Season name</label>
+      <input id="season-name"
         style={inp()}
         value={name}
         onChange={e => setName(e.target.value)}
@@ -475,9 +475,9 @@ export function CreateSeasonForm({ playerId, playerName, onBack, onCreate }) {
         onKeyDown={e => e.key === 'Enter' && handleCreate()}
       />
 
-      <label style={{ ...lbl, marginBottom: 6 }}>Players</label>
+      <label htmlFor="season-player" style={{ ...lbl, marginBottom: 6 }}>Players</label>
       <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-        <input
+        <input id="season-player"
           style={{ ...inp(), margin: 0, flex: 1 }}
           value={playerInput}
           onChange={e => setPlayerInput(e.target.value)}

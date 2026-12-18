@@ -41,7 +41,7 @@ export default function AvatarWithHover({ player, onViewProfile }) {
       }}>
       <Trigger aria-label={player.isBot ? undefined : initials(player.name) + ' - Stats for ' + player.name}
         aria-expanded={player.isBot ? undefined : open}
-        style={{ width: 36, height: 36, borderRadius: '50%', background: player.color + '33', border: '0.5px solid ' + player.color + '66', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 500, color: player.color, cursor: player.isBot ? 'default' : 'pointer', userSelect: 'none' }}
+        style={{ width: 36, height: 36, borderRadius: '50%', background: player.color + '33', border: '0.5px solid ' + player.color + '66', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 500, color: 'var(--color-text-primary)', cursor: player.isBot ? 'default' : 'pointer', userSelect: 'none' }}
         onClick={toggle}
       >
         {initials(player.name)}
