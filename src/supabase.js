@@ -811,11 +811,33 @@ export async function adminUpdateCombatant(id, updates) {
   await callAdminAction('update-combatant', { id, updates })
 }
 
-// Set exact stat values (used after recalculation)
-export async function adminSetCombatantStats(id, { wins, losses, heart, angry, cry }) {
-  try {
-    await callAdminAction('set-combatant-stats', { id, wins, losses, heart, angry, cry })
-  } catch (e) { console.error('adminSetCombatantStats error', e) }
+// A partial read would turn unseen games into apparent losses of history.
+async function readStatsRows(table, columns) {
+  const rows = []
+  let total
+  do {
+    const { data, count, error } = await supabase.from(table).select(columns, { count: 'exact' })
+      .order('id').range(rows.length, rows.length + 199)
+    if (error) throw error
+    if (count == null || (total != null && count !== total) || (!data.length && count)) {
+      throw new Error('History changed during the scan. Check again.')
+    }
+    total = count
+    rows.push(...data)
+  } while (rows.length < total)
+  return rows
+}
+
+export async function adminStatsSource() {
+  const [games, combatants] = await Promise.all([
+    readStatsRows('rooms', 'data'),
+    readStatsRows('combatants', 'id,name,wins,losses,draws,reactions_heart,reactions_angry,reactions_cry'),
+  ])
+  return { rooms: games.map(row => row.data), combatants }
+}
+
+export async function adminSetCombatantStats({ id, diffs }) {
+  await callAdminAction('set-combatant-stats', { id, diffs })
 }
 
 // ─── Admin user operations ────────────────────────────────────────────────────

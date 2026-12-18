@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { btn } from '../../styles.js'
-import { slist, getAllCombatantsForExport, adminSetCombatantStats } from '../../supabase.js'
+import { adminStatsSource, adminSetCombatantStats } from '../../supabase.js'
 import { recalcStatsFromRooms, diffStats } from '../../adminLogic.js'
 
 export default function StatsTab() {
@@ -9,48 +9,74 @@ export default function StatsTab() {
   const [applying,  setApplying]  = useState(false)
   const [msg,       setMsg]       = useState('')
 
+  const [error, setError] = useState('')
+
+  async function scan() {
+    const { rooms, combatants } = await adminStatsSource()
+    return diffStats(recalcStatsFromRooms(rooms), combatants)
+  }
+
   async function runRecalc() {
-    setLoading(true); setMsg(''); setDiffs(null)
-    const [rooms, combatants] = await Promise.all([slist(), getAllCombatantsForExport()])
-    const recalculated = recalcStatsFromRooms(rooms)
-    setDiffs(diffStats(recalculated, combatants))
-    setLoading(false)
+    setLoading(true)
+    setMsg('')
+    setError('')
+    setDiffs(null)
+    try {
+      setDiffs(await scan())
+    } catch {
+      setError('Could not read all game history. Check your connection and try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   async function applyAll() {
-    if (!diffs || diffs.length === 0) return
-    setApplying(true); setMsg('')
-    // Re-fetch so we apply against fresh recalc values
-    const [rooms, combatants] = await Promise.all([slist(), getAllCombatantsForExport()])
-    const recalculated = recalcStatsFromRooms(rooms)
-    const toFix = diffStats(recalculated, combatants)
-    for (const d of toFix) {
-      const r = recalculated[d.id]
-      await adminSetCombatantStats(d.id, r)
+    if (!diffs?.length || applying) return
+    setApplying(true)
+    setError('')
+    let applied = 0
+    try {
+      const fresh = await scan()
+      if (JSON.stringify(fresh) !== JSON.stringify(diffs)) {
+        setDiffs(fresh)
+        setError('The preview changed. Review the new results before applying fixes.')
+        return
+      }
+      for (const change of fresh) {
+        await adminSetCombatantStats(change)
+        applied++
+      }
+      const remaining = await scan()
+      setDiffs(remaining)
+      if (remaining.length) setError('Some counts still differ. Review the remaining changes.')
+      else setMsg('Updated ' + applied + '. All combatant stats match game history.')
+    } catch {
+      setDiffs(null)
+      setError('Repair stopped after ' + applied + ' confirmed updates. Check again before retrying.')
+    } finally {
+      setApplying(false)
     }
-    setMsg(`Updated ${toFix.length} combatant${toFix.length !== 1 ? 's' : ''}.`)
-    setDiffs([])
-    setApplying(false)
   }
 
   return (
     <>
       <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 4px' }}>Stats recalculation</p>
       <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
-        Scans all room history and compares derived win/loss/reaction counts against the current bestiary values. Shows only combatants with discrepancies.
+        Scans all room history and compares wins, losses, draws and reactions against The Cast. Shows only combatants with discrepancies.
       </p>
       <button onClick={runRecalc} disabled={loading || applying}
         style={{ ...btn('ghost'), padding: '8px 16px', fontSize: 13, width: 'auto', marginBottom: '1.25rem' }}>
         {loading ? 'Scanning…' : '🔍 Scan for discrepancies'}
       </button>
 
+      {error && <p role="alert">{error}</p>}
       {msg && (
         <div style={{ padding: '8px 12px', background: 'var(--color-background-success)', border: '0.5px solid var(--color-border-success)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem', fontSize: 13, color: 'var(--color-text-success)' }}>
           {msg}
         </div>
       )}
 
-      {diffs !== null && diffs.length === 0 && !msg && (
+      {diffs !== null && diffs.length === 0 && !msg && !error && (
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>All combatant stats match room history. Nothing to fix.</p>
       )}
 

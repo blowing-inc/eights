@@ -5,58 +5,47 @@
 
 // ─── Stats recalculation ──────────────────────────────────────────────────────
 
-/**
- * Derive win/loss/reaction totals for every combatant from room history.
- * Skips devMode rooms and rounds with no winner.
- *
- * @param {object[]} rooms  Array of room data objects (the `data` column values)
- * @returns {{ [combatantId: string]: { wins, losses, heart, angry, cry } }}
- */
-export function recalcStatsFromRooms(rooms) {
-  const stats = {}
+// Mirror eights_private.apply_round_stats. A merge only credits its parents.
+const emptyStats = () => ({ wins: 0, losses: 0, draws: 0, heart: 0, angry: 0, cry: 0 })
 
+export function recalcStatsFromRooms(rooms) {
+  const stats = Object.create(null)
   for (const room of rooms) {
     if (!room || room.devMode) continue
-    for (const round of (room.rounds || [])) {
-      if (!round.winner) continue
-      for (const c of (round.combatants || [])) {
-        if (!stats[c.id]) stats[c.id] = { wins: 0, losses: 0, heart: 0, angry: 0, cry: 0 }
-        if (round.winner.id === c.id) stats[c.id].wins++
-        else stats[c.id].losses++
-        const pr = round.playerReactions || {}
-        for (const reactions of Object.values(pr)) {
-          if (reactions[c.id] === 'heart') stats[c.id].heart++
-          if (reactions[c.id] === 'angry') stats[c.id].angry++
-          if (reactions[c.id] === 'cry')   stats[c.id].cry++
+    for (const round of room.rounds || []) {
+      const winner = round.winner?.id
+      const drawn = round.draw?.combatantIds
+      if (!winner && !Array.isArray(drawn)) continue
+      for (const { id } of round.combatants || []) {
+        if (!id) continue
+        let result = 'losses'
+        if (winner) result = winner === id ? 'wins' : 'losses'
+        else if (drawn.includes(id)) result = round.drawOutcome === 'all_advance' ? 'wins' : 'draws'
+        else if (round.merge) continue
+        const totals = stats[id] ??= emptyStats()
+        totals[result]++
+        for (const reactions of Object.values(round.playerReactions || {})) {
+          const reaction = reactions[id]
+          if (['heart', 'angry', 'cry'].includes(reaction)) totals[reaction]++
         }
       }
     }
   }
-
   return stats
 }
 
-/**
- * Compare recalculated stats against the current DB values.
- * Returns only combatants where at least one value differs.
- *
- * @param {{ [id]: { wins, losses, heart, angry, cry } }} recalculated
- * @param {{ id, name, wins, losses, reactions_heart, reactions_angry, reactions_cry }[]} currentCombatants
- * @returns {{ id, name, diffs: { [field]: { was, now } } }[]}
- */
 export function diffStats(recalculated, currentCombatants) {
-  return currentCombatants
-    .map(c => {
-      const r = recalculated[c.id] || { wins: 0, losses: 0, heart: 0, angry: 0, cry: 0 }
-      const diffs = {}
-      if ((c.wins             || 0) !== r.wins)   diffs.wins   = { was: c.wins   || 0, now: r.wins }
-      if ((c.losses           || 0) !== r.losses) diffs.losses = { was: c.losses || 0, now: r.losses }
-      if ((c.reactions_heart  || 0) !== r.heart)  diffs.heart  = { was: c.reactions_heart  || 0, now: r.heart }
-      if ((c.reactions_angry  || 0) !== r.angry)  diffs.angry  = { was: c.reactions_angry  || 0, now: r.angry }
-      if ((c.reactions_cry    || 0) !== r.cry)    diffs.cry    = { was: c.reactions_cry    || 0, now: r.cry }
-      return Object.keys(diffs).length > 0 ? { id: c.id, name: c.name, diffs } : null
-    })
-    .filter(Boolean)
+  return currentCombatants.flatMap(c => {
+    const totals = recalculated[c.id] || emptyStats()
+    const diffs = {}
+    for (const key of Object.keys(emptyStats())) {
+      const column = ['heart', 'angry', 'cry'].includes(key) ? 'reactions_' + key : key
+      const was = c[column] ?? 0
+      const now = totals[key] ?? 0
+      if (was !== now) diffs[key] = { was, now }
+    }
+    return Object.keys(diffs).length ? [{ id: c.id, name: c.name, diffs }] : []
+  })
 }
 
 // ─── Account merge ────────────────────────────────────────────────────────────

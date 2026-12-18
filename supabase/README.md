@@ -1,6 +1,14 @@
 # Eights database
 
-Use Node 24.22.0 or later in the 24.x line, `npm ci` and Docker. The active migrations start with [the PostgreSQL 17 baseline](migrations/20261217000000_fresh_install.sql). Apply it once to an empty Supabase project. The previous 61 steps remain in Git history. Files in `legacy-migrations/` are historical references only. Future changes should add timestamped migrations.
+Use Node 24.22.0 or later in the 24.x line, `npm ci` and Docker. The active migrations start with [the PostgreSQL 17 baseline](migrations/20261217000000_fresh_install.sql). Apply the migrations in order to an empty Supabase project. The previous 61 steps remain in Git history. Files in `legacy-migrations/` are historical references only. Future changes should add timestamped migrations.
+
+For a local project already on the December 17 baseline, apply pending migrations with `npx supabase migration up --local` while the stack is running. The [resolved round stats migration](migrations/20261218000000_resolved_round_stats.sql) changes future scoring without rewriting saved rooms. Use the matching `admin-action` Edge Function and client together.
+
+## Checking combatant stats
+
+Between games, open **Admin > Stats > Scan for discrepancies**. Review changes before applying. The scan compares The Cast with retained game history and skips Dev mode and unresolved rounds. Deleted game history cannot contribute to the totals. Back up the database before correcting a hosted game.
+
+Repairs apply one combatant at a time. The client checks the preview again before applying and rescans afterward. If an update fails or a count changes during repair, earlier confirmed corrections remain in place. Scan again to review the remainder.
 
 For hosted setup, see the [fresh deployment checklist](../docs/deployment.md). Keep the admin secret and service role out of the frontend.
 

@@ -312,3 +312,44 @@ test('A failed username lookup stays on sign-in and the keypad accepts a keyboar
   await button(page, 'Delete last digit').click()
   await expect(page.getByRole('status')).toHaveText('1 of 5 digits entered')
 })
+
+test('Stats refuses an incomplete scan and shows a rejected repair', async ({ page }) => {
+  const token = btoa(JSON.stringify({ exp: Date.now() + 60000 })) + '.fixture'
+  await page.evaluate(value => sessionStorage.setItem('adminSession', value), token)
+  await button(page, /Admin/).click()
+  await button(page, 'Stats').click()
+  let complete = false
+  let draws = 2
+  await page.route('**/rest/v1/rooms?**', route => route.fulfill({
+    json: [], headers: { 'content-range': complete ? '*/0' : '*/1' },
+  }))
+  await page.route('**/rest/v1/combatants?**', route => route.fulfill({
+    json: [{ id: 'bird', name: 'Jay', draws }], headers: { 'content-range': '0-0/1' },
+  }))
+  const scan = button(page, /Scan for discrepancies/)
+  await scan.click()
+  await expect(page.getByRole('alert')).toContainText('Could not read all game history')
+  const apply = button(page, 'Apply all fixes')
+  await expect(apply).toHaveCount(0)
+  complete = true
+  await scan.click()
+  await expect(apply).toBeVisible()
+  draws = 3
+  await apply.click()
+  await expect(page.getByRole('alert')).toContainText('preview changed')
+  await page.route('**/functions/v1/admin-action', route => route.fulfill({ status: 409, json: {} }))
+  await apply.click()
+  await expect(page.getByRole('alert')).toContainText('0 confirmed updates')
+  await expect(apply).toHaveCount(0)
+  await scan.click()
+  await page.route('**/functions/v1/admin-action', route => {
+    const { params } = route.request().postDataJSON()
+    expect(params.diffs.draws).toEqual({ was: 3, now: 0 })
+    draws = 0
+    return route.fulfill({ json: { ok: true } })
+  })
+  await apply.click()
+  await expect(page.getByText(/Updated 1/)).toBeVisible()
+  await scan.click()
+  await expect(page.getByText(/Nothing to fix/)).toBeVisible()
+})

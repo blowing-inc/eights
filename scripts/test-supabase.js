@@ -1,5 +1,6 @@
 // Smoke-test the real local API. This deliberately refuses non-local URLs.
 import assert from 'node:assert/strict'
+import { recalcStatsFromRooms, diffStats } from '../src/adminLogic.js'
 import { computeGameAutoAwards, computeSeriesAutoAwards, computeSeasonAutoAwards } from '../src/awards.js'
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
@@ -268,6 +269,8 @@ const forgedPick = { ...latestPick, rounds: [{ ...statsRound, picks: { [host.id]
 assert.ok((await hostClient.rpc('eights_save_room_authorized', { p_id: pickId, p_data: forgedPick, p_expected_revision: 2 })).error)
 assert.ok((await guestClient.rpc('eights_save_room_authorized', { p_id: pickId, p_data: pickRoom, p_expected_revision: 2 })).error)
 assert.ifError((await pick(guestClient, fighterId)).error)
+const pendingStats = await client.from('combatants').select('losses,reactions_heart').eq('id', guestFighterId).single()
+assert.deepEqual(pendingStats.data, { losses: 0, reactions_heart: 0 })
 const resolvedStatsRoom = { ...statsRoom, phase: 'battle', rounds: [{ ...statsRound, winner: { id: guestFighterId } }] }
 assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: resolvedStatsRoom, p_expected_revision: 0 })).data, 1)
 const statsWinner = await client.from('combatants').select('wins,reactions_heart').eq('id', guestFighterId).single()
@@ -281,18 +284,33 @@ assert.deepEqual(undoneWinner.data, { wins: 0, reactions_heart: 0 })
 assert.equal((await client.from('combatants').select('losses').eq('id', fighterId).single()).data.losses, 0)
 const thirdFighterId = `THIRD${suffix}`
 assert.equal((await guestClient.rpc('eights_upsert_own_draft_combatant', { p_id: thirdFighterId, p_name: 'Third fighter', p_bio: '', p_owner_id: guest.id, p_owner_name: 'Guest' })).data, true)
+async function assertStatsMatch(game) {
+  const rows = await client.from('combatants').select('*').in('id', [fighterId, guestFighterId, thirdFighterId])
+  assert.ifError(rows.error)
+  assert.equal(rows.data.length, 3)
+  assert.deepEqual(diffStats(recalcStatsFromRooms([game]), rows.data), [])
+}
 const partialRound = { ...statsRound, combatants: [...statsRound.combatants, { id: thirdFighterId }], draw: { combatantIds: [fighterId, guestFighterId] }, drawOutcome: 'all_advance' }
 const partialRoom = { ...statsRoom, phase: 'battle', rounds: [partialRound] }
 assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: partialRoom, p_expected_revision: 2 })).data, 3)
+await assertStatsMatch(partialRoom)
 assert.equal((await client.from('combatants').select('wins').eq('id', guestFighterId).single()).data.wins, 1)
 assert.equal((await client.from('combatants').select('losses').eq('id', thirdFighterId).single()).data.losses, 1)
 assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: undoneStatsRoom, p_expected_revision: 3 })).data, 4)
+await assertStatsMatch(undoneStatsRoom)
 const mergeRoom = { ...partialRoom, rounds: [{ ...partialRound, merge: { toId: 'merged-form' } }] }
 assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: mergeRoom, p_expected_revision: 4 })).data, 5)
+await assertStatsMatch(mergeRoom)
 assert.equal((await client.from('combatants').select('wins').eq('id', guestFighterId).single()).data.wins, 1)
 assert.equal((await client.from('combatants').select('losses').eq('id', thirdFighterId).single()).data.losses, 0)
 assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: undoneStatsRoom, p_expected_revision: 5 })).data, 6)
 assert.ok((await client.rpc('increment_combatant_stats', { p_id: fighterId, p_wins: 100, p_losses: 0, p_draws: 0, p_heart: 0, p_angry: 0, p_cry: 0 })).error)
+await assertStatsMatch(undoneStatsRoom)
+const noAdvance = { ...partialRoom, rounds: [{ ...partialRound, drawOutcome: 'no_advance' }] }
+assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: noAdvance, p_expected_revision: 6 })).data, 7)
+await assertStatsMatch(noAdvance)
+assert.equal((await hostClient.rpc('eights_save_room_authorized', { p_id: statsRoomId, p_data: undoneStatsRoom, p_expected_revision: 7 })).data, 8)
+await assertStatsMatch(undoneStatsRoom)
 const variantParentId = `VARPARENT${suffix}`
 assert.equal((await guestClient.rpc('eights_upsert_own_draft_combatant', { p_id: variantParentId, p_name: 'Guest parent', p_bio: '', p_owner_id: guest.id, p_owner_name: 'Guest' })).data, true)
 const variantRoomId = `VARGAME${suffix}`
@@ -613,6 +631,25 @@ if (process.env.EIGHTS_TEST_ADMIN_PIN) {
   const auth = await client.functions.invoke('verify-admin-pin', { body: { pin: process.env.EIGHTS_TEST_ADMIN_PIN } })
   assert.ifError(auth.error)
   assert.ok(auth.data.token)
+  const repair = params => client.functions.invoke('admin-action', { body: {
+    action: 'set-combatant-stats', token: auth.data.token, params,
+  } })
+  const statsId = 'REPAIR' + suffix
+  assert.ifError((await hostClient.rpc('eights_upsert_own_draft_combatant', {
+    p_id: statsId, p_name: 'Stats test', p_bio: '', p_owner_id: host.id, p_owner_name: username,
+  })).error)
+  const mismatch = { id: statsId, diffs: { draws: { was: 0, now: 2 }, heart: { was: 0, now: 3 } } }
+  assert.ifError((await repair(mismatch)).error)
+  assert.ok((await repair(mismatch)).error)
+  const preview = async () => {
+    const row = await client.from('combatants').select('*').eq('id', statsId).single()
+    assert.ifError(row.error)
+    return diffStats(recalcStatsFromRooms([]), [row.data])
+  }
+  const [fix] = await preview()
+  assert.deepEqual(fix.diffs.draws, { was: 2, now: 0 })
+  assert.ifError((await repair(fix)).error)
+  assert.deepEqual(await preview(), [])
   const rejectedCorrection = await client.functions.invoke('admin-action', { body: { action: 'update-combatant', token: 'invalid', params: { id: fighterId, updates: { name: 'Forged correction' } } } })
   assert.ok(rejectedCorrection.error)
   const correction = await client.functions.invoke('admin-action', { body: { action: 'update-combatant', token: auth.data.token, params: { id: fighterId, updates: { name: 'Admin correction' } } } })

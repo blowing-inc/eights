@@ -29,11 +29,21 @@ describe('recalcStatsFromRooms', () => {
   it('counts win and loss for a completed round', () => {
     const round = makeRound({ combatants: [c1, c2], winnerId: 'c1' })
     const result = recalcStatsFromRooms([makeRoom({ rounds: [round] })])
-    expect(result['c1']).toEqual({ wins: 1, losses: 0, heart: 0, angry: 0, cry: 0 })
-    expect(result['c2']).toEqual({ wins: 0, losses: 1, heart: 0, angry: 0, cry: 0 })
+    expect(result['c1']).toEqual({ draws: 0, wins: 1, losses: 0, heart: 0, angry: 0, cry: 0 })
+    expect(result['c2']).toEqual({ draws: 0, wins: 0, losses: 1, heart: 0, angry: 0, cry: 0 })
   })
 
-  it('skips rounds with no winner', () => {
+  it('counts partial draws, all advance and merge participants with reactions', () => {
+    const round = { combatants: [c1, c2, { id: 'third' }], draw: { combatantIds: ['c1', 'c2'] },
+      playerReactions: { voter: { c1: 'heart', third: 'cry' } } }
+    const advance = { ...round, drawOutcome: 'all_advance' }
+    const stats = recalcStatsFromRooms([{ rounds: [round, advance, { ...advance, merge: { toId: 'merged' } }] }])
+    expect(stats.c1).toMatchObject({ wins: 2, draws: 1, losses: 0, heart: 3 })
+    expect(stats.third).toMatchObject({ wins: 0, draws: 0, losses: 2, cry: 2 })
+    expect(diffStats(stats, [{ id: 'c1' }])[0].diffs.draws).toEqual({ was: 0, now: 1 })
+  })
+
+  it('skips unresolved rounds', () => {
     const round = makeRound({ combatants: [c1, c2], winnerId: null })
     const result = recalcStatsFromRooms([makeRoom({ rounds: [round] })])
     expect(result).toEqual({})

@@ -16,7 +16,7 @@
 //   link-guest        { roomUpdates, guestId, userId, ownerName }
 //   delete-combatant  { id }
 //   update-combatant  { id, updates }
-//   set-combatant-stats { id, wins, losses, heart, angry, cry }
+//   set-combatant-stats { id, diffs }
 //   delete-game       { roomId }
 //   end-game          { roomId, revision }
 
@@ -219,16 +219,23 @@ Deno.serve(async (req: Request) => {
       }
 
       case 'set-combatant-stats': {
-        const { id, wins, losses, heart, angry, cry } = params as {
-          id: string; wins: number; losses: number; heart: number; angry: number; cry: number
+        const { id, diffs } = params as { id: string; diffs: Record<string, { was: number; now: number }> }
+        const before: Record<string, number> = {}
+        const after: Record<string, number> = {}
+        for (const [key, { was, now }] of Object.entries(diffs)) {
+          if (!['wins', 'losses', 'draws', 'heart', 'cry', 'angry'].includes(key) ||
+              !Number.isSafeInteger(was) || !Number.isSafeInteger(now) || now < 0) {
+            throw new Error('Invalid stat correction')
+          }
+          const column = ['wins', 'losses', 'draws'].includes(key) ? key : 'reactions_' + key
+          before[column] = was
+          after[column] = now
         }
-        const { error } = await db.from('combatants').update({
-          wins, losses,
-          reactions_heart: heart,
-          reactions_angry: angry,
-          reactions_cry:   cry,
-          updated_at: new Date().toISOString(),
-        }).eq('id', id)
+        if (!Object.keys(after).length) throw new Error('No changes supplied')
+        // A round can finish between preview and repair. Never overwrite its result.
+        const { error } = await db.from('combatants')
+          .update({ ...after, updated_at: new Date().toISOString() })
+          .eq('id', id).match(before).select('id').single()
         if (error) throw error
         return ok()
       }
