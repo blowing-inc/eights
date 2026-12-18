@@ -1,6 +1,6 @@
 # Eights fresh deployment checklist
 
-For the operator of a private friends-only game. The release target is an empty Supabase project and a Cloudflare Worker serving the SPA. The old hosted projects can remain untouched. This checklist describes future operations. The revival has been tested locally.
+For the operator of a private friends-only game. Use an empty Supabase project for first installation. The shared Cloudflare Pages project serves the SPA. A separate Worker build is also available.
 
 ## 1. Before going online
 
@@ -89,7 +89,15 @@ The automated rehearsal in `npm run test:schema` dumps both schemas from a popul
 - [ ] Rehearse a restore into a separate restricted project before relying on the backup. Apply the matching schema, then restore data with a PostgreSQL operator who can manage triggers and foreign keys. Check row counts, lineage, ownership, award history, Realtime membership and sign-in. A data-only dump can fire game triggers during restore. Validate the restored state before opening access.
 - [ ] Treat backups as sensitive. Restoring can revive previously revoked sessions and pending guest links. Invalidate restored session and recovery records before reopening, rotate the admin secret and plan for guest access recovery. Preserve identities and game history. Keep the original database intact until the replacement is verified.
 
-## 5. Publish the Worker when approved
+## 5. Publish through Cloudflare Pages
+
+- [ ] Check the existing eights project in the account linked from the GitHub Pages check. The [shared Terraform configuration](https://github.com/blowing-inc/team-play-city-infra/blob/main/infra/terraform/terraform.tfvars.json) uses main, npm run build and dist. Review the shared plan before applying any infrastructure changes.
+- [ ] Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY for Eights in the infrastructure repository secrets and verify the corresponding Pages environment after applying. The app repository CI secrets are separate. Only the public anon JWT belongs in the browser.
+- [ ] Rehearse with CF_PAGES=1 and both public variables exported. Run npm run build and verify dist/index.html and its referenced assets. [Pages supplies CF_PAGES](https://developers.cloudflare.com/pages/configuration/build-configuration/) automatically. Unset it after local testing.
+- [ ] Verify the production build on eights.pages.dev after a main push. Check DNS and TLS separately before using eights.team-play.city. Terraform leaves DNS for this application unmanaged.
+- [ ] Check guest reconnect, a second device joining, live updates and admin access. Record the deployment ID and backup location. If needed, roll back to a compatible Pages deployment. A build referencing a deleted database cannot restore service.
+
+## Alternative Worker deployment
 
 - [ ] Review [the Worker configuration](../cloudflare.config.ts). Confirm `eights`, SPA fallback, observability, `nodejs_compat` and the compatibility date. Check the shared infrastructure repository for existing Pages builds or DNS routes. Confirm the intended account and domain independently. The app does not provision DNS. The [shared Terraform configuration](https://github.com/blowing-inc/team-play-city-infra/blob/main/infra/terraform/terraform.tfvars.json) lists `eights.team-play.city` as a Pages domain built from `main` with output `dist`. The Worker build writes `.cloudflare/output`. Verify the live Pages settings before pushing. Use the Worker URL for the first smoke test and coordinate any domain change with Terraform.
 - [ ] Set `EIGHTS_PROJECT_REF`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` explicitly in the release shell. Use the public anon JWT for the selected project. Run `npm run release:check`. It checks the URL and key against the reference, probes the session RPC without creating a player, builds, verifies the output and runs a Cloudflare dry run. Check that the Worker has static assets and no unexpected bindings. Use `npm run preview` to verify the home page, room refresh and spectator link. Preview rebuilds, so repeat the prebuilt check after any changes.

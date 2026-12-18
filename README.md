@@ -12,7 +12,7 @@ Friends draft combatants, argue their case, vote and let the host settle each ma
 
 - **Vite + React** — frontend
 - **Supabase** — persistent storage (Postgres, free tier is plenty)
-- **Cloudflare Workers** — static assets and single-page app routing
+- **Cloudflare Pages and Workers** — static assets and single-page app routing
 
 ---
 
@@ -51,7 +51,11 @@ Open [http://localhost:5173](http://localhost:5173).
 
 ---
 
-## Cloudflare Workers
+## Cloudflare hosting
+
+The shared [team-play-city-infra](https://github.com/blowing-inc/team-play-city-infra) project connects the eights Pages site to main. Cloudflare Pages sets CF_PAGES=1, so npm run build checks the configured Supabase backend and produces static files in dist. See the [deployment checklist](docs/deployment.md) for environment settings and verification.
+
+### Separate Worker build
 
 The Cloudflare Vite plugin builds Eights as a single-page app with static assets. `cloudflare.config.ts` defines the Worker name, compatibility settings and fallback routing. Build output and local state live in the ignored `.cloudflare/` directory.
 
