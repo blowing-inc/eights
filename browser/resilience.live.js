@@ -90,13 +90,21 @@ test('a guest keeps a draft across host loss, failed writes and a phone reload',
   await guest.getByPlaceholder('Combatant 2').fill('Blackbird')
   await expect(guest.getByText(/Draft not saved/)).toBeVisible({ timeout: 15_000 })
   await expect(first).toHaveValue('Weather Vane')
+  const stay = guest.waitForEvent('dialog').then(dialog => dialog.dismiss())
+  await guest.goBack()
+  await stay
+  await expect.poll(() => guest.evaluate(() => history.state.eights.page)).toBe('game')
+  await expect(guest.getByPlaceholder('Combatant 2')).toHaveValue('Blackbird')
   await guest.context().setOffline(false)
   await guest.getByPlaceholder('Combatant 3').fill('Gale')
   await expect(guest.getByText(/Draft saved/)).toBeVisible({ timeout: 10_000 })
   const revision = (await read())._revision
   await guest.reload()
-  await button(guest, /My open lobbies/).click()
-  await button(guest, /Rejoin/).click()
+  // Reload restores the verified guest seat directly, without another join write.
+  await expect(guest.getByText(/Draft restored/)).toBeVisible()
+  await guest.goBack()
+  await expect(button(guest, /My open lobbies/)).toBeVisible()
+  await guest.goForward()
   await expect(guest.getByText(/Draft restored/)).toBeVisible()
   expect((await read())._revision).toBe(revision)
   const names = ['Weather Vane', 'Blackbird', 'Gale']
@@ -138,6 +146,9 @@ test('lost delegates can be skipped and a disconnected spectator catches up', as
   })
   const { read } = await seed(table, 'TALE', [host, owner, other], 'voting', { spectator: viewer })
   await expect(text(viewer, 'Orin Owl')).toBeVisible()
+  await viewer.reload()
+  await expect(text(viewer, 'Orin Owl')).toBeVisible()
+  await expect(button(viewer, /Confirm win/)).toHaveCount(0)
   await text(host, 'Orin Owl').click()
   await button(host, /Evolve/).click()
   await button(host, /Let Orin write/).click()

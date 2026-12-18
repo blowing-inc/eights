@@ -1,3 +1,4 @@
+import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState } from 'react'
 import { btn, inp } from '../styles.js'
 
@@ -16,6 +17,8 @@ import { btn, inp } from '../styles.js'
 export default function EvolutionForm({ winner, onSubmit, onCancel, cancelLabel = 'Cancel', error = null, submitting = false }) {
   const [name, setName] = useState(winner.name)
   const [bio,  setBio]  = useState(winner.bio || '')
+
+  useUnsavedWork(name !== winner.name || bio !== (winner.bio || ''))
 
   return (
     <div style={{ padding: '12px 16px 14px', borderTop: '0.5px solid var(--color-border-tertiary)' }}>
@@ -51,7 +54,7 @@ export default function EvolutionForm({ winner, onSubmit, onCancel, cancelLabel 
         >
           {submitting ? 'Checking…' : 'Confirm evolution ⚡'}
         </button>
-        <button onClick={onCancel} style={{ ...btn('ghost'), fontSize: 13, padding: '9px 14px' }}>
+        <button onClick={() => { if (confirmLeave()) onCancel() }} style={{ ...btn('ghost'), fontSize: 13, padding: '9px 14px' }}>
           {cancelLabel}
         </button>
       </div>

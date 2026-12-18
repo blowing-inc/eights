@@ -1,3 +1,4 @@
+import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect } from 'react'
 import AvatarWithHover from '../components/AvatarWithHover.jsx'
 import Pill from '../components/Pill.jsx'
@@ -20,6 +21,7 @@ function MergeForm({ parents, primaryOwnerName, hostIsOwner, error, submitting, 
   const [bio,       setBio]       = useState('')
   const [mergeNote, setMergeNote] = useState('')
   const [expanded,  setExpanded]  = useState({})
+  useUnsavedWork(Boolean(name || bio || mergeNote))
 
   return (
     <div style={{ padding: '12px 16px 14px', borderTop: '0.5px solid var(--color-border-tertiary)' }}>
@@ -79,7 +81,7 @@ function MergeForm({ parents, primaryOwnerName, hostIsOwner, error, submitting, 
 
       {!hostIsOwner && onDelegate && (
         <button
-          onClick={onDelegate}
+          onClick={() => { if (confirmLeave()) onDelegate() }}
           style={{ ...btn('ghost'), width: '100%', fontSize: 13, marginBottom: 8 }}
         >
           Let {primaryOwnerName || 'the owner'} write it
@@ -94,13 +96,13 @@ function MergeForm({ parents, primaryOwnerName, hostIsOwner, error, submitting, 
         >
           {submitting ? 'Checking…' : 'Confirm merge ⚡'}
         </button>
-        <button onClick={onCancel} style={{ ...btn('ghost'), fontSize: 13, padding: '9px 14px' }}>
+        <button onClick={() => { if (confirmLeave()) onCancel() }} style={{ ...btn('ghost'), fontSize: 13, padding: '9px 14px' }}>
           {cancelLabel}
         </button>
       </div>
       {onBack && (
         <button
-          onClick={onBack}
+          onClick={() => { if (confirmLeave()) onBack() }}
           style={{ ...btn('ghost'), width: '100%', fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 6 }}
         >
           ← Back
@@ -145,6 +147,8 @@ export default function VoteScreen({ room, playerId, setRoom, isAssistant, onRes
   const [mergeSubmitting, setMergeSubmitting] = useState(false)
 
   const round   = room.rounds[room.currentRound - 1]
+  const editing = round?.combatants.find(c => c.id === editingId)
+  useUnsavedWork(editing && (editName !== editing.name || editBio !== (editing.bio || '')))
   const isHost  = room.host === playerId
   const { allowEvolutions, allowDraws, allowMerges } = normalizeRoomSettings(room.settings)
 
@@ -770,7 +774,7 @@ export default function VoteScreen({ room, playerId, setRoom, isAssistant, onRes
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0, marginLeft: 8 }}>
                     {owner?.isBot && <Pill>bot</Pill>}
                     <button onClick={e => { e.stopPropagation(); setSheetCombatant({ id: c.id, inRoom: c }) }} style={{ background: 'transparent', border: 'none', fontSize: 13, cursor: 'pointer', padding: '2px 4px', color: 'var(--color-text-tertiary)', lineHeight: 1 }}>📊</button>
-                    {canEdit && !isEvolving && <button onClick={e => { e.stopPropagation(); isEditing ? setEditingId(null) : startEdit(c) }} style={{ fontSize: 11, padding: '2px 8px', background: 'transparent', color: 'var(--color-text-secondary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 99, cursor: 'pointer' }}>{isEditing ? 'cancel' : 'edit'}</button>}
+                    {canEdit && !isEvolving && <button onClick={e => { e.stopPropagation(); if (confirmLeave()) { if (isEditing) setEditingId(null); else startEdit(c) } }} style={{ fontSize: 11, padding: '2px 8px', background: 'transparent', color: 'var(--color-text-secondary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 99, cursor: 'pointer' }}>{isEditing ? 'cancel' : 'edit'}</button>}
                   </div>
                 </div>
                 {!isEditing && c.bio && <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 6 }}>{c.bio}</div>}

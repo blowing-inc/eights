@@ -1,3 +1,4 @@
+import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState } from 'react'
 import Screen from '../components/Screen.jsx'
 import { btn, inp } from '../styles.js'
@@ -8,6 +9,7 @@ export default function CombatantScreen({ room, combatant, playerId, onBack, onV
   const [c, setC] = useState(combatant)
   const [editBio, setEditBio] = useState(false)
   const [bio, setBio] = useState(combatant.bio || '')
+  useUnsavedWork(editBio && bio !== (c.bio || ''))
   const owner = room?.players.find(p => p.id === c.ownerId)
   const canEdit = canEditCombatant(c.ownerId, playerId, room?.host)
 
@@ -46,7 +48,7 @@ export default function CombatantScreen({ room, combatant, playerId, onBack, onV
             <textarea style={{ ...inp(), width: '100%', resize: 'none', height: 80 }} value={bio} onChange={e => setBio(e.target.value)} />
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
               <button style={btn('primary')} onClick={saveBio}>Save</button>
-              <button style={btn()} onClick={() => { setBio(c.bio || ''); setEditBio(false) }}>Cancel</button>
+              <button style={btn()} onClick={() => { if (confirmLeave()) { setBio(c.bio || ''); setEditBio(false) } }}>Cancel</button>
             </div>
           </>
         ) : (

@@ -1,3 +1,4 @@
+import { useUnsavedWork } from '../navigation.js'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
@@ -67,7 +68,10 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
 
   const saveTimer = useRef(null)
   const [saveStatus, setSaveStatus] = useState(savedDraft ? 'restored' : null)
-  const savedFields = useRef({ names, bios, globalIds, traps, stashSourceIds })
+  const [savedFields, setSavedFields] = useState({ names, bios, globalIds, traps, stashSourceIds })
+  const dirty = names !== savedFields.names || bios !== savedFields.bios || globalIds !== savedFields.globalIds ||
+    traps !== savedFields.traps || stashSourceIds !== savedFields.stashSourceIds
+  useUnsavedWork(!submitted && dirty)
 
   // Other players' prev winners — the pool of valid trap targets
   const otherPrevWinners = Object.entries(room.prevWinners || {})
@@ -80,9 +84,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
   useEffect(() => {
     if (submitted || submitting) return
     // Opening a saved draft must not write it back or advance the room revision.
-    const saved = savedFields.current
-    if (names === saved.names && bios === saved.bios && globalIds === saved.globalIds &&
-        traps === saved.traps && stashSourceIds === saved.stashSourceIds) return
+    if (!dirty) return
     if (names.every(n => !n.trim())) return
     clearTimeout(saveTimer.current)
     setSaveStatus(null)
@@ -97,12 +99,12 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
         await sset('room:' + r.id, updated)
         if (!active) return
         setRoom(updated)
-        savedFields.current = updated.drafts[playerId]
+        setSavedFields(updated.drafts[playerId])
         setSaveStatus('saved')
       } catch { if (active) setSaveStatus('failed') }
     }, 2000)
     return () => { active = false; clearTimeout(saveTimer.current) }
-  }, [names, bios, globalIds, traps, stashSourceIds, submitted, submitting]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [names, bios, globalIds, traps, stashSourceIds, submitted, submitting, dirty]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     return subscribeToRoom(room, r => {

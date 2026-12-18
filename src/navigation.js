@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 
-const pages = new Set(['home', 'workshop', 'workshop-login', 'workshop-form', 'archive', 'fighter', 'arena', 'players', 'profile'])
+const pages = new Set(['home', 'workshop', 'workshop-login', 'workshop-form', 'archive', 'fighter', 'arena', 'players', 'profile',
+  'create', 'join', 'lobbies', 'game', 'spectate', 'auth', 'superhost', 'admin'])
 
 function readEntry(state) {
   const entry = state?.eights
@@ -33,13 +34,17 @@ export function confirmLeave() {
 
 // Only public identifiers and browsing preferences go into session history.
 // The object passed by a list is a render shortcut for the initial click only.
-export function useNavigation(startPage) {
+export function useNavigation(start, onTravel) {
+  const travel = useEffectEvent(onTravel)
   const saved = useRef(false)
   const activeEntry = useRef(null)
-  const [entry, setEntry] = useState(() => readEntry(window.history.state) || { page: startPage, index: 0 })
+  const [entry, setEntry] = useState(() => readEntry(window.history.state) || start)
   useLayoutEffect(() => {
     activeEntry.current = entry
-    if (!readEntry(window.history.state)) storeEntry({ page: startPage, index: 0 })
+    if (!readEntry(window.history.state)) {
+      storeEntry({ page: 'home', index: 0 })
+      if (entry.index === 1) storeEntry(entry, true)
+    }
     const previous = window.history.scrollRestoration
     window.history.scrollRestoration = 'manual'
     function pop(event) {
@@ -52,6 +57,7 @@ export function useNavigation(startPage) {
         return
       }
       saved.current = false
+      travel(next)
       setEntry(next)
     }
     window.addEventListener('popstate', pop)
@@ -59,7 +65,7 @@ export function useNavigation(startPage) {
       window.history.scrollRestoration = previous
       window.removeEventListener('popstate', pop)
     }
-  }, [startPage, entry])
+  }, [entry])
 
   function open(page, id, record, filters) {
     if (!confirmLeave()) return
@@ -70,9 +76,21 @@ export function useNavigation(startPage) {
     setEntry({ ...next, record })
   }
 
+  // Successful joins replace their form, so Back never replays a submission.
+  function replace(page, id) {
+    const next = { page, id, index: entry.index }
+    storeEntry(next)
+    setEntry(next)
+  }
+
+  function home() {
+    if (entry.index) window.history.go(-entry.index)
+    else if (confirmLeave()) replace('home')
+  }
+
   function back() {
     if (entry.index) window.history.back()
-    else setEntry({ page: 'home', index: 0 })
+    else home()
   }
 
   function finishForm() {
@@ -82,7 +100,7 @@ export function useNavigation(startPage) {
     back()
   }
 
-  return { entry, open, back, finishForm }
+  return { entry, open, replace, home, back, finishForm }
 }
 
 // Save only explicitly opted-in controls. A late effect from the departing
