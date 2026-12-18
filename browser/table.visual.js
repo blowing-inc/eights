@@ -205,3 +205,26 @@ test('revealed matchups and battle review', async ({ page }) => {
   await review.locator('.review-list').evaluate(list => { list.scrollTop = 0 })
   await inspect(page, 'Round', 'review')
 })
+
+if (process.env.EIGHTS_A11Y) {
+  test('guest entry and room setup', async ({ page }) => {
+    await page.route('**/rest/v1/**', route => route.fulfill({
+      json: route.request().url().endsWith('eights_guest_session') ? { id: 'guest', token: 'fixture' } : [],
+    }))
+    await page.goto('/')
+    const create = button(page, 'Create a room')
+    await expect(create).toBeVisible()
+    await inspect(page, 'Entry', 'home')
+    await button(page, 'Join a room').click()
+    await expect(button(page, 'Join room')).toBeVisible()
+    await inspect(page, 'Entry', 'join')
+    await page.goBack()
+    await create.click()
+    await expect(button(page, 'Create room')).toBeVisible()
+    await inspect(page, 'Entry', 'create')
+    await page.goBack()
+    await button(page, /Log in .* Register/).first().click()
+    await expect(page.getByLabel('Username')).toBeVisible()
+    await inspect(page, 'Entry', 'login')
+  })
+}

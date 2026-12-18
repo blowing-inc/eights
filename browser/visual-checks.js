@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 
@@ -66,6 +67,16 @@ export async function inspect(page, phase, name, fields = []) {
     await document.fonts.ready
     window.scrollTo(0, 0)
   })
+  if (process.env.EIGHTS_A11Y) {
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+    const findings = violations.flatMap(rule => rule.nodes.map(node => ({
+      rule: rule.id, target: node.target, reason: node.failureSummary, html: node.html,
+    })))
+    await info.attach(name, { contentType: 'application/json', body: JSON.stringify(findings, null, 2) })
+    expect.soft(findings, name).toEqual([])
+    return
+  }
   const issues = await page.evaluate(layoutIssues)
   for (const field of fields) {
     const input = page.getByPlaceholder(field, { exact: true })

@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test'
 
 const baseURL = 'http://127.0.0.1:4174'
 const stack = process.env.EIGHTS_STACK
+const a11y = process.env.EIGHTS_A11Y === '1'
 const perf = process.env.EIGHTS_PERF === '1'
 const visual = process.env.EIGHTS_VISUAL === '1'
 const matrix = [
@@ -12,15 +13,15 @@ const matrix = [
 })))
 export default defineConfig({
   testDir: './browser',
-  testMatch: perf ? '**/*.perf.js' : stack ? '**/*.live.js' : visual ? '**/*.visual.js' : '**/*.pw.js',
-  workers: visual ? 3 : stack ? 2 : undefined,
+  testMatch: perf ? '**/*.perf.js' : stack ? '**/*.live.js' : visual || a11y ? '**/*.visual.js' : '**/*.pw.js',
+  workers: a11y ? 2 : visual ? 3 : stack ? 2 : undefined,
   timeout: stack ? 210_000 : 30_000,
   snapshotPathTemplate: '{testDir}/baselines/{projectName}/{arg}{ext}',
   updateSnapshots: 'none',
   reporter: [['list'], ['html', { open: 'never' }], ...(visual ? [['./browser/gallery.js']] : [])],
   use: { baseURL, screenshot: 'only-on-failure', trace: stack ? 'off' : 'retain-on-failure' },
   expect: { toHaveScreenshot: { fullPage: true, animations: 'disabled', maxDiffPixels: 0 } },
-  projects: perf ? [matrix.find(p => p.name === 'mobile-light')] : stack ? [{ name: 'multiplayer' }] : visual ? matrix : [
+  projects: a11y ? matrix.filter(p => ['small-dark', 'wide-light'].includes(p.name)) : perf ? [matrix.find(p => p.name === 'mobile-light')] : stack ? [{ name: 'multiplayer' }] : visual ? matrix : [
     { name: 'desktop', use: { viewport: { width: 1280, height: 800 }, colorScheme: 'light' } },
     { name: 'phone', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark' } },
   ],

@@ -11,6 +11,7 @@
     "build": "vite build",
     "preview": "npm run build && vite preview",
     "test": "vitest run",
+    "test:a11y": "node scripts/test-browser.js --a11y",
     "test:perf": "node scripts/test-browser.js --perf",
     "test:browser": "node scripts/test-browser.js",
     "test:visual": "node scripts/test-browser.js --visual",
@@ -35,6 +36,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@cloudflare/vite-plugin": "^2.2.0",
     "@playwright/test": "1.66.1",
     "@typescript-eslint/eslint-plugin": "^8.59.1",
