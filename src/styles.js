@@ -5,7 +5,7 @@ export function inp(extra) {
     display: 'block', width: '100%', padding: '10px 12px', fontSize: 16,
     background: 'var(--color-background-secondary)', color: 'var(--color-text-primary)',
     border: '0.5px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)',
-    outline: 'none', boxSizing: 'border-box', margin: '4px 0 12px',
+    boxSizing: 'border-box', margin: '4px 0 12px',
     ...extra
   }
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { playerColor } from '../gameLogic.js'
 import { issueGuestRecovery, revokeGuestRecovery } from '../supabase.js'
 
@@ -14,6 +14,11 @@ import { issueGuestRecovery, revokeGuestRecovery } from '../supabase.js'
 //   roomCode   — string (4-char room code, used in the rejoin URL)
 
 export default function ConnectionStatus({ players, presentIds, isHost, roomCode }) {
+  const opener = useRef(null)
+  function dismiss() {
+    setActivePlayerId(null)
+    opener.current?.focus()
+  }
   const [activePlayerId, setActivePlayerId] = useState(null)
   const [busy, setBusy] = useState(false)
   const [copied, setCopied]                 = useState(false)
@@ -63,7 +68,8 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
   const activePlayer = humans.find(p => p.id === activePlayerId)
 
   return (
-    <div style={{ position: 'relative', marginBottom: 12 }}>
+    <div style={{ position: 'relative', marginBottom: 12 }}
+      onKeyDown={e => { if (e.key === 'Escape' && activePlayer) dismiss() }}>
       {/* Dot strip */}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         {humans.map((player, i) => {
@@ -71,18 +77,23 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
           const color   = player.color || playerColor(i)
           const isActive = activePlayerId === player.id
 
+          const actionable = isHost && (!online || player.isGuest)
+          const Presence = actionable ? 'button' : 'span'
           return (
-            <div
+            <Presence
               key={player.id}
-              onClick={() => handleDotClick(player)}
+              aria-expanded={actionable ? isActive : undefined}
+              aria-label={actionable ? player.name + (online ? ' connected' : ' offline') + ', rejoin options' : undefined}
+              onClick={actionable ? e => { opener.current = e.currentTarget; handleDotClick(player) } : undefined}
               title={online ? player.name + ' — connected' : player.name + ' — disconnected'}
               style={{
                 display: 'flex', alignItems: 'center', gap: 5,
-                cursor: isHost && (!online || player.isGuest) ? 'pointer' : 'default',
+                background: 'transparent', border: 0, padding: 0,
+                cursor: actionable ? 'pointer' : 'default',
               }}
             >
               {/* Dot */}
-              <div style={{
+              <span style={{
                 width: 10, height: 10, borderRadius: '50%',
                 background: online ? color : 'transparent',
                 border: online ? 'none' : `2px solid ${color}`,
@@ -97,15 +108,16 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
                 opacity: online ? 1 : 0.55,
               }}>
                 {player.name}
+                {!actionable && <span className="sr-only">{online ? ' connected' : ' offline'}</span>}
               </span>
-            </div>
+            </Presence>
           )
         })}
       </div>
 
       {/* Host action sheet for guest recovery or a player rejoin link */}
       {isHost && activePlayer && (
-        <div style={{
+        <div key={activePlayer.id} role="group" aria-label="Rejoin options" style={{
           position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 50,
           background: 'var(--color-background-secondary)',
           border: '0.5px solid var(--color-border-tertiary)',
@@ -122,7 +134,7 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
             Share privately. This one-use link expires in an hour and restores the full guest identity across games, including creations, for up to 30 days.
             Revoking ends pending links and guest sessions from this game. It leaves the original device and other games' links alone.
           </p>}
-          {!activeOnline && <button
+          {!activeOnline && <button autoFocus
             disabled={busy}
             onClick={() => copyRejoinLink(activePlayer)}
             style={{
@@ -138,12 +150,12 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
           >
             {copied ? 'Link copied!' : 'Copy rejoin link'}
           </button>}
-          {activePlayer.isGuest && <button disabled={busy} onClick={() => revoke(activePlayer)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '5px 10px', fontSize: 12 }}>
+          {activePlayer.isGuest && <button autoFocus={activeOnline} disabled={busy} onClick={() => revoke(activePlayer)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '5px 10px', fontSize: 12 }}>
             Revoke recovery access
           </button>}
           <button
             disabled={busy}
-            onClick={() => setActivePlayerId(null)}
+            onClick={dismiss}
             style={{
               display: 'block', width: '100%', textAlign: 'left',
               padding: '5px 10px', fontSize: 12,

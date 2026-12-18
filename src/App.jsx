@@ -51,13 +51,20 @@ function UserPill({ currentUser, isGuest, effectiveName, onLogout, onLogin }) {
   const label = isGuest ? `${effectiveName || 'guest'} (guest)` : `⚔ ${currentUser.username}`
 
   return (
-    <div className="account-menu">
-      <div
+    <div className="account-menu"
+      onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}
+      onKeyDown={e => {
+        if (e.key === 'Escape' && open) {
+          setOpen(false)
+          e.currentTarget.firstElementChild.focus()
+        }
+      }}>
+      <button type="button" aria-expanded={open}
         onClick={e => { e.stopPropagation(); setOpen(o => !o) }}
         style={{ fontSize: 12, padding: '4px 10px', borderRadius: 99, background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', color: isGuest ? 'var(--color-text-tertiary)' : 'var(--color-text-primary)', cursor: 'pointer', userSelect: 'none' }}
       >
         {label}
-      </div>
+      </button>
       {open && (
         <div style={{ position: 'absolute', right: 0, top: 'calc(100% + 4px)', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '4px 0', minWidth: 148, boxShadow: '0 4px 16px rgba(0,0,0,0.18)' }}>
           {isGuest ? (

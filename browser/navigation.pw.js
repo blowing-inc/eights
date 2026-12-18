@@ -29,6 +29,22 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
+test('account and room switches support keyboard navigation', async ({ page }) => {
+  await button(page, 'Create a room').click()
+  const account = page.locator('.account-menu > button')
+  await account.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.account-menu').getByRole('button', { name: /Log in/ })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(account).toBeFocused()
+  await expect(account).toHaveAttribute('aria-expanded', 'false')
+  const open = page.getByRole('switch', { name: 'Open lobby' })
+  await open.press('Space')
+  await expect(open).toBeChecked()
+  await open.press('Enter')
+  await expect(open).not.toBeChecked()
+})
+
 test('loading text stays centered while a screen downloads', async ({ page }) => {
   const screen = Promise.withResolvers()
   await page.route('**/src/screens/ArchiveScreen.jsx*', async route => {

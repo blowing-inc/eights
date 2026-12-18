@@ -30,9 +30,9 @@ export default function PinKeypad({ pin, onChange }) {
         ))}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, maxWidth: 240, margin: '0 auto' }}>
-        {rows.flat().map((key, i) => (
-          <button aria-label={key === '⌫' ? 'Delete last digit' : undefined} key={i} onClick={() => press(key)} disabled={key === ''}
-            style={{ padding: '18px 0', fontSize: 20, fontWeight: 400, fontFamily: 'var(--font-sans)', background: key === '' ? 'transparent' : 'var(--color-background-secondary)', border: key === '' ? 'none' : '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', cursor: key === '' ? 'default' : 'pointer', color: 'var(--color-text-primary)' }}>
+        {rows.flat().map((key, i) => key === '' ? <span key={i} /> : (
+          <button aria-label={key === '⌫' ? 'Delete last digit' : undefined} key={i} onClick={() => press(key)}
+            style={{ padding: '18px 0', fontSize: 20, fontWeight: 400, fontFamily: 'var(--font-sans)', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', cursor: 'pointer', color: 'var(--color-text-primary)' }}>
             {key}
           </button>
         ))}
