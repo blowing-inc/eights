@@ -187,4 +187,97 @@ describe('held portraits', () => {
     reply.resolve({ version: 1 })
     expect(await waiting).toBeUndefined()
   })
+
+  describe('when a guest seat is linked to an account', () => {
+    const linked = (roster = []) => ({ ...draft(), players: [{ id: 'acct' }], combatants: { acct: roster.map(id => ({ id, name: id })) } })
+
+    it('moves held drawings and recovery copies for that game only, then attaches them', async () => {
+      const d = desk()
+      await d.held.hold('me', draftSlot('ROOM', 0), art('first'))
+      await d.held.hold('me', draftSlot('OTHER', 0), art('other'))
+      for (const id of [editingId(draftSlot('ROOM', 1)), 'mine', 'unrelated']) d.copies.set('me/' + id, { psd: { name: id }, version: 2, at: Date.now() })
+      await d.held.transfer('me', 'acct', linked(['mine']))
+      expect([...d.copies.keys()].sort()).toEqual(['acct/draft:ROOM:0', 'acct/draft:ROOM:1:edit', 'acct/mine', 'me/draft:OTHER:0', 'me/unrelated'])
+      expect(d.held.draftRooms('acct')).toEqual(['ROOM'])
+      expect(d.sent).toEqual([])
+      await d.held.settleDraft('acct', linked(['a', 'b']))
+      await idle()
+      expect(d.sent).toMatchObject([{ playerId: 'acct', combatantId: 'a', psd: { name: 'first.psd' } }])
+      expect([...d.copies.keys()].sort()).toEqual(['acct/b', 'acct/mine', 'me/draft:OTHER:0', 'me/unrelated'])
+    })
+
+    it('continues a save that was refused before the link, with the same request', async () => {
+      const d = desk({ replies: [{ error: 'not_owner' }] })
+      await d.held.hold('me', 'form:1', art('owl'))
+      await d.held.attach('me', 'form:1', { id: 'owl', name: 'Owl' })
+      await idle()
+      expect(d.states()).toEqual(['queued:owl failed'])
+      await d.held.transfer('me', 'acct', linked(['owl']))
+      await idle()
+      expect(d.sent.map(e => e.playerId)).toEqual(['me', 'acct'])
+      expect(d.sent[1].requestId).toBe(d.sent[0].requestId)
+      expect([d.saved, d.states(), d.copies.size]).toEqual([['owl'], [], 0])
+    })
+
+    it('asks again under the same request when a save was on its way, and keeps a conflict for the player', async () => {
+      const reply = Promise.withResolvers()
+      const d = desk({ replies: [{ error: 'conflict', version: 4 }, reply.promise] })
+      for (const id of ['fox', 'owl']) {
+        await d.held.hold('me', 'form:' + id, art(id))
+        await d.held.attach('me', 'form:' + id, { id, name: id })
+      }
+      await idle()
+      await d.held.transfer('me', 'acct', linked(['fox', 'owl']))
+      reply.resolve({ error: 'invalid' }) // the guest's session ended half way
+      await idle()
+      expect(d.sent.map(e => [e.playerId, e.combatantId])).toEqual([['me', 'fox'], ['me', 'owl'], ['acct', 'owl']])
+      expect(d.sent[2].requestId).toBe(d.sent[1].requestId)
+      expect(d.states()).toEqual(['queued:fox conflict'])
+      expect([...d.copies.keys()]).toEqual(['acct/queued:fox'])
+    })
+
+    it('moves what an earlier visit left, and changes nothing when the guest registered', async () => {
+      const copies = new Map([['me/queued:owl', { ...art('owl'), state: 'saving', combatantId: 'owl', requestId: 'r1', version: 0, at: Date.now() }]])
+      const d = desk({ copies, replies: [{ error: 'failed' }, { error: 'failed' }] })
+      await d.held.transfer('me', 'me', linked())
+      expect([...copies.keys()]).toEqual(['me/queued:owl'])
+      await d.held.transfer('me', 'acct', linked(['owl']))
+      await idle()
+      expect([...copies.keys()]).toEqual(['acct/queued:owl'])
+      expect(new Set(d.sent.map(e => e.requestId))).toEqual(new Set(['r1']))
+    })
+
+    it('never mixes in what the account left in that room, or overwrites its newer copy', async () => {
+      const d = desk()
+      await d.held.hold('acct', draftSlot('ROOM', 1), art('stale'))
+      await d.held.hold('acct', draftSlot('OTHER', 0), art('elsewhere'))
+      d.copies.set('acct/' + editingId(draftSlot('ROOM', 2)), { psd: {}, version: 0, at: Date.now() })
+      await d.held.hold('me', draftSlot('ROOM', 0), art('guest'))
+      for (const [id, mine, theirs] of [['owl', 5, 9], ['fox', 9, 5]]) {
+        d.copies.set('me/' + id, { psd: { name: 'guest' }, version: 1, at: mine })
+        d.copies.set('acct/' + id, { psd: { name: 'account' }, version: 1, at: theirs })
+      }
+      await d.held.transfer('me', 'acct', linked(['owl', 'fox']))
+      expect([...d.copies.keys()].sort()).toEqual(['acct/draft:OTHER:0', 'acct/draft:ROOM:0', 'acct/fox', 'acct/owl', 'me/owl'])
+      expect([d.copies.get('acct/owl').psd.name, d.copies.get('acct/fox').psd.name]).toEqual(['account', 'guest'])
+      expect(d.copies.get('acct/draft:ROOM:0').psd.name).toBe('guest.psd')
+    })
+
+    it('ignores a copy of the game read before the link, which would discard the drawings', async () => {
+      const d = desk()
+      await d.held.hold('me', draftSlot('ROOM', 0), art('owl'))
+      await d.held.transfer('me', 'acct', { ...linked(), _revision: 8 })
+      await d.held.settleDraft('acct', { ...draft(), _revision: 7 })
+      expect(d.states()).toEqual(['draft:ROOM:0 held'])
+      await d.held.settleDraft('acct', { ...draft(), _revision: 9 }) // really removed
+      expect(d.states()).toEqual([])
+    })
+
+    it('keeps the drawing in memory when this device refuses to store copies', async () => {
+      const d = desk({ canStore: false })
+      await d.held.hold('me', draftSlot('ROOM', 0), art('owl'))
+      await d.held.transfer('me', 'acct', linked())
+      expect([...d.held.getAll().values()]).toMatchObject([{ playerId: 'acct', isStored: false, psd: { name: 'owl.psd' } }])
+    })
+  })
 })

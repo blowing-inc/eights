@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { combatantIdsInGame } from './gameLogic.js'
 import { addPortrait } from './portraitStore.js'
 import { clearCopy, listCopies, readCopy, writeCopy } from './portraitRecovery.js'
 
@@ -37,6 +38,7 @@ export function createHeldPortraits({ store, send, onSaved = () => {} }) {
     const latest = entries.get(keyOf(entry))
     if (latest?.psd === entry.psd) put({ ...latest, isStored })
     else if (!latest) await store.clear(playerId, id) // discarded while it was being written
+    return isStored
   }
   function drop(playerId, id) {
     if (find(playerId, id)) change(map => map.delete(playerId + ':' + id))
@@ -124,9 +126,12 @@ export function createHeldPortraits({ store, send, onSaved = () => {} }) {
   const releaseDraft = async (playerId, roomId) =>
     Promise.all((await slotsIn(playerId, roomId)).map(slot => release(playerId, draftSlot(roomId, slot))))
   const settled = new Set()
+  const linkedAt = new Map() // the room revision at which a guest's seat became this player's
 
   // Follows the saved room, so it also works when the reply to a lock was lost.
   async function settleDraft(playerId, room) {
+    // Read before the link, the player only seems to have left.
+    if (room._revision < linkedAt.get(playerId + ':' + room.id)) return
     const roster = room.combatants?.[playerId] || []
     const isOver = !['lobby', 'draft'].includes(room.phase) || !room.players?.some(p => p.id === playerId)
     // Once per outcome. A player can be removed, rejoin and lock a new roster.
@@ -138,6 +143,35 @@ export function createHeldPortraits({ store, send, onSaved = () => {} }) {
       const id = draftSlot(room.id, slot)
       return roster[slot] ? attach(playerId, id, roster[slot]) : release(playerId, id)
     }))
+  }
+
+  // A guest's seat now belongs to an account, so that game's drawings do too. `room` is
+  // the linked game. Request IDs stay the same, so a save that already arrived is not repeated.
+  async function transfer(from, to, room) {
+    if (from === to) return
+    linkedAt.set(to + ':' + room.id, room._revision)
+    await Promise.all([ready(from), ready(to)])
+    // Anything the account had here is from a seat it no longer held. Left alone, it could
+    // join the guest's combatants.
+    await releaseDraft(to, room.id)
+    const [copies, existing] = await Promise.all([store.list(from), store.list(to)])
+    const times = new Map(existing.map(([id, copy]) => [id, copy.at]))
+    const owned = combatantIdsInGame(room, to)
+    // A newer copy the account already has is never overwritten.
+    const isMoving = (id, at) => !(times.get(id) > at) &&
+      (id.startsWith(draftSlot(room.id, '')) || owned.has(id.startsWith(QUEUED) ? id.slice(QUEUED.length) : id))
+    // A save refused between signing in and linking can go ahead now.
+    const moving = [...entries.values()].filter(e => e.playerId === from && isMoving(e.id, e.at))
+      .map(e => ({ ...e, playerId: to, state: e.state === 'failed' ? 'saving' : e.state }))
+    change(map => moving.forEach(e => { map.delete(from + ':' + e.id); map.set(keyOf(e), e) }))
+    run()
+    // The old copy goes only once the new one is stored.
+    const move = async (id, write) => { if (await write) await store.clear(from, id) }
+    await Promise.all([
+      ...moving.map(e => move(e.id, keep(e))),
+      // The editor's recovery copies have no state and are not in `entries`.
+      ...copies.filter(([id, copy]) => !copy.state && isMoving(id, copy.at)).map(([id, copy]) => move(id, store.write(to, id, copy))),
+    ])
   }
 
   const queued = (playerId, combatantId) => find(playerId, QUEUED + combatantId)
@@ -155,7 +189,7 @@ export function createHeldPortraits({ store, send, onSaved = () => {} }) {
   }
 
   return {
-    ready, hold, release, attach, retry, releaseDraft, settleDraft, saved,
+    ready, hold, release, attach, retry, releaseDraft, settleDraft, transfer, saved,
     dropQueued: (playerId, combatantId) => drop(playerId, QUEUED + combatantId),
     draftRooms: playerId => [...new Set([...entries.values()].filter(e => e.playerId === playerId && e.id.startsWith('draft:'))
       .map(e => e.id.split(':').slice(1, -1).join(':')))],

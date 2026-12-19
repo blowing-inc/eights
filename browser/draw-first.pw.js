@@ -9,8 +9,8 @@ const isClosed = page => expect(page.locator('iframe[title="Eights Portrait Edit
 const drawing = page => page.getByRole('img', { name: 'Your new drawing' })
 
 async function start(page, { isGuest = false, room } = {}) {
-  const server = { combatants: new Map(), room, fail: new Set(), drop: new Set(), creates: [], updates: [], portraits: [], versions: {}, uploads: 0, locks: [] }
-  server.add = row => server.combatants.set(row.id, { owner_id: 'me', owner_name: 'Finch', bio: '', tags: [], bio_history: [], status: 'stashed', source: 'created', wins: 0, losses: 0, draws: 0, ...row })
+  const server = { actor: 'me', combatants: new Map(), room, fail: new Set(), drop: new Set(), creates: [], updates: [], portraits: [], versions: {}, uploads: 0, locks: [] }
+  server.add = row => server.combatants.set(row.id, { owner_id: server.actor, owner_name: 'Finch', bio: '', tags: [], bio_history: [], status: 'stashed', source: 'created', wins: 0, losses: 0, draws: 0, ...row })
   await page.routeWebSocket('**/realtime/**', () => {})
   await page.route('**/storage/v1/**', route => {
     if (route.request().method() === 'PUT') server.uploads++
@@ -62,7 +62,7 @@ async function start(page, { isGuest = false, room } = {}) {
     return route.fulfill({ json: { eights_session: isGuest ? { id: 'me' } : { id: 'me', username: 'Finch' },
       rooms: server.room ? [{ data: server.room }] : [], eights_room_heartbeat: { revision: 1, host_id: 'you' } }[endpoint] ?? [] })
   })
-  await page.addInitScript(() => localStorage.setItem('eights_session_token', 'secret-token'))
+  await page.addInitScript(() => { localStorage.eights_session_token ||= 'secret-token' })
   await page.goto(room ? '/?join=' + room.id : '/')
   if (room) await button(page, 'Join room').click()
   server.answers = []
@@ -300,6 +300,65 @@ test('a draft combatant is stashed with its drawing, and replacing one asks firs
   expect(new Set(server.portraits.filter(p => p.action === 'open').map(p => p.combatantId))).toEqual(new Set([stashed]))
   expect(await copies(page)).toEqual(['draft:MOON:0'])
   expect(server.versions[stashed]).toBe(1)
+})
+
+for (const problem of ['', 'refused', 'lost']) test(`a guest who signs in to an account keeps their draft drawings${problem && ', first link ' + problem}`, async ({ page }) => {
+  const server = await start(page, { room: draftRoom(), isGuest: true })
+  const account = { id: 'acct', username: 'Wren' }
+  await page.route('**/rest/v1/users?*', route => route.fulfill({ json: route.request().headers().accept?.includes('vnd.pgrst.object') ? account : [account] }))
+  await page.route('**/rpc/eights_login', route => route.fulfill({ json: { ...account, token: 'account-token' } }))
+  await page.route('**/rpc/eights_session', route =>
+    route.fulfill({ json: route.request().postDataJSON().p_token === 'account-token' ? account : { id: 'me' } }))
+  let links = 0
+  await page.route('**/rpc/eights_link_room_identity', route => {
+    links++
+    if (problem === 'refused' && links === 1) return route.fulfill({ status: 409, json: { message: 'Room changed since it was loaded' } })
+    server.actor = 'acct'
+    server.room = { ...JSON.parse(JSON.stringify(server.room).replaceAll('"me"', '"acct"')), _revision: server.room._revision + 1 }
+    return problem === 'lost' ? route.abort() : route.fulfill({ json: server.room })
+  })
+  for (const i of [1, 2, 3]) await fighter(page, i).fill('Fighter ' + i)
+  await drawSlot(page, 1)
+  await drawSlot(page, 2)
+  await expect(page.getByText(/Draft saved/)).toBeVisible({ timeout: 10_000 })
+  // The third is left unfinished.
+  await button(page, 'Draw portrait for combatant 3').click()
+  await scribble(page)
+  await expect.poll(() => copies(page)).toContain('draft:MOON:2:edit')
+  await page.reload()
+  await page.getByRole('button', { name: /guest\)/ }).first().click()
+  await button(page, /Log in/).first().click()
+  await page.getByLabel('Username').fill('Wren')
+  await button(page, /Continue/).click()
+  await expect(page.getByRole('heading', { name: 'Enter your PIN' })).toBeVisible()
+  await page.keyboard.type('12345')
+  if (problem) {
+    await expect(button(page, 'Retry guest link')).toBeVisible()
+    expect(await copies(page)).toEqual(['draft:MOON:0', 'draft:MOON:1', 'draft:MOON:2:edit'])
+    await button(page, 'Retry guest link').click()
+  }
+  await expect(fighter(page, 3)).toHaveValue('Fighter 3')
+  await expect(drawing(page)).toHaveCount(2)
+  expect(links).toBe(problem === 'refused' ? 2 : 1)
+  await expect.poll(() => copies(page)).toEqual(['acct:draft:MOON:0', 'acct:draft:MOON:1', 'acct:draft:MOON:2:edit'])
+  expect(server.uploads).toBe(0)
+  await page.reload()
+  await expect(fighter(page, 3)).toHaveValue('Fighter 3')
+  await expect(drawing(page)).toHaveCount(2)
+
+  // A save that fails after the lock is kept for the account and resumes with the same request.
+  server.fail.add('finish')
+
+  await button(page, /Lock in my 3/).click()
+  await expect(page.getByText('Draft submitted!')).toBeVisible()
+  const [first, second, third] = server.room.combatants.acct.map(c => c.id)
+  await expect(page.getByRole('region', { name: 'Portraits being saved' }).getByRole('alert')).toHaveCount(2)
+  expect(server.versions).toEqual({})
+  server.fail.clear()
+  await page.reload()
+  await expect.poll(() => server.versions).toEqual({ [first]: 1, [second]: 1 })
+  expect(new Set(server.portraits.map(p => p.requestId)).size).toBe(2)
+  await expect.poll(() => copies(page)).toEqual(['acct:' + third])
 })
 
 test('a canceled game discards the drawings made for it', async ({ page }) => {

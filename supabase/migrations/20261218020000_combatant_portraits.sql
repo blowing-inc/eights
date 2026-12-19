@@ -118,11 +118,16 @@ BEGIN
   IF p_request_id IS NULL OR p_submit IS NULL OR p_expected_version IS NULL THEN RETURN '{"error":"invalid"}'; END IF;
   -- One save at a time for each player keeps the limits below exact.
   PERFORM pg_advisory_xact_lock(hashtextextended('portrait:' || actor, 0));
-  SELECT * INTO existing FROM eights_private.portrait_saves WHERE request_id = p_request_id;
+  SELECT * INTO existing FROM eights_private.portrait_saves WHERE request_id = p_request_id FOR UPDATE;
   IF FOUND THEN
-    IF existing.actor_id <> actor OR existing.combatant_id <> p_combatant_id OR existing.is_submission <> p_submit OR
+    IF existing.combatant_id <> p_combatant_id OR existing.is_submission <> p_submit OR
        (existing.is_swept AND existing.result IS NULL) THEN
       RETURN '{"error":"invalid"}';
+    END IF;
+    -- The combatant changed owner mid-save, as when a guest's seat is linked to an account.
+    -- Access was checked above, so its owner now may continue the save or collect its result.
+    IF existing.actor_id <> actor THEN
+      UPDATE eights_private.portrait_saves SET actor_id = actor WHERE request_id = p_request_id;
     END IF;
     IF existing.result IS NOT NULL THEN RETURN existing.result; END IF;
   END IF;

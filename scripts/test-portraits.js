@@ -170,12 +170,24 @@ const roamer = await session()
 const linked = 'PC' + suffix
 await ok(roamer.client.from('combatants').insert({ id: linked, name: 'Guest Doodle', owner_id: roamer.id, owner_name: 'Guest', status: 'published' }))
 assert.equal((await save(roamer, linked, { png })).version, 1)
+// Two saves the guest began: one whose reply was lost, and one that had not finished.
+const landed = await save(roamer, linked, { psd: testPsd(1024, 'landed'), png, expectedVersion: 1 })
+const begun = await save(roamer, linked, { psd: testPsd(1024, 'begun'), png, expectedVersion: 2, finish: false })
+const asOwner = request => ({ ...request, token: owner.token })
+assert.equal((await portraits({ ...asOwner(begun.request), action: 'begin' })).error, 'not_owner')
 const { token: adminToken } = await ok(api.functions.invoke('verify-admin-pin', { body: { pin } }))
 const admin = (action, params, token = adminToken) => api.functions.invoke('admin-action', { body: { action, token, params } })
 await ok(admin('link-guest', { guestId: roamer.id, userId: owner.id, ownerName: 'Art' + suffix, roomUpdates: [] }))
 assert.equal((await open(roamer, linked)).status, 401)
-assert.equal((await open(owner, linked)).version, 1)
+assert.equal((await open(owner, linked)).version, 2)
 assert.equal((await shown(linked))[0].submitted_by, roamer.id, 'The record of who submitted it stays')
+// The same request IDs still work: nothing repeats, and the unfinished one completes.
+const collected = await portraits({ ...asOwner(landed.request), action: 'begin' })
+assert.deepEqual([collected.version, collected.portrait.id], [2, landed.portrait.id])
+assert.equal((await portraits({ ...begun.request, token: drafter.token, action: 'begin' })).error, 'not_owner')
+assert.ok((await portraits({ ...asOwner(begun.request), action: 'begin' })).uploads)
+assert.equal((await portraits({ ...asOwner(begun.request), action: 'finish' })).version, 3)
+assert.equal((await shown(linked)).length, 3)
 
 // A recovered device can draw until its link is revoked.
 const visitor = await session()

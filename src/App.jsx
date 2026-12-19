@@ -230,7 +230,7 @@ export default function App({ initialActor, identity }) {
       return
     }
     if (screen === 'auth' && entry.id) {
-      await linkSeat({ id: entry.id })
+      await linkSeat({ id: entry.id }, user.id)
       return
     }
     back()
@@ -239,11 +239,15 @@ export default function App({ initialActor, identity }) {
   // Keep the game unmounted until the verified account has a matching seat.
   // A failed link retains the previous credential in memory for a retry.
   const [retryRoom, setRetryRoom] = useState(null)
-  async function linkSeat(game = room) {
+  async function linkSeat(game, accountId = playerId) {
     try {
       const latest = await sget('room:' + game.id)
-      if (!activeSeat(latest, guestId)) throw new Error('Could not find your active guest seat.')
-      const linked = await identity.linkRoom(latest.id, latest._revision)
+      // On a retry the account may already have the seat, because only the reply was lost.
+      const isLinked = !activeSeat(latest, guestId) && activeSeat(latest, accountId)
+      if (!isLinked && !activeSeat(latest, guestId)) throw new Error('Could not find your active guest seat.')
+      const linked = isLinked ? latest : await identity.linkRoom(latest.id, latest._revision)
+      // Before the game is shown, which would settle or discard the account's drawings for it.
+      await heldPortraits.transfer(guestId, accountId, linked)
       setRetryRoom(null)
       setIdentityError('')
       setRoom(linked)
