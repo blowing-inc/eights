@@ -38,7 +38,7 @@ export const portrait = (fighter, revision = 1) => ({ id: fighter + '-' + revisi
 export function createTable(room, { portraits = [], actingHost = null, season = null } = {}) {
   const channels = []
   const table = {
-    room, portraits, picks: [], saves: [], arenaReactions: [],
+    room, portraits, picks: [], saves: [], arenaReactions: [], brokenImages: new Set(),
     round: () => table.room.rounds[table.room.currentRound - 1],
     // Commits a change the way another player's save would.
     update(change) {
@@ -86,6 +86,7 @@ export function createTable(room, { portraits = [], actingHost = null, season = 
       if (event === 'phx_leave') channels.splice(0, Infinity, ...channels.filter(c => c.page !== page || c.topic !== topic))
     }))
     await page.route('**/storage/v1/object/public/portraits/*', route => {
+      if ([...table.brokenImages].some(id => route.request().url().endsWith(id + '.png'))) return route.abort()
       const [, fighter, revision] = route.request().url().match(/f(\d+)-(\d+)\.png/)
       return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" width="512" height="512"><path fill="#fff" d="M0 0h8v8H0z"/><path fill="${
         colors[(Number(fighter) + Number(revision) - 1) % colors.length]}" stroke="#000" stroke-width=".3" d="M1 7V3l2-2h2l2 2v4z"/><path d="M2.5 3.5h1v1h-1zm2 0h1v1h-1z"/></svg>` })
@@ -118,7 +119,8 @@ export function createTable(room, { portraits = [], actingHost = null, season = 
       }[endpoint] ?? [] })
     })
     await page.addInitScript(() => localStorage.setItem('eights_session_token', 'fixture'))
-    await page.goto('/?join=' + table.room.id)
+    const watching = table.room.spectators.some(s => s.id === actor)
+    await page.goto((watching ? '/?spectate=' : '/?join=') + table.room.id)
     await page.getByRole('button', { name: 'Join room' }).click()
     await expect(page.getByText('Round ' + table.room.currentRound, { exact: false }).first()).toBeVisible()
   }
@@ -133,6 +135,7 @@ export const vote = scope => scope.getByRole('button', { name: /^Vote|Your pick/
 export const reaction = (scope, emoji) => scope.getByRole('button', { name: new RegExp(emoji) })
 export const artwork = scope => scope.locator('.portrait img[data-loaded=true]')
 export const indicator = scope => scope.getByText('Portrait available')
+export const sidebar = page => page.getByRole('complementary', { name: 'Around the table' })
 export const arena = page => page.getByRole('region', { name: 'Arena' })
 
 export async function expand(scope) {

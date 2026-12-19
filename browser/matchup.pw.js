@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { layoutIssues } from './visual-checks.js'
 import { arena, artwork, buildRoom, card, cards, createTable, disclosure, expand, expansion, indicator, laundromat,
-  longText, portrait, reaction, vote } from './matchup-fixtures.js'
+  longText, portrait, reaction, sidebar, vote } from './matchup-fixtures.js'
 
 const button = (page, name) => page.getByRole('button', { name })
 // A second seat at the same table, in its own browser profile.
@@ -51,6 +51,10 @@ test('a player compares cards, votes and reacts independently', async ({ page })
   expect(await expansion(page)).toEqual([true, true, false])
   await disclosure(moss).click()
   expect(await expansion(page)).toEqual([false, true, false])
+  // The body opens the card too, away from the name.
+  const { width } = await box(moss)
+  await moss.click({ position: { x: Math.round(width / 2), y: 4 } })
+  expect(await expansion(page)).toEqual([true, true, false])
   expect(table.picks).toHaveLength(2)
 })
 
@@ -92,7 +96,11 @@ for (const [role, actor] of [['player', 'p1'], ['host', 'p0'], ['assisting host'
     // Attributes count too. A label or title would give a name away.
     const leaked = async () => (await cards(page).evaluateAll(all => all.map(el => el.outerHTML).join())).match(/Robin|Morgan|Sage/g)
     expect(await leaked()).toBeNull()
-    await expect(page.getByText(/1 (of|\/) 3/).first()).toBeVisible()
+    await expect(page.getByText('1 of 3 picked')).toBeVisible()
+    await expect(page.getByText('Votes hidden until everyone picks')).toBeVisible()
+    // A tick beside a name at the table would also say who has voted.
+    await expect(sidebar(page)).toContainText('Sage')
+    await expect(sidebar(page)).not.toContainText('Picked')
 
     if (actor !== 's') {
       await vote(card(page, 'Moss')).click()
@@ -106,6 +114,8 @@ for (const [role, actor] of [['player', 'p1'], ['host', 'p0'], ['assisting host'
     // The last vote reveals who picked, still without naming any owner.
     table.update(round => { round.picks = { p0: 'f0', p1: 'f0', p2: 'f1' } })
     await expect(card(page, 'Nova')).toContainText('Sage')
+    await expect(sidebar(page).getByText('✓ Picked')).toHaveCount(3)
+    await expect(page.getByText('Votes hidden until everyone picks')).toHaveCount(0)
     await expect(card(page, 'Nova')).not.toContainText('Morgan')
     expect(await expansion(page)).toEqual([true, true, true])
   })
@@ -205,6 +215,25 @@ for (const [role, actor] of [['player', 'p1'], ['spectator', 's']]) {
     await expect(indicator(all)).toHaveCount(0)
   })
 
+  test(`an image that fails to download still counts as a portrait for a ${role}`, async ({ page }) => {
+    const table = createTable(buildRoom(), { portraits: [portrait('f0'), portrait('f1')] })
+    table.brokenImages.add('f2-1')
+    await table.seat(page, actor)
+    await table.live(page)
+    const failed = page.waitForEvent('requestfailed', request => request.url().includes('f2-1'))
+    table.submitPortrait(portrait('f2'))
+    await failed
+    const all = cards(page).locator('.portrait:visible')
+    await expect(all).toHaveCount(3)
+    await expect(artwork(cards(page))).toHaveCount(2)
+    await expect(indicator(cards(page))).toHaveCount(0)
+    await expect(card(page, 'Wet Sock').locator('.portrait-empty')).toBeVisible()
+    // Removing it is different. The matchup no longer has a full set.
+    table.removePortrait('f2-1')
+    await expect(all).toHaveCount(0)
+    await expect(indicator(cards(page))).toHaveCount(2)
+  })
+
   test(`the arena follows the cards and leaves no empty panel for a ${role}`, async ({ page }) => {
     const table = createTable(buildRoom({ round: { arena: laundromat }, tone: { tags: ['petty'], premise: 'Everyone is owed money.' } }))
     await table.seat(page, actor)
@@ -255,7 +284,7 @@ test('a host confirms, cancels a draw and asks an owner to write an evolution', 
 })
 
 // Columns from docs/ui-refresh.md. One page per count covers every width.
-const columns = (count, width) => width < 768 ? (count === 3 ? 1 : 2) : width < 1100 ? null : [2, 4].includes(count) ? 2 : 3
+const columns = (count, width) => width < 768 ? (count === 3 ? 1 : 2) : [2, 4].includes(count) ? 2 : 3
 for (const count of [2, 3, 4, 6, 8]) {
   test(`${count} combatants fit every width, collapsed and expanded`, async ({ page }, info) => {
     const phone = info.project.name === 'phone'
@@ -270,11 +299,13 @@ for (const count of [2, 3, 4, 6, 8]) {
         await page.setViewportSize({ width, height: 900 })
         const where = `${state} at ${width}px`
         const boxes = await Promise.all((await cards(page).all()).map(box))
-        const wanted = columns(count, width)
-        if (wanted) expect.soft(new Set(boxes.map(b => b.x)).size, 'columns, ' + where).toBe(wanted)
+        expect.soft(new Set(boxes.map(b => b.x)).size, 'columns, ' + where).toBe(columns(count, width))
+        const main = await box(page.locator('.round-main')), side = await box(sidebar(page))
+        expect.soft(side.x >= main.x + main.width, 'sidebar beside the matchup, ' + where).toBe(width >= 1100)
+        expect.soft(side.x + side.width - main.x, 'layout width, ' + where).toBeLessThanOrEqual(1440)
         // Reading order stays the round's order.
         expect.soft(boxes.every((b, i) => !i || b.y > boxes[i - 1].y || b.x > boxes[i - 1].x), 'order, ' + where).toBe(true)
-        if (state === 'collapsed' && count !== 3) {
+        if (count !== 3) {
           const targets = await Promise.all((await vote(cards(page)).all()).map(box))
           boxes.forEach((b, i) => {
             const peer = boxes.findIndex(other => other.y === b.y)
