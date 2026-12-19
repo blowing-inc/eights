@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
-import { api, button, capture, ok, seed, test, text } from './live-fixtures.js'
+import { api, button, capture, ok, openCard, pick, seed, test, text } from './live-fixtures.js'
 
 // Runs against the isolated stack with Storage and the real portraits function.
 const url = 'http://supabase_kong_' + process.env.EIGHTS_STACK + ':8000'
@@ -16,6 +16,7 @@ const editor = page => page.frameLocator('iframe[title="Eights Portrait Editor"]
 const tool = (page, name) => editor(page).getByRole('button', { name, exact: true })
 const isOpen = page => expect(page.locator('iframe[title="Eights Portrait Editor"]:not([inert])')).toBeVisible({ timeout: 30_000 })
 async function openEditor(page, name) {
+  await openCard(page, name)
   await button(page, 'View record for ' + name).click()
   await button(page, '✏️ Draw portrait').click()
 }
@@ -43,7 +44,8 @@ async function finish(page, action, title) {
   await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 30_000 })
 }
 const done = page => button(page, 'Done').click()
-const portraitOf = (page, name) => page.locator('.combatant-card').filter({ hasText: name }).locator('img[data-loaded=true]')
+// A live matchup card, once open, or a card in the resolved round.
+const portraitOf = (page, name) => page.locator('.matchup-card, .combatant-card').filter({ hasText: name }).locator('img[data-loaded=true]')
 const pixels = (page, src) => page.evaluate(async src => {
   const image = await createImageBitmap(await (await fetch(src)).blob())
   const canvas = new OffscreenCanvas(image.width, image.height), x = canvas.getContext('2d')
@@ -87,20 +89,22 @@ test('a portrait drawn during a vote reaches everyone without disturbing it', as
 
   await button(artist, 'Keep drawing').click()
   await host.evaluate(() => { window.unchanged = true })
-  const voterNames = host.getByText(table.actor(voter).name, { exact: true })
-  const namesBefore = await voterNames.count()
-  await voter.getByRole('button', { name, exact: true }).tap()
-  await expect(voter.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await pick(voter, name).tap()
+  await expect(pick(voter, name)).toHaveAttribute('aria-pressed', 'true')
   // A tapped button springs back for a moment; measure the settled layout.
   const settled = page => page.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && a.effect.getComputedTiming().endTime < Infinity))
   const controls = async page => await settled(page) && page.locator('button:visible').evaluateAll(all => all.map(b => [b.innerText, ...Object.values(b.getBoundingClientRect().toJSON()).map(Math.round)]))
-  await expect(voterNames).toHaveCount(namesBefore + 1) // the vote has arrived
+  await expect(host.getByText('1 of 3 picked')).toBeVisible() // the vote has arrived
   const before = [await controls(host), await controls(voter)]
   await finish(artist, 'Submit', 'Portrait submitted')
-  for (const page of [host, voter]) await expect(portraitOf(page, name)).toBeVisible()
+  for (const page of [host, voter]) await expect(page.locator('.matchup-drawn')).toBeVisible()
   expect([await controls(host), await controls(voter)]).toEqual(before)
-  await expect(voter.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(pick(voter, name)).toHaveAttribute('aria-pressed', 'true')
   expect(await host.evaluate(() => window.unchanged)).toBe(true)
+  for (const page of [host, voter]) {
+    await openCard(page, name)
+    await expect(portraitOf(page, name)).toBeVisible()
+  }
   await done(artist)
   await button(artist, 'Close record').click()
   await capture(voter, 'Voting with a portrait')
@@ -121,8 +125,8 @@ test('a portrait drawn during a vote reaches everyone without disturbing it', as
   await tool(artist, 'Yellow').tap()
   await tool(artist, 'Fill').tap()
   await stroke(artist, [[.9, .9]])
-  await button(host, name).first().click()
-  await button(host, 'Confirm win ✓').click()
+  await pick(host, name).click()
+  await button(host, /Confirm .* as winner/).click()
   await expect.poll(async () => Boolean((await game.read()).rounds[0].winner)).toBe(true)
   await isOpen(artist)
   await finish(artist, 'Submit', 'Portrait submitted')
@@ -257,8 +261,8 @@ test('the next game starting mid-drawing keeps the drawing for later', async ({ 
   await openEditor(artist, name)
   await isOpen(artist)
   await drawFace(artist)
-  await button(host, name).first().click()
-  await button(host, 'Confirm win ✓').click()
+  await pick(host, name).click()
+  await button(host, /Confirm .* as winner/).click()
   await expect(button(host, /Next Game/)).toBeVisible()
   await isOpen(artist) // the result does not interrupt
   await tool(artist, 'Sky').tap()
@@ -294,10 +298,13 @@ for (const [clock, skew, result] of [['ahead', 3600_000, 'win'], ['behind', -360
     await drawFace(artist)
     await finish(artist, 'Submit', 'Portrait submitted')
     const [first] = await submitted(id)
-    for (const page of [host, voter]) await expect(portraitOf(page, name)).toBeVisible()
+    for (const page of [host, voter]) {
+      await openCard(page, name)
+      await expect(portraitOf(page, name)).toBeVisible()
+    }
     if (result === 'win') {
-      await button(host, name).first().click()
-      await button(host, 'Confirm win ✓').click()
+      await pick(host, name).click()
+      await button(host, /Confirm .* as winner/).click()
     } else {
       await button(host, /Declare draw/).click()
       await button(host, /^Next/).click()
@@ -419,7 +426,10 @@ test('draft drawings reach the stash and the revealed round', async ({ table }) 
   await button(host, /Begin Round 1/).click()
   const drafted = (await game.read()).combatants[actor.id][0]
   await expect.poll(async () => (await submitted(drafted.id)).length, { timeout: 30_000 }).toBe(1)
-  for (const page of [host, artist]) await expect(portraitOf(page, drafted.name)).toBeVisible()
+  for (const page of [host, artist]) {
+    await openCard(page, drafted.name)
+    await expect(portraitOf(page, drafted.name)).toBeVisible()
+  }
   expect((await ask(actor, drafted.id)).version).toBe(1)
   expect((await ask(table.actor(host), drafted.id)).error).toBe('not_owner')
   expect((await submitted(stashed.id))).toHaveLength(1)

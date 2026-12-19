@@ -20,6 +20,7 @@ vi.mock('../components/DevBanner.jsx', () => ({ default: () => <div>DevBanner</d
 vi.mock('../components/RoundChat.jsx', () => ({ default: () => <div>RoundChat</div> }))
 vi.mock('../components/EvolutionForm.jsx', () => ({ default: () => <div>EvolutionForm</div> }))
 vi.mock('../components/ConnectionStatus.jsx', () => ({ default: () => <div>ConnectionStatus</div> }))
+vi.mock('../portraitStore.js', () => ({ usePortrait: () => null, usePortraits: ids => ids.map(() => null) }))
 vi.mock('../components/SpectatorList.jsx', () => ({ default: () => <div>SpectatorList</div> }))
 vi.mock('../components/CombatantSheet.jsx', () => ({ default: () => <div>CombatantSheet</div> }))
 
@@ -77,7 +78,7 @@ function renderVoteScreen(room, isAssistant = false) {
 describe('VoteScreen room setting gates', () => {
   it('allows an assisting Super Host to resolve a vote without granting evolution controls', () => {
     const html = renderVoteScreen({ ...makeRoom({ allowEvolutions: true, allowDraws: true }), host: 'p2' }, true)
-    expect(html).toContain('Confirm win')
+    expect(html).toContain('Confirm Alpha as winner')
     expect(html).toContain('Declare draw')
     expect(html).not.toContain('Evolve ⚡')
   })
@@ -99,6 +100,13 @@ describe('VoteScreen room setting gates', () => {
   it('hides Declare draw when allowDraws is disabled', () => {
     const html = renderVoteScreen(makeRoom({ allowDraws: false }))
     expect(html).not.toContain('Declare draw')
+  })
+
+  it('hides who picked during a blind vote and shows it otherwise', () => {
+    expect(renderVoteScreen(makeRoom())).not.toContain('Votes hidden')
+    const blind = renderVoteScreen(makeRoom({ blindVoting: true }))
+    expect(blind).toContain('1 of 2 picked')
+    expect(blind).toContain('Votes hidden until everyone picks')
   })
 
   // allowMerges gates the draw flow's "All advance" branch at runtime (drawFlow.step === 2),

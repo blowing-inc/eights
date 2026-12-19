@@ -61,7 +61,8 @@ async function open(page, { room, actor = 'p0', assisting = false, disconnected 
     return route.fulfill({ json })
   })
   await page.addInitScript(() => localStorage.setItem('eights_session_token', 'fixture'))
-  await page.goto(room ? '/?join=MOON' : '/')
+  const watching = room?.spectators.some(s => s.id === actor)
+  await page.goto(room ? (watching ? '/?spectate=MOON' : '/?join=MOON') : '/')
   if (room) await button(page, 'Join room').click()
 }
 
@@ -115,16 +116,47 @@ for (const state of ['voting', 'blind', 'assisting', 'disconnected']) {
     await open(page, { room: { ...game, settings: { ...game.settings, blindVoting: blind } },
       actor: 'p1', assisting: state === 'assisting', disconnected: state === 'disconnected' })
     await expect(page.getByText(longName, { exact: true })).toBeVisible()
-    await expect(button(page, /❤.*1/)).toBeVisible()
-    await expect(page.getByText('Votes hidden until everyone picks')).toHaveCount(blind ? 3 : 0)
+    await expect(page.getByText('❤️ 1')).toBeVisible()
+    await expect(page.getByText('Votes hidden until everyone picks')).toHaveCount(blind ? 1 : 0)
     if (state === 'assisting') {
       await expect(page.getByText(/temporarily acting/)).toBeVisible()
-      await expect(button(page, /Confirm win/)).toBeEnabled()
-    } else await expect(button(page, /Confirm win/)).toHaveCount(0)
+      await expect(button(page, /Confirm .* as winner/)).toBeEnabled()
+    } else await expect(button(page, /Confirm .* as winner/)).toHaveCount(0)
     if (state === 'disconnected') await expect(page.getByText(/Checking the host/)).toBeVisible()
     await inspect(page, 'Round', state, ['Add a message…'])
   })
 }
+
+const arena = { id: 'a1', name: 'The Laundromat', description: 'Midnight. Every machine is spinning.', houseRules: 'No touching the floor.' }
+const context = { seriesIndex: 2, tone: { tags: ['silly'], premise: 'Everyone is slightly damp.' } }
+const fourth = { ...fighters[2], id: 'f3', name: 'Wet Sock', bio: '', ownerId: 'p3', ownerName: players[3].name }
+const four = { ...game, ...context, players: players.slice(0, 4), combatants: { ...combatants, p3: [fourth] },
+  rounds: [{ ...round, arena, combatants: [...fighters, fourth] }] }
+
+test('matchup · host compares open cards', async ({ page }) => {
+  await open(page, { room: four })
+  await expect(button(page, 'Confirm ' + longName + ' as winner')).toBeVisible()
+  await expect(page.locator('.matchup-drawn')).toHaveCount(2)
+  for (const name of [longName, 'Wet Sock']) await page.getByRole('button', { name, exact: true }).click()
+  await expect(page.getByRole('img', { name: 'Portrait of ' + longName })).toBeVisible()
+  await expect(page.getByText('No bio yet.')).toBeVisible()
+  await inspect(page, 'Round', 'compare', ['Add a message…'])
+})
+
+test('matchup · everyone illustrated', async ({ page }) => {
+  const pair = { ...round, arena, combatants: fighters.slice(0, 2) }
+  await open(page, { room: { ...game, players: players.slice(0, 2), rounds: [pair] }, actor: 'p1' })
+  await expect(page.locator('.matchup-thumb')).toHaveCount(2)
+  await inspect(page, 'Round', 'illustrated', ['Add a message…'])
+})
+
+test('matchup · spectating', async ({ page }) => {
+  await open(page, { room: four, actor: 's' })
+  await page.getByRole('button', { name: 'Nova ⚡', exact: true }).click()
+  await expect(button(page, /Vote for|as winner|Declare draw|Edit/)).toHaveCount(0)
+  await expect(button(page, /❤️.*for Nova/)).toBeVisible()
+  await inspect(page, 'Round', 'spectating')
+})
 
 test('end of game and MVP', async ({ page }) => {
   await open(page, { room: { ...complete, phase: 'battle', mvpVote: { awardId: 'mvp' } } })

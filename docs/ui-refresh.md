@@ -1,6 +1,6 @@
 # Eights UI refresh — Live rounds and results
 
-**Status** — Planned for later implementation. The first pass covers mobile and desktop gameplay, interactive spectating and results. TV mode is a future design target.
+**Status** — Live deliberation is implemented for players, hosts and spectators on mobile and desktop (sections 1–3 and Desktop gameplay). Results are planned. TV mode is a future design target.
 
 ## Summary
 

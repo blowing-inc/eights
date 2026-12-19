@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { api, button, capture, findCastForm, ok, seed, test, text } from './live-fixtures.js'
+import { api, button, capture, findCastForm, ok, pick, seed, test, text } from './live-fixtures.js'
 
 async function draw(host, exclude, outcome) {
   await button(host, /Declare draw/).click()
@@ -14,7 +14,7 @@ async function undo(host) {
 }
 
 async function evolve(host, name, variant) {
-  await host.getByText(name, { exact: true }).last().click()
+  await pick(host, name).click()
   await button(host, /Evolve/).click()
   await host.getByPlaceholder(name).fill(variant)
   await button(host, /Confirm evolution/).click()
@@ -128,8 +128,8 @@ test('force start, season continuation, heritage trap and second generation evol
   await evolve(host, 'Egg', 'Chick')
   for (const [i, winner] of ['Knife', 'Ladle'].entries()) {
     await button(host, new RegExp('Round ' + (i + 2))).click()
-    await text(host, winner).click()
-    await button(host, /Confirm win/).click()
+    await pick(host, winner).click()
+    await button(host, /Confirm .* as winner/).click()
   }
   await expect(button(host, /Next Game/)).toBeVisible()
   const first = await read()
@@ -151,9 +151,8 @@ test('force start, season continuation, heritage trap and second generation evol
   await button(host, /Start with 2/).click()
   await button(host, /Begin Round 1/).click()
   await expect(text(host, 'Trap sprung')).toBeVisible()
-  // The first occurrence is in the trap announcement.
-  await host.getByText('Chick', { exact: true }).last().click()
-  await button(host, /Confirm win/).click()
+  await pick(host, 'Chick').click()
+  await button(host, /Confirm .* as winner/).click()
   await expect(button(host, /Round 2/)).toBeVisible()
   const rivalId = table.actor(rival).id
   const trapped = (await room(next)).combatants[rivalId]
@@ -168,8 +167,8 @@ test('force start, season continuation, heritage trap and second generation evol
   expect((await fighter(newest.toId)).lineage).toMatchObject({ rootId: fromId, parentId: toId, generation: 2 })
   for (const [i, winner] of ['Nest', 'Straw'].entries()) {
     await button(host, new RegExp('Round ' + (i + 2))).click()
-    await text(host, winner).click()
-    await button(host, /Confirm win/).click()
+    await pick(host, winner).click()
+    await button(host, /Confirm .* as winner/).click()
   }
   await button(host, /Complete game/).click()
   expect((await read()).rounds).toEqual(first.rounds)
@@ -197,8 +196,8 @@ for (const count of [2, 3]) {
     if (count === 3) seats.push(await table.seat({ guestName: 'Birch' }))
     const settings = { allowMerges: false, allowEvolutions: false }
     const { read } = await seed(table, 'TIE' + count, seats, 'voting', { settings })
-    await text(host, 'Pine Owl').click()
-    await expect(button(host, /Confirm win/)).toBeVisible()
+    await pick(host, 'Pine Owl').click()
+    await expect(button(host, /Confirm .* as winner/)).toBeVisible()
     await expect(button(host, /Evolve/)).toHaveCount(0)
     if (count === 2) await button(host, /Declare draw/).click()
     else await draw(host, null, /All advance/)

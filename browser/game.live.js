@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { api, button, capture, findCastForm, ok, seed, test, text } from './live-fixtures.js'
+import { api, button, capture, findCastForm, ok, openCard, pick, seed, test, text } from './live-fixtures.js'
 
 test('three players and a spectator complete a game', async ({ table }) => {
   const { seat } = table
@@ -44,10 +44,11 @@ test('three players and a spectator complete a game', async ({ table }) => {
   }
   await button(host, /Begin Round 1/).click()
   await expect(text(viewer, 'Kestrel')).toBeVisible({ timeout: 12_000 })
-  await button(viewer, /❤/).first().click()
-  await expect(button(host, /❤.*1/).first()).toBeVisible()
+  await openCard(viewer, 'Kestrel')
+  await button(viewer, /❤/).click()
+  await expect(host.locator('.matchup-marks').first()).toContainText('❤️ 1')
   await expect(viewer).toHaveScreenshot('spectator.png')
-  await Promise.all(players.map((p, i) => text(p, rosters[i][0]).click()))
+  await Promise.all(players.map((p, i) => pick(p, rosters[i][0]).click()))
   await expect.poll(async () => Object.keys((await room()).rounds[0].picks).length).toBe(3)
   await capture(host, 'Votes')
   await button(host, /Evolve/).click()
@@ -88,8 +89,8 @@ test('three players and a spectator complete a game', async ({ table }) => {
   await expect(button(host, 'Transfer game host')).toBeVisible()
   await expect(helper.getByText(acting)).toHaveCount(0, { timeout: 15_000 })
   await expect(button(helper, /Declare draw/)).toHaveCount(0)
-  await text(host, 'Luna').click()
-  await button(host, /Confirm win/).click()
+  await pick(host, 'Luna').click()
+  await button(host, /Confirm .* as winner/).click()
   await button(host, /Start MVP vote/).click()
   await expect(button(host, /Luna/)).toBeVisible()
   await capture(host, 'MVP ballot')

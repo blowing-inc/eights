@@ -9,6 +9,13 @@ export async function ok(request) {
 }
 export const button = (page, name) => page.getByRole('button', { name })
 export const text = (page, name) => page.getByText(name, { exact: true }).first()
+const card = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+// Voting and opening a card are separate controls on a live matchup.
+export const pick = (page, name) => page.getByRole('button', { name: new RegExp('^(Vote for|Your pick:) ' + card(name) + '$') })
+export async function openCard(page, name) {
+  const toggle = page.locator('.matchup').getByRole('button', { name, exact: true })
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
+}
 // Other games can publish enough fighters to push a form off the first page.
 export async function findCastForm(page, name) {
   await page.getByPlaceholder(/Search by name/).fill(name)

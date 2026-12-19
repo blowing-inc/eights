@@ -1804,6 +1804,13 @@ export async function getSeason(id) {
   return data
 }
 
+// The name shown beside a season. A missing league never holds up the round.
+export async function getLeagueName(id) {
+  const { data, error } = await supabase.from('leagues').select('name').eq('id', id).maybeSingle()
+  if (error) { console.error('getLeagueName error', error); return null }
+  return data?.name ?? null
+}
+
 export async function updateSeason(id, changes) {
   const { data, error } = await supabase.from('seasons').update({ ...changes, updated_at: new Date().toISOString() }).eq('id', id).select().single()
   if (error) throw error

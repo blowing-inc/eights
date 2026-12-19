@@ -31,6 +31,42 @@
   --border-radius-md: 8px;
   --border-radius-lg: 12px;
   --border-radius-xl: 16px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-name: 17px;
+
+  --control-height: 44px;
+  --control-compact: 36px;
+
+  /* Cards sit above the page, controls above cards. Accent marks a selection. */
+  --surface-card: #ffffff;
+  --surface-control: #f5f5f4;
+  --surface-picked: #f0f6fd;
+  --color-accent: #185FA5;
+  --color-on-accent: #ffffff;
+
+  --round-width: 1440px;
+  --round-sidebar: 320px;
+  --matchup-gap: 10px;
+  --matchup-thumb: 52px;
+}
+@media (min-width: 768px) {
+  :root {
+    --text-name: 22px;
+    --matchup-gap: 16px;
+    --matchup-thumb: 76px;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -58,6 +94,12 @@
     --color-border-danger:    #791F1F;
     --color-border-warning:   #633806;
     --color-border-success:   #085041;
+
+    --surface-card: #1a1a18;
+    --surface-control: #2e2e2c;
+    --surface-picked: #10233a;
+    --color-accent: #85B7EB;
+    --color-on-accent: #06182b;
   }
 }
 
@@ -175,6 +217,24 @@ button:disabled {
     margin: 12px 1rem 0 auto;
   }
 }
+
+/* A live round uses the full width, so its controls join the page. */
+.room-authority.in-round {
+  position: static;
+  width: fit-content;
+  max-width: min(calc(100% - 2rem), var(--round-width));
+  margin: 12px auto 0;
+}
+.connection-strip { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 11px; }
+.connection-strip.stacked { font-size: 13px; gap: 4px 16px; }
+.connection-strip.stacked > * { min-height: 26px; }
+@media (pointer: coarse) { .connection-strip.stacked > button { min-height: 36px; } }
+.connection-picked { font-size: 12px; color: var(--color-text-success); }
+@media (min-width: 1100px) {
+  .connection-strip.stacked { flex-direction: column; align-items: stretch; }
+  .connection-strip.stacked .connection-picked { margin-left: auto; }
+}
+.round-chat-log { max-height: 180px; }
 
 input, textarea {
   background: var(--color-background-secondary);

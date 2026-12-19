@@ -1,8 +1,11 @@
 import { roomScreen } from '../roomNavigation.js'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { sget, supabase } from '../supabase.js'
 
-export default function RoomAuthority({ room, playerId, setRoom, spectating, onNavigate, onLeave, onAuthorityChange }) {
+// inRound places it in the page above a live round. manageSlot is that round's
+// sidebar element for controls the host rarely needs. Assistance stays up top.
+export default function RoomAuthority({ room, playerId, setRoom, spectating, onNavigate, onLeave, onAuthorityChange, inRound, manageSlot }) {
   const [open, setOpen] = useState(false)
   const [target, setTarget] = useState('')
   const [error, setError] = useState('')
@@ -99,7 +102,7 @@ export default function RoomAuthority({ room, playerId, setRoom, spectating, onN
   if (sessionEnded) return <div role="alert" style={{ padding: 12 }}>
     This session ended. Reload to sign in or ask the host for a new guest link. <button onClick={() => window.location.reload()}>Reload</button>
   </div>
-  if (offline) return <div role="status">Checking the host connection…</div>
+  if (offline) return <div role="status" className={inRound ? 'room-authority in-round' : undefined}>Checking the host connection…</div>
   const actingHost = (room.players || []).find(player => player.id === status?.acting_host_id)
   const canClaim = !spectating && !isHost && status?.can_claim && status.host_id === room.host
   if (!actingHost && !canClaim && !(isHost && candidates.length) && !error) return null
@@ -121,16 +124,21 @@ export default function RoomAuthority({ room, playerId, setRoom, spectating, onN
     finally { setBusy(false) }
   }
 
-  return (
-    <div className="room-authority">
+  const manage = isHost && candidates.length > 0 && (!open ? <button onClick={() => setOpen(true)}>Transfer game host</button> : <>
+    <label>New game host <select value={target} onChange={event => setTarget(event.target.value)}><option value="">Choose a player</option>{candidates.map(player => <option key={player.id} value={player.id}>{player.name}</option>)}</select></label>
+    <button disabled={!target || busy} onClick={transfer}>Transfer</button>
+    <button disabled={busy} onClick={() => { setOpen(false); setError('') }}>Cancel</button>
+  </>)
+  const problem = error && <p role="alert">{error} <button onClick={() => setError('')}>Dismiss</button></p>
+  const aside = manage && manageSlot
+
+  return <>
+    {aside && createPortal(<>{manage}{problem}</>, manageSlot)}
+    {(actingHost || canClaim || !aside) && <div className={inRound ? 'room-authority in-round' : 'room-authority'}>
       {actingHost && <p role="status">{actingHost.name} is temporarily acting for {room.players.find(p => p.id === room.host)?.name || 'the absent host'}.</p>}
       {canClaim && <button disabled={busy} onClick={claim}>Assist absent host</button>}
-      {isHost && candidates.length > 0 && (!open ? <button onClick={() => setOpen(true)}>Transfer game host</button> : <>
-        <label>New game host <select value={target} onChange={event => setTarget(event.target.value)}><option value="">Choose a player</option>{candidates.map(player => <option key={player.id} value={player.id}>{player.name}</option>)}</select></label>
-        <button disabled={!target || busy} onClick={transfer}>Transfer</button>
-        <button disabled={busy} onClick={() => { setOpen(false); setError('') }}>Cancel</button>
-      </>)}
-      {error && <p role="alert">{error} <button onClick={() => setError('')}>Dismiss</button></p>}
-    </div>
-  )
+      {!aside && manage}
+      {!aside && problem}
+    </div>}
+  </>
 }

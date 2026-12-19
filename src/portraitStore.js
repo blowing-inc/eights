@@ -127,6 +127,21 @@ export function useRosterPortraits(room) {
   }, [ids])
 }
 
+// The current image for each combatant in a matchup, or null, in the same order.
+// A matchup needs all of them at once to choose one treatment for its cards.
+export function usePortraits(combatantIds) {
+  const key = combatantIds.join()
+  useEffect(() => {
+    const stops = key ? key.split(',').map(watch) : []
+    return () => stops.forEach(stop => stop())
+  }, [key])
+  const latest = id => choosePortrait(portraits.get(id))?.image
+  // A string snapshot changes only when an image on these cards does.
+  const read = () => combatantIds.map(id => latest(id)?.id || '').join()
+  useSyncExternalStore(subscribe, read, read)
+  return combatantIds.map(id => latest(id) ? { src: imageUrl(latest(id)) } : null)
+}
+
 // Returns { src, label, otherSrc } for a card, or null without a portrait.
 // Pass a round to show how the combatant looked when it was resolved.
 export function usePortrait(combatantId, round) {

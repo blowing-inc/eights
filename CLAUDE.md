@@ -104,7 +104,8 @@ The codebase should be readable by someone who didn't write it — including fut
   Supabase imports and child components irrelevant to the path being tested.
   Current smoke-tested components: `VoteScreen` (room settings gates),
   `ContextStrip` (context visibility paths), `CombatantCard` (portrait,
-  placeholder and Then/Now paths). Add to this list when a new
+  placeholder and Then/Now paths), `MatchupGrid` (portrait treatment, voting
+  and spectator paths), `ArenaPanel` (absent and partial arenas). Add to this list when a new
   component qualifies — do not add tests simply because a component is complex.
   Smoke test files are excluded from coverage metrics by convention.
 - **One source of truth per concept.** `normalizeRoomSettings` is the canonical place for setting defaults. `applyWinner` is the canonical place for resolving a round. Don't re-implement these inline.

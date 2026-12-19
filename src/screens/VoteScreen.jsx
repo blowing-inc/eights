@@ -1,19 +1,19 @@
 import { PageBack } from '../components/PageHeader.jsx'
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
-import { useState, useEffect } from 'react'
-import AvatarWithHover from '../components/AvatarWithHover.jsx'
-import Pill from '../components/Pill.jsx'
+import { useState, useEffect, useRef } from 'react'
 import DevBanner from '../components/DevBanner.jsx'
 import RoundChat from '../components/RoundChat.jsx'
 import EvolutionForm from '../components/EvolutionForm.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { btn, inp } from '../styles.js'
-import LiveCombatantCard from '../components/LiveCombatantCard.jsx'
+import MatchupGrid from '../components/MatchupGrid.jsx'
+import ArenaPanel from '../components/ArenaPanel.jsx'
+import { RoundEvents, RoundHeading, RoundLayout } from '../components/RoundLayout.jsx'
 import OwnCombatants from '../components/OwnCombatants.jsx'
 import { sget, sset, pickRound, saveRoomVariant, publishCombatants, publishArenas, publishPlaylist, subscribeToRoom, checkCombatantNameExists, getCombatant, trackRoomPresence, getArenaReaction, upsertArenaReaction, deleteArenaReaction, getGroupsForCombatants } from '../supabase.js'
-import SpectatorList from '../components/SpectatorList.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
-import { uid, canEditCombatant, simulateGameToEnd, applyWinner, applyDraw, applyMerge, toggleReaction, tallyReactions, isFinalRound, normalizeRoomSettings, buildEvolutionRound, getEphemeralBadges, getCombatantsToPublish, resolveAllAdvanceSelection } from '../gameLogic.js'
+import { uid, canEditCombatant, simulateGameToEnd, applyWinner, applyDraw, applyMerge, toggleReaction, isFinalRound, normalizeRoomSettings, buildEvolutionRound, getCombatantsToPublish, resolveAllAdvanceSelection, totalRoundsFor } from '../gameLogic.js'
+import { civilWars, sprungTrap, votingStatus } from '../matchup.js'
 
 // Form for naming a merged combatant. Used both by the host (inline) and
 // by the primary owner when the host delegates. Parent bios are shown as
@@ -114,7 +114,7 @@ function MergeForm({ parents, primaryOwnerName, hostIsOwner, error, submitting, 
   )
 }
 
-export default function VoteScreen({ room, review, showSheet, playerId, setRoom, isAssistant, onResult, onViewPlayer, onHome, isGuest, onLogin, onDraw }) {
+export default function VoteScreen({ room, review, showSheet, playerId, setRoom, isAssistant, onResult, onViewPlayer, onHome, isGuest, onLogin, onDraw, manageRef }) {
   const [simulating, setSimulating] = useState(false)
 
   // Evolution flow state machine.
@@ -122,6 +122,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
   // { stage: 'pending', combatantId } — host clicked Evolve, choosing who writes
   // { stage: 'writing', combatantId } — host is filling the form themselves
   const [evolveFlow,       setEvolveFlow]       = useState(null)
+  const actionsRef = useRef(null)
   const [evolveError,      setEvolveError]      = useState(null)   // novel-name validation message
   const [evolveSubmitting, setEvolveSubmitting] = useState(false)  // true while name-check is in flight
   const [confirmLeave,     setConfirmLeave]     = useState(false)  // host leaving mid-round
@@ -573,13 +574,10 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
   if (!round) return null
   const myPick         = round.picks?.[playerId]
-  const picks          = round.picks || {}
-  const realPlayers    = room.players.filter(p => !p.isBot)
-  const pickerNames    = cid => realPlayers.filter(p => picks[p.id] === cid).map(p => p.name)
-  const anonymous      = room.settings?.anonymousCombatants || false
-  const blindVoting    = room.settings?.blindVoting || false
-  const allVoted       = realPlayers.every(p => picks[p.id])
-  const showPickers    = !blindVoting || allVoted
+  const { anonymousCombatants: anonymous, blindVoting } = normalizeRoomSettings(room.settings)
+  const voting         = votingStatus(round, room.players, { blindVoting })
+  const pickedCombatant   = round.combatants.find(c => c.id === myPick)
+  const evolvingCombatant = evolveFlow && round.combatants.find(c => c.id === evolveFlow.combatantId)
   const evolutionPending = round.evolutionPending || null
   const mergePending     = round.mergePending     || null
 
@@ -600,289 +598,123 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     ? room.players.find(p => p.id === mergePending.requestedFrom)?.name || 'the owner'
     : null
 
-  const trapAnnouncement = (() => {
-    for (const c of round.combatants) {
-      if (!c.trapTarget) continue
-      const target = round.combatants.find(other => other.id === c.trapTarget.targetId)
-      if (!target) continue
-      const trapperOwner = room.players.find(p => p.id === c.ownerId)
-      const targetOwner  = room.players.find(p => p.id === target.ownerId)
-      return {
-        trapperPlayer:    trapperOwner?.name || c.ownerName || '?',
-        trapperCombatant: c.name,
-        targetPlayer:     targetOwner?.name  || c.trapTarget.targetOwnerName || '?',
-        targetCombatant:  target.name,
-      }
-    }
-    return null
-  })()
-
-  // Groups shared by two or more combatants in this round — signals a civil war.
-  const civilWarGroups = (() => {
-    const tally = {}
-    for (const c of round.combatants) {
-      for (const g of combatantGroups[c.id] || []) {
-        if (!tally[g.id]) tally[g.id] = { name: g.name, combatantNames: [] }
-        tally[g.id].combatantNames.push(c.name)
-      }
-    }
-    return Object.values(tally).filter(x => x.combatantNames.length >= 2)
-  })()
-
   // ── Render ────────────────────────────────────────────────────────────────
 
-  return (<>
-    <div style={{ padding: '1rem', maxWidth: 500, margin: '0 auto' }}>
+  const sidebar = <>
+    <section className="round-card">
+      <h3>The table</h3>
+      <ConnectionStatus players={room.players} presentIds={presentIds} isHost={isHost} roomCode={room.code} pickedIds={voting.pickedIds} stacked />
+      <div className="round-manage" ref={manageRef} />
+    </section>
+    <details className="round-card" open>
+      <summary>Round chat{round.chat?.length > 0 && ` (${round.chat.length})`}</summary>
+      <RoundChat key={round.id} messages={round.chat} onSend={sendChat} />
+    </details>
+    <OwnCombatants room={room} playerId={playerId} onDraw={onDraw} />
+  </>
+
+  return (
+    <RoundLayout sidebar={sidebar}>
+      <PageBack onClick={isHost ? () => setConfirmLeave(true) : onHome} home />
       {room.devMode && <DevBanner />}
-      {pickError && <p role="alert">{pickError}</p>}
-      <ConnectionStatus players={room.players} presentIds={presentIds} isHost={isHost} roomCode={room.code} />
       {room.devMode && (
-        <button onClick={simulateToEnd} disabled={simulating} style={{ ...btn('ghost'), width: '100%', fontSize: 13, marginBottom: '1rem', color: 'var(--color-text-warning)' }}>
+        <button onClick={simulateToEnd} disabled={simulating} style={{ ...btn('ghost'), width: '100%', fontSize: 13, color: 'var(--color-text-warning)' }}>
           {simulating ? 'Simulating…' : '🧪 Simulate to end of game'}
         </button>
       )}
-      <ContextStrip room={room} currentArena={round.arena} />
+      <RoundHeading number={round.number} total={totalRoundsFor(room)} voting={voting} spectators={room.spectators} onReview={review} />
 
-      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-        <h2 style={{ fontSize: 22, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>Round {round.number}</h2>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button style={{ ...btn('ghost'), padding: '6px 10px', fontSize: 13 }} onClick={review}>Review</button>
-          <SpectatorList spectators={room.spectators} />
-          <PageBack onClick={isHost ? () => setConfirmLeave(true) : onHome} home />
-        </div>
-      </div>
       {confirmLeave && (
-        <div style={{ marginBottom: '1rem', padding: '12px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
-          <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: '0 0 10px', fontWeight: 500 }}>Players are waiting — leave anyway?</p>
-          <p style={{ fontSize: 12, color: 'var(--color-text-warning)', margin: '0 0 10px' }}>The round will stay open. Players won't be able to advance until you return and confirm a result.</p>
+        <div className="round-notice" data-tone="warning">
+          <p style={{ margin: '0 0 10px', fontWeight: 500 }}>Players are waiting — leave anyway?</p>
+          <p style={{ fontSize: 12, margin: '0 0 10px' }}>The round will stay open. Players won't be able to advance until you return and confirm a result.</p>
           <div style={{ display: 'flex', gap: 8 }}>
             <button onClick={onHome} style={{ ...btn('ghost'), flex: 2, fontSize: 13, padding: '8px', color: 'var(--color-text-warning)', borderColor: 'var(--color-border-warning)' }}>Leave anyway</button>
             <button onClick={() => setConfirmLeave(false)} style={{ ...btn('ghost'), flex: 1, fontSize: 13, padding: '8px' }}>Stay</button>
           </div>
         </div>
       )}
-      {!isHost && hostOnline === false && (
-        <div style={{ marginBottom: '1rem', padding: '8px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', fontSize: 13, color: 'var(--color-text-tertiary)' }}>
-          Host is out of the room
-        </div>
-      )}
-      <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, margin: '0 0 1rem' }}>
-        {isHost || isAssistant ? 'Pick the winner, then confirm to lock it in.' : 'Tap your pick — the host will confirm the final call.'}
-      </p>
-
-      {/* ── Arena context ────────────────────────────────────────────── */}
-      {round.arena && (
-        <div style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '8px 14px', marginBottom: '1rem' }}>
-          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)' }}>{round.arena.name}</div>
-          {round.arena.description && (
-            <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '2px 0 0' }}>{round.arena.description}</p>
-          )}
-          {round.arena.houseRules && (
-            <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: '3px 0 0', fontStyle: 'italic' }}>Rules: {round.arena.houseRules}</p>
-          )}
-          {playerId && (
-            <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-              <button
-                onClick={() => handleArenaReaction('like')}
-                disabled={arenaReacting}
-                style={{ background: arenaReaction === 'like' ? 'var(--color-background-info)' : 'var(--color-background-tertiary)', border: arenaReaction === 'like' ? '1px solid var(--color-border-info)' : '0.5px solid var(--color-border-tertiary)', borderRadius: 99, padding: '5px 10px', fontSize: 13, cursor: 'pointer' }}>
-                👍
-              </button>
-              <button
-                onClick={() => handleArenaReaction('dislike')}
-                disabled={arenaReacting}
-                style={{ background: arenaReaction === 'dislike' ? 'var(--color-background-danger)' : 'var(--color-background-tertiary)', border: arenaReaction === 'dislike' ? '1px solid var(--color-border-danger)' : '0.5px solid var(--color-border-tertiary)', borderRadius: 99, padding: '5px 10px', fontSize: 13, cursor: 'pointer' }}>
-                👎
-              </button>
-            </div>
-          )}
+      {!isHost && hostOnline === false && <div className="round-notice">Host is out of the room</div>}
+      {/* The form itself is below the arena, so point to it from the top. */}
+      {(ownerPromptWinner || (mergeOwnerPrompt && !isHost)) && (
+        <div className="round-notice" data-tone="info">
+          <span>⚡ {ownerPromptWinner ? <>The host asked how this win changed <strong>{ownerPromptWinner.name}</strong>.</> : 'The host asked you to name the merged combatant.'}</span>
+          <button type="button" className="round-button" onClick={() => {
+            actionsRef.current.scrollIntoView()
+            actionsRef.current.querySelector('input')?.focus()
+          }}>Go to the form</button>
         </div>
       )}
 
-      {trapAnnouncement && (
-        <div style={{ marginBottom: '1.5rem', padding: '16px 18px', background: 'var(--color-background-danger)', border: '1.5px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-lg)', textAlign: 'center' }}>
-          <div style={{ fontSize: 28, marginBottom: 6 }}>🪤</div>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--color-text-danger)', marginBottom: 8 }}>Trap sprung</div>
-          <div style={{ fontSize: 20, fontWeight: 500, color: 'var(--color-text-primary)', lineHeight: 1.35 }}>
-            {anonymous ? (
-              <><span style={{ color: 'var(--color-text-danger)' }}>{trapAnnouncement.trapperCombatant}</span>{' '}has set a trap for{' '}<span style={{ color: 'var(--color-text-danger)' }}>{trapAnnouncement.targetCombatant}</span></>
-            ) : (
-              <>{trapAnnouncement.trapperPlayer}'s <span style={{ color: 'var(--color-text-danger)' }}>{trapAnnouncement.trapperCombatant}</span>{' '}has trapped{' '}{trapAnnouncement.targetPlayer}'s <span style={{ color: 'var(--color-text-danger)' }}>{trapAnnouncement.targetCombatant}</span></>
-            )}
+      <RoundEvents trap={sprungTrap(round, room.players)} anonymous={anonymous} wars={civilWars(round.combatants, combatantGroups)} />
+      {pickError && <p role="alert">{pickError}</p>}
+
+      <MatchupGrid key={round.id} combatants={round.combatants} players={room.players} playerId={playerId}
+        anonymous={anonymous} reactions={round.playerReactions} voting={voting} myPick={myPick}
+        lockedId={evolvingCombatant?.id} groups={combatantGroups}
+        onVote={castPick} onReact={castReaction} onRecord={showSheet}
+        canEdit={c => canEditCombatant(c.ownerId, playerId, room.host) && c.id !== evolvingCombatant?.id}
+        onEdit={c => showSheet(c, 'edit', round.id)} onViewPlayer={onViewPlayer} />
+
+      <ArenaPanel arena={round.arena} reaction={arenaReaction} busy={arenaReacting}
+        onReact={arenaId && playerId ? handleArenaReaction : undefined} />
+      <ContextStrip room={room} live />
+
+      <section ref={actionsRef} className="round-actions" aria-label="Round decisions">
+      {/* ── Host: confirm or evolve the picked combatant ─────────────────── */}
+      {(isHost || isAssistant) && pickedCombatant && !evolutionPending && !mergePending && !evolvingCombatant && (
+        <div className="round-decide">
+          <button type="button" onClick={() => confirmWinner(pickedCombatant.id)}>Confirm {pickedCombatant.name} as winner</button>
+          {isHost && allowEvolutions && <button type="button" onClick={() => setEvolveFlow({
+            stage:       pickedCombatant.ownerId === playerId ? 'writing' : 'pending',
+            combatantId: pickedCombatant.id,
+          })}>Evolve ⚡</button>}
+        </div>
+      )}
+
+      {/* Evolve: choice step (host ≠ owner) */}
+      {isHost && evolvingCombatant && evolveFlow.stage === 'pending' && (
+        <div className="round-panel" style={{ padding: '14px 16px' }}>
+          <p style={{ margin: '0 0 10px' }}>
+            This win changed <strong>{evolvingCombatant.name}</strong>. Who writes what they became?
+          </p>
+          <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+            <button
+              onClick={() => setEvolveFlow({ stage: 'writing', combatantId: evolvingCombatant.id })}
+              style={{ ...btn('primary'), flex: 1, fontSize: 13, padding: '8px' }}
+            >
+              I'll write it
+            </button>
+            <button
+              onClick={() => pushEvolutionToOwner(evolvingCombatant.id, evolvingCombatant.ownerId)}
+              style={{ ...btn(), flex: 1, fontSize: 13, padding: '8px' }}
+            >
+              Let {room.players.find(p => p.id === evolvingCombatant.ownerId)?.name || 'them'} write it
+            </button>
           </div>
+          <button onClick={() => setEvolveFlow(null)} style={{ ...btn('ghost'), width: '100%', fontSize: 12, color: 'var(--color-text-tertiary)' }}>
+            Cancel
+          </button>
         </div>
       )}
 
-      {civilWarGroups.length > 0 && (
-        <div style={{ marginBottom: '1rem', padding: '10px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 16 }}>⚔️</span>
-          <span style={{ fontSize: 13, color: 'var(--color-text-warning)', fontWeight: 500 }}>
-            Civil war — {civilWarGroups.map(g => g.name).join(', ')}
-          </span>
+      {/* Evolve: writing form (host writes) */}
+      {isHost && evolvingCombatant && evolveFlow.stage === 'writing' && (
+        <div className="round-panel">
+          <EvolutionForm
+            key={evolvingCombatant.id}
+            winner={evolvingCombatant}
+            onSubmit={(name, bio) => handleEvolution(evolvingCombatant.id, name, bio, playerId)}
+            onCancel={() => { setEvolveFlow(null); setEvolveError(null) }}
+            error={evolveError}
+            submitting={evolveSubmitting}
+          />
         </div>
       )}
-
-      {/* ── Combatant cards ─────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: '1.5rem' }}>
-        {round.combatants.map(c => {
-          const owner      = room.players.find(p => p.id === c.ownerId)
-          const isPicked   = myPick === c.id
-          const pickers    = pickerNames(c.id)
-          const canEdit    = canEditCombatant(c.ownerId, playerId, room.host)
-          const isEvolving = evolveFlow?.combatantId === c.id
-
-          const ephemeralBadges = getEphemeralBadges(c)
-
-          return (
-            <div key={c.id} style={{ background: isPicked ? 'var(--color-background-info)' : 'var(--color-background-secondary)', border: isPicked ? '2px solid var(--color-border-info)' : '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)', overflow: 'hidden', transition: 'border 0.15s' }}>
-
-              {/* Card body */}
-              <div onClick={() => !isEvolving && castPick(c.id)} style={{ padding: '14px 16px', cursor: isEvolving ? 'default' : 'pointer' }}>
-                <LiveCombatantCard combatant={c} name={<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <button aria-pressed={isPicked} disabled={isEvolving}
-                    style={{ textAlign: 'left', overflowWrap: 'anywhere', padding: 0, border: 'none', background: 'none', cursor: 'inherit', fontSize: 17, fontWeight: 500, color: 'var(--color-text-primary)' }}>{c.name}</button>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0, marginLeft: 8 }}>
-                    {owner?.isBot && <Pill>bot</Pill>}
-                    <button aria-label={'View record for ' + c.name} onClick={e => { e.stopPropagation(); showSheet(c) }} style={{ background: 'transparent', border: 'none', fontSize: 13, cursor: 'pointer', padding: '2px 4px', color: 'var(--color-text-tertiary)', lineHeight: 1 }}>📊</button>
-                    {canEdit && !isEvolving && <button onClick={e => { e.stopPropagation(); showSheet(c, 'edit', round.id) }} style={{ fontSize: 11, padding: '2px 8px', background: 'transparent', color: 'var(--color-text-secondary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 99, cursor: 'pointer' }}>edit</button>}
-                  </div>
-                </div>}>
-                {!anonymous && (
-                  <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', display: 'flex', alignItems: 'center', gap: 5, marginTop: 6 }}>
-                    by {owner && !owner.isBot ? <AvatarWithHover player={owner} onViewProfile={onViewPlayer} /> : null}
-                    {owner?.name}
-                  </div>
-                )}
-                {ephemeralBadges.length > 0 && (
-                  <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                    {ephemeralBadges.map(badge => {
-                      if (badge.type === 'on_fire') return (
-                        <span key="on_fire" style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 99 }}>
-                          🔥 on fire{badge.count > 3 ? ` ×${badge.count}` : ''}
-                        </span>
-                      )
-                      if (badge.type === 'cold_streak') return (
-                        <span key="cold_streak" style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-secondary)', color: 'var(--color-text-secondary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 99 }}>
-                          🧊 cold streak{badge.count > 3 ? ` ×${badge.count}` : ''}
-                        </span>
-                      )
-                      if (badge.type === 'trapper') return (
-                        <span key="trapper" style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-danger)', color: 'var(--color-text-danger)', border: '0.5px solid var(--color-border-danger)', borderRadius: 99 }}>
-                          🪤 trapper
-                        </span>
-                      )
-                      return null
-                    })}
-                  </div>
-                )}
-                {(combatantGroups[c.id] || []).length > 0 && (
-                  <div style={{ display: 'flex', gap: 5, marginTop: 8, flexWrap: 'wrap' }}>
-                    {(combatantGroups[c.id] || []).map(g => (
-                      <span key={g.id} style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-tertiary)', color: 'var(--color-text-tertiary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 99 }}>
-                        {g.name}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                </LiveCombatantCard>
-              </div>
-
-              {/* Vote pickers */}
-              {showPickers && pickers.length > 0 && (
-                <div style={{ padding: '6px 16px 10px', borderTop: '0.5px solid var(--color-border-tertiary)', display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                  {pickers.map(name => (
-                    <span key={name} style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', borderRadius: 99, border: '0.5px solid var(--color-border-info)' }}>{name}</span>
-                  ))}
-                </div>
-              )}
-              {blindVoting && !allVoted && (
-                <div style={{ padding: '6px 16px 8px', borderTop: '0.5px solid var(--color-border-tertiary)' }}>
-                  <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)' }}>Votes hidden until everyone picks</span>
-                </div>
-              )}
-
-              {/* Reactions */}
-              {(() => {
-                const pr = round.playerReactions || {}
-                const myReaction = (pr[playerId] || {})[c.id]
-                const { heart, angry, cry } = tallyReactions(pr, c.id)
-                return (
-                  <div onClick={e => e.stopPropagation()} style={{ padding: '6px 12px 10px', borderTop: '0.5px solid var(--color-border-tertiary)', display: 'flex', gap: 6 }}>
-                    {[['heart','❤️',heart],['angry','😡',angry],['cry','😂',cry]].map(([key,icon,count]) => (
-                      <button key={key} aria-pressed={myReaction === key} onClick={() => castReaction(c.id, key)} style={{ background: myReaction === key ? 'var(--color-background-info)' : 'var(--color-background-tertiary)', border: myReaction === key ? '1px solid var(--color-border-info)' : '0.5px solid var(--color-border-tertiary)', borderRadius: 99, padding: '7px 12px', fontSize: 15, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
-                        {icon}{count > 0 && <span style={{ fontSize: 11, color: 'var(--color-text-secondary)' }}>{count}</span>}
-                      </button>
-                    ))}
-                  </div>
-                )
-              })()}
-
-              {/* ── Host confirm/evolve buttons ──────────────────────────────── */}
-
-              {/* Normal: two-button decision */}
-              {(isHost || isAssistant) && isPicked && !evolutionPending && !mergePending && !isEvolving && (
-                <div style={{ padding: '0 16px 14px', display: 'flex', gap: 8 }}>
-                  <button onClick={() => confirmWinner(c.id)} style={{ ...btn('primary'), flex: 2, padding: '10px', fontSize: 14 }}>
-                    Confirm win ✓
-                  </button>
-                  {isHost && allowEvolutions && (
-                    <button
-                      onClick={() => setEvolveFlow({
-                        stage:       c.ownerId === playerId ? 'writing' : 'pending',
-                        combatantId: c.id,
-                      })}
-                      style={{ ...btn(), flex: 1, padding: '8px 10px', fontSize: 13 }}
-                    >
-                      Evolve ⚡
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* Evolve: choice step (host ≠ owner) */}
-              {isHost && isEvolving && evolveFlow.stage === 'pending' && (
-                <div style={{ padding: '12px 16px 14px', borderTop: '0.5px solid var(--color-border-tertiary)' }}>
-                  <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 10px' }}>
-                    This win changed <strong>{c.name}</strong>. Who writes what they became?
-                  </p>
-                  <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-                    <button
-                      onClick={() => setEvolveFlow({ stage: 'writing', combatantId: c.id })}
-                      style={{ ...btn('primary'), flex: 1, fontSize: 13, padding: '8px' }}
-                    >
-                      I'll write it
-                    </button>
-                    <button
-                      onClick={() => pushEvolutionToOwner(c.id, c.ownerId)}
-                      style={{ ...btn(), flex: 1, fontSize: 13, padding: '8px' }}
-                    >
-                      Let {owner?.name || 'them'} write it
-                    </button>
-                  </div>
-                  <button onClick={() => setEvolveFlow(null)} style={{ ...btn('ghost'), width: '100%', fontSize: 12, color: 'var(--color-text-tertiary)' }}>
-                    Cancel
-                  </button>
-                </div>
-              )}
-
-              {/* Evolve: writing form (host writes) */}
-              {isHost && isEvolving && evolveFlow.stage === 'writing' && (
-                <EvolutionForm
-                  winner={c}
-                  onSubmit={(name, bio) => handleEvolution(c.id, name, bio, playerId)}
-                  onCancel={() => { setEvolveFlow(null); setEvolveError(null) }}
-                  error={evolveError}
-                  submitting={evolveSubmitting}
-                />
-              )}
-            </div>
-          )
-        })}
-      </div>
 
       {/* ── Host: waiting for owner to write ──────────────────────────────── */}
       {waitingOwnerName && (
-        <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
+        <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
           <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', margin: '0 0 10px' }}>
             ⚡ Waiting for <strong>{waitingOwnerName}</strong> to write the evolution…
           </p>
@@ -897,7 +729,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
       {/* ── Owner: prompted to write their combatant's evolution ──────────── */}
       {ownerPromptWinner && (
-        <div style={{ marginBottom: '1.5rem', border: '1.5px solid var(--color-border-info)', borderRadius: 'var(--border-radius-lg)', overflow: 'hidden' }}>
+        <div style={{ background: 'var(--surface-card)', border: '1.5px solid var(--color-border-info)', borderRadius: 'var(--border-radius-lg)', overflow: 'hidden' }}>
           <div style={{ padding: '12px 16px', background: 'var(--color-background-info)' }}>
             <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-info)' }}>⚡ Your combatant just won</div>
             <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2 }}>The host wants to know — how did this change <strong>{ownerPromptWinner.name}</strong>?</div>
@@ -925,20 +757,20 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
           {' '}<button onClick={() => setVoteNudgeDone(true)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-tertiary)', fontSize: 12, cursor: 'pointer' }}>✕</button>
         </p>
       )}
-      {isHost && !myPick && !evolveFlow && !evolutionPending && (
-        <p style={{ textAlign: 'center', color: 'var(--color-text-tertiary)', fontSize: 13 }}>Tap a combatant to select, then confirm to finalise.</p>
+      {isHost && !myPick && !evolvingCombatant && !evolutionPending && (
+        <p style={{ textAlign: 'center', color: 'var(--color-text-tertiary)', fontSize: 13 }}>Vote for a combatant, then confirm the winner here.</p>
       )}
 
       {/* ── Declare draw (host only, no evolution in progress) ───────────── */}
-      {(isHost || isAssistant) && allowDraws && !evolveFlow && !evolutionPending && !drawFlow && !mergePending && (
+      {(isHost || isAssistant) && allowDraws && !evolvingCombatant && !evolutionPending && !drawFlow && !mergePending && (
         <button onClick={startDrawFlow} style={{ ...btn('ghost'), width: '100%', fontSize: 13, marginTop: 8, color: 'var(--color-text-tertiary)', borderColor: 'var(--color-border-tertiary)' }}>
           🤝 Declare draw
         </button>
       )}
 
       {/* ── Draw flow: step 1 — who is drawing? (3+ combatants only) ─────── */}
-      {(isHost || isAssistant) && !evolveFlow && !evolutionPending && drawFlow?.step === 1 && (
-        <div style={{ marginTop: 8, padding: '14px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
+      {(isHost || isAssistant) && !evolvingCombatant && !evolutionPending && drawFlow?.step === 1 && (
+        <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
           <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', margin: '0 0 10px' }}>Who is drawing?</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
             {round.combatants.map(c => {
@@ -975,8 +807,8 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       )}
 
       {/* ── Draw flow: step 2 — what happens? ────────────────────────────── */}
-      {(isHost || isAssistant) && !evolveFlow && !evolutionPending && drawFlow?.step === 2 && (
-        <div style={{ marginTop: 8, padding: '14px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
+      {(isHost || isAssistant) && !evolvingCombatant && !evolutionPending && drawFlow?.step === 2 && (
+        <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
           <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', margin: '0 0 4px' }}>What happens?</p>
           <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
             {drawFlow.selectedIds.map(id => round.combatants.find(c => c.id === id)?.name).filter(Boolean).join(' & ')} drew.
@@ -1015,8 +847,8 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       )}
 
       {/* ── Draw flow: step 3 — merge or not? (all_advance) ──────────────── */}
-      {isHost && !evolveFlow && !evolutionPending && drawFlow?.step === 3 && (
-        <div style={{ marginTop: 8, padding: '14px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
+      {isHost && !evolvingCombatant && !evolutionPending && drawFlow?.step === 3 && (
+        <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
           <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', margin: '0 0 4px' }}>Merge into a new combatant?</p>
           <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
             {drawFlow.selectedIds.map(id => round.combatants.find(c => c.id === id)?.name).filter(Boolean).join(' & ')} all advance.
@@ -1048,10 +880,10 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       )}
 
       {/* ── Draw flow: step 4 — who controls the merged combatant? ───────── */}
-      {isHost && !evolveFlow && !evolutionPending && drawFlow?.step === 4 && (() => {
+      {isHost && !evolvingCombatant && !evolutionPending && drawFlow?.step === 4 && (() => {
         const drawers = round.combatants.filter(c => drawFlow.selectedIds.includes(c.id))
         return (
-          <div style={{ marginTop: 8, padding: '14px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
+          <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
             <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', margin: '0 0 4px' }}>Who controls the merged combatant?</p>
             <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>Co-owners are credited but don't get a draft slot from this merge.</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
@@ -1089,7 +921,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       })()}
 
       {/* ── Draw flow: step 5 — merge form (host writes) ─────────────────── */}
-      {isHost && !evolveFlow && !evolutionPending && drawFlow?.step === 5 && (() => {
+      {isHost && !evolvingCombatant && !evolutionPending && drawFlow?.step === 5 && (() => {
         const parents         = round.combatants.filter(c => drawFlow.selectedIds.includes(c.id))
         const primaryOwner    = room.players.find(p => p.id === drawFlow.primaryOwnerId)
         const hostIsOwner     = drawFlow.primaryOwnerId === playerId
@@ -1110,7 +942,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
       {/* ── Merge delegation: host waiting for owner ──────────────────────── */}
       {(isHost || isAssistant) && mergePending && waitingMergeOwnerName && (
-        <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
+        <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
           <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', margin: '0 0 10px' }}>
             ⚡ Waiting for <strong>{waitingMergeOwnerName}</strong> to name the merged combatant…
           </p>
@@ -1127,7 +959,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       {mergeOwnerPrompt && !isHost && (() => {
         const parents = round.combatants.filter(c => mergeOwnerPrompt.fromIds.includes(c.id))
         return (
-          <div style={{ marginBottom: '1.5rem', border: '1.5px solid var(--color-border-info)', borderRadius: 'var(--border-radius-lg)', overflow: 'hidden' }}>
+          <div style={{ background: 'var(--surface-card)', border: '1.5px solid var(--color-border-info)', borderRadius: 'var(--border-radius-lg)', overflow: 'hidden' }}>
             <div style={{ padding: '12px 16px', background: 'var(--color-background-info)' }}>
               <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-info)' }}>⚡ Your combatants are merging</div>
               <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2 }}>The host wants you to name the merged combatant.</div>
@@ -1148,12 +980,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
         )
       })()}
 
-      {/* ── Round chat ────────────────────────────────────────────────────── */}
-      <div style={{ marginTop: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
-        <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 10px' }}>Round chat</h3>
-        <RoundChat key={round.id} messages={round.chat} onSend={sendChat} />
-      </div>
-      <OwnCombatants room={room} playerId={playerId} onDraw={onDraw} />
-    </div>
-  </>)
+      </section>
+    </RoundLayout>
+  )
 }

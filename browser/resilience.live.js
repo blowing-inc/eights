@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { api, button, capture, seed, test, text } from './live-fixtures.js'
+import { api, button, capture, openCard, pick, seed, test, text } from './live-fixtures.js'
 
 const save = '**/rest/v1/rpc/eights_save_room_authorized'
 const pulse = '**/rest/v1/rpc/eights_room_heartbeat'
@@ -42,7 +42,7 @@ test('voting survives competing helpers, a second disconnect and a stale resolut
   await claim(next).click()
   await expect(notice(next)).toContainText(table.actor(next).name)
   await expect(transfer(next)).toHaveCount(0)
-  await text(next, 'Tess Owl').click()
+  await pick(next, 'Tess Owl').click()
   await capture(next, 'Second helper after succession')
 
   // Hold the real save in flight until the original host has checked in.
@@ -56,7 +56,7 @@ test('voting survives competing helpers, a second disconnect and a stale resolut
   }, { times: 1 })
   const rejected = next.waitForResponse(save, { timeout: 30_000 })
   try {
-    await button(next, /Confirm win/).click()
+    await button(next, /Confirm .* as winner/).click()
     await held
     const returned = host.waitForResponse(pulse)
     await enter(host)
@@ -67,11 +67,11 @@ test('voting survives competing helpers, a second disconnect and a stale resolut
   expect((await rejected).ok()).toBe(false)
   await expect(next.getByText(/Could not confirm the save/)).toBeVisible()
   await expect(notice(next)).toHaveCount(0, { timeout: 16_000 })
-  await expect(button(next, /Confirm win/)).toHaveCount(0)
+  await expect(button(next, /Confirm .* as winner/)).toHaveCount(0)
   expect(errors).toEqual([])
   expect((await read()).rounds[0].winner).toBeNull()
-  await text(host, 'Tess Owl').click()
-  await button(host, /Confirm win/).click()
+  await pick(host, 'Tess Owl').click()
+  await button(host, /Confirm .* as winner/).click()
   await expect(button(host, /Round 2/)).toBeVisible()
   const resolved = await read()
   expect(resolved.host).toBe(table.actor(host).id)
@@ -148,8 +148,8 @@ test('lost delegates can be skipped and a disconnected spectator catches up', as
   await expect(text(viewer, 'Orin Owl')).toBeVisible()
   await viewer.reload()
   await expect(text(viewer, 'Orin Owl')).toBeVisible()
-  await expect(button(viewer, /Confirm win/)).toHaveCount(0)
-  await text(host, 'Orin Owl').click()
+  await expect(button(viewer, /Confirm .* as winner/)).toHaveCount(0)
+  await pick(host, 'Orin Owl').click()
   await button(host, /Evolve/).click()
   await button(host, /Let Orin write/).click()
   const confirm = button(owner, /Confirm evolution/)
@@ -270,14 +270,16 @@ test('a failed chat send keeps the message and keyboard voting survives checking
   await expect(input).toHaveValue('')
   await expect(host.getByText(/Can an owl/)).toBeVisible()
   expect((await read()).rounds[0].chat).toHaveLength(1)
-  const pick = guest.getByRole('button', { name: 'Hollis Owl', exact: true })
-  await pick.press('Enter')
-  await expect(pick).toHaveAttribute('aria-pressed', 'true')
+  const choice = pick(guest, 'Hollis Owl')
+  await choice.press('Enter')
+  await expect(choice).toHaveAttribute('aria-pressed', 'true')
+  await openCard(guest, 'Hollis Owl')
   await button(guest, 'View record for Hollis Owl').click()
   await expect(guest.getByRole('dialog')).toBeVisible()
   await guest.goBack()
   await expect(guest.getByRole('dialog')).toHaveCount(0)
-  await expect(pick).toHaveAttribute('aria-pressed', 'true')
+  await expect(guest.locator('.matchup').getByRole('button', { name: 'Hollis Owl', exact: true })).toHaveAttribute('aria-expanded', 'true')
+  await expect(choice).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('a bio holds the reveal through resolution and refresh for players and spectators', async ({ table }) => {
@@ -285,12 +287,13 @@ test('a bio holds the reveal through resolution and refresh for players and spec
   const writer = await table.seat({ guestName: 'Pip', phone: true })
   const viewer = await table.seat({ guestName: 'Lookout' })
   const { read } = await seed(table, 'HOLD', [host, writer], 'voting', { spectator: viewer })
-  await button(writer, /^edit$/).click()
+  await openCard(writer, 'Pip Owl')
+  await button(writer, 'Edit Pip Owl').click()
   const editor = writer.getByRole('dialog', { name: 'Edit combatant' })
   await editor.getByLabel('Bio').fill('Retired after a narrow escape.')
   await expect(editor.getByText(/Waiting for an editing hold/)).toHaveCount(0)
-  await text(host, 'Selby Owl').click()
-  await button(host, /Confirm win/).click()
+  await pick(host, 'Selby Owl').click()
+  await button(host, /Confirm .* as winner/).click()
   const reveal = button(host, 'Reveal Round 2')
   await expect(host.getByText(/Pip is editing/)).toBeVisible()
   await expect(reveal).toBeDisabled()
@@ -326,8 +329,8 @@ test('a bio holds the reveal through resolution and refresh for players and spec
   expect((await read()).rounds).toHaveLength(1)
   await reveal.click()
   for (const page of [host, writer, viewer]) await expect(text(page, 'Pip Fox')).toBeVisible()
-  await text(host, 'Selby Fox').click()
-  await button(host, /Confirm win/).click()
+  await pick(host, 'Selby Fox').click()
+  await button(host, /Confirm .* as winner/).click()
   await button(writer, 'Stats for Pip Fox').click()
   await button(writer, 'Edit in this round').click()
   await editor.getByLabel('Bio').fill('Still writing')
