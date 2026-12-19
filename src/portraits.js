@@ -25,3 +25,16 @@ export function choosePortrait(list, round) {
   if (!then) return { image: now, label: 'Now' }
   return then === now ? { image: now } : { image: then, label: 'Then', other: now }
 }
+
+// The server caps how many rows one response holds, and that cap is a project
+// setting. Follow its reported total instead of assuming a page size.
+// getPage(from) resolves to { data, count, error }.
+export async function readEveryPage(getPage) {
+  const rows = []
+  for (;;) {
+    const { data, count, error } = await getPage(rows.length)
+    if (error) return { rows, error }
+    rows.push(...data)
+    if (!data.length || rows.length >= (count ?? 0)) return { rows }
+  }
+}

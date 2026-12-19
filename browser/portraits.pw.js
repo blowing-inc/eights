@@ -11,7 +11,7 @@ const record = { ...fighters[0], owner_id: 'p0', owner_name: 'Robin', status: 'p
 const portrait = (id, day) => ({ id, combatant_id: 'f0', image_path: id + '.png', submitted_at: '2026-01-0' + day, removed_at: null })
 const picture = color => ({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><path fill="${color}" d="M0 0h512v512H0z"/></svg>` })
 
-async function start(page, { images = [], url = '/?join=MOON', game = room } = {}) {
+async function start(page, { images = [], url = '/?join=MOON', game = room, paged = false } = {}) {
   const server = { images, room: game, requests: [], lookups: 0, sockets: [] }
   page.on('request', request => server.requests.push(new URL(request.url()).pathname))
   // Accepts every Realtime channel so the app sees real subscribe and reconnect events.
@@ -30,6 +30,7 @@ async function start(page, { images = [], url = '/?join=MOON', game = room } = {
   await page.route('**/rest/v1/**', route => {
     const endpoint = new URL(route.request().url()).pathname.split('/').pop()
     if (endpoint === 'combatant_portraits') server.lookups++
+    if (endpoint === 'combatant_portraits' && paged) return route.fallback()
     return route.fulfill({ json: {
       eights_guest_session: { id: 'p0', token: 'secret-token' }, eights_session: { id: 'p0', username: 'Robin' },
       rooms: [{ data: server.room }], eights_room_heartbeat: { revision: 1, host_id: 'p0' },
@@ -148,6 +149,20 @@ test('a reconnect finds a missed portrait, and the old image stays until the new
   await expect.poll(() => server.requests.some(path => path.endsWith('c.png')), { timeout: 20_000 }).toBe(true)
   await expect(loaded(page)).toHaveAttribute('src', /b\.png/)
   expect(await card.boundingBox()).toEqual(box)
+})
+
+test('a resolved round finds its old image past the server row limit', async ({ page }) => {
+  const images = [portrait('c', 3), portrait('b', 2), portrait('a', 1)]
+  const resolved = { ...room.rounds[0], winner: fighters[0], resolvedAt: '2026-01-01T12:00:00Z' }
+  await page.route('**/rest/v1/combatant_portraits*', route => {
+    const from = Number(new URL(route.request().url()).searchParams.get('offset') || 0)
+    return route.fulfill({ json: images.slice(from, from + 1), headers: { 'content-range': `${from}-${from}/3` } })
+  })
+  const server = await start(page, { game: { ...room, phase: 'battle', rounds: [resolved] }, paged: true })
+  await expect(loaded(page)).toHaveAttribute('src', /a\.png/)
+  await button(page, /^Then\. Show Robin Owl/).click()
+  await expect(loaded(page)).toHaveAttribute('src', /c\.png/)
+  expect(server.lookups).toBeGreaterThanOrEqual(3)
 })
 
 test('an admin removes an image and the previous one returns', async ({ page }) => {

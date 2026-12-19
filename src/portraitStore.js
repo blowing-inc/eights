@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { supabase } from './supabase.js'
-import { choosePortrait, mergePortraits } from './portraits.js'
+import { choosePortrait, mergePortraits, readEveryPage } from './portraits.js'
 
 // Submitted portraits for the combatants currently on screen. Every card asks for
 // its own combatant. Cards that mount together share one request, and all of them
 // share one Realtime channel.
 
 const BATCH = 200 // keeps the request address well below proxy limits
+const PAGE = 1000
 const portraits = new Map()
 const watching = new Map()
 const listeners = new Set()
@@ -23,15 +24,18 @@ function add(rows) {
 
 async function load(ids) {
   for (let i = 0; i < ids.length; i += BATCH) {
-    // Newest first, so a response limit can only drop the oldest images.
-    const { data, error } = await supabase.from('combatant_portraits')
-      .select('id, combatant_id, image_path, submitted_at, removed_at')
-      .in('combatant_id', ids.slice(i, i + BATCH)).order('submitted_at', { ascending: false })
+    const batch = ids.slice(i, i + BATCH)
+    // Newest first, so a failure partway leaves the latest images. The id settles
+    // ties, or a row could fall between two pages.
+    const { rows, error } = await readEveryPage(from => supabase.from('combatant_portraits')
+      .select('id, combatant_id, image_path, submitted_at, removed_at', { count: 'exact' })
+      .in('combatant_id', batch).order('submitted_at', { ascending: false }).order('id')
+      .range(from, from + PAGE - 1))
+    add(rows)
     if (error) {
       console.error('Could not load portraits', error)
-      ids.forEach(id => current.delete(id))
+      batch.forEach(id => current.delete(id))
     }
-    else add(data || [])
   }
 }
 
