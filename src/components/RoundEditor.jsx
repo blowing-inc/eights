@@ -22,9 +22,12 @@ export default function RoundEditor({ room, sheet, setRoom, onClose }) {
     if (!current || saved) return
     const editor = crypto.randomUUID()
     let active = true
+    let sent = Promise.resolve()
     async function renew() {
       try {
-        await roundWriters(room.id, sheet.roundId, editor, sheet.id)
+        const request = roundWriters(room.id, sheet.roundId, editor, sheet.id)
+        sent = Promise.allSettled([sent, request])
+        await request
         if (active) setHeld(true)
       } catch {
         if (active) setHeld(false)
@@ -35,8 +38,9 @@ export default function RoundEditor({ room, sheet, setRoom, onClose }) {
     return () => {
       active = false
       clearInterval(timer)
+      // A release that overtakes a renewal would leave the hold behind.
       // If the browser disappears, the hold expires without a release.
-      roundWriters(room.id, sheet.roundId, editor).catch(() => {})
+      sent.then(() => roundWriters(room.id, sheet.roundId, editor)).catch(() => {})
     }
   }, [room.id, sheet.id, sheet.roundId, current, saved])
 
