@@ -328,7 +328,7 @@ test('a bio holds the reveal through resolution and refresh for players and spec
   for (const page of [host, writer, viewer]) await expect(text(page, 'Pip Fox')).toBeVisible()
   await text(host, 'Selby Fox').click()
   await button(host, /Confirm win/).click()
-  await button(writer, /Pip Fox.*Stats/).click()
+  await button(writer, 'Stats for Pip Fox').click()
   await button(writer, 'Edit in this round').click()
   await editor.getByLabel('Bio').fill('Still writing')
   await expect(host.getByText(/Pip is editing/)).toBeVisible()

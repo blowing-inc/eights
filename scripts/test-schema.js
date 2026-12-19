@@ -8,6 +8,8 @@ import { applyDraw, applyMerge, applyWinner, buildEvolutionRound } from '../src/
 const run = (args, options = {}) => (execFileSync('docker', args, { encoding: 'utf8', ...options }) ?? '').trim()
 const migrations = new URL('../supabase/migrations/', import.meta.url)
 let container
+// Supabase Storage owns this table. Only the columns the migrations fill are needed here.
+const storageStub = 'CREATE SCHEMA storage; CREATE TABLE storage.buckets (id text PRIMARY KEY, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);'
 
 try {
   container = run(['run', '--rm', '-d', '-e', 'POSTGRES_PASSWORD=local-test-only', 'postgres:17', '-c', 'wal_level=logical'])
@@ -24,19 +26,22 @@ try {
   }
   if (!ready) throw new Error('PostgreSQL did not start within 30 seconds')
   const psql = ['exec', '-i', container, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q']
-  run(psql, { input: 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE PUBLICATION supabase_realtime;' })
+  run(psql, { input: 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE PUBLICATION supabase_realtime;' + storageStub })
   for (const file of readdirSync(migrations).filter(name => name.endsWith('.sql')).sort()) {
     run([...psql, '-1', '-f', '-'], { input: readFileSync(new URL(file, migrations), 'utf8') })
   }
   const checks = `
     DO $$
     BEGIN
-      IF (SELECT count(*) FROM pg_tables WHERE schemaname = 'public') <> 14 THEN
+      IF (SELECT count(*) FROM pg_tables WHERE schemaname = 'public') <> 15 THEN
         RAISE EXCEPTION 'Unexpected table count';
       END IF;
       IF (SELECT count(*) FROM pg_publication_tables WHERE pubname = 'supabase_realtime'
-          AND schemaname = 'public' AND tablename IN ('rooms', 'awards', 'votes')) <> 3 THEN
+          AND schemaname = 'public' AND tablename IN ('rooms', 'awards', 'votes', 'combatant_portraits')) <> 4 THEN
         RAISE EXCEPTION 'Realtime publication is incomplete';
+      END IF;
+      IF (SELECT count(*) FROM pg_publication_tables WHERE pubname = 'supabase_realtime') <> 4 THEN
+        RAISE EXCEPTION 'Only these tables may be published. Private drawings never are';
       END IF;
       IF NOT EXISTS (SELECT 1 FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'seasons' AND column_name = 'votes') THEN
@@ -896,6 +901,154 @@ try {
       RAISE EXCEPTION 'Unrestricted room writes remain available';
     END IF;
   END $$;` })
+  // Portraits: only the combatant's own record grants access, whatever a room says.
+  run(psql, { input: `
+    DO $$
+    DECLARE owner jsonb := public.eights_guest_session(); other jsonb := public.eights_guest_session(); account jsonb := public.eights_guest_session();
+      save jsonb; again jsonb; first uuid := gen_random_uuid(); request uuid; shown public.combatant_portraits%ROWTYPE; files jsonb; name text;
+    BEGIN
+      INSERT INTO public.combatants(id, name, owner_id, status) VALUES ('portrait-a', 'Sketchy', owner->>'id', 'stashed'), ('portrait-b', 'Loaned', owner->>'id', 'published');
+      -- Another player drafted and hosts with the owner's published combatant.
+      INSERT INTO public.rooms(id, data) VALUES ('PORTRAIT', jsonb_build_object('id', 'PORTRAIT', 'host', other->>'id', 'phase', 'draft',
+        'players', jsonb_build_array(jsonb_build_object('id', other->>'id')),
+        'combatants', jsonb_build_object(other->>'id', jsonb_build_array(jsonb_build_object('id', 'portrait-b', 'ownerId', other->>'id')))));
+      FOREACH name IN ARRAY ARRAY['portrait-a', 'portrait-b', 'missing'] LOOP
+        IF public.eights_portrait_open(other->>'token', name) <> '{"error":"not_owner"}' OR
+           public.eights_portrait_begin(other->>'token', name, gen_random_uuid(), true, 0) <> '{"error":"not_owner"}' THEN
+          RAISE EXCEPTION 'Portrait access for % went beyond its owner', name;
+        END IF;
+      END LOOP;
+      IF public.eights_portrait_open(owner->>'id', 'portrait-a') <> '{"error":"session"}' THEN RAISE EXCEPTION 'A public ID opened a drawing'; END IF;
+      IF public.eights_portrait_open(owner->>'token', 'portrait-a') <> '{"version":0}' THEN RAISE EXCEPTION 'New drawing version is wrong'; END IF;
+
+      -- Save for later publishes nothing. A repeated request returns the first result.
+      IF public.eights_portrait_begin(owner->>'token', 'portrait-a', first, false, 0) <> '{"ready":true}' THEN RAISE EXCEPTION 'Owner could not save'; END IF;
+      IF public.eights_portrait_finish(other->>'token', first, 0, 'x.psd', NULL, 512) <> '{"error":"invalid"}' THEN RAISE EXCEPTION 'Another player finished a save'; END IF;
+      IF public.eights_portrait_finish(owner->>'token', first, 0, 'x.psd', 'x.png', 512) <> '{"error":"invalid"}' THEN RAISE EXCEPTION 'A private save published an image'; END IF;
+      save := public.eights_portrait_finish(owner->>'token', first, 0, 'one.psd', NULL, 512);
+      again := public.eights_portrait_finish(owner->>'token', first, 0, 'other.psd', NULL, 512);
+      IF save <> '{"version":1}' OR again <> save OR public.eights_portrait_begin(owner->>'token', 'portrait-a', first, false, 0) <> save THEN
+        RAISE EXCEPTION 'Save or retry result is wrong';
+      END IF;
+      IF EXISTS (SELECT 1 FROM public.combatant_portraits) OR
+         public.eights_portrait_open(owner->>'token', 'portrait-a') <> '{"version":1,"path":"one.psd"}' THEN
+        RAISE EXCEPTION 'A private save is visible or lost';
+      END IF;
+
+      -- An older version never replaces a newer one, at the start or at the end.
+      request := gen_random_uuid();
+      IF public.eights_portrait_begin(owner->>'token', 'portrait-a', request, true, 0)->>'error' <> 'conflict' THEN RAISE EXCEPTION 'A stale save started'; END IF;
+      PERFORM public.eights_portrait_begin(owner->>'token', 'portrait-a', request, true, 1);
+      first := gen_random_uuid();
+      PERFORM public.eights_portrait_begin(owner->>'token', 'portrait-a', first, true, 1);
+      PERFORM public.eights_portrait_finish(owner->>'token', request, 1, 'two.psd', 'two.png', 512);
+      save := public.eights_portrait_finish(owner->>'token', first, 1, 'late.psd', 'late.png', 512);
+      IF save->>'error' <> 'conflict' OR (save->>'version')::int <> 2 THEN RAISE EXCEPTION 'Two devices saved over each other: %', save; END IF;
+      save := public.eights_portrait_finish(owner->>'token', request, 1, 'two.psd', 'two.png', 512);
+      IF (SELECT count(*) FROM public.combatant_portraits) <> 1 THEN RAISE EXCEPTION 'A retry added an image'; END IF;
+      SELECT * INTO shown FROM public.combatant_portraits;
+      IF shown.submitted_by <> owner->>'id' OR save->'portrait'->>'image_path' <> 'two.png' THEN RAISE EXCEPTION 'Submission record is wrong'; END IF;
+      files := public.eights_portrait_trash('[]');
+      IF files <> '[{"bucket":"portrait-drawings","path":"one.psd"}]' THEN RAISE EXCEPTION 'Wrong files queued after a save: %', files; END IF;
+      PERFORM public.eights_portrait_discard('[{"bucket":"portrait-drawings","path":"two.psd"},{"bucket":"portraits","path":"two.png"},{"bucket":"portrait-drawings","path":"late.psd"}]');
+      IF public.eights_portrait_trash(files) <> '[{"bucket":"portrait-drawings","path":"late.psd"}]' THEN RAISE EXCEPTION 'A file in use was queued'; END IF;
+
+      -- Access follows ownership through registration, account linking and expiry.
+      PERFORM public.eights_register(owner->>'token', 'Portrait Owner', '24680');
+      IF public.eights_portrait_open(owner->>'token', 'portrait-a')->>'path' <> 'two.psd' THEN RAISE EXCEPTION 'Registration lost the drawing'; END IF;
+      INSERT INTO public.combatants(id, name, owner_id) VALUES ('portrait-c', 'Guest made', other->>'id');
+      PERFORM public.eights_register(account->>'token', 'Portrait Account', '24680');
+      PERFORM public.eights_admin_link_guest_v1(other->>'id', account->>'id', 'Portrait Account', '[]');
+      IF public.eights_portrait_open(account->>'token', 'portrait-c') <> '{"version":0}' OR
+         public.eights_portrait_open(other->>'token', 'portrait-c') <> '{"error":"session"}' THEN
+        RAISE EXCEPTION 'Access did not follow the linked account';
+      END IF;
+
+      -- Removing an image keeps its record and brings back the one before it.
+      request := gen_random_uuid();
+      PERFORM public.eights_portrait_begin(owner->>'token', 'portrait-a', request, true, 2);
+      save := public.eights_portrait_finish(owner->>'token', request, 2, 'three.psd', 'three.png', 512);
+      IF NOT public.eights_portrait_remove((save->'portrait'->>'id')::uuid) OR public.eights_portrait_remove(gen_random_uuid()) THEN RAISE EXCEPTION 'Removal result is wrong'; END IF;
+      IF (SELECT image_path FROM public.combatant_portraits WHERE combatant_id = 'portrait-a' AND removed_at IS NULL ORDER BY submitted_at DESC LIMIT 1) <> 'two.png' THEN
+        RAISE EXCEPTION 'The earlier portrait did not return';
+      END IF;
+      IF NOT public.eights_portrait_trash('[]') @> '[{"bucket":"portraits","path":"three.png"}]' THEN RAISE EXCEPTION 'A removed image was kept'; END IF;
+
+      -- Deleting a stashed combatant takes its files with it.
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', owner->>'token')::text, true);
+      IF NOT public.eights_delete_stashed_combatant('portrait-a') THEN RAISE EXCEPTION 'Stashed combatant was not deleted'; END IF;
+      files := public.eights_portrait_trash('[]');
+      IF NOT files @> '[{"path":"two.png"},{"path":"three.psd"}]' OR EXISTS (SELECT 1 FROM public.combatant_portraits WHERE combatant_id = 'portrait-a') THEN
+        RAISE EXCEPTION 'Deleted combatant left files behind: %', files;
+      END IF;
+
+      -- Abandoned uploads are swept once and cannot be finished later.
+      request := gen_random_uuid();
+      PERFORM public.eights_portrait_begin(owner->>'token', 'portrait-b', request, true, 0);
+      IF NOT public.eights_portrait_trash(files, '-1 minute') @> jsonb_build_array(jsonb_build_object('path', 'incoming/' || request || '.psd')) OR
+         public.eights_portrait_finish(owner->>'token', request, 0, 'x.psd', 'x.png', 512) <> '{"error":"invalid"}' THEN
+        RAISE EXCEPTION 'Abandoned upload was not cleaned up';
+      END IF;
+
+      FOR i IN 1..20 LOOP save := public.eights_portrait_begin(owner->>'token', 'portrait-b', gen_random_uuid(), false, 0); END LOOP;
+      IF save <> '{"error":"rate_limit"}' THEN RAISE EXCEPTION 'Saves are not limited'; END IF;
+
+      FOREACH name IN ARRAY ARRAY['anon', 'authenticated'] LOOP
+        IF has_table_privilege(name, 'public.combatant_portraits', 'INSERT,UPDATE,DELETE,TRUNCATE') OR
+           has_table_privilege(name, 'eights_private.portrait_drawings', 'SELECT') OR
+           EXISTS (SELECT 1 FROM pg_proc WHERE proname LIKE 'eights_portrait_%' AND has_function_privilege(name, oid, 'EXECUTE')) THEN
+          RAISE EXCEPTION 'Portrait data is open to %', name;
+        END IF;
+      END LOOP;
+      -- Leave a drawing and an image for the restore rehearsal.
+      INSERT INTO eights_private.portrait_drawings VALUES ('portrait-b', 'kept.psd', 1);
+      INSERT INTO public.combatant_portraits(combatant_id, image_path, width, height, submitted_by) VALUES ('portrait-b', 'kept.png', 512, 512, owner->>'id');
+    END $$;
+  ` })
+  // A result gets the database's time, whatever the resolving device's clock says.
+  run(psql, { input: `
+    DO $$
+    DECLARE host jsonb := public.eights_guest_session(); game jsonb; done jsonb; saved jsonb; stale jsonb; outcome jsonb; device bigint;
+      began bigint; stamp bigint; rev bigint; old_round jsonb := '{"id":"old","number":1,"winner":{"id":"a"},"resolvedAt":4102444800000}';
+    BEGIN
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', host->>'token')::text, true);
+      game := jsonb_build_object('id', 'CLOCK', 'host', host->>'id', 'phase', 'voting', 'currentRound', 2,
+        'players', jsonb_build_array(jsonb_build_object('id', host->>'id')), 'combatants', '{}'::jsonb,
+        'rounds', jsonb_build_array(old_round, '{"id":"new","number":2,"winner":null,"picks":{}}'::jsonb));
+      INSERT INTO public.rooms(id, data) VALUES ('CLOCK', game);
+      rev := 0;
+      FOREACH outcome IN ARRAY ARRAY['{"winner":{"id":"a"}}', '{"winner":null,"draw":{"combatantIds":["a","b"]}}',
+        '{"winner":null,"draw":{"combatantIds":["a","b"]},"drawOutcome":"all_advance","merge":{"toId":"c"}}']::jsonb[] LOOP
+        FOREACH device IN ARRAY ARRAY[1, 4102444800000] LOOP
+          began := floor(extract(epoch FROM clock_timestamp()) * 1000);
+          -- A time sent by the device is ignored too.
+          done := jsonb_set(game, '{rounds,1}', game->'rounds'->1 || outcome || jsonb_build_object('resolvedAt', device, 'serverResolvedAt', device));
+          rev := public.eights_save_room_authorized('CLOCK', jsonb_set(done, '{phase}', '"battle"'), rev);
+          SELECT data INTO saved FROM public.rooms WHERE id = 'CLOCK';
+          stamp := (saved->'rounds'->1->>'serverResolvedAt')::bigint;
+          IF stamp IS NULL OR stamp < began OR stamp > extract(epoch FROM clock_timestamp()) * 1000 THEN RAISE EXCEPTION 'Result time followed the device: %', saved; END IF;
+          IF (saved->'rounds'->1) - 'serverResolvedAt' <> (done->'rounds'->1) - 'serverResolvedAt' THEN RAISE EXCEPTION 'Stamping changed the round: %', saved; END IF;
+          -- The resolving device may save again before it has read the time back.
+          PERFORM pg_sleep(.005);
+          stale := jsonb_set(saved #- '{rounds,1,serverResolvedAt}', '{rounds,1,chat}', '["Good fight"]');
+          rev := public.eights_save_room_authorized('CLOCK', stale, rev);
+          SELECT data INTO saved FROM public.rooms WHERE id = 'CLOCK';
+          IF (saved->'rounds'->1->>'serverResolvedAt')::bigint IS DISTINCT FROM stamp OR saved->'rounds'->1->'chat' IS NULL THEN RAISE EXCEPTION 'An older copy changed the result time'; END IF;
+          -- Rounds resolved before this existed are history and stay untouched.
+          IF saved->'rounds'->0 <> old_round THEN RAISE EXCEPTION 'An earlier result was changed: %', saved->'rounds'->0; END IF;
+          -- Undone, even from a copy holding the old time, the round has no result time.
+          rev := public.eights_save_room_authorized('CLOCK', jsonb_set(game, '{rounds,1,serverResolvedAt}', to_jsonb(stamp)), rev);
+          IF (SELECT data->'rounds'->1 ? 'serverResolvedAt' FROM public.rooms WHERE id = 'CLOCK') THEN RAISE EXCEPTION 'An undone result kept its time'; END IF;
+        END LOOP;
+      END LOOP;
+      -- Delegated evolutions and merges take the same path.
+      IF EXISTS (SELECT 1 FROM public.rooms WHERE id IN ('actual-game', 'decline-game', 'merge-game') AND NOT data->'rounds'->0 ? 'serverResolvedAt') THEN
+        RAISE EXCEPTION 'A delegated result has no server time';
+      END IF;
+      DELETE FROM public.rooms WHERE id = 'CLOCK';
+    END $$;
+  ` })
+  process.stdout.write('Portrait ownership, conflicts, retries, removal, cleanup and result times passed.\n')
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
   // Rehearse a data-only restore on a second database. Keep the dump inside
   // this disposable container and never connect to the developer's stack.
@@ -909,7 +1062,7 @@ try {
     CREATE DATABASE rehearsal;
   ` })
   const target = [...psql, '-d', 'rehearsal']
-  run(target, { input: 'CREATE PUBLICATION supabase_realtime;' })
+  run(target, { input: 'CREATE PUBLICATION supabase_realtime;' + storageStub })
   for (const file of readdirSync(migrations).filter(name => name.endsWith('.sql')).sort()) {
     run([...target, '-1', '-f', '-'], { input: readFileSync(new URL(file, migrations), 'utf8') })
   }

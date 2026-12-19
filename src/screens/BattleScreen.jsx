@@ -6,6 +6,7 @@ import { useUnsavedWork } from '../navigation.js'
 import DevBanner from '../components/DevBanner.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { btn, inp } from '../styles.js'
+import OwnCombatants from '../components/OwnCombatants.jsx'
 import { overrideReveal, sget, sset, saveArenaVariant, subscribeToRoom, trackRoomPresence, getRandomArenaFromPool, getHeritageChain, getArena, getPlaylistForDelivery, openRoomBallot } from '../supabase.js'
 import VotingPanel from '../components/VotingPanel.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
@@ -67,7 +68,7 @@ function ArenaEvolveForm({ currentArena, onSubmit, onCancel, error, submitting }
   )
 }
 
-export default function BattleScreen({ room, review, showSheet, playerId, setRoom, isAssistant, onVote, onChronicles, onHome, onNextGame, onRejoinNextGame }) {
+export default function BattleScreen({ room, review, showSheet, playerId, setRoom, isAssistant, onVote, onChronicles, onHome, onNextGame, onRejoinNextGame, onDraw }) {
   const [confirmUndo, setConfirmUndo] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [undoNotice, setUndoNotice] = useState(null) // "Host undid Round X"
@@ -100,7 +101,7 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
       prevRoundRef.current = r.currentRound
       setRoom(r)
       if (r.phase === 'voting' || r.phase === 'vote') onVote()
-    })
+    }, setRoom)
   }, [room.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -483,6 +484,7 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
           </div>
         )}
       </>}
+      <OwnCombatants room={room} playerId={playerId} onDraw={onDraw} />
     </div>
     </>
   )

@@ -4,6 +4,10 @@ import Screen from '../components/Screen.jsx'
 import TagInput from '../components/TagInput.jsx'
 import TagChips from '../components/TagChips.jsx'
 import { btn, tab, inp, lbl } from '../styles.js'
+import DrawPortrait from '../components/DrawPortrait.jsx'
+import PortraitEditor from '../components/PortraitSheet.jsx'
+import { heldPortraits, useHeldPortraits } from '../heldPortraits.js'
+import LivePortrait from '../components/LivePortrait.jsx'
 import { uid } from '../gameLogic.js'
 import {
   getWorkshopCombatants,
@@ -105,7 +109,7 @@ function GroupPicker({ selectedIds, onChange, ownerId }) {
 
 // ─── Combatant form ───────────────────────────────────────────────────────────
 
-function CombatantForm({ existing, onSave, onCancel, currentUser }) {
+function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
   const isEdit      = !!existing
   const isPublished = existing?.status === 'published'
 
@@ -117,6 +121,21 @@ function CombatantForm({ existing, onSave, onCancel, currentUser }) {
   const [status,       setStatus]     = useState(existing?.status || 'stashed')
   const [saving,       setSaving]     = useState(false)
   const [confirm,      setConfirm]    = useState(false)  // bio-edit confirm for published
+  const [newId]                       = useState(uid)    // the same for every try, so a retry cannot create a second one
+
+  // The key lives in this history entry. A reload keeps the drawing and another form never sees it.
+  const [formKey] = useBrowseState('drawing', newId)
+  const heldId = 'form:' + formKey
+  const held = useHeldPortraits(currentUser.id).find(heldId)
+  const isMounted = useRef(false)
+  useEffect(() => {
+    isMounted.current = true
+    return () => {
+      isMounted.current = false
+      // Leaving abandons the drawing. Saving has already moved it to its combatant.
+      setTimeout(() => { if (!isMounted.current) heldPortraits.release(currentUser.id, heldId) })
+    }
+  }, [currentUser.id, heldId])
   const [error,        setError]      = useState('')
 
   // Load existing group memberships when editing
@@ -135,7 +154,7 @@ function CombatantForm({ existing, onSave, onCancel, currentUser }) {
   const groupsChanged = isEdit && initialGroupIds.current !== null &&
     JSON.stringify([...groupIds].sort()) !== JSON.stringify([...initialGroupIds.current].sort())
   const hasChanges    = !isEdit || nameChanged || bioChanged || tagsChanged || groupsChanged
-  useUnsavedWork(isEdit ? hasChanges : Boolean(name || bio || groupIds.length || tags.length || status !== 'stashed'))
+  useUnsavedWork(Boolean(held) || (isEdit ? hasChanges : Boolean(name || bio || groupIds.length || tags.length || status !== 'stashed')))
 
   function validate() {
     if (!name.trim()) { setError('Name is required.'); return false }
@@ -149,7 +168,11 @@ function CombatantForm({ existing, onSave, onCancel, currentUser }) {
       setConfirm(true); return
     }
     setSaving(true); setError('')
-    if (isEdit) {
+    const combatant = { id: isEdit ? existing.id : newId, name: name.trim() }
+    if (isEdit && !hasChanges) {
+      heldPortraits.attach(currentUser.id, heldId, combatant)
+      onSave(existing)
+    } else if (isEdit) {
       const bioHistoryEntry = {
         name: existing.name,
         bio: existing.bio || '',
@@ -163,15 +186,17 @@ function CombatantForm({ existing, onSave, onCancel, currentUser }) {
           existing.bio_history || [],
         )
       if (!ok) { setError('Save failed. Try again.'); setSaving(false); return }
+      heldPortraits.attach(currentUser.id, heldId, combatant)
       onSave({ ...existing, name: name.trim(), bio: bio.trim(), tags, groupIds, bio_history: [...(existing.bio_history || []), bioHistoryEntry].slice(-20) })
     } else {
-      const id  = uid()
+      const id  = newId
       const ok  = await createWorkshopCombatant({
         id, name: name.trim(), bio: bio.trim(), tags, groupIds,
         ownerId: currentUser.id, ownerName: currentUser.username,
         status,
       })
       if (!ok) { setError('Save failed. Try again.'); setSaving(false); return }
+      heldPortraits.attach(currentUser.id, heldId, combatant)
       onSave({ id, name: name.trim(), bio: bio.trim(), tags, groupIds, status, source: 'created', wins: 0, losses: 0, draws: 0, bio_history: [], owner_id: currentUser.id, owner_name: currentUser.username, lineage: null })
     }
     setSaving(false)
@@ -206,6 +231,16 @@ function CombatantForm({ existing, onSave, onCancel, currentUser }) {
           No bio yet — you can add one before they fight.
         </p>
       )}
+
+      <label style={lbl}>Portrait</label>
+      <div style={{ marginBottom: 12 }}>
+        <DrawPortrait held={held} combatantId={existing?.id} name={name} onDraw={() => holding.onHold(heldId)}
+          onRemove={() => heldPortraits.release(currentUser.id, heldId)}
+          note={isEdit ? 'The new drawing is saved when you save this form.' : 'The drawing is saved with your combatant.'} />
+      </div>
+      {holding.heldSheet === heldId && <PortraitEditor name={name.trim()} playerId={currentUser.id} onClose={holding.onCloseHeld}
+        hold={{ id: heldId, base: existing?.id, drawing: held,
+          onHold: drawing => heldPortraits.hold(currentUser.id, heldId, { ...drawing, base: existing?.id }) }} />}
 
       <label style={lbl}>Tags</label>
       <div style={{ marginBottom: 12 }}>
@@ -260,7 +295,7 @@ function CombatantForm({ existing, onSave, onCancel, currentUser }) {
 
       {!confirm && (
         <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={handleSave} disabled={saving || !hasChanges} style={{ ...btn('primary'), width: 'auto', padding: '9px 18px', fontSize: 14 }}>
+          <button onClick={handleSave} disabled={saving || !(hasChanges || held)} style={{ ...btn('primary'), width: 'auto', padding: '9px 18px', fontSize: 14 }}>
             {saving ? 'Saving…' : isEdit ? 'Save' : status === 'published' ? 'Create & publish' : 'Add to stash'}
           </button>
           <button onClick={onCancel} style={{ ...btn(), width: 'auto', padding: '9px 18px', fontSize: 14 }}>
@@ -448,7 +483,7 @@ function ArenaForm({ existing, onSave, onCancel, currentUser }) {
 
 // ─── Combatant Workshop card ──────────────────────────────────────────────────
 
-function WorkshopCard({ combatant, onEdit, onPublish, onUnpublish, onDelete }) {
+function WorkshopCard({ combatant, onDraw, onEdit, onPublish, onUnpublish, onDelete }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const isStashed   = combatant.status === 'stashed'
   const isPublished = combatant.status === 'published'
@@ -456,7 +491,8 @@ function WorkshopCard({ combatant, onEdit, onPublish, onUnpublish, onDelete }) {
 
   return (
     <div style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 8 }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+        <LivePortrait combatantId={combatant.id} name={combatant.name} size={72} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{combatant.name}</span>
@@ -498,6 +534,7 @@ function WorkshopCard({ combatant, onEdit, onPublish, onUnpublish, onDelete }) {
       ) : (
         <div style={{ marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <button onClick={() => onEdit(combatant)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>Edit</button>
+          <button aria-label={'Draw ' + combatant.name} onClick={() => onDraw(combatant)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>✏️ Draw</button>
           {isStashed && (
             <button onClick={() => onPublish(combatant)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12, color: 'var(--color-text-success)', borderColor: 'var(--color-border-success)' }}>Publish</button>
           )}
@@ -1222,7 +1259,7 @@ function GroupCard({ group, onEdit, onPublish, onUnpublish, onDelete }) {
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
-export default function WorkshopScreen({ currentUser, onBack, onLogin, form, onOpenForm, onSaved }) {
+export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, form, onOpenForm, onDraw, onSaved }) {
   const [section,    setSection]    = useBrowseState('section', 'combatants')  // 'combatants' | 'arenas' | 'playlists' | 'groups'
 
   const [filter,     setFilter]     = useBrowseState('filter', 'all')         // 'all' | 'stashed' | 'published'
@@ -1399,6 +1436,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, form, onO
       <Screen title="My Workshop" onBack={onBack}>
         {section === 'combatants' && (
           <CombatantForm
+            holding={holding}
             existing={existing}
             onSave={onSaved}
             onCancel={onBack}
@@ -1528,6 +1566,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, form, onO
             <WorkshopCard
               key={combatant.id}
               combatant={combatant}
+              onDraw={onDraw}
               onEdit={item => onOpenForm(section, item.id)}
               onPublish={handlePublish}
               onUnpublish={handleUnpublish}

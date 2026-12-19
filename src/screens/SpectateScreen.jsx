@@ -1,5 +1,6 @@
 import { PageBack } from '../components/PageHeader.jsx'
 import { useState, useEffect } from 'react'
+import LiveCombatantCard from '../components/LiveCombatantCard.jsx'
 import { RoundRecord } from '../components/RoundRecord.jsx'
 import DevBanner from '../components/DevBanner.jsx'
 import SpectatorList from '../components/SpectatorList.jsx'
@@ -180,9 +181,9 @@ export default function SpectateScreen({ room: init, review, showSheet, playerId
             return (
               <div key={c.id} style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)', overflow: 'hidden' }}>
                 <div style={{ padding: '14px 16px' }}>
-                  <div style={{ fontSize: 17, fontWeight: 500, color: 'var(--color-text-primary)', marginBottom: 3 }}>{c.name}</div>
-                  {c.bio && <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 5 }}>{c.bio}</div>}
-                  {!anonymous && <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>by {owner?.name || c.ownerName}</div>}
+                  <LiveCombatantCard combatant={c} name={<span style={{ fontSize: 17 }}>{c.name}</span>}>
+                    {!anonymous && <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 5 }}>by {owner?.name || c.ownerName}</div>}
+                  </LiveCombatantCard>
                 </div>
 
                 {showPickers && voters.length > 0 && (

@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
 import TagChips from '../components/TagChips.jsx'
 import { btn, tab, inp } from '../styles.js'
+import LivePortrait from '../components/LivePortrait.jsx'
 import { listCombatants, searchCast, listPublishedGroups, listPublishedArenas, listAllDistinctTags, superHostSetEntityTags, listHofCombatants } from '../supabase.js'
 import TagInput from '../components/TagInput.jsx'
 
@@ -72,6 +73,9 @@ function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage
         return (
           <button key={c.id} data-focus-key={c.id} onClick={() => onViewCombatant(c)}
             style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', background: 'var(--color-background-secondary)', border: `0.5px solid ${isVariant ? 'var(--color-border-info)' : 'var(--color-border-tertiary)'}`, borderRadius: 'var(--border-radius-md)', marginBottom: 8, cursor: 'pointer' }}>
+            <span style={{ display: 'flex', gap: 12 }}>
+            <LivePortrait combatantId={c.id} name={c.name} size={64} />
+            <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 3 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', minWidth: 24 }}>#{page * PAGE_SIZE + idx + 1}</span>
@@ -115,6 +119,8 @@ function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage
                 <TagChips tags={tags} onFilter={onFilterTag} />
               </div>
             )}
+            </span>
+            </span>
           </button>
         )
       })}
@@ -347,6 +353,9 @@ function HofTab({ onViewCombatant }) {
         return (
           <button key={c.id} data-focus-key={c.id} onClick={() => onViewCombatant(c)}
             style={{ display: 'block', width: '100%', textAlign: 'left', padding: '14px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', marginBottom: 10, cursor: 'pointer' }}>
+            <span style={{ display: 'flex', gap: 12 }}>
+            <LivePortrait combatantId={c.id} name={c.name} size={64} />
+            <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 3 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', minWidth: 20 }}>#{idx + 1}</span>
@@ -377,6 +386,8 @@ function HofTab({ onViewCombatant }) {
             {c.bio && (
               <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '4px 0 0 28px', lineHeight: 1.4 }}>{c.bio.length > 100 ? c.bio.slice(0, 100) + '…' : c.bio}</p>
             )}
+            </span>
+            </span>
           </button>
         )
       })}

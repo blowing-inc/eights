@@ -4,6 +4,7 @@ import Screen from '../components/Screen.jsx'
 import TagChips from '../components/TagChips.jsx'
 import TagInput from '../components/TagInput.jsx'
 import { btn, inp, lbl } from '../styles.js'
+import LivePortrait from '../components/LivePortrait.jsx'
 import { updateGlobalCombatant, getLineageTree, getCombatantRoundHistory, sget, superHostSetEntityTags, superHostInductHoF, superHostRemoveHoF, superHostEditHofNote, setCombatantGroups, getCombatantGroupIds, listPublishedGroups, getAwardsForCombatant } from '../supabase.js'
 import { computeSuperlatives, AWARD_TYPE_LABELS } from '../awards.js'
 import { buildStoryFromLineageTree } from '../lineage.js'
@@ -220,7 +221,7 @@ function LineageSection({ title, story, rawTree, currentId, onViewCombatant, onV
   )
 }
 
-export default function GlobalCombatantDetail({ combatant: init, playerId, playerName, isSuperHost, onBack, onViewCombatant }) {
+export default function GlobalCombatantDetail({ combatant: init, playerId, playerName, isSuperHost, onBack, onDraw, onViewCombatant }) {
   const [c, setC] = useState(init)
   const [editMode, setEditMode] = useState(false)
   const [editName, setEditName] = useState(init.name)
@@ -386,9 +387,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
 
       {/* ── Identity ─────────────────────────────────────────────────────── */}
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginBottom: '1rem', overflowWrap: 'anywhere' }}>
-        <div style={{ width: 56, height: 56, borderRadius: 'var(--border-radius-md)', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>
-          {isVariant ? '⚡' : '⚔️'}
-        </div>
+        <LivePortrait combatantId={c.id} name={c.name} alt={'Portrait of ' + c.name} size={128} />
         <div style={{ flex: '1 1 170px', minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 2 }}>
             <h2 style={{ fontSize: 20, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>{c.name}</h2>
@@ -401,6 +400,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
             {c.source === 'created' && <span style={{ color: 'var(--color-text-tertiary)', marginLeft: 6 }}>· Made in The Workshop</span>}
             {isVariant && <span style={{ color: 'var(--color-text-info)', marginLeft: 6 }}>· gen {c.lineage.generation}</span>}
           </p>
+          {canEdit && onDraw && <button type="button" onClick={() => onDraw(c)} style={{ ...btn('ghost'), marginTop: 8, padding: '8px 14px', fontSize: 13 }}>✏️ Draw portrait</button>}
         </div>
         <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
           <button onClick={exportText} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }}>⬇ Text</button>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import PortraitRemoval from './PortraitRemoval.jsx'
 import { btn, inp } from '../../styles.js'
 import { adminSearchAllCombatants, adminDeleteCombatant, adminUpdateCombatant, adminMergeTagsGlobal } from '../../supabase.js'
 
@@ -83,6 +84,7 @@ export default function CombatantsTab() {
                       <span>{c.wins}W / {c.losses}L</span>
                       {c.status !== 'published' && <span style={{ color: 'var(--color-text-warning)' }}>stashed</span>}
                     </div>
+                    <PortraitRemoval combatant={c} />
                   </div>
                   {!isEditing && !isConfirm && (
                     <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>

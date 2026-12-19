@@ -1,0 +1,332 @@
+:root {
+    --line: rgba(0, 0, 0, 0.2);
+    --panel: #fff;
+    --text: #0f0f0f;
+    --accent: #185fa5;
+    --on-accent: #fff;
+    --active: #e6f1fb;
+    --desk: #c9c9c6;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --line: rgba(255, 255, 255, 0.25);
+        --panel: #242422;
+        --text: #f0f0ef;
+        --accent: #85b7eb;
+        --on-accent: #0f0f0f;
+        --active: #042c53;
+        --desk: #111;
+    }
+}
+
+html,
+body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
+/* Portrait screens keep the tools under the thumb, with the canvas as wide as possible. */
+body {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    margin: 0;
+    background: var(--panel);
+    color: var(--text);
+    font-family: system-ui, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+#stage {
+    position: relative;
+    overflow: hidden;
+    background: var(--desk);
+    touch-action: none;
+}
+
+#bar,
+#controls {
+    z-index: 1;
+    padding: 6px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+}
+
+/* Above #status, so Cancel always works. */
+#bar {
+    z-index: 4;
+    background: var(--panel);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--line);
+}
+
+#name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+}
+
+#controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    border-top: 1px solid var(--line);
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+
+#bar button,
+#tools button,
+#view button {
+    min-height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+#bar button {
+    padding: 0 10px;
+}
+
+#bar #submit {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+:focus-visible {
+    outline: 3px solid var(--text);
+    outline-offset: 2px;
+}
+
+#tools {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px;
+}
+
+#tools button {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 2px;
+    padding: 0;
+    font-size: 11px;
+}
+
+#tools button[aria-pressed='true'],
+#tools button[aria-expanded='true'] {
+    border-color: var(--accent);
+    background: var(--active);
+}
+
+#tools svg {
+    color: #000; /* some icons follow the text color, the rest are black */
+    width: 20px;
+    height: 20px;
+}
+
+#tools .flip svg {
+    transform: scaleX(-1);
+}
+
+@media (prefers-color-scheme: dark) {
+    #tools svg {
+        filter: invert(1);
+    }
+}
+
+#ink {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+#size-label {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 13px;
+}
+
+#size {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    margin: 0;
+    accent-color: var(--accent);
+    touch-action: none;
+}
+
+#dot {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    overflow: hidden;
+}
+
+#dot i {
+    border-radius: 50%;
+    background: #000;
+}
+
+/* The ring shows this opens more colors. The middle is the current one. */
+#custom {
+    display: grid;
+    padding: 4px;
+    border-radius: 50%;
+    background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+}
+
+#color {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+}
+
+#color::-webkit-color-swatch-wrapper {
+    padding: 0;
+}
+
+#color::-webkit-color-swatch {
+    border: 0;
+    border-radius: 50%;
+}
+
+#color::-moz-color-swatch {
+    border: 0;
+    border-radius: 50%;
+}
+
+#palette {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px;
+}
+
+#palette button {
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+#palette button[aria-pressed='true'] {
+    box-shadow:
+        inset 0 0 0 2px var(--panel),
+        0 0 0 2px var(--accent);
+}
+
+#layers,
+#view {
+    position: absolute;
+    z-index: 2;
+    right: 8px;
+    bottom: calc(var(--controls-height, 180px) + 8px);
+    max-height: 50%;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+#layers {
+    width: 292px;
+    max-width: calc(100vw - 16px);
+}
+
+#view:not([hidden]) {
+    display: grid;
+    gap: 6px;
+    padding: 8px;
+}
+
+#view button {
+    padding: 0 16px;
+    text-align: left;
+}
+
+#status {
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 24px;
+    background: var(--panel);
+    text-align: center;
+}
+
+#status[hidden],
+#layers[hidden] {
+    display: none;
+}
+
+/* Wider than tall: a side panel leaves the square canvas the full height. */
+@media (orientation: landscape) {
+    body {
+        grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(236px, 32vw, 320px);
+    }
+
+    #bar {
+        grid-column: 1 / -1;
+    }
+
+    #controls {
+        align-content: start;
+        overflow: auto;
+        border-top: 0;
+        border-left: 1px solid var(--line);
+    }
+
+    #tools {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    #layers,
+    #view {
+        right: calc(clamp(236px, 32vw, 320px) + 8px);
+        bottom: 8px;
+        max-height: calc(100% - 72px);
+    }
+}
+
+@media (max-width: 340px) {
+    #bar {
+        gap: 4px;
+    }
+
+    #bar button {
+        padding: 0 8px;
+        font-size: 13px;
+    }
+}

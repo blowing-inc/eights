@@ -35,4 +35,4 @@ Use desktop and phone Playwright tests for each slice. Include direct entry, ref
 - [ ] Verify fresh hosting configuration, backups and a restore rehearsal before relying on hosted history.
 - [ ] Smoke-test the hosted game after an authorized deployment.
 
-Keep [portraits, motion and shared infrastructure for other modes](backlog.md) deferred until the core game works well at the table.
+Keep [motion and shared infrastructure for other modes](backlog.md) deferred until the core game works well at the table. [Portraits](eights-klecks-portrait-plan.txt) are built. Check drawing on real phones during the playthrough.

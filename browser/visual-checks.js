@@ -52,7 +52,11 @@ export function layoutIssues() {
     if (!node.textContent.trim() || parent.closest('button,input,textarea,select,a,[role=button],style,script') ||
         !parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
     range.selectNodeContents(node)
-    for (const r of range.getClientRects()) {
+    // Clipped text is not drawn outside its box.
+    const clip = getComputedStyle(parent).overflow === 'hidden' && parent.getBoundingClientRect()
+    for (const line of range.getClientRects()) {
+      const r = clip ? { left: Math.max(line.left, clip.left), right: Math.min(line.right, clip.right),
+        top: Math.max(line.top, clip.top), bottom: Math.min(line.bottom, clip.bottom) } : line
       for (const b of boxes) {
         if (Math.min(r.right, b.r.right) - Math.max(r.left, b.r.left) > 3 &&
             Math.min(r.bottom, b.r.bottom) - Math.max(r.top, b.r.top) > 3) {
@@ -70,7 +74,9 @@ export async function inspect(page, phase, name, fields = []) {
   await page.evaluate(async () => {
     await document.fonts.ready
     window.scrollTo(0, 0)
+    document.querySelectorAll('.portrait img').forEach(image => { image.loading = 'eager' })
   })
+  await expect(page.locator('.portrait img:not([data-loaded=true])')).toHaveCount(0)
   if (process.env.EIGHTS_A11Y) {
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()

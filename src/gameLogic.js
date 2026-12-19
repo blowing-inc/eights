@@ -773,6 +773,20 @@ export function prepareNextGame(completedRoom, { newRoomCode, hostId, now = Date
 // ─── Guest session migration ──────────────────────────────────────────────────
 
 /**
+ * The combatants a player brought to or created in one game: their roster, evolutions and
+ * merges. Linking a guest's seat transfers these, as eights_link_room_identity does.
+ */
+export function combatantIdsInGame(room, playerId) {
+  return new Set([
+    ...(room.combatants?.[playerId] || []).map(c => c.id),
+    ...(room.rounds || []).flatMap(({ evolution, merge }) => [
+      evolution?.ownerId === playerId && evolution.toId,
+      merge?.primaryOwnerId === playerId && merge.toId,
+    ]),
+  ].filter(Boolean))
+}
+
+/**
  * Replaces every occurrence of oldId with newId throughout a room blob.
  * Used when a guest logs in mid-game to associate the active session with their account.
  *

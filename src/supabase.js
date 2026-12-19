@@ -240,7 +240,10 @@ export async function getPublicLobbies(playerId = null) {
 // Prerequisites: enable Realtime for the `rooms` table in the Supabase
 // dashboard (Table Editor → rooms → Realtime toggle), and ensure row-level
 // security allows SELECT for anon/authenticated as appropriate.
-export function subscribeToRoom(room, onUpdate) {
+// onConfirm receives the server's copy when the first read finds the revision this
+// device already has. The server adds serverResolvedAt to a result as it saves it,
+// so the device that saved the result lacks it until then.
+export function subscribeToRoom(room, onUpdate, onConfirm) {
   const roomId = room.id
   let revision = room._revision ?? -1
   let active = true
@@ -259,7 +262,10 @@ export function subscribeToRoom(room, onUpdate) {
       payload => deliver(payload.new?.data)
     )
     .subscribe(async status => {
-      if (active && status === 'SUBSCRIBED') deliver(await sget('room:' + roomId))
+      if (!active || status !== 'SUBSCRIBED') return
+      const read = await sget('room:' + roomId)
+      if (active && read?._revision === revision) onConfirm?.(read)
+      else deliver(read)
     })
   return () => {
     active = false
@@ -676,7 +682,7 @@ export async function getCombatantsByIds(ids) {
   if (!ids.length) return []
   try {
     const { data, error } = await supabase
-      .from('combatants').select('id, name, bio, wins, losses, owner_name')
+      .from('combatants').select('id, name, bio, wins, losses, owner_id, owner_name')
       .in('id', ids)
     if (error) { console.error('getCombatantsByIds error', error); return [] }
     return data || []
@@ -820,6 +826,10 @@ export async function adminDeleteCombatant(id) {
   try {
     await callAdminAction('delete-combatant', { id })
   } catch (e) { console.error('adminDeleteCombatant error', e) }
+}
+
+export async function adminRemovePortrait(id) {
+  await callAdminAction('remove-portrait', { id })
 }
 
 export async function adminUpdateCombatant(id, updates) {
@@ -1185,14 +1195,25 @@ export async function getCombatantPickerOptions(ownerId) {
 
 // Create a new combatant from The Workshop.
 // Status defaults to 'stashed' unless the caller explicitly passes 'published'.
-export async function createWorkshopCombatant({ id, name, bio, tags = [], groupIds = [], status = 'stashed' }) {
+// Safe to repeat with the same ID. An earlier try may have been saved although its
+// reply was lost, so it is brought up to date and never created twice.
+export async function createWorkshopCombatant({ id, name, bio, ownerId, tags = [], groupIds = [], status = 'stashed' }) {
   try {
     const { error } = await supabase.rpc('eights_save_workshop_combatant', {
       p_id: id, p_name: name, p_bio: bio || '', p_tags: tags, p_group_ids: groupIds,
       p_create: true, p_status: status, p_bio_history: [],
     })
-    if (error) console.error('createWorkshopCombatant error', error)
-    return !error
+    if (!error) return true
+    const saved = await getCombatant(id)
+    if (saved?.owner_id !== ownerId) { console.error('createWorkshopCombatant error', error); return false }
+    const isRenamed = saved.name !== name || (saved.bio || '') !== (bio || '')
+    const { error: updateError } = await supabase.rpc('eights_save_workshop_combatant', {
+      p_id: id, p_name: name, p_bio: bio || '', p_tags: tags, p_group_ids: groupIds, p_create: false, p_status: 'stashed',
+      p_bio_history: [...(saved.bio_history || []), ...(isRenamed
+        ? [{ name: saved.name, bio: saved.bio || '', updatedAt: new Date().toISOString(), updatedBy: saved.owner_name }] : [])],
+    })
+    if (updateError) { console.error('createWorkshopCombatant error', updateError); return false }
+    return saved.status === status || setWorkshopCombatantStatus(id, status)
   } catch (e) { console.error('createWorkshopCombatant exception', e); return false }
 }
 
@@ -1269,6 +1290,8 @@ export async function deleteWorkshopCombatant(id) {
   try {
     const { data, error } = await supabase.rpc('eights_delete_stashed_combatant', { p_id: id })
     if (error || data !== true) throw error || new Error('Combatant could not be deleted')
+    // The records are gone. Ask the server to delete any portrait files now.
+    supabase.functions.invoke('portraits', { body: { action: 'cleanup' } }).catch(() => {})
     return true
   } catch (e) {
     console.error('deleteWorkshopCombatant error', e)

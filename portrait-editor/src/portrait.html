@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <title>Eights Portrait Editor</title>
+        <base href="./" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+        <meta name="color-scheme" content="dark light" />
+        <meta name="robots" content="noindex" />
+        <!-- The editor never talks to a server. Eights does all loading and uploading. -->
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; form-action 'none'"
+        />
+        <link rel="stylesheet" href="app/style/embed.scss" />
+        <link rel="stylesheet" href="app/script/portrait/portrait.css" />
+    </head>
+    <body>
+        <header id="bar">
+            <button type="button" id="cancel">Cancel</button>
+            <span id="name"></span>
+            <button type="button" id="save">Save for later</button>
+            <button type="button" id="submit">Submit</button>
+        </header>
+        <main id="stage" aria-label="Drawing canvas"></main>
+        <section id="controls" aria-label="Drawing tools">
+            <div id="tools" role="toolbar" aria-label="Tools"></div>
+            <div id="ink">
+                <label id="size-label">
+                    <span>Size</span>
+                    <input id="size" type="range" min="0" max="100" aria-label="Brush size" />
+                    <span id="dot" aria-hidden="true"><i></i></span>
+                </label>
+                <label id="custom" title="Any color">
+                    <input id="color" type="color" aria-label="Any color" />
+                </label>
+            </div>
+            <div id="palette" role="group" aria-label="Colors"></div>
+        </section>
+        <aside id="layers" aria-label="Layers" hidden></aside>
+        <aside id="view" aria-label="View" hidden></aside>
+        <p id="status" role="status">Opening the editor...</p>
+        <script type="module" src="app/script/portrait/portrait.ts"></script>
+    </body>
+</html>

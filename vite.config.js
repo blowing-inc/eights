@@ -16,6 +16,7 @@ export default defineConfig({
   plugins: [react(), !pages && (await import('@cloudflare/vite-plugin')).cloudflare()],
   test: {
     pool: 'forks',
+    exclude: ['**/node_modules/**', '**/.git/**', 'supabase/.temp/**'], // copies made for a running stack
     coverage: {
       provider: 'v8',
       include: [
@@ -24,6 +25,8 @@ export default defineConfig({
         'src/gameLogic.js',
         'src/lineage.js',
         'src/narrative.js',
+        'src/portraits.js',
+        'src/portraitSave.js',
       ],
       thresholds: {
         lines: 80,

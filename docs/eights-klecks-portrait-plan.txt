@@ -1,7 +1,7 @@
 EIGHTS — COMBATANT PORTRAIT EDITOR
 FIRST RELEASE + FUTURE WORK PLAN
 
-Status — deferred until the core game has a working MVP and the multi-device playthrough is done. See docs/backlog.md for the shared starting point with the motion plan.
+Status — the first release (phases 0 to 4) is built and tested locally. It has not been deployed. Real phones, a stylus and a first-time player still need a check. Section 9 stays future work. Measurements and the fork's change list are in portrait-editor/README.md.
 
 1. PURPOSE
 
@@ -26,7 +26,7 @@ What is kept
 
 What is shown
   - Live games, the Workshop and The Cast show the latest submitted PNG.
-  - A resolved round, including in The Chronicles, shows the PNG from that time: the last one submitted at or before the round's resolvedAt.
+  - A resolved round, including in The Chronicles, shows the PNG from that time: the last one submitted at or before the server recorded the result.
   - If the portrait has changed since, a small control in the image's top right corner switches between Then and Now. Leave it out when both are the same image.
   - If there was no portrait at the time, show the current one labeled Now. If there is none at all, use the placeholder.
 
@@ -91,7 +91,7 @@ Data
   - A public-read table of submitted portraits: ID, combatant ID, image path, dimensions, submitter and submission time. Rows are added by the server and never edited by clients. The latest row that has not been removed is the current portrait.
   - A private table with one row per combatant: PSD path, version number and update time.
   - Keep portrait references out of the room data. The room edit rules compare combatants field by field and would reject an added field. Screens look portraits up by combatant ID.
-  - Work out a past round's image by comparing submission times with the round's resolvedAt. Do not store portrait references on rounds. Keep this in one pure, tested function. resolvedAt comes from the resolving player's device, so a wrong clock could pick a neighboring image. That is acceptable here.
+  - Work out a past round's image by comparing submission times with the round's serverResolvedAt. The database adds that time when it saves a result, so both come from one clock. resolvedAt comes from the resolving player's device and is not used for this. Rounds resolved before the portraits migration have no server time and are older than every portrait. Do not store portrait references on rounds. Keep this in one pure, tested function.
   - Load the portrait history for all combatants on a Chronicles page in one request.
   - Champions need no extra work for the same reason. The next game carries their ID, and the portrait is found from it.
 
@@ -121,7 +121,9 @@ Removal
 
 6. FIRST RELEASE — FITTING INTO EIGHTS
 
-  - The combatant must be saved before it can have a portrait. Offer drawing from the Workshop, from the combatant's page and from the player's own combatants in a game once the roster is locked. This avoids handling art for combatants that may never exist.
+  - Offer drawing from the Workshop, from the combatant's page and from the player's own combatants in a game once the roster is locked.
+  - Also offer it in the Workshop's new and edit forms and in each draft slot, before the combatant is saved. The editor then has one action, Done, and the form keeps the drawing on this device. Nothing is uploaded until the combatant's own record exists, so an abandoned combatant leaves no files on the server.
+  - Creating, saving or stashing the combatant, or locking the roster, queues the drawing for the matching record and publishes it. Canceling, clearing or replacing discards it and leaves any saved portrait alone. A failed upload stays on the device, is reported on every screen and continues after a reload. Linking a guest's seat to an account moves that game's drawings and unfinished saves to the account, with the same request IDs. src/heldPortraits.js holds these rules.
   - Show portraits on the Workshop, The Cast, draft, battle, voting and Chronicles cards. Use a neutral placeholder when there is no image or it fails to load. Compact lists stay readable with names alone.
   - Load only PNGs in normal play. Fetch a PSD only when its owner opens the editor.
   - Use the existing unsaved-work warning when leaving the editor.
@@ -189,9 +191,9 @@ Reliability
   - Extra image sizes or lossless WebP, if measurements justify them.
   - Storage usage reporting.
 
-10. OPEN QUESTIONS AND NON-GOALS
+10. ANSWERS AND NON-GOALS
 
-Phase 0 must answer: PSD round-trip through the embed, fill settings, phone performance, the canvas and layer limits, and how large the fork needs to be.
+Phase 0 chose PSD. No Klecks fill setting removed the halo, so the fork has its own edge fill and needs no Lines and Colors layers. The canvas, card and layer limits stay as planned. Phone performance has only been emulated.
 
 Not planned: a professional illustration suite, vector drawing, live collaborative drawing, AI image generation or a separate application server.
 

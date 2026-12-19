@@ -3,6 +3,7 @@ import { useBrowseState } from '../navigation.js'
 import { useState, useEffect } from 'react'
 import RoundChat from '../components/RoundChat.jsx'
 import { btn, tab } from '../styles.js'
+import LiveCombatantCard from '../components/LiveCombatantCard.jsx'
 import { totalRoundsFor, tallyReactions, groupRoomsForHistory, computeSeriesStandings, computeSeasonToneDisplay } from '../gameLogic.js'
 import { AWARD_TYPE_LABELS } from '../awards.js'
 import { slist, getAwardsForScope } from '../supabase.js'
@@ -178,19 +179,18 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
                   const cardBorder = isWinner ? '0.5px solid var(--color-border-success)' : '0.5px solid var(--color-border-tertiary)'
                   const nameColor  = isWinner ? 'var(--color-text-success)' : 'var(--color-text-primary)'
                   const metaColor  = isWinner ? 'var(--color-text-success)' : 'var(--color-text-tertiary)'
-                  const bioColor   = isWinner ? 'var(--color-text-success)' : 'var(--color-text-secondary)'
 
                   return (
                     <div key={c.id} style={{ padding: '10px 12px', background: cardBg, borderRadius: 'var(--border-radius-md)', border: cardBorder }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: c.bio ? 3 : 0 }}>
-                        <span style={{ fontSize: 14, fontWeight: 500, color: nameColor }}>
-                          {isWinner ? '🏆 ' : isDraw ? '🤝 ' : ''}{c.name}
-                        </span>
-                        <span style={{ fontSize: 11, color: metaColor, flexShrink: 0, marginLeft: 8 }}>
-                          {owner?.name || c.ownerName || '?'}
-                        </span>
-                      </div>
-                      {c.bio && <div style={{ fontSize: 12, color: bioColor, lineHeight: 1.4, marginBottom: 4 }}>{c.bio}</div>}
+                      <LiveCombatantCard combatant={c} round={rd} size={72} name={
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                          <span style={{ fontSize: 14, color: nameColor }}>
+                            {isWinner ? '🏆 ' : isDraw ? '🤝 ' : ''}{c.name}
+                          </span>
+                          <span style={{ fontSize: 11, color: metaColor, flexShrink: 0, marginLeft: 8, fontWeight: 400 }}>
+                            {owner?.name || c.ownerName || '?'}
+                          </span>
+                        </div>}>
                       {voters.length > 0 && (
                         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 5 }}>
                           {voters.map(name => (
@@ -205,6 +205,7 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
                           {cry   > 0 && <span>😂 {cry}</span>}
                         </div>
                       )}
+                      </LiveCombatantCard>
                     </div>
                   )
                 })}

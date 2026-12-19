@@ -22,6 +22,7 @@ import {
   computeSeriesStandings,
   applyDraw,
   applyMerge,
+  combatantIdsInGame,
   replacePlayerIdInRoom,
   buildEvolutionRound,
   getEphemeralBadges,
@@ -1839,6 +1840,17 @@ describe('undoRound (merge)', () => {
 })
 
 // --- replacePlayerIdInRoom ----------------------------------------------------
+
+describe('combatantIdsInGame', () => {
+  it('finds one player\'s roster, evolutions and merges', () => {
+    const room = { combatants: { a: [{ id: 'owl' }], b: [{ id: 'fox' }] }, rounds: [
+      { evolution: { toId: 'owl2', ownerId: 'a' } }, { merge: { toId: 'both', primaryOwnerId: 'a' } },
+      { evolution: { toId: 'fox2', ownerId: 'b' }, merge: null }, {},
+    ] }
+    expect([...combatantIdsInGame(room, 'a')]).toEqual(['owl', 'owl2', 'both'])
+    expect(combatantIdsInGame({}, 'a').size).toBe(0)
+  })
+})
 
 describe('replacePlayerIdInRoom', () => {
   it('refuses to combine two players already in the same room', () => {

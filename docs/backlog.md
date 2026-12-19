@@ -16,11 +16,11 @@ Before extracting a framework, walk through both modes from joining to revisitin
 
 This design pass is deferred. It does not change the current testing priorities or call for a schema change or refactor now.
 
-## Portraits and motion after the game MVP
+## Motion after the game MVP
 
-Defer both proposals, including technical experiments, until the core game has a working MVP. Use feedback from the friends-only playthrough to decide which feature to try first.
+Defer the [motion presentation plan](eights-motion-presentation-plan.txt), including technical experiments, until the core game has a working MVP. Use feedback from the friends-only playthrough.
 
-The [Klecks portrait plan](eights-klecks-portrait-plan.txt) and [motion presentation plan](eights-motion-presentation-plan.txt) meet at the combatant card. Sketch the same card with a doodle, without artwork and with a long name on a narrow phone. Try each feature independently. A game must still work with neither.
+Portraits from the [Klecks portrait plan](eights-klecks-portrait-plan.txt) are built. Later portrait ideas are in its section 9. Both features meet at `CombatantCard.jsx`, which renders a combatant with or without artwork and needs neither the editor nor Motion. A game must still work with neither.
 
 ## Future upgrade — room-scoped guest recovery
 

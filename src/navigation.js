@@ -36,6 +36,14 @@ export function confirmLeave(scope) {
     window.confirm('Discard unsaved changes and leave this screen?')
 }
 
+// The game can move a player on without asking. Give open editors a moment to
+// keep a copy first, but never hold the game up for long.
+export async function keepUnsavedWork() {
+  const copies = []
+  window.dispatchEvent(new CustomEvent('eights:keep', { detail: copies }))
+  if (copies.length) await Promise.race([Promise.all(copies), new Promise(resolve => setTimeout(resolve, 8000))])
+}
+
 // Only public identifiers and browsing preferences go into session history.
 // The object passed by a list is a render shortcut for the initial click only.
 export function useNavigation(start, onTravel) {
@@ -108,10 +116,17 @@ export function useNavigation(start, onTravel) {
     return true
   }
 
+  // Live updates keep callbacks from before a sheet opened, so count its
+  // Back steps from the browser's own state.
+  function position() {
+    const current = readEntry(window.history.state)
+    return (current?.index || 0) + (current?.sheet?.depth || 0)
+  }
+
   // Successful joins replace their form, so Back never replays a submission.
   function replace(page, id) {
     if (!stillHere()) return false
-    const next = { page, id, index: entry.index + depth }
+    const next = { page, id, index: position() }
     setSheet(undefined)
     storeEntry(next)
     setEntry(next)
@@ -119,12 +134,18 @@ export function useNavigation(start, onTravel) {
   }
 
   function home() {
-    if (entry.index + depth) window.history.go(-entry.index - depth)
+    if (position()) window.history.go(-position())
     else if (confirmLeave()) replace('home')
   }
 
   function back() {
     if (entry.index) window.history.back()
+    else home()
+  }
+
+  // Leave the screen along with any sheets above it.
+  function leave() {
+    if (entry.index) window.history.go(entry.index - 1 - position())
     else home()
   }
 
@@ -135,7 +156,7 @@ export function useNavigation(start, onTravel) {
     back()
   }
 
-  return { entry, open, replace, home, back, finishForm, sheet, showSheet }
+  return { entry, open, replace, home, back, leave, finishForm, sheet, showSheet }
 }
 
 // Save only explicitly opted-in controls. A late effect from the departing

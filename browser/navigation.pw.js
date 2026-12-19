@@ -165,6 +165,9 @@ test('Workshop protects dirty edits through canceled navigation and a failed sav
   await page.route('**/rpc/eights_session', route => route.fulfill({ json: { id: 'p', username: 'Finch' } }))
   await page.route('**/rpc/eights_save_workshop_combatant', route =>
     route.fulfill({ status: 403, json: { message: 'Test refusal' } }), { times: 1 })
+  // A refused combatant has no record, so the check for one that landed finds nothing.
+  await page.route('**/rest/v1/combatants?*id=eq.*', (route, request) =>
+    new URL(request.url()).searchParams.has('id') ? route.fulfill({ json: [] }) : route.fallback())
   await page.reload()
   await button(page, /My Workshop/).click()
   const add = button(page, /New combatant/)

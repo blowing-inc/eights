@@ -1,0 +1,385 @@
+diff --git a/src/app/script/app/kl-app.ts b/src/app/script/app/kl-app.ts
+index bea10c1..dee446a 100644
+--- a/src/app/script/app/kl-app.ts
++++ b/src/app/script/app/kl-app.ts
+@@ -76,6 +76,7 @@ import { getSelectionPath2d } from '../bb/multi-polygon/get-selection-path-2d';
+ import { ToolspaceTopRow } from '../klecks/ui/components/toolspace-top-row';
+ import { setupUnfocusOnClickService } from '../klecks/ui/onfocus-on-click-service';
+ import { FloatingLayerPreview } from '../klecks/ui/components/floating-layer-preview';
++import { TPortraitApi, TPortraitOptions, TPortraitTool } from '../portrait/portrait-api';
+ 
+ const toolPaintImg = getIconUrl('tool-paint');
+ const toolHandImg = getIconUrl('tool-hand');
+@@ -142,6 +143,7 @@ export type TKlAppParams = {
+     };
+     aboutEl?: HTMLElement; // replaces info about Klecks in settings tab
+     klRecoveryManager?: KlRecoveryManager; // undefined if IndexedDB fails connecting
++    portrait?: TPortraitOptions; // Eights: engine only, with the compact controls of portrait.ts
+ };
+ 
+ type TKlAppToolId =
+@@ -190,6 +192,8 @@ export class KlApp {
+     private readonly unloadWarningTrigger: UnloadWarningTrigger | undefined;
+     private lastSavedHistoryIndex: number = 0;
+     private readonly klHistory: KlHistory;
++    private readonly portrait: TPortraitOptions | undefined;
++    portraitApi: TPortraitApi | undefined;
+ 
+     private updateLastSaved(): void {
+         this.lastSavedHistoryIndex = this.klHistory.getTotalIndex();
+@@ -198,6 +202,15 @@ export class KlApp {
+     }
+ 
+     private updateCollapse(): void {
++        if (this.portrait) {
++            this.mobileUi.setIsVisible(false);
++            this.toolspace.style.display = 'none';
++            css(this.easel.getElement(), { left: 0 });
++            this.easel.setSize(this.uiWidth, this.uiHeight);
++            this.easel.fitTransform(true);
++            this.statusOverlay.setWide(true);
++            return;
++        }
+         this.mobileUi.setOrientation(this.uiLayout);
+         if (this.uiWidth < this.collapseThreshold) {
+             this.mobileUi.setIsVisible(true);
+@@ -271,6 +284,7 @@ export class KlApp {
+ 
+     constructor(p: TKlAppParams) {
+         setupUnfocusOnClickService();
++        this.portrait = p.portrait;
+         this.embed = p.embed;
+         this.helpPath = p.helpPath ?? 'help.html';
+         // default 2048, unless your screen is bigger than that (that computer then probably has the horsepower for that)
+@@ -298,8 +312,8 @@ export class KlApp {
+             },
+         });
+ 
+-        this.uiWidth = Math.max(0, window.innerWidth);
+-        this.uiHeight = Math.max(0, window.innerHeight);
++        this.uiWidth = Math.max(0, p.portrait?.parent.clientWidth ?? window.innerWidth);
++        this.uiHeight = Math.max(0, p.portrait?.parent.clientHeight ?? window.innerHeight);
+         let exportType: TExportType = 'png';
+ 
+         const initialWidth = Math.max(
+@@ -405,6 +419,7 @@ export class KlApp {
+                 currentBrushUi.setColor(color);
+                 this.mobileColorUi.setColor(color);
+                 currentColor = BB.copyObj(color);
++                this.portrait?.onColor(color);
+             },
+             onSetSize: (size) => {
+                 currentBrushUi.setSize(size);
+@@ -673,10 +688,22 @@ export class KlApp {
+                             this.mobileColorUi.setIsEyedropping(false);
+                             this.easel.setTool(this.toolspaceToolRow.getActive());
+                         }
++                        this.portrait?.onPicked();
+                     },
+                 }),
+                 paintBucket: new EaselPaintBucket({
+                     onFill: (p) => {
++                        if (this.portrait) {
++                            this.klCanvas.portraitFill(
++                                currentLayerIndex,
++                                p.x,
++                                p.y,
++                                this.klColorSlider.getColor(),
++                                this.portrait.fillTolerance,
++                            );
++                            this.easel.requestRender();
++                            return;
++                        }
+                         this.klCanvas.floodFill(
+                             currentLayerIndex,
+                             p.x,
+@@ -873,6 +900,14 @@ export class KlApp {
+                     event.preventDefault();
+                     redo();
+                 }
++                if (this.portrait) {
++                    // The remaining shortcuts reach tools that are not offered.
++                    const tool = { b: 'pen', e: 'eraser', g: 'fill' }[comboStr];
++                    if (tool && !isRepeat) {
++                        this.portraitApi?.setTool(tool as TPortraitTool);
++                    }
++                    return;
++                }
+                 if (!this.embed) {
+                     if (['ctrl+s', 'cmd+s'].includes(comboStr) && !isRepeat) {
+                         event.preventDefault();
+@@ -1193,6 +1228,9 @@ export class KlApp {
+ 
+         let overlayToolspace;
+         setTimeout(() => {
++            if (this.portrait) {
++                return;
++            }
+             overlayToolspace = new KL.OverlayToolspace({
+                 enabledTest: () => {
+                     return KL.DIALOG_COUNTER.get() === 0 && !this.easel.getIsLocked();
+@@ -1653,6 +1691,7 @@ export class KlApp {
+             klHistory: this.klHistory,
+             onUpdateProject: () => this.easelProjectUpdater.update(),
+             onClearLayer: () => clearLayer(false, true),
++            isPortrait: !!this.portrait,
+         });
+         this.layerPreview = new KL.LayerPreview({
+             klRootEl: this.rootEl,
+@@ -1695,6 +1734,7 @@ export class KlApp {
+             tempHistory,
+             onCanUndoRedoChange: (canUndo, canRedo) => {
+                 this.toolspaceToolRow.updateUndoRedo(canUndo, canRedo);
++                this.portrait?.onUndoRedo(canUndo, canRedo);
+                 this.mobileUi.updateUndoRedo(canUndo, canRedo);
+             },
+         });
+@@ -2249,10 +2289,12 @@ export class KlApp {
+             );
+         }
+ 
+-        this.unloadWarningTrigger = new UnloadWarningTrigger({
+-            klHistory: this.klHistory,
+-            getLastSavedHistoryIndex: () => this.lastSavedHistoryIndex,
+-        });
++        if (!this.portrait) {
++            this.unloadWarningTrigger = new UnloadWarningTrigger({
++                klHistory: this.klHistory,
++                getLastSavedHistoryIndex: () => this.lastSavedHistoryIndex,
++            });
++        }
+ 
+         {
+             window.addEventListener('resize', () => {
+@@ -2327,6 +2369,59 @@ export class KlApp {
+             });
+         }
+         this.saveReminder?.init();
++
++        if (p.portrait) {
++            const setCanvasTool = (tool: 'brush' | 'paintBucket' | 'hand') => {
++                this.toolspaceToolRow.setActive(tool);
++                this.easel.setTool(tool);
++            };
++            this.layersUi.setIsVisible(false);
++            this.portraitApi = {
++                setTool: (tool) => {
++                    if (tool === 'picker') {
++                        this.easel.setTool('eyedropper');
++                    } else if (tool === 'fill' || tool === 'hand') {
++                        setCanvasTool(tool === 'fill' ? 'paintBucket' : 'hand');
++                    } else {
++                        brushTabRow.open(tool === 'pen' ? 'penBrush' : 'eraserBrush');
++                        setCurrentBrush(tool === 'pen' ? 'penBrush' : 'eraserBrush');
++                        setCanvasTool('brush');
++                    }
++                    p.portrait!.onTool(tool);
++                },
++                setColor: (color) =>
++                    brushSettingService.setColor(new BB.RGB(color.r, color.g, color.b)),
++                setSize: (radius) => {
++                    brushUiMap.penBrush.setSize(radius);
++                    // Rubbing out needs a wider tip than drawing.
++                    brushUiMap.eraserBrush.setSize(radius * 2);
++                    this.easelBrush.setBrush({ radius: currentBrushUi.getSize() });
++                },
++                undo: () => undo(),
++                redo: () => redo(),
++                clear: () => {
++                    this.klCanvas.reset({
++                        width: this.klCanvas.getWidth(),
++                        height: this.klCanvas.getHeight(),
++                        color: { r: ERASE_COLOR, g: ERASE_COLOR, b: ERASE_COLOR },
++                    });
++                    this.layersUi.update(0);
++                    setCurrentLayer(0);
++                    this.easelProjectUpdater.update();
++                },
++                fit: () => this.easel.fitTransform(),
++                zoom: (factor) => this.easel.scale(factor),
++                layersEl: this.layersUi.getElement(),
++                showLayers: (isVisible) => {
++                    this.layersUi.setIsVisible(isVisible);
++                    isVisible && this.layersUi.update();
++                },
++                getChangeCount: () => this.klHistory.getChangeCount(),
++                onChange: (listener) => this.klHistory.addListener(listener),
++            };
++            this.portraitApi.setTool('pen');
++            new ResizeObserver(() => this.resize(0, 0)).observe(p.portrait.parent);
++        }
+     }
+ 
+     // -------- interface --------
+@@ -2336,6 +2431,11 @@ export class KlApp {
+     }
+ 
+     resize(w: number, h: number): void {
++        if (this.portrait) {
++            // Rotation and the phone keyboard resize the stage, never the drawing.
++            w = this.portrait.parent.clientWidth;
++            h = this.portrait.parent.clientHeight;
++        }
+         // iPad scrolls down when increasing text zoom
+         if (window.scrollY > 0) {
+             window.scrollTo(0, 0);
+diff --git a/src/app/script/klecks/canvas/kl-canvas.ts b/src/app/script/klecks/canvas/kl-canvas.ts
+index 54fe3dc..53c23c9 100644
+--- a/src/app/script/klecks/canvas/kl-canvas.ts
++++ b/src/app/script/klecks/canvas/kl-canvas.ts
+@@ -2,6 +2,7 @@ import { BB } from '../../bb/bb';
+ import { ctx, freeCanvas } from '../../bb/base/canvas';
+ import { changeCanvasDimensions } from '../../bb/base/change-canvas-dimensions';
+ import { floodFillBits } from '../image-operations/flood-fill';
++import { fillWithEdges } from '../../portrait/edge-fill';
+ import { drawShape } from '../image-operations/shape-tool';
+ import { renderText, TRenderTextParam } from '../image-operations/render-text';
+ import {
+@@ -48,7 +49,7 @@ import { TIndexBounds } from '../../bb/bb-types';
+ import { LayerCompositor } from './layer-compositor';
+ import { getMixModeStr } from './get-mix-mode';
+ 
+-export const MAX_LAYERS = 16;
++export const MAX_LAYERS = 8; // Eights: keeps phones within their canvas memory
+ 
+ export type TKlCanvasLayer = {
+     id: TLayerId;
+@@ -1021,6 +1022,60 @@ export class KlCanvas {
+         }
+     }
+ 
++    /** Eights: fill everything the tapped color touches, without a halo along lines. */
++    portraitFill(layerIndex: number, x: number, y: number, rgb: TRgb, tolerance: number): void {
++        x = Math.floor(x);
++        y = Math.floor(y);
++        if (x < 0 || y < 0 || x >= this.width || y >= this.height) {
++            return;
++        }
++        const size = [0, 0, this.width, this.height] as const;
++        const targetLayer = this.layers[layerIndex];
++        const composedCanvas = this.getCanvas();
++        const composed = BB.ctx(composedCanvas).getImageData(...size).data;
++        BB.freeCanvas(composedCanvas);
++
++        let covered: Uint8ClampedArray | undefined;
++        const above = this.layers.slice(layerIndex + 1).filter((l) => l.isVisible && l.opacity > 0);
++        if (above.length) {
++            const canvas = BB.canvas(this.width, this.height);
++            const ctx = BB.ctx(canvas);
++            above.forEach((l) => ctx.drawImage(l.canvas, 0, 0));
++            covered = ctx.getImageData(...size).data;
++            BB.freeCanvas(canvas);
++        }
++
++        const { data: filled } = floodFillBits(
++            composed,
++            undefined,
++            this.width,
++            this.height,
++            x,
++            y,
++            tolerance,
++            0,
++            true,
++        );
++        const image = targetLayer.context.getImageData(...size);
++        fillWithEdges({
++            composed,
++            filled,
++            target: image.data,
++            covered,
++            width: this.width,
++            height: this.height,
++            start: y * this.width + x,
++            rgb,
++        });
++        targetLayer.context.putImageData(image, 0, 0);
++        this.klHistory.push({
++            layerMap: createLayerMap(this.layers, {
++                layerId: targetLayer.id,
++                attributes: ['tiles'],
++            }),
++        });
++    }
++
+     /**
+      * draw geometric shape (circle, line, rect)
+      * @param layerIndex
+diff --git a/src/app/script/klecks/events/line-smoothing.ts b/src/app/script/klecks/events/line-smoothing.ts
+index 3258c31..d46b94f 100644
+--- a/src/app/script/klecks/events/line-smoothing.ts
++++ b/src/app/script/klecks/events/line-smoothing.ts
+@@ -20,6 +20,7 @@ export class LineSmoothing {
+               pressure: number;
+           }
+         | undefined;
++    private lastInput: TDrawMoveEvent | undefined;
+     private interval: ReturnType<typeof setInterval> | undefined;
+     private timeout: ReturnType<typeof setTimeout> | undefined;
+ 
+@@ -35,6 +36,12 @@ export class LineSmoothing {
+         clearTimeout(this.timeout);
+         clearInterval(this.interval);
+ 
++        // Finish where the pointer was lifted, so a quick stroke is not cut short.
++        if (event.type === 'up' && this.lastInput && this.smoothing > 0) {
++            this.chainOut?.(this.lastInput);
++        }
++        this.lastInput = event.type === 'move' ? BB.copyObj(event) : undefined;
++
+         if (event.type === 'down') {
+             this.lastMixedInput = {
+                 x: event.x,
+diff --git a/src/app/script/klecks/ui/easel/easel.config.ts b/src/app/script/klecks/ui/easel/easel.config.ts
+index e2e1fd5..60f5bef 100644
+--- a/src/app/script/klecks/ui/easel/easel.config.ts
++++ b/src/app/script/klecks/ui/easel/easel.config.ts
+@@ -1,6 +1,7 @@
+ import { TPointerType } from '../../../bb/input/event.types';
+ 
+-export const DEFAULT_DOUBLE_TAP_POINTER_TYPES: TPointerType[] = ['touch'];
++// Waiting for a second tap would delay fills and dots, and swallow two close ones.
++export const DEFAULT_DOUBLE_TAP_POINTER_TYPES: TPointerType[] = [];
+ 
+ // triggers for switching into temp tool
+ export const TEMP_TRIGGERS_KEYS = ['space', 'alt', 'r', 'z'] as const;
+diff --git a/src/app/script/klecks/ui/tool-tabs/layers-ui/layers-ui.ts b/src/app/script/klecks/ui/tool-tabs/layers-ui/layers-ui.ts
+index edd5a56..ede951f 100644
+--- a/src/app/script/klecks/ui/tool-tabs/layers-ui/layers-ui.ts
++++ b/src/app/script/klecks/ui/tool-tabs/layers-ui/layers-ui.ts
+@@ -45,6 +45,7 @@ export type TLayersUiParams = {
+     klHistory: KlHistory;
+     onUpdateProject: () => void; // triggers update of easel
+     onClearLayer: () => void;
++    isPortrait?: boolean; // Eights: no blending, clipping or advanced merging
+ };
+ 
+ export class LayersUi {
+@@ -693,9 +694,13 @@ export class LayersUi {
+                         this.duplicateBtn,
+                         this.mergeBtn,
+                         renameBtn,
+-                        this.clippingToggle.getElement(),
+-                        c(',grow-1'),
+-                        this.moreDropdown.getElement(),
++                        ...(p.isPortrait
++                            ? []
++                            : [
++                                  this.clippingToggle.getElement(),
++                                  c(',grow-1'),
++                                  this.moreDropdown.getElement(),
++                              ]),
+                     ]),
+                 );
+ 
+@@ -804,6 +809,10 @@ export class LayersUi {
+ 
+         this.rootEl.append(listDiv);
+ 
++        if (p.isPortrait) {
++            modeWrapper.remove();
++        }
++
+         this.klHistory.addListener(() => {
+             if (this.rootEl.style.display !== 'block') {
+                 return;

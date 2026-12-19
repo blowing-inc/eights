@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import './RoundRecord.css'
+import LiveCombatantCard from './LiveCombatantCard.jsx'
 import Modal from './Modal.jsx'
 import RoundChat from './RoundChat.jsx'
 import { btn } from '../styles.js'
@@ -35,12 +36,16 @@ export function RoundRecord({ round, showSheet, compact = false }) {
       const merged = round.merge?.fromIds?.includes(c.id) ?? (tied && !!round.merge)
       const change = merged ? round.merge : winner ? round.evolution : null
       const result = winner ? '🏆 Winner' : merged ? 'Merged' : tied ? (round.drawOutcome === 'all_advance' ? 'Advances' : 'Draw') : ''
-      const fighter = <button key={c.id} className="record-fighter" data-result={Boolean(result)}
+      const fighter = !compact ? <div key={c.id} className="record-card" data-result={Boolean(result)} onClick={() => showSheet(c)}>
+        {result && <small>{result}</small>}
+        <LiveCombatantCard combatant={c} round={round}>
+          <button className="record-stats" aria-label={'Stats for ' + c.name}>📊 Stats</button>
+        </LiveCombatantCard>
+      </div> : <button key={c.id} className="record-fighter" data-result={Boolean(result)}
         onClick={() => showSheet(c)}>
         <span>
           {result && <small>{result}</small>}
           <strong>{c.name}</strong>
-          {!compact && c.bio && <span className="record-bio">{c.bio}</span>}
         </span>
         <span className="record-stats">📊 Stats</span>
       </button>

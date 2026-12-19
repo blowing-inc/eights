@@ -15,12 +15,14 @@
 //   merge-users       { roomUpdates, dropUserId, keepId }
 //   link-guest        { roomUpdates, guestId, userId, ownerName }
 //   delete-combatant  { id }
+//   remove-portrait   { id }
 //   update-combatant  { id, updates }
 //   set-combatant-stats { id, diffs }
 //   delete-game       { roomId }
 //   end-game          { roomId, revision }
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { emptyTrash } from '../portraits/cleanup.ts'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -207,6 +209,18 @@ Deno.serve(async (req: Request) => {
         const { id } = params as { id: string }
         const { error } = await db.from('combatants').delete().eq('id', id)
         if (error) throw error
+        await emptyTrash(db)
+        return ok()
+      }
+
+      // The submission before it becomes the current portrait again.
+      case 'remove-portrait': {
+        const { id } = params as { id: unknown }
+        if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id)) return err('Invalid portrait.')
+        const { data, error } = await db.rpc('eights_portrait_remove', { p_id: id })
+        if (error) throw error
+        if (!data) return err('Portrait not found.', 404)
+        await emptyTrash(db)
         return ok()
       }
 

@@ -18,6 +18,7 @@ export default [
       "scripts/coverage/**",
       ".claude/**",
       "supabase/functions/**",
+      "public/portrait-editor/**",
     ],
   },
   {

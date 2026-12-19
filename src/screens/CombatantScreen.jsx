@@ -2,6 +2,7 @@ import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState } from 'react'
 import Screen from '../components/Screen.jsx'
 import { btn, inp } from '../styles.js'
+import LivePortrait from '../components/LivePortrait.jsx'
 import { sset } from '../supabase.js'
 import { canEditCombatant } from '../gameLogic.js'
 
@@ -36,9 +37,9 @@ export default function CombatantScreen({ room, combatant, playerId, onBack, onV
 
   return (
     <Screen title={c.name} onBack={onBack}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: '1.5rem' }}>
-        <div style={{ width: 56, height: 56, borderRadius: 'var(--border-radius-md)', background: owner ? owner.color + '22' : 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>⚔️</div>
-        <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: '1.5rem', overflowWrap: 'anywhere' }}>
+        <LivePortrait combatantId={c.id} name={c.name} alt={'Portrait of ' + c.name} size={128} />
+        <div style={{ minWidth: 0 }}>
           <h2 style={{ fontSize: 20, fontWeight: 500, margin: '0 0 2px', color: 'var(--color-text-primary)' }}>{c.name}</h2>
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>Created by {owner?.name || 'unknown'}</p>
         </div>
