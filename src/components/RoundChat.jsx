@@ -36,7 +36,7 @@ export default function RoundChat({ messages, onSend }) {
         <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: '0 0 8px' }}>No messages yet.</p>
       )}
       {msgs.length > 0 && (
-        <div role="log" aria-label="Round messages" ref={messagesRef} style={{ maxHeight: 180, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 5, marginBottom: onSend ? 10 : 0, paddingRight: 2 }}>
+        <div role="log" aria-label="Round messages" ref={messagesRef} className="round-chat-log" style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 5, marginBottom: onSend ? 10 : 0, paddingRight: 2 }}>
           {msgs.map((m, i) => (
             <div key={i} style={{ fontSize: 13, overflowWrap: 'anywhere' }}>
               <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--color-text-secondary)', marginRight: 5 }}>{m.playerName}:</span>

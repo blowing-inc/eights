@@ -24,6 +24,7 @@ export default defineConfig({
         'src/awards.js',
         'src/gameLogic.js',
         'src/lineage.js',
+        'src/matchup.js',
         'src/narrative.js',
         'src/portraits.js',
         'src/portraitSave.js',

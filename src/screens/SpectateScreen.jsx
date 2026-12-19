@@ -1,12 +1,16 @@
 import { PageBack } from '../components/PageHeader.jsx'
 import { useState, useEffect } from 'react'
-import LiveCombatantCard from '../components/LiveCombatantCard.jsx'
+import MatchupGrid from '../components/MatchupGrid.jsx'
+import ArenaPanel from '../components/ArenaPanel.jsx'
+import ContextStrip from '../components/ContextStrip.jsx'
+import { RoundEvents, RoundHeading, RoundLayout } from '../components/RoundLayout.jsx'
 import { RoundRecord } from '../components/RoundRecord.jsx'
 import DevBanner from '../components/DevBanner.jsx'
 import SpectatorList from '../components/SpectatorList.jsx'
 import { btn } from '../styles.js'
-import { sget, sset, subscribeToRoom } from '../supabase.js'
-import { totalRoundsFor, normalizeRoomSettings, toggleReaction, tallyReactions } from '../gameLogic.js'
+import { getGroupsForCombatants, sget, sset, subscribeToRoom } from '../supabase.js'
+import { totalRoundsFor, normalizeRoomSettings, toggleReaction } from '../gameLogic.js'
+import { civilWars, sprungTrap, votingStatus } from '../matchup.js'
 
 export default function SpectateScreen({ room: init, review, showSheet, playerId, setRoom, onHome }) {
   const [room, setLocal] = useState(init)
@@ -19,6 +23,12 @@ export default function SpectateScreen({ room: init, review, showSheet, playerId
   const round        = room.currentRound > 0 ? room.rounds[room.currentRound - 1] : null
   const inVote       = room.phase === 'voting' || room.phase === 'vote'
   const realPlayers  = room.players.filter(p => !p.isBot)
+  const [groups, setGroups] = useState({})
+
+  useEffect(() => {
+    if (!inVote || !round?.combatants?.length) return
+    getGroupsForCombatants(round.combatants.map(c => c.id)).then(setGroups)
+  }, [round?.id, inVote]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Reactions (spectators can react the same way players do) ─────────────────
   async function castReaction(combatantId, emoji) {
@@ -124,101 +134,31 @@ export default function SpectateScreen({ room: init, review, showSheet, playerId
 
   // Vote / deliberation — full reaction UI
   if (inVote && round) {
-    const anonymous   = room.settings?.anonymousCombatants || false
-    const blindVoting = room.settings?.blindVoting || false
-    const picks       = round.picks || {}
-    const allVoted    = realPlayers.every(p => picks[p.id])
-    const showPickers = !blindVoting || allVoted
+    const { anonymousCombatants: anonymous, blindVoting } = normalizeRoomSettings(room.settings)
+    const voting = votingStatus(round, room.players, { blindVoting })
+    const table = <section className="round-card">
+      <h3>The table</h3>
+      <ul className="connection-strip stacked round-seats">
+        {realPlayers.map(p => <li key={p.id}>
+          <i aria-hidden="true" style={{ background: p.color }} /> {p.name}
+          {voting.pickedIds.includes(p.id) && <span className="connection-picked">✓ Picked</span>}
+        </li>)}
+      </ul>
+    </section>
 
-    // Detect trap
-    const trapAnnouncement = (() => {
-      for (const c of round.combatants) {
-        if (!c.trapTarget) continue
-        const target = round.combatants.find(other => other.id === c.trapTarget.targetId)
-        if (!target) continue
-        const trapperOwner = room.players.find(p => p.id === c.ownerId)
-        const targetOwner  = room.players.find(p => p.id === target.ownerId)
-        return {
-          trapperPlayer: trapperOwner?.name || c.ownerName || '?',
-          trapperCombatant: c.name,
-          targetPlayer: targetOwner?.name || c.trapTarget.targetOwnerName || '?',
-          targetCombatant: target.name,
-        }
-      }
-      return null
-    })()
-
-    return (
-      <div style={{ padding: '1rem', maxWidth: 500, margin: '0 auto' }}>
-        {room.devMode && <DevBanner />}
-        <Header title={`Round ${round.number}`} />
-
-        {trapAnnouncement && (
-          <div style={{ marginBottom: '1.5rem', padding: '16px 18px', background: 'var(--color-background-danger)', border: '1.5px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-lg)', textAlign: 'center' }}>
-            <div style={{ fontSize: 28, marginBottom: 6 }}>🪤</div>
-            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--color-text-danger)', marginBottom: 8 }}>Trap sprung</div>
-            <div style={{ fontSize: 20, fontWeight: 500, color: 'var(--color-text-primary)', lineHeight: 1.35 }}>
-              {anonymous ? (
-                <><span style={{ color: 'var(--color-text-danger)' }}>{trapAnnouncement.trapperCombatant}</span>{' '}has set a trap for{' '}<span style={{ color: 'var(--color-text-danger)' }}>{trapAnnouncement.targetCombatant}</span></>
-              ) : (
-                <>{trapAnnouncement.trapperPlayer}'s <span style={{ color: 'var(--color-text-danger)' }}>{trapAnnouncement.trapperCombatant}</span>{' '}has trapped{' '}{trapAnnouncement.targetPlayer}'s <span style={{ color: 'var(--color-text-danger)' }}>{trapAnnouncement.targetCombatant}</span></>
-              )}
-            </div>
-          </div>
-        )}
-
-        <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, margin: '0 0 1.5rem' }}>Deliberation in progress. React while you wait.</p>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {round.combatants.map(c => {
-            const owner = room.players.find(p => p.id === c.ownerId)
-            const pr = round.playerReactions || {}
-            const myReaction = (pr[playerId] || {})[c.id]
-            const { heart, angry, cry } = tallyReactions(pr, c.id)
-
-            const voters = realPlayers.filter(p => picks[p.id] === c.id).map(p => p.name)
-
-            return (
-              <div key={c.id} style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)', overflow: 'hidden' }}>
-                <div style={{ padding: '14px 16px' }}>
-                  <LiveCombatantCard combatant={c} name={<span style={{ fontSize: 17 }}>{c.name}</span>}>
-                    {!anonymous && <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 5 }}>by {owner?.name || c.ownerName}</div>}
-                  </LiveCombatantCard>
-                </div>
-
-                {showPickers && voters.length > 0 && (
-                  <div style={{ padding: '4px 16px 8px', display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                    {voters.map(name => (
-                      <span key={name} style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', borderRadius: 99, border: '0.5px solid var(--color-border-info)' }}>{name}</span>
-                    ))}
-                  </div>
-                )}
-                {blindVoting && !allVoted && (
-                  <div style={{ padding: '4px 16px 8px', borderTop: '0.5px solid var(--color-border-tertiary)' }}>
-                    <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)' }}>Votes hidden until everyone picks</span>
-                  </div>
-                )}
-
-                <div style={{ padding: '6px 12px 10px', borderTop: '0.5px solid var(--color-border-tertiary)', display: 'flex', gap: 6 }}>
-                  {[['heart','❤️',heart],['angry','😡',angry],['cry','😂',cry]].map(([key,icon,count]) => (
-                    <button key={key} onClick={() => castReaction(c.id, key)}
-                      style={{ background: myReaction === key ? 'var(--color-background-info)' : 'var(--color-background-tertiary)', border: myReaction === key ? '1px solid var(--color-border-info)' : '0.5px solid var(--color-border-tertiary)', borderRadius: 99, padding: '7px 12px', fontSize: 15, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
-                      {icon}{count > 0 && <span style={{ fontSize: 11, color: 'var(--color-text-secondary)' }}>{count}</span>}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-
-        {round.winner && (
-          <div style={{ marginTop: '1.5rem', padding: '14px 16px', background: 'var(--color-background-success)', border: '0.5px solid var(--color-border-success)', borderRadius: 'var(--border-radius-lg)', textAlign: 'center' }}>
-            <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-success)' }}>🏆 {round.winner.name} wins Round {round.number}</span>
-          </div>
-        )}
-      </div>
-    )
+    return <RoundLayout sidebar={table}>
+      <PageBack onClick={onHome} home />
+      {room.devMode && <DevBanner />}
+      <RoundHeading number={round.number} total={totalRoundsFor(room)} voting={voting} spectators={spectators} onReview={review} />
+      <RoundEvents trap={sprungTrap(round, room.players)} anonymous={anonymous} wars={civilWars(round.combatants, groups)} />
+      <p className="round-hint">Deliberation in progress. Open a combatant to react while you wait.</p>
+      <MatchupGrid key={round.id} combatants={round.combatants} players={room.players} playerId={playerId}
+        anonymous={anonymous} reactions={round.playerReactions} voting={voting} groups={groups}
+        onReact={castReaction} onRecord={showSheet} />
+      <ArenaPanel arena={round.arena} />
+      <ContextStrip room={room} live />
+      {round.winner && <div className="round-notice">🏆 {round.winner.name} wins Round {round.number}</div>}
+    </RoundLayout>
   }
 
   return null

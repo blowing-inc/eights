@@ -12,8 +12,10 @@ import { issueGuestRecovery, revokeGuestRecovery } from '../supabase.js'
 //   presentIds — string[] from trackRoomPresence onPresenceChange callback
 //   isHost     — bool
 //   roomCode   — string (4-char room code, used in the rejoin URL)
+//   pickedIds  — optional ids of players whose pick may be shown as made
+//   stacked    — list one player per line, for a sidebar
 
-export default function ConnectionStatus({ players, presentIds, isHost, roomCode }) {
+export default function ConnectionStatus({ players, presentIds, isHost, roomCode, pickedIds = [], stacked = false }) {
   const opener = useRef(null)
   function dismiss() {
     setActivePlayerId(null)
@@ -69,14 +71,15 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
   const activePlayer = humans.find(p => p.id === activePlayerId)
 
   return (
-    <div style={{ position: 'relative', marginBottom: 12 }}
+    <div style={{ position: 'relative', marginBottom: stacked ? 0 : 12 }}
       onKeyDown={e => { if (e.key === 'Escape' && activePlayer) dismiss() }}>
       {/* Dot strip */}
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+      <div className={stacked ? 'connection-strip stacked' : 'connection-strip'}>
         {humans.map((player, i) => {
           const online  = presentIds.includes(player.id)
           const color   = player.color || playerColor(i)
           const isActive = activePlayerId === player.id
+          const picked = pickedIds.includes(player.id)
 
           const actionable = isHost && (!online || player.isGuest)
           const Presence = actionable ? 'button' : 'span'
@@ -84,12 +87,11 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
             <Presence
               key={player.id}
               aria-expanded={actionable ? isActive : undefined}
-              aria-label={actionable ? player.name + (online ? ' connected' : ' offline') + ', rejoin options' : undefined}
               onClick={actionable ? e => { opener.current = e.currentTarget; handleDotClick(player) } : undefined}
               title={online ? player.name + ' — connected' : player.name + ' — disconnected'}
               style={{
                 display: 'flex', alignItems: 'center', gap: 5,
-                background: 'transparent', border: 0, padding: 0,
+                background: 'transparent', border: 0, padding: 0, fontSize: 'inherit',
                 cursor: actionable ? 'pointer' : 'default',
               }}
             >
@@ -104,12 +106,14 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
                 transition: 'opacity 0.2s',
               }} />
               <span style={{
-                fontSize: 11,
+                fontSize: 'inherit',
                 color: online ? 'var(--color-text-secondary)' : 'var(--color-text-tertiary)',
               }}>
                 {player.name}
-                {!actionable && <span className="sr-only">{online ? ' connected' : ' offline'}</span>}
+                <span className="sr-only">{online ? ' connected' : ' offline'}</span>
               </span>
+              {picked && <span className="connection-picked">✓ Picked</span>}
+              {actionable && <span className="sr-only">, rejoin options</span>}
             </Presence>
           )
         })}

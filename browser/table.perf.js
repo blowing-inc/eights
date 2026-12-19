@@ -84,13 +84,14 @@ async function runTable(page) {
   const startupGzip = [...new Set(scripts)].reduce((sum, path) =>
     sum + gzipSync(readFileSync('dist' + path)).length, 0)
   expect(startupGzip).toBeGreaterThan(0)
-  await measure('join', () => button('Join room').click(), button('Sage 7'))
-  await measure('vote', () => button('Sage 7').click(), button(/Confirm win/))
+  await measure('join', () => button('Join room').click(), button('Vote for Sage 7'))
+  await measure('vote', () => button('Vote for Sage 7').click(), button(/Confirm .* as winner/))
+  await button('Sage 7').click()
   await measure('stats', () => button('View record for Sage 7').click(),
     page.getByRole('dialog').getByText('Wins', { exact: true }).first())
   await button('Close record').click()
-  await measure('resolve', () => button(/Confirm win/).click(), button('Reveal Round 8'))
-  await measure('reveal', () => button('Reveal Round 8').click(), button('Sage 8'))
+  await measure('resolve', () => button(/Confirm .* as winner/).click(), button('Reveal Round 8'))
+  await measure('reveal', () => button('Reveal Round 8').click(), button('Vote for Sage 8'))
   expect(game.rounds[6].winner.id).toBe('p16')
   const requests = Object.values(calls).reduce((sum, count) => sum + count, 0)
   return { startupGzip, responseBytes, requests, calls, timings, rendering }

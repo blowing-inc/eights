@@ -1,21 +1,40 @@
 import { useState, useEffect } from 'react'
 import Pill from './Pill.jsx'
-import { getSeason } from '../supabase.js'
+import { getLeagueName, getSeason } from '../supabase.js'
 
 // Compact ambient strip shown at the top of draft, vote, and game-end screens.
 // Surfaces season context, tone, and (when relevant) the current arena.
 // Returns null when there is nothing to show.
-export default function ContextStrip({ room, currentArena }) {
+//   live   the quieter line below a live round's arena panel. It adds the league
+//          and leaves the arena to that panel.
+export default function ContextStrip({ room, currentArena, live = false }) {
   const [season, setSeason] = useState(null)
+  const [league, setLeague] = useState(null)
 
   useEffect(() => {
     if (!room.seasonId) return
     getSeason(room.seasonId).then(setSeason)
   }, [room.seasonId])
 
+  const leagueId = live && season?.league_id
+  useEffect(() => {
+    if (leagueId) getLeagueName(leagueId).then(setLeague)
+  }, [leagueId])
+
   const tone     = room.tone
   const hasTone  = tone?.tags?.length > 0 || !!tone?.premise
   const hasArena = !!currentArena
+
+  if (live) {
+    const game = room.seriesIndex ? (season ? 'Game ' : 'Series game ') + room.seriesIndex : null
+    const setting = [league, season?.name, game].filter(Boolean).join(' · ')
+    if (!setting && !hasTone) return null
+    return <div className="round-context">
+      {setting && <span>{setting}</span>}
+      {tone?.tags?.length > 0 && <span className="round-context-tags">{tone.tags.map(tag => <Pill key={tag}>{tag}</Pill>)}</span>}
+      {tone?.premise && <em>{tone.premise}</em>}
+    </div>
+  }
 
   if (!season && !hasTone && !hasArena) return null
 

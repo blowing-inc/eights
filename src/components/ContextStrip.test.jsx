@@ -94,4 +94,13 @@ describe('ContextStrip render paths', () => {
     expect(html).toContain('Everyone is cursed')
     expect(html).toContain('@ Colosseum')
   })
+
+  it('leaves the arena to its panel in a live round, and nothing behind without context', () => {
+    const live = room => renderToStaticMarkup(<ContextStrip live room={makeRoom(room)} currentArena={{ name: 'Colosseum' }} />)
+    expect(live()).toBe('')
+    expect(live({ seasonId: 's1' })).toBe('')
+    const html = live({ seriesIndex: 2, tone: { tags: ['Funny'], premise: 'Everyone is cursed' } })
+    for (const text of ['Series game 2', 'Funny', 'Everyone is cursed']) expect(html).toContain(text)
+    expect(html).not.toContain('Colosseum')
+  })
 })

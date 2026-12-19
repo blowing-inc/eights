@@ -4,6 +4,7 @@ import './Portrait.css'
 // One square portrait. The box keeps its size with no image, a slow image or a
 // failed one, and the previous image stays until the next has loaded.
 // image is { src, label?, otherSrc? } as returned by usePortrait.
+// size is in pixels, or '100%' to fill a box sized by the stylesheet.
 export default function Portrait({ name, image, size = 88, alt = '' }) {
   const [showsOther, setShowsOther] = useState(false)
   const [shown, setShown] = useState(null)

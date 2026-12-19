@@ -24,7 +24,7 @@ If you sign into an existing account from a guest seat, wait for the game link t
 
 ### Recovering a guest
 
-If the guest has already connected as a player, the game host can tap their offline name in the connection strip and choose **Copy rejoin link**. Send it privately. Anyone who opens it can act as that guest across games, manage their creations and register the identity. It replaces the receiving browser's guest session. Use a spectator link for someone who only wants to watch.
+If the guest has already connected as a player, the game host can tap their offline name under **The table** during a round, or in the connection strip on other screens, and choose **Copy rejoin link**. Send it privately. Anyone who opens it can act as that guest across games, manage their creations and register the identity. It replaces the receiving browser's guest session. Use a spectator link for someone who only wants to watch.
 
 The link works once within an hour. Copying a new link replaces the unused one. To cancel pending links and end guest sessions restored through this game, tap the guest's name even if online and choose **Revoke recovery access**. The original browser and sessions restored through other games keep working. Revocation cannot undo saved actions.
 
@@ -34,7 +34,7 @@ If you played under several guest identities, an admin can link them to one regi
 
 ### Keyboard and browser controls
 
-You can type your PIN or use the keypad. Backspace removes a digit. During a matchup, focus a combatant's name and press Enter or Space to pick them. Opening their record keeps your pick. Escape or Back steps out of the record.
+You can type your PIN or use the keypad. Backspace removes a digit. During a matchup, each combatant has a **Vote** button. Focus it and press Enter or Space to pick them. Their name opens and closes the card without voting. Opening their record keeps your pick. Escape or Back steps out of the record.
 
 In round chat, press Enter or use the send arrow. If a message is unconfirmed, check the chat for a copy before retrying. Unsent text stays in the open round until you leave or the round changes.
 
@@ -131,7 +131,11 @@ When the table is ready, the host or acting Super Host chooses **Reveal Round**.
 
 If a writer disconnects, the hold expires 30 seconds after their last check-in. Only the game host can confirm **Reveal anyway**. After an override the writer can copy unfinished text before closing the editor. Refreshing discards unconfirmed text.
 
-Each round shows one combatant per player. Pick your favorite. Blind voting hides the names behind picks until all human players have picked. The host decides the result. If a save fails, check the current round and your saved pick before trying again.
+Each round shows one combatant per player. Choose **Vote** on your favorite. Tap anywhere else on a card to open it for the full drawing, bio, reactions and **Record**. Open as many as you like to compare them. They stay open as votes and reactions come in, and close when the next round starts. Spectators can open cards and react too.
+
+Small drawings appear on the cards once every combatant in the round has one. Until then, a picture icon marks the cards with a drawing inside.
+
+Blind voting shows only how many players have picked until all human players have picked. The host decides the result. If a save fails, check the current round and your saved pick before trying again.
 
 ### Draws and merges
 

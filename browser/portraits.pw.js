@@ -56,8 +56,10 @@ async function start(page, { images = [], url = '/?join=MOON', game = room, page
 }
 const frame = page => page.locator('iframe[title="Eights Portrait Editor"]')
 const isOpen = page => expect(page.locator('iframe[title="Eights Portrait Editor"]:not([inert])')).toBeVisible({ timeout: 15_000 })
-const loaded = page => page.locator('.combatant-card').first().locator('img[data-loaded=true]')
+const openCard = page => page.getByRole('button', { name: 'Robin Owl', exact: true }).click()
+const loaded = page => page.locator('.matchup-card, .combatant-card').first().locator('img[data-loaded=true]')
 async function openEditor(page) {
+  await openCard(page)
   await button(page, 'View record for Robin Owl').click()
   await button(page, /Draw portrait/).click()
   await isOpen(page)
@@ -73,7 +75,7 @@ async function scribble(page) {
 
 test('normal play never loads the editor, and opening it loads it once', async ({ page }) => {
   const server = await start(page, { images: [portrait('a', 1)] })
-  await expect(loaded(page)).toBeVisible()
+  await expect(page.locator('.matchup-drawn')).toBeVisible()
   const editorFiles = () => server.requests.filter(path => /portrait-editor|PortraitEditor|portraitApi|portraitSave|functions\/v1\/portraits/.test(path))
   expect(editorFiles()).toEqual([])
   await openEditor(page)
@@ -137,8 +139,9 @@ test('only the editor window can save', async ({ page }) => {
 
 test('a reconnect finds a missed portrait, and the old image stays until the new one loads', async ({ page }) => {
   const server = await start(page, { images: [portrait('a', 1)] })
+  await openCard(page)
   await expect(loaded(page)).toHaveAttribute('src', /a\.png/)
-  const card = page.locator('.combatant-card').first()
+  const card = page.locator('.matchup-card').first()
   const box = await card.boundingBox()
   const release = Promise.withResolvers()
   await page.route('**/portraits/b.png', async route => { await release.promise; await route.fulfill(picture('#2158d6')) })
@@ -164,8 +167,9 @@ test('a reconnect finds a missed portrait, and the old image stays until the new
 
 test('a failed read recovers while Realtime stays connected, and live updates continue', async ({ page }) => {
   const server = await start(page, { images: [portrait('a', 1)], prepare: server => { server.failing = true } })
-  const empty = page.locator('.combatant-card').first().locator('.portrait-empty')
-  await expect(empty).toBeVisible()
+  await openCard(page)
+  await expect(page.getByText('Hoots.')).toBeVisible()
+  await expect(page.locator('.portrait')).toHaveCount(0)
   await expect.poll(() => server.joined.length).toBe(1)
   // The connection's own read fails too. Only a retry can ask after that.
   const asked = server.lookups
