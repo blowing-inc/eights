@@ -29,6 +29,23 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
+test('public lobbies distinguish hosting, an existing seat and a new join', async ({ page }) => {
+  const rooms = ['HOST', 'SEAT', 'OPEN'].map((id, i) => {
+    const host = { id: i ? 'other' : 'guest', name: i ? 'Robin' : 'Finch' }
+    const players = i === 1 ? [host, { id: 'guest', name: 'Finch' }] : [host]
+    return { data: { id, host: host.id, players, phase: 'lobby', settings: { isPublic: true }, createdAt: Date.now() } }
+  })
+  await page.route('**/rest/v1/rooms?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    return route.fulfill({ json: params.get('data->>phase') === 'eq.lobby' ? rooms : [] })
+  })
+  await button(page, 'Join a room').click()
+  for (const [row, action] of [[/Your room.*HOST/, 'Resume room'], [/Already joined.*SEAT/, 'Rejoin room'], [/Robin.*OPEN/, 'Join room']]) {
+    await button(page, row).click()
+    await expect(page.getByRole('button', { name: action, exact: true })).toBeEnabled()
+  }
+})
+
 test('header keeps navigation and account in opposite corners', async ({ page }) => {
   for (const [width, height] of [[320, 568], [1794, 900]]) {
     await page.setViewportSize({ width, height })
