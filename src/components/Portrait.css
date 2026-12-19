@@ -32,3 +32,12 @@ button.portrait-time { min-width: 48px; min-height: 40px; padding: 0; cursor: po
 .own-combatants { margin: 1.5rem 0; padding: 4px 14px; border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
 .own-combatants summary { cursor: pointer; padding: 10px 0; font-size: 14px; color: var(--color-text-secondary); }
 .own-combatants .combatant-card { padding: 10px 0; }
+
+.draw-portrait { display: flex; gap: 10px; align-items: flex-start; }
+.draw-portrait-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.draw-portrait-text p { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--color-text-secondary); }
+
+/* At the end of the page, so it never moves a control or stays over the last one. */
+.portrait-queue { position: sticky; bottom: 8px; z-index: 150; max-width: 468px; margin: 12px auto; padding: 0 1rem; }
+.portrait-queue > div { margin-top: 6px; padding: 10px 14px; font-size: 13px; color: var(--color-text-primary); background: var(--color-background-primary); border: 1px solid var(--color-border-secondary); border-radius: var(--border-radius-md); overflow-wrap: anywhere; }
+.portrait-queue p { margin: 0 0 8px; }

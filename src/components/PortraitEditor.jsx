@@ -7,6 +7,7 @@ import { getCombatant } from '../supabase.js'
 import { addPortrait } from '../portraitStore.js'
 import { createSaver } from '../portraitSave.js'
 import { call, cardImage, openDrawing, upload } from '../portraitApi.js'
+import { editingId, heldPortraits } from '../heldPortraits.js'
 import { clearCopy, readCopy, writeCopy } from '../portraitRecovery.js'
 
 const LOAD_TIMEOUT_MS = 30000
@@ -21,7 +22,13 @@ const when = time => new Date(time).toLocaleString(undefined, { dateStyle: 'medi
 // Covers the screen with the Eights Portrait Editor, which runs in an iframe.
 // Only drawings and the combatant's name are exchanged with it. Opening, saving
 // and access all happen here. Removing the component disposes of the editor.
-export default function PortraitEditor({ combatantId, name: knownName, playerId, onClose }) {
+//
+// With `hold`, the combatant is still being written. Done gives the drawing to its form
+// and nothing is uploaded. hold is { id, base?, drawing?, onHold }: the form or slot, the
+// saved combatant it edits, and the drawing the form already has.
+export default function PortraitEditor({ combatantId, hold, name: knownName, playerId, onClose }) {
+  const recordId = hold ? hold.base : combatantId
+  const copyId = hold ? editingId(hold.id) : combatantId
   const frame = useRef(null)
   const saver = useRef(null)
   const files = useRef(null)
@@ -34,33 +41,53 @@ export default function PortraitEditor({ combatantId, name: knownName, playerId,
   const [source, setSource] = useState(null) // { version, psd?, isRestored? }
   const [view, setView] = useState({ kind: 'loading' })
   const [isDirty, setIsDirty] = useState(false)
-  useUnsavedWork(isDirty, 'sheet')
+  const [isFinished, setIsFinished] = useState(false)
+  useUnsavedWork(isDirty && !isFinished, 'sheet')
+
+  // Close only once the page knows nothing is unsaved. Otherwise it would ask
+  // whether to discard a drawing that was just kept.
+  const close = useEffectEvent(onClose)
+  const isClosing = useRef(false)
+  useEffect(() => {
+    if (!isFinished || isClosing.current) return
+    isClosing.current = true
+    close()
+  }, [isFinished])
 
   const post = message => frame.current.contentWindow.postMessage({ source: 'eights', ...message }, window.location.origin)
 
   useEffect(() => {
-    if (knownName) return
+    if (knownName || !combatantId) return
     let active = true
     getCombatant(combatantId).then(c => { if (active && c) setName(c.name) })
     return () => { active = false }
   }, [combatantId, knownName])
 
+  const [held] = useState(hold?.drawing)
   // The saved drawing and any unsaved copy load alongside the editor.
   useEffect(() => {
     let active = true
-    Promise.all([openDrawing(combatantId), readCopy(playerId, combatantId)]).then(([saved, copy]) => {
+    async function load() {
+      const copy = await readCopy(playerId, copyId)
+      if (held) return [held, copy]
+      if (!recordId) return [{ version: 0 }, copy]
+      // A drawing from a form may still be on its way, or may have failed to save.
+      const unsent = await heldPortraits.saved(playerId, recordId)
+      return [await openDrawing(recordId), copy || (unsent && { ...unsent, isQueued: true })]
+    }
+    load().then(([saved, copy]) => {
       if (!active) return
       if (saved.error) setView({ kind: 'closed', text: PROBLEMS[saved.error] || 'Could not open the drawing. Check your connection.', canRetry: !PROBLEMS[saved.error], hasCopy: Boolean(copy) })
       else if (copy) setView({ kind: 'restore', copy, saved })
       else setSource(saved)
     })
     return () => { active = false }
-  }, [attempt, combatantId, playerId])
+  }, [attempt, recordId, copyId, held, playerId])
 
   const openSource = useEffectEvent(() => {
     version.current = source.version
-    saver.current = createSaver({ call, upload }, combatantId, source.version)
-    post({ type: 'open', name, psd: source.psd })
+    if (!hold) saver.current = createSaver({ call, upload }, combatantId, source.version)
+    post({ type: 'open', name, psd: source.psd, isHeld: Boolean(hold) })
   })
   useEffect(() => { if (isReady && source) openSource() }, [isReady, source])
 
@@ -98,7 +125,7 @@ export default function PortraitEditor({ combatantId, name: knownName, playerId,
     version.current = result.version
     if (result.portrait) addPortrait(result.portrait)
     setIsDirty(false)
-    await clearCopy(playerId, combatantId)
+    await Promise.all([clearCopy(playerId, copyId), heldPortraits.dropQueued(playerId, combatantId)])
     if (!signal.aborted) setView({ kind: 'saved', isSubmission })
   }
 
@@ -109,10 +136,10 @@ export default function PortraitEditor({ combatantId, name: knownName, playerId,
         return setView({ kind: 'drawing' })
       }
       setIsDirty(true)
-      if (data.psd) await writeCopy(playerId, combatantId, { psd: data.psd, version: version.current, at: Date.now() })
+      if (data.psd) await writeCopy(playerId, copyId, { psd: data.psd, version: version.current, at: Date.now() })
       if (data.isRequested) copied.current?.()
     } else if (data.type === 'save' || data.type === 'submit') {
-      writeCopy(playerId, combatantId, { psd: data.psd, version: version.current, at: Date.now() })
+      writeCopy(playerId, copyId, { psd: data.psd, version: version.current, at: Date.now() })
       setIsDirty(true)
       setView({ kind: 'saving', isSubmission: data.type === 'submit' })
       const signal = startSaving()
@@ -121,7 +148,11 @@ export default function PortraitEditor({ combatantId, name: knownName, playerId,
       } catch {
         return setView({ kind: 'failed', text: 'Could not prepare the image. Your drawing is still here.', cannotRetry: true })
       }
-      if (!signal.aborted) send({ signal })
+      if (signal.aborted) return
+      if (!hold) return send({ signal })
+      await hold.onHold({ ...files.current, version: version.current })
+      await clearCopy(playerId, copyId)
+      setIsFinished(true)
     } else if (data.type === 'cancel') cancel()
     else if (data.type === 'error') {
       setView(data.fatal ? { kind: 'closed', text: 'This drawing could not be opened.', canRetry: true }
@@ -133,7 +164,7 @@ export default function PortraitEditor({ combatantId, name: knownName, playerId,
     if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return
     if (event.data?.source !== 'eights-portrait') return
     if (event.data.type === 'ready') setIsReady(true)
-    else if (source) receive(event.data)
+    else if (source && !isFinished) receive(event.data)
   })
   useEffect(() => {
     const listen = event => onMessage(event)
@@ -156,10 +187,9 @@ export default function PortraitEditor({ combatantId, name: knownName, playerId,
     if (view.kind === 'saving') return stopSaving()
     if (isDirty) {
       if (!window.confirm('Discard your unsaved drawing?')) return
-      await clearCopy(playerId, combatantId)
-      setIsDirty(false)
+      await clearCopy(playerId, copyId)
     }
-    onClose()
+    setIsFinished(true)
   }
 
   // The save may already have arrived. The next one checks before continuing.
@@ -169,14 +199,14 @@ export default function PortraitEditor({ combatantId, name: knownName, playerId,
   }
 
   async function discardCopy() {
-    const { saved } = view
-    await clearCopy(playerId, combatantId)
+    const { saved, copy } = view
+    await (copy.isQueued ? heldPortraits.dropQueued(playerId, recordId) : clearCopy(playerId, copyId))
     setView({ kind: 'loading' })
     setSource(saved)
   }
 
   async function loadSaved() {
-    await clearCopy(playerId, combatantId)
+    await clearCopy(playerId, copyId)
     reopen()
   }
 
@@ -197,7 +227,7 @@ export default function PortraitEditor({ combatantId, name: knownName, playerId,
       {action(view.saved.psd ? 'Discard it and open the saved one' : 'Discard it and start again', discardCopy)}
       {action('Not now', onClose)}
     </>,
-    saving: () => <><p role="status">{view.isSubmission ? 'Submitting your portrait...' : 'Saving your drawing...'}</p>{action('Stop', stopSaving)}</>,
+    saving: () => <><p role="status">{hold ? 'Keeping your drawing...' : view.isSubmission ? 'Submitting your portrait...' : 'Saving your drawing...'}</p>{action('Stop', stopSaving)}</>,
     saved: () => <>
       <h2>{view.isSubmission ? 'Portrait submitted' : 'Saved for later'}</h2>
       <p role="status">{view.isSubmission ? 'Everyone can see it now.' : 'Only you can open this drawing. Submit it when you want others to see it.'}</p>

@@ -2,6 +2,7 @@
 //
 // Each save has a request ID. A lost reply leaves its outcome unknown, so the same
 // files are resent under the same ID, and different files wait until it is known.
+// Files may bring their own request ID, so a save can continue after a reload.
 // That way a save that did arrive is never repeated or mistaken for someone else's.
 
 const UNKNOWN = new Set(['failed', 'missing_file'])
@@ -42,6 +43,6 @@ export function createSaver(api, combatantId, version) {
     }
     if (replace !== undefined) expected = replace
     if (signal?.aborted) return { error: 'canceled' }
-    return send(unsettled || { ...files, requestId: crypto.randomUUID(), expectedVersion: expected }, signal)
+    return send(unsettled || { requestId: crypto.randomUUID(), ...files, expectedVersion: expected }, signal)
   }
 }

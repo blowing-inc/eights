@@ -316,6 +316,11 @@ window.addEventListener('message', async (event) => {
     }
     isOpened = true;
     byId('name').textContent = event.data.name ?? '';
+    // The form that opened this keeps the drawing until its combatant is saved.
+    if (event.data.isHeld) {
+        actions[1].hidden = true;
+        actions[2].textContent = 'Done';
+    }
     try {
         start(await readDrawing(event.data.psd));
         send('changed', { opened: true });

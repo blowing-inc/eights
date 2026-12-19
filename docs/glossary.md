@@ -198,6 +198,8 @@ Portrait
   Save for later — stores the editable drawing privately.
   Submit — also publishes an image. Every submitted image is kept with its
     time, unless an admin removes it.
+  Draw portrait / Done — in a Workshop form or draft slot, the drawing is held
+    on this device and submitted once its combatant is saved or locked in.
   Then / Now — a resolved round shows the image from that time (Then) and can
     switch to the current one (Now).
 

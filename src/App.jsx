@@ -1,5 +1,5 @@
 import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
-import { Suspense, lazy, useCallback, useState, useEffect, useEffectEvent } from 'react'
+import { Suspense, lazy, useCallback, useRef, useState, useEffect, useEffectEvent } from 'react'
 import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, useScrollRestore } from './navigation.js'
 import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
@@ -11,12 +11,14 @@ import JoinRoom from './screens/JoinRoom.jsx'
 import BattleScreen from './screens/BattleScreen.jsx'
 import VoteScreen from './screens/VoteScreen.jsx'
 import { RoundReview } from './components/RoundRecord.jsx'
-import Modal from './components/Modal.jsx'
+import PortraitEditor from './components/PortraitSheet.jsx'
+import PortraitQueue from './components/PortraitQueue.jsx'
 import RoundEditor from './components/RoundEditor.jsx'
 import CombatantSheet from './components/CombatantSheet.jsx'
 import { PageHeader } from './components/PageHeader.jsx'
 import RoomAuthority from './components/RoomAuthority.jsx'
 import { revealedHistory, transformationRecord } from './revealedHistory.js'
+import { heldPortraits } from './heldPortraits.js'
 import { useRosterPortraits } from './portraitStore.js'
 
 const MyLobbiesScreen = lazy(() => import('./screens/MyLobbiesScreen.jsx'))
@@ -39,15 +41,18 @@ const SuperHostScreen = lazy(() => import('./screens/SuperHostScreen.jsx'))
 const SeasonScreen = lazy(() => import('./screens/SeasonScreen.jsx'))
 const SeasonDetail = lazy(() => import('./screens/SeasonScreen.jsx').then(m => ({ default: m.SeasonDetail })))
 const CreateSeasonForm = lazy(() => import('./screens/SeasonScreen.jsx').then(m => ({ default: m.CreateSeasonForm })))
-const PortraitEditor = lazy(() => import('./components/PortraitEditor.jsx').catch(() => ({ default: PortraitEditorUnavailable })))
 const HelpModal = lazy(() => import('./components/HelpModal.jsx'))
 
-// A missing editor must not take the game down with it.
-function PortraitEditorUnavailable({ onClose }) {
-  return <Modal label="Portrait editor" onDismiss={onClose}>
-    <div role="alert" className="page-status">Could not load the portrait editor. Check your connection, then reload Eights.{' '}
-      <button onClick={onClose}>Close</button></div>
-  </Modal>
+// Takes back the history step of a sheet whose screen has gone.
+function CloseSheet({ onClose }) {
+  const isClosing = useRef(false)
+  const close = useEffectEvent(onClose)
+  useEffect(() => {
+    if (isClosing.current) return
+    isClosing.current = true
+    close()
+  }, [])
+  return null
 }
 
 function UserPill({ currentUser, isGuest, effectiveName, onLogout, onLogin }) {
@@ -331,6 +336,7 @@ export default function App({ initialActor, identity }) {
     if (!room) { goHome(); return }
     if (room.prevRoomId) await endSeriesDraft(room.id, room._revision)
     else await sset('room:' + room.id, { ...room, phase: 'ended', cancelledAt: Date.now() })
+    heldPortraits.releaseDraft(playerId, room.id)
     goHome()
   }
 
@@ -399,9 +405,13 @@ export default function App({ initialActor, identity }) {
   function review() { showSheet(null, 'review') }
   // The editor is a sheet, so it survives the round changing underneath it.
   const draw = combatant => showSheet(combatant, 'draw')
+  // A form or draft slot opens the editor itself and keeps the result. It can disappear
+  // underneath, for example when the host starts without this player.
+  const holding = { heldSheet: sheet?.kind === 'hold' ? sheet.id : null, onHold: id => showSheet({ id }, 'hold'), onCloseHeld: back }
+  const canHold = screen === 'workshop-form' || (screen === 'draft' && !room?.combatants?.[playerId]?.length)
 
   function renderSheet(game) {
-    if (!sheet || !game || sheet.kind === 'draw') return null
+    if (!sheet || !game || sheet.kind === 'draw' || sheet.kind === 'hold') return null
     if (sheet.kind === 'edit')
       return <RoundEditor room={game} sheet={sheet} setRoom={setRoom} onClose={back} />
     const rounds = game.rounds || []
@@ -431,7 +441,7 @@ export default function App({ initialActor, identity }) {
     content = <AuthScreen identity={identity} onLogin={login} onBack={back} />
   else if (screen === 'workshop' || screen === 'workshop-login' || screen === 'workshop-form')
     content = <WorkshopScreen key={screen + playerId} currentUser={currentUser}
-      form={screen === 'workshop-form' ? entry : null} onSaved={finishForm}
+      holding={holding} form={screen === 'workshop-form' ? entry : null} onSaved={finishForm}
       onDraw={draw} onOpenForm={(section, id) => open('workshop-form', id, undefined, { section })} onBack={screen === 'workshop-login' ? () => window.history.go(-2) : back} onLogin={goAuth} />
   else if (screen === 'lobbies')
     content = <MyLobbiesScreen lobbies={openLobbies} playerId={playerId} onBack={back} onEnter={resumeRoom} onAcceptInvitation={handleAcceptInvitation} onDeclineInvitation={handleDeclineInvitation} />
@@ -481,13 +491,14 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'lobby')
     content = <LobbyScreen room={room} playerId={playerId} setRoom={setRoom} isGuest={isGuest} isAssistant={isAssistant} onLogin={goAuth} onStart={() => nav('draft')} onBack={back} onViewPlayer={id => open('profile', id)} />
   else if (screen === 'draft')
-    content = <DraftScreen onDraw={draw} room={room} playerId={playerId} setRoom={setRoom} onDone={() => nav('round')} isGuest={isGuest} onLogin={goAuth} onBack={leave} onHome={goHome} onEndSeries={handleEndSeries} />
+    content = <DraftScreen holding={holding} onDraw={draw} room={room} playerId={playerId} setRoom={setRoom} onDone={() => nav('round')} isGuest={isGuest} onLogin={goAuth} onBack={leave} onHome={goHome} onEndSeries={handleEndSeries} />
   else if (screen === 'round')
     content = <BattleScreen onDraw={draw} review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onVote={() => nav('vote')} onChronicles={() => open('chronicles')} onHome={goHome} onNextGame={handleHostNextGame} onRejoinNextGame={resumeRoom} />
   else if (screen === 'vote')
     content = <VoteScreen onDraw={draw} review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={id => open('profile', id)} onHome={goHome} isGuest={isGuest} onLogin={goAuth} />
 
   return <PageHeader account={userPill}>{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={updateAssistance} />}<Suspense fallback={<p className="page-status" role="status">Loading...</p>}>{content}</Suspense>{inRoom && renderSheet(room)}
-    {sheet?.kind === 'draw' && <Suspense fallback={<p className="page-status" role="status">Loading...</p>}>
-      <PortraitEditor key={sheet.id + sheet.depth} combatantId={sheet.id} name={sheet.combatant?.name} playerId={playerId} onClose={back} /></Suspense>}</PageHeader>
+    <PortraitQueue playerId={playerId} room={room} />
+    {sheet?.kind === 'draw' && <PortraitEditor key={sheet.id + sheet.depth} combatantId={sheet.id} name={sheet.combatant?.name} playerId={playerId} onClose={back} />}
+    {sheet?.kind === 'hold' && !canHold && <CloseSheet onClose={back} />}</PageHeader>
 }

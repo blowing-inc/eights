@@ -8,7 +8,9 @@ import Pill from '../components/Pill.jsx'
 import DevBanner from '../components/DevBanner.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
 import FighterAutocomplete from '../components/FighterAutocomplete.jsx'
-import LivePortrait from '../components/LivePortrait.jsx'
+import DrawPortrait from '../components/DrawPortrait.jsx'
+import PortraitEditor from '../components/PortraitSheet.jsx'
+import { draftSlot, heldPortraits, useHeldPortraits } from '../heldPortraits.js'
 import OwnCombatants from '../components/OwnCombatants.jsx'
 import CombatantStatsPill from '../components/CombatantStatsPill.jsx'
 import { btn, inp } from '../styles.js'
@@ -23,7 +25,7 @@ import {
 import { getSeriesEvolutionNominees } from '../awards.js'
 import { buildActiveFormMap } from '../lineage.js'
 
-export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, isGuest, onLogin, onBack, onHome, onEndSeries }) {
+export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, holding, isGuest, onLogin, onBack, onHome, onEndSeries }) {
   const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(room.settings)
   // substitutions: { [originalId]: combatant } — active-form overrides for heritage games
   const [substitutions, setSubstitutions] = useState({})
@@ -43,6 +45,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, i
   const [stashSourceIds, setStashSourceIds] = useState(() => Array(rosterSize).fill(null).map((_, i) => savedDraft?.stashSourceIds?.[i] || null))
   const [confirmClearFor, setConfirmClearFor] = useState(null) // slot index showing clear confirm, or null
   const [stashing, setStashing] = useState(false)
+  const stashIds = useRef([]) // one new ID per slot, so a retry cannot create a second combatant
   const [submitting, setSubmitting] = useState(false)
   const [lockFailed, setLockFailed] = useState(false)
   const attemptedRoster = useRef([])
@@ -74,7 +77,11 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, i
   const [savedFields, setSavedFields] = useState({ names, bios, globalIds, traps, stashSourceIds })
   const dirty = names !== savedFields.names || bios !== savedFields.bios || globalIds !== savedFields.globalIds ||
     traps !== savedFields.traps || stashSourceIds !== savedFields.stashSourceIds
-  useUnsavedWork(!submitted && dirty)
+  // Finished drawings wait on this device until their combatant is stashed or the roster is locked.
+  const { find } = useHeldPortraits(playerId)
+  const held = names.map((_, i) => find(draftSlot(room.id, i)))
+  useUnsavedWork(!submitted && (dirty || held.some(drawing => drawing?.isStored === false)))
+  const removeDrawing = i => heldPortraits.release(playerId, draftSlot(room.id, i))
 
   // Other players' prev winners — the pool of valid trap targets
   const otherPrevWinners = Object.entries(room.prevWinners || {})
@@ -111,8 +118,9 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, i
 
   useEffect(() => {
     return subscribeToRoom(room, r => {
-      if (r.phase === 'ended') return onBack()
+      if (r.phase === 'ended') { heldPortraits.releaseDraft(playerId, r.id); return onBack() }
       if (!(r.players || []).some(p => p.id === playerId)) {
+        heldPortraits.releaseDraft(playerId, r.id)
         localStorage.setItem('eights_kicked', JSON.stringify({ code: r.code, at: Date.now() }))
         onBack(); return
       }
@@ -165,7 +173,31 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, i
   const duplicateIds = new Set(filledIds.filter((id, i) => filledIds.indexOf(id) !== i))
   const hasDuplicates = duplicateNames.size > 0 || duplicateIds.size > 0
 
+  // The saved combatant each slot stands for, if any. A typed champion counts, and a
+  // renamed stash item still updates its original when stashed.
+  function typedChampion(i) {
+    if (globalIds[i]) return null
+    const matches = myPrevWinners.filter(w => w.name.toLowerCase() === names[i].trim().toLowerCase())
+    return matches.length === 1 ? matches[0] : null
+  }
+  const slotRecords = names.map((_, i) => globalIds[i] || typedChampion(i)?.id || stashSourceIds[i] || null)
+  // A slot can hold another player's combatant. Only the owner on its own record may draw it.
+  const recordIds = [...new Set(slotRecords.filter(Boolean))].join()
+  const [owners, setOwners] = useState({})
+  useEffect(() => {
+    if (!recordIds || submitted) return
+    let active = true
+    getCombatantsByIds(recordIds.split(',')).then(found => {
+      if (active) setOwners(Object.fromEntries(found.map(c => [c.id, c.owner_id])))
+    })
+    return () => { active = false }
+  }, [recordIds, submitted])
+  const canDraw = i => !slotRecords[i] || owners[slotRecords[i]] === playerId || stashedCombatants.some(s => s.id === slotRecords[i])
+  const isOthers = i => Boolean(owners[slotRecords[i]]) && owners[slotRecords[i]] !== playerId
+
   function clearSlotData(i) {
+    removeDrawing(i)
+    stashIds.current[i] = null
     const n = [...names]; n[i] = ''; setNames(n)
     const b = [...bios]; b[i] = ''; setBios(b)
     const g = [...globalIds]; g[i] = null; setGlobalIds(g)
@@ -185,9 +217,11 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, i
         await upsertGlobalCombatant({ id: stashTargetId, name: names[i], bio: bios[i] || '', ownerId: playerId, ownerName })
       } catch { setStashing(false); return }
     } else {
-      const saved = await createWorkshopCombatant({ id: uid(), name: names[i], bio: bios[i] || '', ownerId: playerId, ownerName })
+      stashIds.current[i] ||= uid()
+      const saved = await createWorkshopCombatant({ id: stashIds.current[i], name: names[i], bio: bios[i] || '', ownerId: playerId, ownerName })
       if (!saved) { window.dispatchEvent(new Event('eights:room-save-failed')); setStashing(false); return }
     }
+    heldPortraits.attach(playerId, draftSlot(room.id, i), { id: stashTargetId || stashIds.current[i], name: names[i].trim() })
     getPlayerStashedCombatants(playerId).then(setStashedCombatants)
     clearSlotData(i)
     setConfirmClearFor(null)
@@ -201,11 +235,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, i
     const ownerName = ownerLabel(myPlayer.name, isGuest)
     // A typed champion satisfies placement just like an autocomplete pick.
     // Keep its identity so traps and the next evolution still target that form.
-    const typedChampions = globalIds.map((id, i) => {
-      if (id) return null
-      const matches = myPrevWinners.filter(w => w.name.toLowerCase() === names[i].trim().toLowerCase())
-      return matches.length === 1 ? matches[0] : null
-    })
+    const typedChampions = names.map((_, i) => typedChampion(i))
     const { combatants: myList, retrySlots } = prepareDraftLock(
       {
         names: names.map((name, i) => typedChampions[i]?.name || name),
@@ -473,7 +503,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, i
 
       {room.devMode && (
         <button
-          onClick={() => { setNames(DEV_ROSTER_NAMES.slice(0, rosterSize)); setBios(DEV_ROSTER_BIOS.slice(0, rosterSize)); setGlobalIds(Array(rosterSize).fill(null)) }}
+          onClick={() => { setNames(DEV_ROSTER_NAMES.slice(0, rosterSize)); setBios(DEV_ROSTER_BIOS.slice(0, rosterSize)); setGlobalIds(Array(rosterSize).fill(null)); names.forEach((_, i) => removeDrawing(i)) }}
           style={{ ...btn('ghost'), width: '100%', fontSize: 13, marginBottom: '1.25rem', color: 'var(--color-text-warning)' }}
         >
           🧪 Fill dummy roster
@@ -524,6 +554,10 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, i
                 value={names[i]}
                 onChange={v => { const n = [...names]; n[i] = v; setNames(n); const g = [...globalIds]; g[i] = null; setGlobalIds(g) }}
                 onSelect={f => {
+                  if (held[i] && f.id !== slotRecords[i]) {
+                    if (!window.confirm('Use ' + f.name + ' here? The drawing in this slot will be discarded.')) return
+                    removeDrawing(i)
+                  }
                   const n = [...names]; n[i] = f.name; setNames(n)
                   const b = [...bios]; b[i] = f.bio || ''; setBios(b)
                   const g = [...globalIds]; g[i] = f.id; setGlobalIds(g)
@@ -554,19 +588,23 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, i
               )}
             </div>
 
-            <div style={{ display: 'flex', gap: 8 }}>
-            {globalIds[i] && <LivePortrait key={globalIds[i]} combatantId={globalIds[i]} name={names[i]} size={52} />}
+            <DrawPortrait held={held[i]} combatantId={slotRecords[i]} name={names[i]} size={52} label={`Draw portrait for combatant ${i + 1}`}
+              onDraw={canDraw(i) ? () => holding.onHold(draftSlot(room.id, i)) : undefined} onRemove={() => removeDrawing(i)}
+              note={isOthers(i) ? 'This combatant belongs to another player, so your drawing cannot be used for it.' : 'Only on this device until you lock in or stash.'}>
             <textarea
               style={{ ...inp(), margin: 0, width: '100%', resize: 'none', height: 52, fontSize: 13, ...(biosRequired && !bios[i].trim() ? { borderColor: 'var(--color-border-warning)' } : {}) }}
               aria-label={`Bio for combatant ${i + 1}`} placeholder={biosRequired ? 'Bio (required)' : 'Bio (optional)'}
               value={bios[i]}
               onChange={e => { const b = [...bios]; b[i] = e.target.value; setBios(b) }}
             />
-            </div>
+            </DrawPortrait>
+            {holding.heldSheet === draftSlot(room.id, i) && <PortraitEditor name={names[i].trim()} playerId={playerId} onClose={holding.onCloseHeld}
+              hold={{ id: draftSlot(room.id, i), base: slotRecords[i], drawing: held[i],
+                onHold: drawing => heldPortraits.hold(playerId, draftSlot(room.id, i), { ...drawing, base: held[i] ? held[i].base : slotRecords[i] }) }} />}
 
             {confirmClearFor === i && (
               <div style={{ marginTop: 8, padding: '8px 10px', background: 'var(--color-background-primary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
-                <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginBottom: 6 }}>Clear this slot?</div>
+                <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginBottom: 6 }}>{held[i] ? 'Clear this slot and its drawing?' : 'Clear this slot?'}</div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {canStashSlot && (
                     <button

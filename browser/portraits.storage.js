@@ -321,3 +321,107 @@ for (const [clock, skew, result] of [['ahead', 3600_000, 'win'], ['behind', -360
     }
   })
 }
+
+const opened = (page, name) => page.getByRole('button', { name, exact: true })
+const held = page => page.getByRole('img', { name: 'Your new drawing' })
+
+test('a combatant drawn before it is created keeps its image and layers', async ({ table }) => {
+  const code = 'W' + Math.random().toString(36).slice(2, 7).toUpperCase(), name = 'Sketch ' + code
+  const page = await table.seat({ username: 'maker' + code, phone: true })
+  const mine = () => ok(api.from('combatants').select('id, status').eq('owner_id', table.actor(page).id))
+  await page.goto('/')
+  await button(page, /My Workshop/).click()
+  await button(page, '+ New combatant').click()
+  await opened(page, '✏️ Draw portrait').click()
+  await isOpen(page)
+  await drawFace(page)
+  await tool(page, 'Done').tap()
+  await expect(held(page)).toBeVisible()
+  await capture(page, 'New combatant with a drawing')
+  expect(await mine()).toEqual([])
+
+  await page.getByPlaceholder('What is this fighter called?').fill(name)
+  await button(page, 'Add to stash').click()
+  await expect(text(page, name)).toBeVisible()
+  const [{ id, status }] = await mine()
+  expect(status).toBe('stashed')
+  await expect.poll(async () => (await submitted(id)).length, { timeout: 30_000 }).toBe(1)
+  expect((await ask(table.actor(page), id)).version).toBe(1)
+  await expect(page.locator('.portrait img[data-loaded=true]')).toBeVisible()
+
+  // The form opens the same layers. Canceling leaves the saved drawing as it was.
+  await button(page, 'Edit').click()
+  await opened(page, '✏️ Draw portrait').click()
+  await isOpen(page)
+  await tool(page, 'Sky').tap()
+  await tool(page, 'Fill').tap()
+  await stroke(page, [[0, 0]])
+  await tool(page, 'Done').tap()
+  await expect(held(page)).toBeVisible()
+  page.once('dialog', dialog => dialog.accept())
+  await button(page, 'Cancel').click()
+  await expect(text(page, name)).toBeVisible()
+  expect((await ask(table.actor(page), id)).version).toBe(1)
+
+  await button(page, 'Edit').click()
+  await opened(page, '✏️ Draw portrait').click()
+  await isOpen(page)
+  await tool(page, 'Sky').tap()
+  await tool(page, 'Fill').tap()
+  await stroke(page, [[0, 0]])
+  await tool(page, 'Done').tap()
+  await expect(held(page)).toBeVisible()
+  await capture(page, 'Editing with a new drawing')
+  await button(page, 'Save').click()
+  await expect.poll(async () => (await submitted(id)).length, { timeout: 30_000 }).toBe(2)
+  const center = async path => (await pixels(page, '/storage/v1/object/public/portraits/' + path)).data.slice((256 * 512 + 256) * 4, (256 * 512 + 256) * 4 + 3)
+  const [first, second] = await submitted(id)
+  expect(await center(second.image_path)).toEqual([99, 200, 242]) // the new fill, inside the first outline
+  expect(await center(first.image_path)).not.toEqual([99, 200, 242])
+})
+
+test('draft drawings reach the stash and the revealed round', async ({ table }) => {
+  const code = 'D' + Math.random().toString(36).slice(2, 7).toUpperCase()
+  const host = await table.seat({ username: 'host' + code })
+  const artist = await table.seat({ username: 'artist' + code, phone: true })
+  const game = await seed(table, code, [host, artist], 'draft', { settings: { rosterSize: 1 } })
+  const actor = table.actor(artist)
+  const mine = () => ok(api.from('combatants').select('id, name, status').eq('owner_id', actor.id).order('name'))
+  const drawSlot = async () => {
+    await button(artist, 'Draw portrait for combatant 1').click()
+    await isOpen(artist)
+    await drawFace(artist)
+    await tool(artist, 'Done').tap()
+    await expect(held(artist)).toBeVisible()
+  }
+  await drawSlot()
+  await artist.getByPlaceholder('Combatant 1').fill('A stashed ' + code)
+  await capture(artist, 'Draft slot with a drawing')
+  await artist.getByTitle('Clear this entry').click()
+  await button(artist, /Stash it/).click()
+  await expect(artist.getByPlaceholder('Combatant 1')).toHaveValue('')
+  const [stashed] = await mine()
+  expect(stashed.status).toBe('stashed')
+  await expect.poll(async () => (await submitted(stashed.id)).length, { timeout: 30_000 }).toBe(1)
+
+  await drawSlot()
+  await artist.getByPlaceholder('Combatant 1').fill('B drafted ' + code)
+  await host.getByPlaceholder('Combatant 1').fill('C rival ' + code)
+  await button(host, /Lock in my 1/).click()
+  expect(JSON.stringify(await game.read())).not.toMatch(/psd|portrait/)
+  // The last lock moves everyone on at once. The drawing still arrives.
+  // Locking just after someone else can need a second try, which keeps the drawing.
+  await expect(async () => {
+    if (await button(artist, 'Dismiss').isVisible()) await button(artist, 'Dismiss').click()
+    if (await button(artist, /Lock in my 1/).isVisible()) await button(artist, /Lock in my 1/).click({ timeout: 2000 })
+    await expect(button(host, /Begin Round 1/)).toBeVisible({ timeout: 3000 })
+  }).toPass({ timeout: 30_000 })
+  await button(host, /Begin Round 1/).click()
+  const drafted = (await game.read()).combatants[actor.id][0]
+  await expect.poll(async () => (await submitted(drafted.id)).length, { timeout: 30_000 }).toBe(1)
+  for (const page of [host, artist]) await expect(portraitOf(page, drafted.name)).toBeVisible()
+  expect((await ask(actor, drafted.id)).version).toBe(1)
+  expect((await ask(table.actor(host), drafted.id)).error).toBe('not_owner')
+  expect((await submitted(stashed.id))).toHaveLength(1)
+  expect(await mine()).toHaveLength(2)
+})

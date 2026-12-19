@@ -31,3 +31,11 @@ const key = (playerId, combatantId) => playerId + ':' + combatantId
 export const readCopy = (playerId, combatantId) => run('readonly', store => store.get(key(playerId, combatantId)))
 export const writeCopy = (playerId, combatantId, copy) => run('readwrite', store => store.put(copy, key(playerId, combatantId)))
 export const clearCopy = (playerId, combatantId) => run('readwrite', store => store.delete(key(playerId, combatantId)))
+
+// Everything kept for one player, as [id, value].
+export async function listCopies(playerId) {
+  const prefix = key(playerId, '')
+  const range = globalThis.IDBKeyRange?.bound(prefix, prefix + '\uffff')
+  const [keys, values] = await Promise.all([run('readonly', store => store.getAllKeys(range)), run('readonly', store => store.getAll(range))])
+  return keys && values?.length === keys.length ? keys.map((k, i) => [k.slice(prefix.length), values[i]]) : []
+}

@@ -1195,14 +1195,25 @@ export async function getCombatantPickerOptions(ownerId) {
 
 // Create a new combatant from The Workshop.
 // Status defaults to 'stashed' unless the caller explicitly passes 'published'.
-export async function createWorkshopCombatant({ id, name, bio, tags = [], groupIds = [], status = 'stashed' }) {
+// Safe to repeat with the same ID. An earlier try may have been saved although its
+// reply was lost, so it is brought up to date and never created twice.
+export async function createWorkshopCombatant({ id, name, bio, ownerId, tags = [], groupIds = [], status = 'stashed' }) {
   try {
     const { error } = await supabase.rpc('eights_save_workshop_combatant', {
       p_id: id, p_name: name, p_bio: bio || '', p_tags: tags, p_group_ids: groupIds,
       p_create: true, p_status: status, p_bio_history: [],
     })
-    if (error) console.error('createWorkshopCombatant error', error)
-    return !error
+    if (!error) return true
+    const saved = await getCombatant(id)
+    if (saved?.owner_id !== ownerId) { console.error('createWorkshopCombatant error', error); return false }
+    const isRenamed = saved.name !== name || (saved.bio || '') !== (bio || '')
+    const { error: updateError } = await supabase.rpc('eights_save_workshop_combatant', {
+      p_id: id, p_name: name, p_bio: bio || '', p_tags: tags, p_group_ids: groupIds, p_create: false, p_status: 'stashed',
+      p_bio_history: [...(saved.bio_history || []), ...(isRenamed
+        ? [{ name: saved.name, bio: saved.bio || '', updatedAt: new Date().toISOString(), updatedBy: saved.owner_name }] : [])],
+    })
+    if (updateError) { console.error('createWorkshopCombatant error', updateError); return false }
+    return saved.status === status || setWorkshopCombatantStatus(id, status)
   } catch (e) { console.error('createWorkshopCombatant exception', e); return false }
 }
 

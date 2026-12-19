@@ -99,7 +99,15 @@ The host sees a readiness tracker once they've submitted their own draft. When a
 
 ## Portraits
 
-Draw your own combatants whenever you like. Portraits are optional, and the game never waits for one. The combatant must be saved first. Choose **Draw** in the Workshop, on the combatant's page, in its Stats record or under **Draw your combatants** once your draft is locked.
+Draw your own combatants whenever you like. Portraits are optional, and the game never waits for one.
+
+Choose **Draw portrait** while you create or edit a combatant in the Workshop, or in any slot of your draft. You can draw before you have a name. Choose **Done** to go back to the form.
+
+- The drawing stays on this device until you save the form, stash the combatant or lock in your roster. Then everyone who can see the combatant can see it.
+- Canceling the form, clearing the slot or choosing a different combatant discards the new drawing. An earlier saved portrait is not affected.
+- If the combatant is saved but its portrait is not, a message offers **Try again**. The drawing is kept until it is saved or you discard it, even after a reload.
+
+You can also draw saved combatants. Choose **Draw** in the Workshop, on the combatant's page, in its Stats record or under **Draw your combatants** once your draft is locked.
 
 Pen, Eraser, Fill and Pick work with a mouse, finger or stylus. Pinch or use **View** to zoom. **Layers** is there if you want it.
 

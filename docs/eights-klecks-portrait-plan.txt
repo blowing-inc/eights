@@ -121,7 +121,9 @@ Removal
 
 6. FIRST RELEASE — FITTING INTO EIGHTS
 
-  - The combatant must be saved before it can have a portrait. Offer drawing from the Workshop, from the combatant's page and from the player's own combatants in a game once the roster is locked. This avoids handling art for combatants that may never exist.
+  - Offer drawing from the Workshop, from the combatant's page and from the player's own combatants in a game once the roster is locked.
+  - Also offer it in the Workshop's new and edit forms and in each draft slot, before the combatant is saved. The editor then has one action, Done, and the form keeps the drawing on this device. Nothing is uploaded until the combatant's own record exists, so an abandoned combatant leaves no files on the server.
+  - Creating, saving or stashing the combatant, or locking the roster, queues the drawing for the matching record and publishes it. Canceling, clearing or replacing discards it and leaves any saved portrait alone. A failed upload stays on the device, is reported on every screen and continues after a reload. src/heldPortraits.js holds these rules.
   - Show portraits on the Workshop, The Cast, draft, battle, voting and Chronicles cards. Use a neutral placeholder when there is no image or it fails to load. Compact lists stay readable with names alone.
   - Load only PNGs in normal play. Fetch a PSD only when its owner opens the editor.
   - Use the existing unsaved-work warning when leaving the editor.
