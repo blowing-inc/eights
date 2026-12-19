@@ -14,6 +14,9 @@ const listeners = new Set()
 const pending = new Set()
 const current = new Set() // already read, and kept up to date by the channel
 let channel = null
+const RETRY = 1000, SLOWEST_RETRY = 60_000
+let retryDelay = RETRY
+let retryTimer = null
 
 function add(rows) {
   for (const id of new Set(rows.map(row => row.combatant_id))) {
@@ -23,6 +26,7 @@ function add(rows) {
 }
 
 async function load(ids) {
+  let failed = false
   for (let i = 0; i < ids.length; i += BATCH) {
     const batch = ids.slice(i, i + BATCH)
     // Newest first, so a failure partway leaves the latest images. The id settles
@@ -35,8 +39,29 @@ async function load(ids) {
     if (error) {
       console.error('Could not load portraits', error)
       batch.forEach(id => current.delete(id))
+      failed = true
     }
   }
+  if (failed) retryLater()
+  else retryDelay = RETRY
+}
+
+// A read can fail while Realtime stays connected, so nothing else would ask again.
+// One timer covers every card, slowing to once a minute until the server answers.
+function retryLater() {
+  if (retryTimer || !watching.size) return
+  retryTimer = setTimeout(() => {
+    retryTimer = null
+    watching.forEach((_, id) => { if (!current.has(id)) pending.add(id) })
+    flush()
+  }, retryDelay)
+  retryDelay = Math.min(retryDelay * 2, SLOWEST_RETRY)
+}
+
+function stopRetrying() {
+  clearTimeout(retryTimer)
+  retryTimer = null
+  retryDelay = RETRY
 }
 
 function flush() {
@@ -50,7 +75,8 @@ function flush() {
 function connect() {
   channel = supabase.channel('portraits')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'combatant_portraits' }, ({ new: row }) => {
-      if (current.has(row?.combatant_id)) add([row])
+      // A card waiting for a retry still takes live updates.
+      if (current.has(row?.combatant_id) || watching.has(row?.combatant_id)) add([row])
     })
     .subscribe(status => {
       current.clear()
@@ -71,6 +97,7 @@ function watch(id) {
     const left = watching.get(id) - 1
     if (left) watching.set(id, left)
     else watching.delete(id)
+    if (!watching.size) stopRetrying()
     // Changing screens unmounts one set of cards just before mounting the next.
     if (!watching.size) setTimeout(() => {
       if (watching.size || !channel) return

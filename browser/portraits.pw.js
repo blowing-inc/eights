@@ -11,8 +11,9 @@ const record = { ...fighters[0], owner_id: 'p0', owner_name: 'Robin', status: 'p
 const portrait = (id, day) => ({ id, combatant_id: 'f0', image_path: id + '.png', submitted_at: '2026-01-0' + day, removed_at: null })
 const picture = color => ({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><path fill="${color}" d="M0 0h512v512H0z"/></svg>` })
 
-async function start(page, { images = [], url = '/?join=MOON', game = room, paged = false } = {}) {
-  const server = { images, room: game, requests: [], lookups: 0, sockets: [] }
+async function start(page, { images = [], url = '/?join=MOON', game = room, paged = false, prepare } = {}) {
+  const server = { images, room: game, requests: [], lookups: 0, failing: false, sockets: [], joined: [] }
+  prepare?.(server)
   page.on('request', request => server.requests.push(new URL(request.url()).pathname))
   // Accepts every Realtime channel so the app sees real subscribe and reconnect events.
   await page.routeWebSocket('**/realtime/**', socket => {
@@ -21,6 +22,15 @@ async function start(page, { images = [], url = '/?join=MOON', game = room, page
       const data = JSON.parse(message), isArray = Array.isArray(data)
       const [joinRef, ref, topic, event, payload] = isArray ? data : [data.join_ref, data.ref, data.topic, data.event, data.payload]
       const changes = (payload?.config?.postgres_changes || []).map((change, i) => ({ id: i + 1, ...change }))
+      // Sends a row the way Realtime would, over the connection that asked for it.
+      if (event === 'phx_join' && changes.some(change => change.table === 'combatant_portraits')) {
+        server.joined.push(topic)
+        server.push = record => {
+          const change = { ids: [changes[0].id], data: { schema: 'public', table: 'combatant_portraits', type: 'INSERT', errors: null,
+            commit_timestamp: record.submitted_at, columns: Object.keys(record).map(name => ({ name, type: 'text' })), record } }
+          socket.send(JSON.stringify(isArray ? [null, null, topic, 'postgres_changes', change] : { topic, event: 'postgres_changes', payload: change, ref: null }))
+        }
+      }
       const reply = { status: 'ok', response: event === 'phx_join' ? { postgres_changes: changes } : {} }
       socket.send(JSON.stringify(isArray ? [joinRef, ref, topic, 'phx_reply', reply] : { join_ref: joinRef, ref, topic, event: 'phx_reply', payload: reply }))
     })
@@ -30,6 +40,7 @@ async function start(page, { images = [], url = '/?join=MOON', game = room, page
   await page.route('**/rest/v1/**', route => {
     const endpoint = new URL(route.request().url()).pathname.split('/').pop()
     if (endpoint === 'combatant_portraits') server.lookups++
+    if (endpoint === 'combatant_portraits' && server.failing) return route.fulfill({ status: 500, json: { message: 'unavailable' } })
     if (endpoint === 'combatant_portraits' && paged) return route.fallback()
     return route.fulfill({ json: {
       eights_guest_session: { id: 'p0', token: 'secret-token' }, eights_session: { id: 'p0', username: 'Robin' },
@@ -149,6 +160,54 @@ test('a reconnect finds a missed portrait, and the old image stays until the new
   await expect.poll(() => server.requests.some(path => path.endsWith('c.png')), { timeout: 20_000 }).toBe(true)
   await expect(loaded(page)).toHaveAttribute('src', /b\.png/)
   expect(await card.boundingBox()).toEqual(box)
+})
+
+test('a failed read recovers while Realtime stays connected, and live updates continue', async ({ page }) => {
+  const server = await start(page, { images: [portrait('a', 1)], prepare: server => { server.failing = true } })
+  const empty = page.locator('.combatant-card').first().locator('.portrait-empty')
+  await expect(empty).toBeVisible()
+  await expect.poll(() => server.joined.length).toBe(1)
+  // The connection's own read fails too. Only a retry can ask after that.
+  const asked = server.lookups
+  await expect.poll(() => server.lookups).toBeGreaterThan(asked + 1)
+  await expect(loaded(page)).toHaveCount(0)
+
+  // A live image shows even before the history can be read.
+  server.images = [portrait('a', 1), portrait('b', 2)]
+  server.push(portrait('b', 2))
+  await expect(loaded(page)).toHaveAttribute('src', /b\.png/)
+
+  server.images = [...server.images, portrait('c', 3)]
+  server.failing = false
+  await expect(loaded(page)).toHaveAttribute('src', /c\.png/, { timeout: 15_000 })
+  const recovered = server.lookups
+  server.push(portrait('d', 4))
+  await expect(loaded(page)).toHaveAttribute('src', /d\.png/)
+  expect(server.joined).toHaveLength(1) // never reconnected
+  await page.waitForTimeout(2500)
+  expect(server.lookups).toBe(recovered) // and no longer asking
+})
+
+test('failed reads slow down, and stop when no card needs them', async ({ page }) => {
+  await page.clock.install()
+  const server = await start(page, { prepare: server => { server.failing = true } })
+  await expect.poll(() => server.joined.length).toBe(1)
+  await expect.poll(() => server.lookups).toBeGreaterThan(0)
+  const during = async seconds => {
+    const before = server.lookups
+    for (let i = 0; i < seconds; i++) await page.clock.runFor(1000)
+    return server.lookups - before
+  }
+  expect(await during(60)).toBeGreaterThan(2)
+  await during(60)
+  const slow = await during(180)
+  expect(slow).toBeGreaterThan(0)
+  expect(slow).toBeLessThanOrEqual(4)
+  server.room = { ...room, phase: 'ended', _revision: 2 }
+  await Promise.all(server.sockets.map(socket => socket.close()))
+  await during(30)
+  await expect(button(page, 'Create a room')).toBeVisible()
+  expect(await during(180)).toBe(0)
 })
 
 test('a resolved round finds its old image past the server row limit', async ({ page }) => {
