@@ -69,7 +69,7 @@ export async function seed(table, code, seats, phase, { spectator, settings, sea
   const rounds = []
   if (phase === 'voting') {
     for (const p of players) {
-      combatants[p.id] = ['Owl', 'Fox', 'Bear'].map((animal, i) => ({
+      combatants[p.id] = ['Owl', 'Fox', 'Bear'].slice(0, settings?.rosterSize).map((animal, i) => ({
         id: code + p.id + i, name: p.name + ' ' + animal, ownerId: p.id, ownerName: p.name,
         wins: 0, losses: 0, draws: 0, bio: '',
       }))

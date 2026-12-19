@@ -106,7 +106,7 @@ Pen, Eraser, Fill and Pick work with a mouse, finger or stylus. Pinch or use **V
 - **Save for later** keeps the drawing private. Open it again from any device where you are signed in.
 - **Submit** shows the new image to everyone, including in a game already in progress. Later changes stay private until you submit again.
 - If a save fails, your drawing stays open. Try again. If another device saved first, choose whether to replace that drawing or open it.
-- If the tab is lost, open the drawing again on the same device and choose **Restore it**.
+- If the tab is lost, open the drawing again on the same device and choose **Restore it**. The same works if the host starts the next game while you are drawing.
 
 Only the player who owns the combatant can draw it. Drafting or hosting it does not count. A new form made by an evolution or merge starts without a portrait.
 

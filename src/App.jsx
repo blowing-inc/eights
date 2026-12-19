@@ -1,6 +1,6 @@
 import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
 import { Suspense, lazy, useCallback, useState, useEffect, useEffectEvent } from 'react'
-import { confirmLeave, useNavigation, useRecord, useScrollRestore } from './navigation.js'
+import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, useScrollRestore } from './navigation.js'
 import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
@@ -342,6 +342,7 @@ export default function App({ initialActor, identity }) {
       return
     }
     if (!currentUser) setPlayerName(seat.name)
+    await keepUnsavedWork()
     enterGame(latest)
   }
 

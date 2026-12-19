@@ -15,7 +15,9 @@ import type { TPortraitApi, TPortraitTool } from './portrait-api';
 
 const CANVAS_SIZE = 1024;
 const FILL_TOLERANCE = 24;
+let copyNow: (() => Promise<void>) | undefined;
 const SNAPSHOT_AFTER_MS = 1200;
+const SNAPSHOT_AT_LEAST_EVERY_MS = 10_000; // while strokes keep coming
 const PALETTE: [string, string][] = [
     ['Black', '#000000'],
     ['Gray', '#8a8a8a'],
@@ -217,30 +219,57 @@ function start(project: TKlProject): void {
     // ---- changes and saving ----
     let snapshotTimer = 0;
     let snapshotCount = api.getChangeCount();
+    let snapshotAt = performance.now();
+    let snapshotTook = 0;
     let isBusy = false;
+
+    const sendSnapshot = async (isRequested = false) => {
+        window.clearTimeout(snapshotTimer);
+        snapshotTimer = 0;
+        snapshotCount = api!.getChangeCount();
+        const startedAt = performance.now();
+        const psd = await app.getPSD();
+        snapshotAt = performance.now();
+        snapshotTook = snapshotAt - startedAt;
+        send('changed', { psd, isRequested });
+    };
 
     // Eights keeps the latest snapshot on this device in case the tab is lost.
     const snapshot = async () => {
         window.clearTimeout(snapshotTimer);
+        snapshotTimer = 0;
         if (isBusy || snapshotCount === api!.getChangeCount()) {
             return;
         }
         if (app.isDrawing()) {
-            snapshotTimer = window.setTimeout(snapshot, SNAPSHOT_AFTER_MS);
+            snapshotTimer = window.setTimeout(snapshot, 100);
             return;
         }
-        snapshotCount = api!.getChangeCount();
-        send('changed', { psd: await app.getPSD() });
+        await sendSnapshot();
     };
     api.onChange(() => {
         if (snapshotCount === api!.getChangeCount()) {
             return;
         }
         send('changed');
+        // Each stroke postpones the copy, but not forever. Large drawings take
+        // longer to copy, so they are copied less often.
+        const limit = Math.max(SNAPSHOT_AT_LEAST_EVERY_MS, snapshotTook * 20);
+        if (snapshotTimer && performance.now() - snapshotAt > limit) {
+            return;
+        }
         window.clearTimeout(snapshotTimer);
         snapshotTimer = window.setTimeout(snapshot, SNAPSHOT_AFTER_MS);
     });
     document.addEventListener('visibilitychange', () => document.hidden && snapshot());
+
+    // Eights asks before the game moves this player on. Let a stroke finish first.
+    copyNow = async () => {
+        for (let i = 0; i < 40 && app.isDrawing(); i++) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        await sendSnapshot(true);
+    };
 
     const deliver = async (type: 'save' | 'submit') => {
         if (isBusy || app.isDrawing()) {
@@ -274,10 +303,15 @@ window.addEventListener('message', async (event) => {
     if (
         event.source !== window.parent ||
         event.origin !== window.location.origin ||
-        event.data?.source !== 'eights' ||
-        event.data.type !== 'open' ||
-        isOpened
+        event.data?.source !== 'eights'
     ) {
+        return;
+    }
+    if (event.data.type === 'copy') {
+        void copyNow?.().catch(console.error);
+        return;
+    }
+    if (event.data.type !== 'open' || isOpened) {
         return;
     }
     isOpened = true;

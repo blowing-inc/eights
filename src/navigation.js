@@ -36,6 +36,14 @@ export function confirmLeave(scope) {
     window.confirm('Discard unsaved changes and leave this screen?')
 }
 
+// The game can move a player on without asking. Give open editors a moment to
+// keep a copy first, but never hold the game up for long.
+export async function keepUnsavedWork() {
+  const copies = []
+  window.dispatchEvent(new CustomEvent('eights:keep', { detail: copies }))
+  if (copies.length) await Promise.race([Promise.all(copies), new Promise(resolve => setTimeout(resolve, 8000))])
+}
+
 // Only public identifiers and browsing preferences go into session history.
 // The object passed by a list is a render shortcut for the initial click only.
 export function useNavigation(start, onTravel) {

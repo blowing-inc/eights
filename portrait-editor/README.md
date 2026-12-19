@@ -58,9 +58,10 @@ session token, a storage address or game state.
 | Direction | Message |
 |---|---|
 | Editor to Eights | `ready`, `changed`, `save {psd}`, `submit {psd, png}`, `cancel`, `error {message, fatal}` |
-| Eights to editor | `open {name, psd}` |
+| Eights to editor | `open {name, psd}`, `copy` |
 
-`changed` carries a `psd` after a short pause in drawing. Eights keeps it as the local recovery copy.
+`changed` carries a `psd` after a short pause in drawing, and about every ten seconds while strokes keep coming.
+Eights keeps it as the local recovery copy. `copy` asks for one at once, before the game moves the player on.
 
 The page is on the Eights origin, so the browser does not stop its code from reading Eights' own storage.
 It is pinned, self-hosted and limited by a content security policy that only allows its own files. Review changes to it like any other Eights code.

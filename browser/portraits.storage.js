@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
-import { api, button, capture, ok, seed, test } from './live-fixtures.js'
+import { api, button, capture, ok, seed, test, text } from './live-fixtures.js'
 
 // Runs against the isolated stack with Storage and the real portraits function.
 const url = 'http://supabase_kong_' + process.env.EIGHTS_STACK + ':8000'
@@ -51,7 +51,7 @@ const pixels = (page, src) => page.evaluate(async src => {
   return { width: image.width, data: Array.from(x.getImageData(0, 0, image.width, image.height).data) }
 }, src)
 
-async function voting(table) {
+async function voting(table, settings) {
   const code = 'A' + Math.random().toString(36).slice(2, 7).toUpperCase()
   const host = await table.seat({ username: 'host' + code })
   const artist = await table.seat({ guestName: 'Artist' + code, phone: true })
@@ -61,7 +61,7 @@ async function voting(table) {
   await ok(as(table.actor(artist)).from('combatants').insert({ id, name, owner_id: table.actor(artist).id, owner_name: 'Artist', status: 'stashed' }))
   const fetched = []
   for (const page of [host, voter]) page.on('request', request => fetched.push(request.url()))
-  const game = await seed(table, code, [host, artist, voter], 'voting')
+  const game = await seed(table, code, [host, artist, voter], 'voting', { settings })
   return { host, artist, voter, id, name, game, fetched, owner: table.actor(artist) }
 }
 
@@ -249,4 +249,38 @@ test('lost replies, stopped saves and a lost tab never lose or repeat work', asy
   await done(artist)
   await button(artist, '✏️ Draw portrait').click()
   await isOpen(artist) // nothing left to restore
+})
+
+test('the next game starting mid-drawing keeps the drawing for later', async ({ table }) => {
+  const { host, artist, id, name, owner } = await voting(table, { rosterSize: 1 })
+  await openEditor(artist, name)
+  await isOpen(artist)
+  await drawFace(artist)
+  await button(host, name).first().click()
+  await button(host, 'Confirm win ✓').click()
+  await expect(button(host, /Next Game/)).toBeVisible()
+  await isOpen(artist) // the result does not interrupt
+  await tool(artist, 'Sky').tap()
+  await tool(artist, 'Fill').tap()
+  await stroke(artist, [[0, 0]])
+  await button(host, /Next Game/).click()
+
+  // The game moves everyone on. Nothing was saved or published for the artist.
+  await expect(artist.locator('iframe')).toHaveCount(0)
+  await expect(text(artist, name).first()).toBeVisible()
+  await capture(artist, 'Moved to the next game')
+  expect((await ask(owner, id)).version).toBe(0)
+  expect(await submitted(id)).toEqual([])
+
+  await artist.getByPlaceholder('Combatant 1').click()
+  await button(artist, new RegExp(name)).click()
+  await expect(artist.getByText(/Draft saved/)).toBeVisible({ timeout: 10_000 })
+  await button(artist, /Lock in my 1/).click()
+  await button(artist, 'Draw ' + name).click()
+  await button(artist, 'Restore it').click()
+  await isOpen(artist)
+  await finish(artist, 'Submit', 'Portrait submitted')
+  const [image] = await submitted(id)
+  const card = await pixels(artist, '/storage/v1/object/public/portraits/' + image.image_path)
+  expect(card.data.slice((256 * 512 + 256) * 4, (256 * 512 + 256) * 4 + 3)).toEqual([99, 200, 242])
 })

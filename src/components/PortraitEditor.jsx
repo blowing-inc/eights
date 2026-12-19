@@ -27,6 +27,7 @@ export default function PortraitEditor({ combatantId, name: knownName, playerId,
   const files = useRef(null)
   const version = useRef(0)
   const stop = useRef(null)
+  const copied = useRef(null)
   const [name, setName] = useState(knownName || '')
   const [attempt, setAttempt] = useState(0) // a new value opens a fresh editor
   const [isReady, setIsReady] = useState(false)
@@ -108,7 +109,8 @@ export default function PortraitEditor({ combatantId, name: knownName, playerId,
         return setView({ kind: 'drawing' })
       }
       setIsDirty(true)
-      if (data.psd) writeCopy(playerId, combatantId, { psd: data.psd, version: version.current, at: Date.now() })
+      if (data.psd) await writeCopy(playerId, combatantId, { psd: data.psd, version: version.current, at: Date.now() })
+      if (data.isRequested) copied.current?.()
     } else if (data.type === 'save' || data.type === 'submit') {
       writeCopy(playerId, combatantId, { psd: data.psd, version: version.current, at: Date.now() })
       setIsDirty(true)
@@ -137,6 +139,17 @@ export default function PortraitEditor({ combatantId, name: knownName, playerId,
     const listen = event => onMessage(event)
     window.addEventListener('message', listen)
     return () => window.removeEventListener('message', listen)
+  }, [])
+
+  const keep = useEffectEvent(event => {
+    if (!isDirty) return
+    event.detail.push(new Promise(resolve => { copied.current = resolve }))
+    post({ type: 'copy' })
+  })
+  useEffect(() => {
+    const listen = event => keep(event)
+    window.addEventListener('eights:keep', listen)
+    return () => window.removeEventListener('eights:keep', listen)
   }, [])
 
   async function cancel() {

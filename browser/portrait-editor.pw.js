@@ -241,3 +241,24 @@ test('quick taps fill at once, in the color chosen', async ({ page }, info) => {
     })).toEqual(color)
   }
 })
+
+test('steady drawing is still copied, and Eights can ask for a copy at once', async ({ page }) => {
+  test.setTimeout(60_000)
+  await openEditor(page)
+  const box = await canvas(page)
+  const copies = () => page.evaluate(() => window.heard.filter(m => m.psd).map(m => Boolean(m.isRequested)))
+  let strokes = 0
+  // Never pause long enough for the usual copy.
+  const started = Date.now()
+  while (!(await copies()).length && Date.now() - started < 30_000) {
+    const x = box.x + box.width * (.2 + strokes % 10 * .06), y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 20, y + 30, { steps: 8 })
+    await page.mouse.up()
+    strokes++
+  }
+  expect(await copies()).toEqual([false])
+  await page.evaluate(() => window.frames[0].postMessage({ source: 'eights', type: 'copy' }, location.origin))
+  await expect.poll(async () => (await copies()).at(-1)).toBe(true)
+})
