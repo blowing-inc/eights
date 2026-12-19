@@ -1,3 +1,4 @@
+import { PageBack } from '../components/PageHeader.jsx'
 import { useState, useEffect, useRef } from 'react'
 import { RoundRecord } from '../components/RoundRecord.jsx'
 import RevealButton from '../components/RevealButton.jsx'
@@ -285,7 +286,7 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
         <h2 style={{ fontSize: 22, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>{round ? 'Round ' + round.number : 'Battle arena'}</h2>
         <div style={{ display: 'flex', gap: 6 }}>
           <button onClick={round ? review : onChronicles} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13 }}>{round ? 'Review' : 'The Chronicles'}</button>
-          <button onClick={onHome} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13 }}>← Home</button>
+          <PageBack onClick={onHome} home />
         </div>
       </div>
 
@@ -378,7 +379,7 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
         {!isHost && !isAssistant && room.phase === 'battle' && room.currentRound < totalRounds && (round?.winner || round?.draw) && (
           <div style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <p style={{ color: 'var(--color-text-tertiary)', fontSize: 13, margin: 0 }}>Waiting for host to start Round {room.currentRound + 1}…</p>
-            <button onClick={onHome} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13, flexShrink: 0 }}>← Home</button>
+            <PageBack onClick={onHome} home />
           </div>
         )}
         {room.currentRound >= totalRounds && (round?.winner || round?.draw) && (

@@ -14,6 +14,7 @@ import { RoundReview } from './components/RoundRecord.jsx'
 import Modal from './components/Modal.jsx'
 import RoundEditor from './components/RoundEditor.jsx'
 import CombatantSheet from './components/CombatantSheet.jsx'
+import { PageHeader } from './components/PageHeader.jsx'
 import RoomAuthority from './components/RoomAuthority.jsx'
 import { revealedHistory } from './revealedHistory.js'
 import { useRosterPortraits } from './portraitStore.js'
@@ -72,7 +73,7 @@ function UserPill({ currentUser, isGuest, effectiveName, onLogout, onLogin }) {
       }}>
       <button type="button" aria-expanded={open}
         onClick={e => { e.stopPropagation(); setOpen(o => !o) }}
-        style={{ fontSize: 12, padding: '4px 10px', borderRadius: 99, background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', color: isGuest ? 'var(--color-text-tertiary)' : 'var(--color-text-primary)', cursor: 'pointer', userSelect: 'none' }}
+        style={{ fontSize: 14, padding: '6px 12px', borderRadius: 99, background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', color: 'var(--color-text-primary)', cursor: 'pointer', userSelect: 'none' }}
       >
         {label}
       </button>
@@ -485,7 +486,7 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'vote')
     content = <VoteScreen onDraw={draw} review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={id => open('profile', id)} onHome={goHome} isGuest={isGuest} onLogin={goAuth} />
 
-  return <>{userPill}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={updateAssistance} />}<Suspense fallback={<p className="page-status" role="status">Loading...</p>}>{content}</Suspense>{inRoom && renderSheet(room)}
+  return <PageHeader account={userPill}>{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={updateAssistance} />}<Suspense fallback={<p className="page-status" role="status">Loading...</p>}>{content}</Suspense>{inRoom && renderSheet(room)}
     {sheet?.kind === 'draw' && <Suspense fallback={<p className="page-status" role="status">Loading...</p>}>
-      <PortraitEditor key={sheet.id + sheet.depth} combatantId={sheet.id} name={sheet.combatant?.name} playerId={playerId} onClose={back} /></Suspense>}</>
+      <PortraitEditor key={sheet.id + sheet.depth} combatantId={sheet.id} name={sheet.combatant?.name} playerId={playerId} onClose={back} /></Suspense>}</PageHeader>
 }

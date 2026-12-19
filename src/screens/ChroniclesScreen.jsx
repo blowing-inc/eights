@@ -1,3 +1,4 @@
+import { PageBack } from '../components/PageHeader.jsx'
 import { useBrowseState } from '../navigation.js'
 import { useState, useEffect } from 'react'
 import RoundChat from '../components/RoundChat.jsx'
@@ -43,7 +44,7 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
   return (<>
     <div style={{ padding: '1rem', maxWidth: 500, margin: '0 auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: '0.75rem' }}>
-        <button onClick={onBack} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13 }}>← Back</button>
+        <PageBack onClick={onBack} />
         <div>
           <h2 style={{ fontSize: 22, fontWeight: 500, margin: '0 0 2px', color: 'var(--color-text-primary)' }}>Room {room.code}</h2>
           <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0 }}>{dateStr} · {players.map(p => p.name).join(', ')}</p>
@@ -512,7 +513,7 @@ export default function ChroniclesScreen({ onBack, onSelect, playerId, onSeasons
   return (
     <div style={{ padding: '1rem', maxWidth: 500, margin: '0 auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: '1.5rem' }}>
-        <button onClick={onBack} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13 }}>← Back</button>
+        <PageBack onClick={onBack} />
         <h2 style={{ fontSize: 22, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>The Chronicles</h2>
         {onSeasons && (
           <button onClick={onSeasons} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12, marginLeft: 'auto' }}>

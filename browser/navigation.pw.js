@@ -29,6 +29,32 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
+test('header keeps navigation and account in opposite corners', async ({ page }) => {
+  for (const [width, height] of [[320, 568], [1794, 900]]) {
+    await page.setViewportSize({ width, height })
+    const account = page.locator('.account-menu > button')
+    const help = page.getByTitle('How to play')
+    await expect(help).toBeVisible()
+    const check = async control => {
+      const left = await control.boundingBox()
+      const right = await account.boundingBox()
+      expect(left.x).toBe(16)
+      expect(left.y).toBe(8)
+      expect(left.height).toBeGreaterThanOrEqual(44)
+      expect(right.y).toBe(left.y)
+      expect(right.x + right.width).toBeCloseTo(width - 16)
+      expect(left.x + left.width).toBeLessThan(right.x)
+    }
+    await check(help)
+    await button(page, 'Create a room').click()
+    const back = button(page, /\u2190 Back/)
+    await expect(back).toBeVisible()
+    await check(back)
+    await back.click()
+    await expect(help).toBeVisible()
+  }
+})
+
 test('account and room switches support keyboard navigation', async ({ page }) => {
   await button(page, 'Create a room').click()
   const account = page.locator('.account-menu > button')

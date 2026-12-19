@@ -1,3 +1,4 @@
+import { PageBack } from '../components/PageHeader.jsx'
 import { useState, useEffect } from 'react'
 import LiveCombatantCard from '../components/LiveCombatantCard.jsx'
 import { RoundRecord } from '../components/RoundRecord.jsx'
@@ -42,7 +43,7 @@ export default function SpectateScreen({ room: init, review, showSheet, playerId
           {right}
           {round && <button onClick={review} style={{ ...btn('ghost'), padding: '6px 10px', fontSize: 13 }}>Review</button>}
           <SpectatorList spectators={spectators} />
-          <button onClick={onHome} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13 }}>← Home</button>
+          <PageBack onClick={onHome} home />
         </div>
       </div>
     )

@@ -1,3 +1,4 @@
+import { PageBack } from '../components/PageHeader.jsx'
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect } from 'react'
 import AvatarWithHover from '../components/AvatarWithHover.jsx'
@@ -647,7 +648,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button style={{ ...btn('ghost'), padding: '6px 10px', fontSize: 13 }} onClick={review}>Review</button>
           <SpectatorList spectators={room.spectators} />
-          <button onClick={isHost ? () => setConfirmLeave(true) : onHome} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13 }}>← Home</button>
+          <PageBack onClick={isHost ? () => setConfirmLeave(true) : onHome} home />
         </div>
       </div>
       {confirmLeave && (
