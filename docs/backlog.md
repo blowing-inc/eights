@@ -461,7 +461,7 @@ Home screen nav: "The Archive" replaces "The Cast" button. "The Chronicles" repl
 
 ### 1.3.x — Season + Awards System
 
-Builds on the clean terminology and series concept from 1.1.x. Season is the layer above series: a structured container with a fixed player roster, declared series count, cumulative standings, and end-of-season awards. No heritage carryover between series — each series starts fresh.
+A season groups a declared number of series with cumulative standings and end-of-season awards. Players aim for a consistent lineup, with attendance and changes left to the table. Each series starts fresh. Players can draft returning combatants without automatic heritage carryover between series.
 
 #### Schema
 
@@ -576,7 +576,16 @@ phase ('nomination' | 'runoff'), cast_at
 
 ### 1.4.x — League
 
-Builds on the season layer from 1.3.x. League is the top tier: a persistent named group that runs multiple seasons with cumulative standings. Each new season starts fresh — no heritage carryover between seasons.
+A league gives friends a competitive history across seasons. Players can join, sit out and return. Preserve who played in each game and season even as membership changes. Each new season starts with a fresh draft. A returning combatant keeps their career history.
+
+#### Combatant careers and house rules
+
+For [#33](https://github.com/blowing-inc/eights/issues/33), make the records useful while the league is active. Start with a question friends might ask at the table. Who finally beat the combatant everyone was trying to trap?
+
+- Candidate records include debut and return seasons, appearances, career round wins, longest winning streak, traps survived and head-to-head results. Link memorable runs to the rounds in The Chronicles. A draw can break a streak without anyone defeating the combatant.
+- Keep the current streak distinct from a career best. Before combining records across evolutions, decide which totals belong to a form and which span its lineage. Count each appearance once within a total.
+- **Captain** is a possible house rule. Each player can bring back one favorite as Captain for the season. The group decides whether a good run earns another season. If shown, use only a subtle gold border or lettering on the name. No ceremony, eligibility checks, automatic renewal or restrictions on other returning picks.
+- **Tenure** is what friends jokingly call a combatant they collectively consider a lock. Leave it entirely to the table. No title, threshold, ballot or gameplay advantage.
 
 #### Schema
 
@@ -594,11 +603,13 @@ leagues(
 
 #### League features
 
-- League creation: name, player roster (explicit opt-in), declared season count
+- League creation: name, initial players (explicit opt-in), declared season count. Keep membership open to later participants.
 - League standings: cumulative stats and notable moments across all seasons
 - Auto-close when `seasons_played` reaches `season_count` at end of a season
 - Manual early-close between seasons only. Cannot close mid-season
 - League resume: creates a new fresh season. No carryover
+
+**Open question for [#34](https://github.com/blowing-inc/eights/issues/34)** — An early end allows a league to resume. Should final awards wait for completion? Define the trigger before issuing permanent credits so resuming cannot duplicate them.
 
 **Automatic awards — league level:**
 - Most round wins — cumulative across all seasons, player level

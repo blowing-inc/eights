@@ -235,6 +235,12 @@ After the three primary sequences are validated, extend the established visual l
   - MVP / series champion: rare ceremonial reveal, trophy or confetti burst.
   - Lobby changes and navigation: restrained layout transitions as needed.
 
+On fire — optional prototype for playtesting
+
+Use the existing On fire badge (three consecutive round wins) as the source of truth. Try embers behind the combatant card that build into arcade-style flames as the streak grows. Test whether eight wins feels rare enough for the biggest effect. Keep the intensity steps open until friends have played with them. A loss or draw ends the streak. Try a brief wisp of smoke on the live result, then clear the effect.
+
+Keep the badge and count readable with effects off. Use a static treatment for reduced motion. Keep fire behind the text and portrait, and check a narrow phone with multiple streaks on screen. If friends have trouble reading a bio or seeing who won, dial it back. The effect follows the current streak alone. Leave tenure to the table.
+
 Use the Klecks portrait integration to animate whole portraits/cards, not individual limbs or skeletal rigs. For evolutions and mergers, use the appropriate immutable artwork revisions where available. Do not assume that an editable PSD must be downloaded to animate a card; use the flattened display image.
 
 Consider a true pixel-fragment dissolution if the mask prototype falls short. A specialized short-lived Canvas effect may be preferable to a generic particle framework. Evaluate optional synchronized sound effects only after the visual language is working; sounds should have independent preferences, volume control and accessible alternatives.

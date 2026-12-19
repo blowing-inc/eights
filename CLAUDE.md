@@ -47,6 +47,14 @@ Re-engagement is the top priority. A player who loses their session should alway
 
 ---
 
+## Let the Table Tell the Story
+
+Show what happened and leave room for friends to decide what it means. A combatant earns “tenure” when the table starts treating them like a fixture. Friends draft traps to bring them down. Eventually even their biggest defender runs out of good arguments. No win count can tell us when that happens.
+
+- Preserve the evidence. A league record should let friends find the streak, the traps and the opponent who finally won.
+- Leave house rules in the players' hands. A group might bring back one Captain each season. A touch of gold is enough recognition. Keep returning picks available.
+- Spend spectacle where it adds to the moment. Flames building behind a combatant on a winning streak can say it all. Keep the names, bios and result readable, and leave the next move to the table.
+
 ## How these apply in practice
 
 | Situation | Principle in action |

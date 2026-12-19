@@ -59,10 +59,10 @@ Series
     No hard game cap. Runs as long as the group keeps continuing it.
 
 Season
-  A structured container of series played by a fixed group of players. Defines
-  a window for cumulative standings and end-of-season awards. Series within a
-  season start fresh — no enforced champions, no heritage carryover between
-  series. Players draft freely from their full personal bestiary.
+  A set of series with cumulative standings and end-of-season awards.
+  Friends aim for a consistent lineup during a season. The table handles
+  exceptions. Each series starts with a fresh draft. Players can bring
+  combatants back by choice without automatic carryover between series.
   End conditions:
     completed — series_played reaches the declared series_count, at end of a series
     ended early — paused between series; can be resumed
@@ -83,8 +83,9 @@ Season
     complexity is assessed.
 
 League
-  A persistent named group with a fixed player roster that runs multiple seasons.
-  Tracks cumulative standings across seasons. Each new season starts fresh.
+  A named competition spanning multiple seasons. Players can come and go.
+  Each season starts fresh. The league preserves participation, cumulative
+  standings and combatant careers across seasons.
   End conditions:
     completed — seasons_played reaches the declared season_count, at end of a season
     ended early — paused between seasons; can be resumed
