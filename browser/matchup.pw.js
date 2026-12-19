@@ -1,0 +1,295 @@
+import { expect, test } from '@playwright/test'
+import { layoutIssues } from './visual-checks.js'
+import { arena, artwork, buildRoom, card, cards, createTable, disclosure, expand, expansion, indicator, laundromat,
+  longText, portrait, reaction, vote } from './matchup-fixtures.js'
+
+const button = (page, name) => page.getByRole('button', { name })
+// A second seat at the same table, in its own browser profile.
+async function another(browser, info) {
+  const { viewport, isMobile, hasTouch, colorScheme, baseURL } = info.project.use
+  const context = await browser.newContext({ viewport, isMobile, hasTouch, colorScheme, baseURL })
+  return context.newPage()
+}
+const box = locator => locator.evaluate(el => {
+  const { x, y, width, height } = el.getBoundingClientRect()
+  return { x: Math.round(x), y: Math.round(y + scrollY), width: Math.round(width), height: Math.round(height) }
+})
+
+test('a player compares cards, votes and reacts independently', async ({ page }) => {
+  const table = createTable(buildRoom())
+  await table.seat(page, 'p1')
+  const moss = card(page, 'Moss'), nova = card(page, 'Nova')
+  await expect(cards(page)).toHaveCount(3)
+  expect(await expansion(page)).toEqual([false, false, false])
+  await expect(page.getByText('Grows on the north side')).toBeHidden()
+
+  await expand(moss)
+  await expand(nova)
+  await expect(moss).toContainText('Grows on the north side')
+  await expect(nova).toContainText('Arrives early')
+  expect(await expansion(page)).toEqual([true, true, false])
+  expect(table.picks).toEqual([])
+
+  await vote(moss).click()
+  await expect(vote(moss)).toHaveAttribute('aria-pressed', 'true')
+  await expect(vote(moss)).toHaveAccessibleName(/Your pick/)
+  await vote(card(page, 'Wet Sock')).click()
+  await expect(vote(card(page, 'Wet Sock'))).toHaveAttribute('aria-pressed', 'true')
+  await expect(vote(moss)).toHaveAttribute('aria-pressed', 'false')
+  expect(table.picks.map(p => p.fighter)).toEqual(['f0', 'f2'])
+  expect(await expansion(page)).toEqual([true, true, false])
+
+  await reaction(moss, '❤').click()
+  await expect(reaction(moss, '❤')).toHaveAttribute('aria-pressed', 'true')
+  await expect(reaction(moss, '❤')).toContainText('1')
+  expect(table.round().playerReactions).toEqual({ p1: { f0: 'heart' } })
+  expect(table.round().picks).toEqual({ p1: 'f2' })
+  expect(await expansion(page)).toEqual([true, true, false])
+  await button(moss, 'View record for Moss').click()
+  await expect(page.getByRole('dialog', { name: 'Combatant record' })).toBeVisible()
+  await button(page, 'Close record').click()
+  expect(await expansion(page)).toEqual([true, true, false])
+  await disclosure(moss).click()
+  expect(await expansion(page)).toEqual([false, true, false])
+  expect(table.picks).toHaveLength(2)
+})
+
+test('a spectator reads and reacts without voting or host controls', async ({ page, browser }, info) => {
+  const table = createTable(buildRoom({ round: { picks: { p0: 'f1' }, arena: laundromat } }))
+  const player = await another(browser, info)
+  await Promise.all([table.seat(page, 's'), table.seat(player, 'p1')])
+  await Promise.all([table.live(page), table.live(player)])
+  await expect(cards(page)).toHaveCount(3)
+  const nova = card(page, 'Nova')
+  await expand(nova)
+  await expect(nova).toContainText('Arrives early')
+  await expect(arena(page)).toContainText(laundromat.houseRules)
+  await expect(arena(page).getByRole('button')).toHaveCount(0)
+  await reaction(nova, '😂').click()
+  await expect(reaction(nova, '😂')).toContainText('1')
+
+  // Both pages follow the same round, and the reaction kept the earlier pick.
+  await expect(card(player, 'Nova')).toContainText('😂')
+  await vote(card(player, 'Nova')).click()
+  await expect.poll(() => table.round().picks).toEqual({ p0: 'f1', p1: 'f1' })
+  await expect(nova).toContainText('Morgan')
+  expect(table.round().playerReactions).toEqual({ s: { f1: 'cry' } })
+  expect(await expansion(page)).toEqual([false, true, false])
+  await expect(vote(page)).toHaveCount(0)
+  await expect(button(page, /^Edit|^Confirm|Evolve|Declare draw|Transfer game host/)).toHaveCount(0)
+  expect(table.picks.map(p => p.actor)).toEqual(['p1'])
+  await player.context().close()
+})
+
+for (const [role, actor] of [['player', 'p1'], ['host', 'p0'], ['assisting host', 'p1'], ['spectator', 's']]) {
+  test(`${role} cannot see owners or early votes when both are hidden`, async ({ page }) => {
+    const table = createTable(buildRoom({ settings: { anonymousCombatants: true, blindVoting: true },
+      round: { picks: { p2: 'f1' } } }), { actingHost: role === 'assisting host' ? 'p1' : null })
+    await table.seat(page, actor)
+    await table.live(page)
+    await expect(cards(page)).toHaveCount(3)
+    for (const name of ['Moss', 'Nova', 'Wet Sock']) await expand(card(page, name))
+    // Attributes count too. A label or title would give a name away.
+    const leaked = async () => (await cards(page).evaluateAll(all => all.map(el => el.outerHTML).join())).match(/Robin|Morgan|Sage/g)
+    expect(await leaked()).toBeNull()
+    await expect(page.getByText(/1 (of|\/) 3/).first()).toBeVisible()
+
+    if (actor !== 's') {
+      await vote(card(page, 'Moss')).click()
+      await expect(vote(card(page, 'Moss'))).toHaveAttribute('aria-pressed', 'true')
+      await expect(card(page, 'Nova')).not.toContainText('Your pick')
+      expect(await leaked()).toBeNull()
+    }
+    await expect(button(page, /^Confirm .* as winner/)).toHaveCount(role === 'host' || role === 'assisting host' ? 1 : 0)
+    await expect(button(page, /Evolve/)).toHaveCount(role === 'host' ? 1 : 0)
+
+    // The last vote reveals who picked, still without naming any owner.
+    table.update(round => { round.picks = { p0: 'f0', p1: 'f0', p2: 'f1' } })
+    await expect(card(page, 'Nova')).toContainText('Sage')
+    await expect(card(page, 'Nova')).not.toContainText('Morgan')
+    expect(await expansion(page)).toEqual([true, true, true])
+  })
+}
+
+test('keyboard controls stay separate and focus survives an update', async ({ page }) => {
+  const table = createTable(buildRoom(), { portraits: [portrait('f0'), portrait('f1')] })
+  await table.seat(page, 'p1')
+  await table.live(page)
+  const moss = card(page, 'Moss')
+  await disclosure(moss).focus()
+  await page.keyboard.press('Enter')
+  await expect(disclosure(moss)).toHaveAttribute('aria-expanded', 'true')
+  await page.keyboard.press('Space')
+  await expect(disclosure(moss)).toHaveAttribute('aria-expanded', 'false')
+  // Compare pixels, since the ring may be drawn on the card or a pseudo-element.
+  for (const control of [disclosure(moss), vote(moss)]) {
+    await control.focus()
+    const focused = await page.screenshot({ animations: 'disabled' })
+    await control.evaluate(el => el.blur())
+    expect(focused.equals(await page.screenshot({ animations: 'disabled' }))).toBe(false)
+  }
+  await disclosure(moss).focus()
+  expect(table.picks).toEqual([])
+
+  // Every control in a card is reachable in document order.
+  for (let i = 0; i < 12 && !await vote(moss).evaluate(el => el === document.activeElement); i++) await page.keyboard.press('Tab')
+  await expect(vote(moss)).toBeFocused()
+  table.update(round => { round.playerReactions = { p2: { f0: 'heart' } } })
+  await expect(moss).toContainText('❤')
+  table.submitPortrait(portrait('f2'))
+  await expect(artwork(cards(page))).toHaveCount(3)
+  await expect(vote(moss)).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(vote(moss)).toHaveAttribute('aria-pressed', 'true')
+  await expect(vote(moss)).toBeFocused()
+  expect(await expansion(page)).toEqual([false, false, false])
+})
+
+for (const [role, actor] of [['player', 'p1'], ['spectator', 's']]) {
+  test(`expansion lasts through updates and clears on the next round for a ${role}`, async ({ page }) => {
+    const table = createTable(buildRoom())
+    await table.seat(page, actor)
+    await table.live(page)
+    await expand(card(page, 'Moss'))
+    await expand(card(page, 'Wet Sock'))
+    table.update(round => { round.chat = [{ playerName: 'Sage', text: 'Never trust a sock.' }]; round.picks = { p0: 'f0' } })
+    await expect(card(page, 'Moss')).toContainText('Robin')
+    expect(await expansion(page)).toEqual([true, false, true])
+    // The same combatants return, so only the round tells the cards apart.
+    table.update((round, room) => {
+      room.rounds.push({ ...round, id: 'r2', number: 2, picks: {}, chat: [], playerReactions: {} })
+      Object.assign(round, { winner: round.combatants[0], resolvedAt: 2 })
+      room.currentRound = 2
+    })
+    await expect(page.getByText(/Round 2/).first()).toBeVisible()
+    await expect(cards(page)).toHaveCount(3)
+    expect(await expansion(page)).toEqual([false, false, false])
+  })
+
+  test(`collapsed portraits follow the whole matchup for a ${role}`, async ({ page }) => {
+    const table = createTable(buildRoom())
+    await table.seat(page, actor)
+    await table.live(page)
+    const all = cards(page)
+    await expect(all).toHaveCount(3)
+    await expect(all.locator('.portrait:visible')).toHaveCount(0)
+    await expect(indicator(all)).toHaveCount(0)
+
+    table.submitPortrait(portrait('f0'))
+    table.submitPortrait(portrait('f1'))
+    await expect(indicator(card(page, 'Moss'))).toBeVisible()
+    await expect(indicator(card(page, 'Nova'))).toBeVisible()
+    await expect(indicator(card(page, 'Wet Sock'))).toHaveCount(0)
+    await expect(all.locator('.portrait:visible')).toHaveCount(0)
+    await expand(card(page, 'Moss'))
+    await expect(artwork(card(page, 'Moss'))).toBeVisible()
+    await expand(card(page, 'Wet Sock'))
+    await expect(card(page, 'Wet Sock').locator('.portrait:visible')).toHaveCount(0)
+    await disclosure(card(page, 'Moss')).click()
+    await disclosure(card(page, 'Wet Sock')).click()
+
+    table.submitPortrait(portrait('f2'))
+    await expect(artwork(all)).toHaveCount(3)
+    await expect(indicator(all)).toHaveCount(0)
+    const sizes = await Promise.all((await artwork(all).all()).map(box))
+    expect(new Set(sizes.map(s => s.width + 'x' + s.height)).size).toBe(1)
+    await expand(card(page, 'Nova'))
+
+    table.removePortrait('f2-1')
+    await expect(indicator(card(page, 'Moss'))).toBeVisible()
+    await expect(card(page, 'Moss').locator('.portrait:visible')).toHaveCount(0)
+    expect(await expansion(page)).toEqual([false, true, false])
+    table.removePortrait('f0-1')
+    table.removePortrait('f1-1')
+    await expect(all.locator('.portrait:visible')).toHaveCount(0)
+    await expect(indicator(all)).toHaveCount(0)
+  })
+
+  test(`the arena follows the cards and leaves no empty panel for a ${role}`, async ({ page }) => {
+    const table = createTable(buildRoom({ round: { arena: laundromat }, tone: { tags: ['petty'], premise: 'Everyone is owed money.' } }))
+    await table.seat(page, actor)
+    await table.live(page)
+    const panel = arena(page)
+    for (const text of Object.values(laundromat).slice(1)) await expect(panel).toContainText(text)
+    await expect(page.getByText(laundromat.name)).toHaveCount(1)
+    const last = await box(cards(page).last()), place = await box(panel), tone = await box(page.getByText('Everyone is owed money.'))
+    expect(place.y).toBeGreaterThanOrEqual(last.y + last.height)
+    expect(tone.y).toBeGreaterThanOrEqual(place.y + place.height)
+    if (actor !== 's') {
+      await button(panel, /👍|^Like/).click()
+      await expect.poll(() => table.arenaReactions).toEqual([{ actor, reaction: 'like' }])
+    }
+    table.update(round => { round.arena = { id: 'a2', name: 'A Void' } })
+    await expect(panel).toContainText('A Void')
+    await expect(panel).not.toContainText(/rules|undefined|null/i)
+    table.update(round => { round.arena = null })
+    await expect(panel).toHaveCount(0)
+  })
+}
+
+test('a host confirms, cancels a draw and asks an owner to write an evolution', async ({ page, browser }, info) => {
+  const table = createTable(buildRoom({ round: { arena: laundromat } }))
+  const owner = await another(browser, info)
+  await Promise.all([table.seat(page, 'p0'), table.seat(owner, 'p1')])
+  await Promise.all([table.live(page), table.live(owner)])
+  await button(page, /Declare draw/).click()
+  await expect(page.getByText('Who is drawing?')).toBeVisible()
+  await button(page, 'Cancel').click()
+  await expect(page.getByText('Who is drawing?')).toHaveCount(0)
+  expect(table.saves).toEqual([])
+
+  await vote(card(page, 'Nova')).click()
+  const { y, height } = await box(arena(page))
+  expect((await box(button(page, /^Confirm .* as winner/))).y).toBeGreaterThanOrEqual(y + height)
+  await button(page, /Evolve/).click()
+  await button(page, /Let Morgan write it/).click()
+  await expect(page.getByText(/Waiting for/)).toBeVisible()
+  await expect(button(page, /^Confirm .* as winner/)).toHaveCount(0)
+  await expect(owner.getByText(/Your combatant just won/)).toBeVisible()
+  await button(owner, 'Decline evolution').click()
+  await expect.poll(() => table.round().winner?.id).toBe('f1')
+  expect(table.room.phase).toBe('battle')
+  expect(table.round().evolutionPending).toBeUndefined()
+  expect(table.round().picks).toEqual({ p0: 'f1', p1: 'f1' })
+  await owner.context().close()
+})
+
+// Columns from docs/ui-refresh.md. One page per count covers every width.
+const columns = (count, width) => width < 768 ? (count === 3 ? 1 : 2) : width < 1100 ? null : [2, 4].includes(count) ? 2 : 3
+for (const count of [2, 3, 4, 6, 8]) {
+  test(`${count} combatants fit every width, collapsed and expanded`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone'
+    const all = Array.from({ length: count }, (_, i) => portrait('f' + i))
+    const table = createTable(buildRoom({ count, long: true, round: { arena: { ...laundromat, houseRules: longText.rules } } }),
+      { portraits: count % 4 ? all : all.slice(1) })
+    await table.seat(page, { 3: 's', 6: 'p0' }[count] || 'p1')
+    await expect(cards(page)).toHaveCount(count)
+    for (const state of ['collapsed', 'expanded']) {
+      if (state === 'expanded') for (const name of [longText.name, longText.unbroken]) await expand(card(page, name))
+      for (const width of phone ? [320, 390] : [768, 1280, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 })
+        const where = `${state} at ${width}px`
+        const boxes = await Promise.all((await cards(page).all()).map(box))
+        const wanted = columns(count, width)
+        if (wanted) expect.soft(new Set(boxes.map(b => b.x)).size, 'columns, ' + where).toBe(wanted)
+        // Reading order stays the round's order.
+        expect.soft(boxes.every((b, i) => !i || b.y > boxes[i - 1].y || b.x > boxes[i - 1].x), 'order, ' + where).toBe(true)
+        if (state === 'collapsed' && count !== 3) {
+          const targets = await Promise.all((await vote(cards(page)).all()).map(box))
+          boxes.forEach((b, i) => {
+            const peer = boxes.findIndex(other => other.y === b.y)
+            expect.soft(Math.abs(targets[i].y - targets[peer].y), 'Vote alignment, ' + where).toBeLessThanOrEqual(1)
+          })
+        }
+        // A long name may break anywhere. An ordinary word has to stay whole.
+        const split = await cards(page).getByRole('heading').evaluateAll(all => all.filter(el => /^\w{1,10}$/.test(el.innerText.trim())).filter(el => {
+          const range = document.createRange()
+          range.selectNodeContents(el.querySelector('button') || el)
+          return new Set([...range.getClientRects()].map(line => Math.round(line.top))).size > 1
+        }).map(el => el.innerText))
+        expect.soft(split, 'split names, ' + where).toEqual([])
+        expect.soft(await page.evaluate(layoutIssues), where).toEqual([])
+      }
+    }
+  })
+}
