@@ -12,6 +12,14 @@ function outcome(round) {
   return 'Deliberating'
 }
 
+function Transformation({ event, merged, showSheet }) {
+  const label = <>{merged ? 'Merged into' : 'Evolved into'} <strong>{event.toName}</strong></>
+  if (!event.toId) return <span className="record-change">{label}</span>
+  return <button className="record-change" onClick={() => showSheet({ id: event.toId })}>
+    <span>{label}</span><span aria-hidden="true">↗</span>
+  </button>
+}
+
 export function RoundRecord({ round, showSheet, compact = false }) {
   return <div className="round-record">
     {!compact && <h3 role="status">{outcome(round)}</h3>}
@@ -24,8 +32,10 @@ export function RoundRecord({ round, showSheet, compact = false }) {
     {round.combatants.map(c => {
       const winner = round.winner?.id === c.id
       const tied = round.draw === true || round.draw?.combatantIds?.includes(c.id)
-      const result = winner ? '🏆 Winner' : tied ? (round.merge ? 'Merged' : round.drawOutcome === 'all_advance' ? 'Advances' : 'Draw') : ''
-      return <button key={c.id} className="record-fighter" data-result={Boolean(result)}
+      const merged = round.merge?.fromIds?.includes(c.id) ?? (tied && !!round.merge)
+      const change = merged ? round.merge : winner ? round.evolution : null
+      const result = winner ? '🏆 Winner' : merged ? 'Merged' : tied ? (round.drawOutcome === 'all_advance' ? 'Advances' : 'Draw') : ''
+      const fighter = <button key={c.id} className="record-fighter" data-result={Boolean(result)}
         onClick={() => showSheet(c)}>
         <span>
           {result && <small>{result}</small>}
@@ -34,6 +44,11 @@ export function RoundRecord({ round, showSheet, compact = false }) {
         </span>
         <span className="record-stats">📊 Stats</span>
       </button>
+      if (!change?.toName) return fighter
+      return <div key={c.id} className="record-transformed">
+        {fighter}
+        <Transformation event={change} merged={merged} showSheet={showSheet} />
+      </div>
     })}
     {round.merge?.mergeNote && <p>{round.merge.mergeNote}</p>}
     {round.chat?.length > 0 && <details>
