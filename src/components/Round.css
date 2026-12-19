@@ -212,9 +212,8 @@
 .round-actions { display: flex; flex-direction: column; gap: var(--space-3); scroll-margin: var(--space-4); }
 .round-actions:empty { display: none; }
 .round-actions > * { width: 100%; max-width: 640px; margin-inline: auto !important; }
-.round-actions p { text-align: center; font-size: var(--text-sm); color: var(--color-text-secondary); }
+.round-actions p { font-size: var(--text-sm); color: var(--color-text-secondary); }
 .round-panel { background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); overflow: hidden; }
-.round-panel p { text-align: left; }
 .round-decide { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .round-decide button { flex: 1 1 150px; min-height: 48px; padding: 8px 14px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; color: var(--color-text-primary); background: var(--surface-card); border: 1px solid var(--color-border-primary); border-radius: var(--border-radius-md); cursor: pointer; }
 .round-decide button:first-child { flex: 2 1 240px; color: var(--color-background-primary); background: var(--color-text-primary); border-color: var(--color-text-primary); }
