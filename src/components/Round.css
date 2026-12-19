@@ -1,4 +1,4 @@
-/* The live round. Tokens are in index.css. */
+/* A round, live or resolved. Tokens are in index.css. */
 .round-layout {
   display: grid;
   gap: var(--space-6);
@@ -91,6 +91,8 @@
   border-radius: var(--border-radius-lg);
 }
 .matchup-card[data-open=true]::before { grid-row-end: 4; }
+.matchup-card[data-result=win]::before { background: var(--surface-won); border-color: var(--color-text-success); }
+.matchup-card[data-result=draw]::before { border-color: var(--color-text-secondary); }
 .matchup-card[data-picked=true]::before { background: var(--surface-picked); border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
 .matchup-card:has(.matchup-owner [aria-expanded=true]) { z-index: 2; }
 
@@ -132,8 +134,10 @@
 @container (max-width: 190px) {
   .matchup-head-row { flex-direction: column; gap: var(--space-2); }
 }
+.matchup-result { color: var(--color-text-success); white-space: nowrap; }
+[data-result=draw] .matchup-result { color: var(--color-text-primary); }
 
-.matchup-card:not(:has(.matchup-vote)) .matchup-head { padding-bottom: var(--space-3); }
+.matchup-card:not(:has(.matchup-vote, .matchup-change)) .matchup-head { padding-bottom: var(--space-3); }
 
 .matchup-vote {
   grid-area: 2 / 1;
@@ -151,6 +155,31 @@
 }
 .matchup-vote:hover { border-color: currentColor; }
 .matchup-vote[aria-pressed=true] { color: var(--color-on-accent); background: var(--color-accent); border-color: var(--color-accent); }
+
+/* What a winner or a merged parent became. It sits where Vote was. */
+.matchup-change {
+  grid-area: 2 / 1 / 3 / -1;
+  align-self: end;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control-height);
+  margin: 0 var(--space-3) var(--space-3);
+  padding: 6px var(--space-3);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--color-text-success);
+  background: var(--surface-card);
+  border: 1px solid var(--color-border-success);
+  border-radius: var(--border-radius-md);
+}
+.matchup-change > span:first-child { min-width: 0; }
+button.matchup-change { cursor: pointer; }
+button.matchup-change:hover { border-color: currentColor; }
 
 .matchup-details { grid-area: 3 / 1 / 4 / -1; position: relative; min-width: 0; margin: 0 var(--space-3) var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border-tertiary); container-type: inline-size; }
 .matchup-details[hidden] { display: none; }
@@ -208,6 +237,16 @@
 .round-context em { color: var(--color-text-tertiary); }
 .round-context-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 
+/* The change keeps its own line below the setting it came from. */
+.arena-panel .arena-panel-change { flex-basis: 100%; padding-top: var(--space-3); border-top: 1px solid var(--color-border-tertiary); }
+
+/* How the round ended */
+.round-outcome { padding: var(--space-4); background: var(--surface-won); border: 1px solid var(--color-border-success); border-radius: var(--border-radius-lg); font-size: var(--text-md); line-height: 1.45; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.round-outcome:not([data-tone=win]) { background: var(--surface-card); border-color: var(--color-border-tertiary); }
+.round-outcome h3 { font-size: var(--text-xl); font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; color: var(--color-text-primary); }
+.round-outcome h3 + p { margin-top: var(--space-1); }
+.round-outcome blockquote { margin-top: var(--space-2); padding-left: var(--space-3); border-left: 2px solid var(--color-text-success); white-space: pre-line; color: var(--color-text-primary); }
+
 /* Decisions. An empty section would leave a gap. */
 .round-actions { display: flex; flex-direction: column; gap: var(--space-3); scroll-margin: var(--space-4); }
 .round-actions:empty { display: none; }
@@ -217,6 +256,44 @@
 .round-decide { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .round-decide button { flex: 1 1 150px; min-height: 48px; padding: 8px 14px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; color: var(--color-text-primary); background: var(--surface-card); border: 1px solid var(--color-border-primary); border-radius: var(--border-radius-md); cursor: pointer; }
 .round-decide button:first-child { flex: 2 1 240px; color: var(--color-background-primary); background: var(--color-text-primary); border-color: var(--color-text-primary); }
+
+.round-actions > p { text-align: center; }
+.round-actions > .round-button { min-height: var(--control-height); }
+.round-notice[data-tone=danger] { color: var(--color-text-danger); background: var(--color-background-danger); border-color: var(--color-border-danger); }
+.round-notice[data-tone=danger] p { color: inherit; }
+.round-notice .round-decide { margin-top: var(--space-3); }
+.round-notice[data-tone=danger] .round-decide button { flex: 1 1 120px; }
+.round-notice[data-tone=danger] .round-decide button:first-child { color: var(--color-background-primary); background: var(--color-text-danger); border-color: var(--color-text-danger); }
+.round-reveal { display: flex; flex-direction: column; gap: var(--space-2); }
+.round-form { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
+.round-form label { font-size: var(--text-sm); color: var(--color-text-secondary); }
+.round-form :is(input, textarea) { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; resize: vertical; }
+/* Corrections stay reachable without competing with the next round. */
+.round-corrections { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-2); }
+.round-corrections:empty { display: none; }
+.round-corrections button { min-height: var(--control-compact); padding: 0 var(--space-3); font-size: var(--text-sm); color: var(--color-text-danger); background: none; border: 1px solid transparent; border-radius: var(--border-radius-md); cursor: pointer; }
+.round-corrections button:hover { border-color: var(--color-border-danger); }
+.round-complete { display: flex; flex-direction: column; gap: var(--space-3); text-align: center; }
+.round-complete > span { font-size: 32px; line-height: 1; }
+.round-card.round-complete > h3 { margin: 0; font-size: var(--text-lg); }
+.round-mvp { display: flex; flex-direction: column; gap: var(--space-2); padding-block: var(--space-3); border-block: 1px solid var(--color-border-tertiary); text-align: left; }
+.round-choices { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.round-choices button { flex: 1; min-height: var(--control-compact); padding: 6px 10px; font-size: var(--text-sm); color: var(--color-text-primary); background: var(--surface-control); border: 1px solid var(--color-border-secondary); border-radius: var(--border-radius-md); cursor: pointer; }
+.round-choices button[aria-pressed=true] { color: var(--color-on-accent); background: var(--color-accent); border-color: var(--color-accent); }
+
+/* A recorded game */
+.round-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.round-pager { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.round-pager p { text-align: center; color: var(--color-text-secondary); }
+.round-pager strong { font-size: var(--text-lg); color: var(--color-text-primary); }
+.round-pager small { display: block; font-size: var(--text-sm); color: var(--color-text-tertiary); }
+.round-pager button { flex: none; min-width: 52px; min-height: var(--control-height); font-size: var(--text-lg); }
+.round-results { list-style: none; columns: 300px; column-gap: var(--space-5); }
+.round-results li { break-inside: avoid; }
+.round-results button { display: flex; gap: var(--space-3); width: 100%; min-height: var(--control-compact); padding: 6px 8px; align-items: baseline; text-align: left; font-size: var(--text-sm); color: var(--color-text-tertiary); background: none; border: 0; border-radius: var(--border-radius-md); cursor: pointer; overflow-wrap: anywhere; }
+.round-results button:is(:hover, [aria-current]) { background: var(--surface-control); }
+.round-results span { flex: none; min-width: 56px; }
+.round-results strong { min-width: 0; font-weight: 500; color: var(--color-text-primary); }
 
 /* Sidebar */
 .round-seats { list-style: none; font-size: var(--text-sm); color: var(--color-text-secondary); }
@@ -239,13 +316,22 @@
 
 @media (min-width: 768px) {
   .arena-panel-text { flex-basis: 220px; }
+  .arena-panel:has(.arena-panel-change) { align-items: stretch; }
+  .arena-panel .arena-panel-change { flex-basis: 220px; padding: 0 0 0 var(--space-4); border-top: 0; border-left: 1px solid var(--color-border-tertiary); }
   .round-layout { padding: var(--space-5); max-width: 900px; }
   .matchup[data-wide="1"] { --columns: 1; }
   .matchup[data-wide="2"] { --columns: 2; }
   .matchup[data-wide="3"] { --columns: 3; }
   .matchup-head { padding: var(--space-4) var(--space-4) var(--space-2); }
-  .matchup-vote { margin: 0 var(--space-4) var(--space-4); }
+  .matchup-vote, .matchup-change { margin: 0 var(--space-4) var(--space-4); }
   .matchup-details { margin: 0 var(--space-4) var(--space-4); padding-top: var(--space-4); }
+}
+/* Three or more columns on a tablet, or beside the sidebar. At the larger name size
+   a picture would leave no room for a long word, so it goes above the name. */
+@media (min-width: 768px) {
+  @container (max-width: 270px) {
+    .matchup-head-row { flex-direction: column; gap: var(--space-2); }
+  }
 }
 @media (min-width: 1100px) {
   .round-layout { max-width: var(--round-width); grid-template-columns: minmax(0, 1fr) var(--round-sidebar); align-items: start; }

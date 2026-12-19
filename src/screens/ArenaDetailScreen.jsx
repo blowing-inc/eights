@@ -101,7 +101,7 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
   const [appearances, setAppearances] = useState(null)   // null = not yet loaded
   const [appearancesOpen, setAppearancesOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
-  const [roomOverlay, setRoomOverlay] = useState(null)   // { room, initialRound }
+  const [roomOverlay, setRoomOverlay] = useState(null)   // { room, initialRound, returnTo }
   const [expandedVariantIdx, setExpandedVariantIdx] = useState(null) // timeline index of expanded variant
 
   // Super Host state
@@ -191,6 +191,8 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
 
   const hasRules = !!arena.rules?.trim()
 
+  if (roomOverlay) return <GameSummaryScreen {...roomOverlay} onClose={() => setRoomOverlay(null)} />
+
   return (
     <Screen title={arena.name} onBack={onBack}>
 
@@ -269,11 +271,6 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
         <ArenaLineageTree tree={lineageTree} currentId={init.id} onViewArena={onViewArena} />
       )}
 
-      {/* ── Room overlay ─────────────────────────────────────────────────── */}
-      {roomOverlay && (
-        <GameSummaryScreen room={roomOverlay.room} initialRound={roomOverlay.initialRound} onClose={() => setRoomOverlay(null)} />
-      )}
-
       {/* ── Update history timeline ──────────────────────────────────────── */}
       {timeline.length > 0 && (
         <div style={{ marginBottom: '1.5rem' }}>
@@ -344,7 +341,7 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
               : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {appearances.map((ap, i) => (
-                    <button key={i} onClick={() => setRoomOverlay({ room: ap.roomData, initialRound: ap.roundNumber })}
+                    <button key={i} onClick={() => setRoomOverlay({ room: ap.roomData, initialRound: ap.roundNumber, returnTo: window.scrollY })}
                       style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                         padding: '8px 12px', background: 'var(--color-background-secondary)',
                         border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)',

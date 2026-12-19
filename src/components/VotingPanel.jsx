@@ -69,7 +69,7 @@ export default function VotingPanel({ awardId, label, playerId, isHost, onPendin
   const totalVoters = voters.length
 
   return (
-    <div style={{ padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
+    <div role="group" aria-label={label + ' ballot'} style={{ padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
 
       {retry}
       {error && <p role="alert">{error}</p>}

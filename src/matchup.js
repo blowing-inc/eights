@@ -1,4 +1,4 @@
-// Presentation rules for a live matchup, shared by players, hosts and spectators.
+// Presentation rules for a matchup, live or resolved, shared by every view of it.
 // No React and no Supabase, so every view reaches the same answer.
 
 // Columns for a matchup. Below 768px the phone value applies. Three combatants
@@ -54,4 +54,21 @@ export function civilWars(combatants, groups) {
     members[g.id] = { name: g.name, count: (members[g.id]?.count || 0) + 1 }
   }
   return Object.values(members).filter(g => g.count >= 2).map(g => g.name)
+}
+
+// The combatants who drew, in round order. Early rounds stored only draw: true,
+// which meant everyone.
+export function tiedCombatants(round) {
+  if (!round.draw) return []
+  const ids = round.draw.combatantIds
+  return round.combatants.filter(c => !ids || ids.includes(c.id))
+}
+
+// How a round ended for one combatant: { tone, label, change }, or null for
+// anyone who neither won nor tied. change is the evolution or merge that followed.
+export function combatantResult(round, id) {
+  if (round.winner) return round.winner.id === id ? { tone: 'win', label: '🏆 Winner', change: round.evolution } : null
+  if (!tiedCombatants(round).some(c => c.id === id)) return null
+  if (round.merge && (round.merge.fromIds?.includes(id) ?? true)) return { tone: 'win', label: '⚡ Merged', change: round.merge }
+  return round.drawOutcome === 'all_advance' ? { tone: 'win', label: '🤝 Advances' } : { tone: 'draw', label: '🤝 Draw' }
 }

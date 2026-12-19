@@ -39,7 +39,7 @@ export default function RevealButton({ room, startRound, isHost }) {
     }
   }
 
-  return <div style={{ marginBottom: 16 }}>
+  return <div className="round-reveal">
     {pending ? <p role="status">Finish or skip the pending result first.</p>
       : names?.length > 0 && <p role="status">{names.join(', ')} {names.length === 1 ? 'is' : 'are'} editing a combatant…</p>}
     {error && <p role="alert">{error}</p>}
@@ -47,6 +47,6 @@ export default function RevealButton({ room, startRound, isHost }) {
       {busy ? 'Revealing…' : 'Reveal Round ' + (room.currentRound + 1)}
     </button>
     {isHost && !pending && names?.length > 0 &&
-      <button style={{ ...btn('ghost'), marginTop: 8 }} disabled={busy} onClick={() => reveal(true)}>Reveal anyway…</button>}
+      <button className="round-button" disabled={busy} onClick={() => reveal(true)}>Reveal anyway…</button>}
   </div>
 }
