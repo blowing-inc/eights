@@ -16,6 +16,7 @@ import RoundEditor from './components/RoundEditor.jsx'
 import CombatantSheet from './components/CombatantSheet.jsx'
 import RoomAuthority from './components/RoomAuthority.jsx'
 import { revealedHistory } from './revealedHistory.js'
+import { useRosterPortraits } from './portraitStore.js'
 
 const MyLobbiesScreen = lazy(() => import('./screens/MyLobbiesScreen.jsx'))
 const CreateRoom = lazy(() => import('./screens/CreateRoom.jsx'))
@@ -201,6 +202,7 @@ export default function App({ initialActor, identity }) {
   useEffect(() => { refreshLobbies() }, [playerId, currentUser?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [room, updateRoom] = useState(null)
+  useRosterPortraits(room)
   const inRoom = entry.page === 'game' || entry.page === 'spectate'
   const screen = entry.page === 'game' ? gameScreen(requestedScreen, room) : entry.page
   // RoomAuthority depends on this callback. A new identity on every render

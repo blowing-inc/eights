@@ -11,6 +11,7 @@ const portraits = new Map()
 const watching = new Map()
 const listeners = new Set()
 const pending = new Set()
+const current = new Set() // already read, and kept up to date by the channel
 let channel = null
 
 function add(rows) {
@@ -26,7 +27,10 @@ async function load(ids) {
     const { data, error } = await supabase.from('combatant_portraits')
       .select('id, combatant_id, image_path, submitted_at, removed_at')
       .in('combatant_id', ids.slice(i, i + BATCH)).order('submitted_at', { ascending: false })
-    if (error) console.error('Could not load portraits', error)
+    if (error) {
+      console.error('Could not load portraits', error)
+      ids.forEach(id => current.delete(id))
+    }
     else add(data || [])
   }
 }
@@ -34,6 +38,7 @@ async function load(ids) {
 function flush() {
   const ids = [...pending]
   pending.clear()
+  ids.forEach(id => current.add(id))
   if (ids.length) load(ids)
 }
 
@@ -41,15 +46,22 @@ function flush() {
 function connect() {
   channel = supabase.channel('portraits')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'combatant_portraits' }, ({ new: row }) => {
-      if (watching.has(row?.combatant_id)) add([row])
+      if (current.has(row?.combatant_id)) add([row])
     })
-    .subscribe(status => { if (status === 'SUBSCRIBED') load([...watching.keys()]) })
+    .subscribe(status => {
+      current.clear()
+      if (status !== 'SUBSCRIBED') return
+      watching.forEach((_, id) => pending.add(id))
+      flush()
+    })
 }
 
 function watch(id) {
   watching.set(id, (watching.get(id) || 0) + 1)
-  if (!pending.size) queueMicrotask(flush)
-  pending.add(id)
+  if (!current.has(id)) {
+    if (!pending.size) queueMicrotask(flush)
+    pending.add(id)
+  }
   if (!channel) connect()
   return () => {
     const left = watching.get(id) - 1
@@ -60,6 +72,7 @@ function watch(id) {
       if (watching.size || !channel) return
       supabase.removeChannel(channel)
       channel = null
+      current.clear()
     }, 1000)
   }
 }
@@ -73,6 +86,15 @@ const imageUrl = row => row && supabase.storage.from('portraits').getPublicUrl(r
 
 // The player who submitted sees the new image without waiting for Realtime.
 export const addPortrait = row => add([row])
+
+// Reads a whole roster at once, so later rounds need no further requests.
+export function useRosterPortraits(room) {
+  const ids = Object.values(room?.combatants || {}).flat().map(c => c.id).join()
+  useEffect(() => {
+    const stops = ids ? ids.split(',').map(watch) : []
+    return () => stops.forEach(stop => stop())
+  }, [ids])
+}
 
 // Returns { src, label, otherSrc } for a card, or null without a portrait.
 // Pass a round to show how the combatant looked when it was resolved.
