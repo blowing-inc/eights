@@ -306,3 +306,48 @@ for (const [count, kind, actor] of [[2, 'evolution', 'p1'], [3, 'merge', 's'], [
     }
   })
 }
+
+test('a result brings everyone back to the top, however far down they were', async ({ page }) => {
+  const resolved = buildResolved('winner', { count: 6 })
+  const { winner, resolvedAt, serverResolvedAt, ...live } = resolved.rounds[0]
+  const table = createTable({ ...resolved, phase: 'vote', rounds: [live] })
+  await page.setViewportSize({ width: page.viewportSize().width, height: 420 })
+  await table.seat(page, 'p1')
+  await table.live(page)
+  await expect(vote(page).first()).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  table.update((round, room) => { Object.assign(round, { winner, resolvedAt, serverResolvedAt }); room.phase = 'battle' })
+  await expect(outcome(page)).toContainText(winner.name + ' wins')
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+  await expect(outcome(page)).toBeInViewport()
+})
+
+for (const from of ['a combatant', 'an arena']) test(`the game behind ${from} opens at its round and returns to the same place`, async ({ page }) => {
+  const table = createTable(buildResolved('evolution'))
+  await table.seat(page, 'p1')
+  await goHome(page)
+  const moss = { id: 'f0', name: 'Moss', bio: longText.bio.repeat(4), owner_id: 'p0', owner_name: 'Robin', status: 'published' }
+  const bornFrom = { gameCode: 'MOON', roundNumber: 1, opponentName: 'Nova' }
+  await page.route('**/rest/v1/combatants?**', route => route.fulfill({ json: [moss,
+    { ...moss, id: 'grown', name: 'Old Growth', lineage: { rootId: 'f0', parentId: 'f0', generation: 1, bornFrom } }] }))
+  await page.route('**/rest/v1/arenas?**', route => route.fulfill({ json: [{ ...laundromat, bio: longText.bio.repeat(4), status: 'published' }] }))
+  await page.setViewportSize({ width: page.viewportSize().width, height: 420 })
+  await button(page, /The Archive/).click()
+  if (from === 'an arena') {
+    await button(page, /Arenas/).click()
+    await button(page, new RegExp(laundromat.name)).first().click()
+    await button(page, /^Appearances/).click()
+  } else await button(page, /Moss/).first().click()
+  const opener = from === 'an arena' ? button(page, /^MOON/) : page.getByTitle('View game summary').first()
+  await opener.scrollIntoViewIfNeeded()
+  await page.evaluate(() => window.scrollBy(0, 60))
+  const position = await page.evaluate(() => window.scrollY)
+  expect(position).toBeGreaterThan(0)
+  await opener.click()
+  await expect(outcome(pager(page))).toContainText(outcomes.evolution.title)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  await button(page, /Back/).first().click()
+  await expect(opener).toBeVisible()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(position)
+})
