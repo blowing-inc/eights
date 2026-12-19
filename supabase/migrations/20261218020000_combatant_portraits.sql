@@ -223,6 +223,45 @@ CREATE FUNCTION public.eights_portrait_discard(p_files jsonb) RETURNS void
     ON CONFLICT DO NOTHING
 $$;
 
+-- A finished round shows the portrait from that time. Portraits carry the database clock, so a
+-- round needs a time from the same clock: resolvedAt comes from the resolving device. The time
+-- belongs to the result. Later saves from an older copy of the game cannot drop or change it.
+-- Rounds resolved before this migration stay exactly as they are. Having no such time, they
+-- are known to be older than every portrait.
+CREATE FUNCTION eights_private.round_resolved(p_round jsonb) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  SELECT COALESCE(p_round->'winner', 'null') <> 'null' OR COALESCE(p_round->'draw', 'null') NOT IN ('null', 'false')
+$$;
+CREATE FUNCTION eights_private.stamp_round_results() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+DECLARE stamp jsonb := jsonb_build_object('serverResolvedAt', floor(extract(epoch FROM clock_timestamp()) * 1000));
+DECLARE rounds jsonb;
+BEGIN
+  IF jsonb_typeof(NEW.data->'rounds') IS DISTINCT FROM 'array' THEN RETURN NEW; END IF;
+  SELECT jsonb_agg((r.round - 'serverResolvedAt') || CASE
+      WHEN NOT eights_private.round_resolved(r.round) THEN '{}'
+      WHEN NOT eights_private.round_resolved(before.round) THEN stamp
+      WHEN before.round ? 'serverResolvedAt' THEN jsonb_build_object('serverResolvedAt', before.round->'serverResolvedAt')
+      ELSE '{}' END ORDER BY r.n)
+    INTO rounds
+    FROM jsonb_array_elements(NEW.data->'rounds') WITH ORDINALITY r(round, n)
+    LEFT JOIN LATERAL (
+      SELECT o.round FROM jsonb_array_elements(CASE jsonb_typeof(OLD.data->'rounds') WHEN 'array' THEN OLD.data->'rounds' ELSE '[]' END)
+        WITH ORDINALITY o(round, n)
+      WHERE COALESCE(o.round->>'id', o.n::text) = COALESCE(r.round->>'id', r.n::text) LIMIT 1
+    ) before ON true;
+  NEW.data := jsonb_set(NEW.data, '{rounds}', COALESCE(rounds, '[]'));
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER stamp_round_results BEFORE UPDATE OF data ON public.rooms
+  FOR EACH ROW WHEN (OLD.data->'rounds' IS DISTINCT FROM NEW.data->'rounds')
+  EXECUTE FUNCTION eights_private.stamp_round_results();
+
 -- Only the Edge Functions may call these. They verify the session or the admin token first.
 DO $$
 DECLARE name text;
@@ -234,7 +273,8 @@ BEGIN
     EXECUTE 'GRANT EXECUTE ON FUNCTION public.' || name || ' TO service_role';
   END LOOP;
 END $$;
-REVOKE ALL ON FUNCTION eights_private.trash_portrait_file(), eights_private.portrait_access_error(text, text),
+REVOKE ALL ON FUNCTION eights_private.round_resolved(jsonb), eights_private.stamp_round_results(),
+  eights_private.trash_portrait_file(), eights_private.portrait_access_error(text, text),
   eights_private.portrait_conflict(text, bigint) FROM PUBLIC, anon, authenticated, service_role;
 
 -- No storage policies are added, so nobody can list, upload or read through the API.

@@ -26,7 +26,7 @@ What is kept
 
 What is shown
   - Live games, the Workshop and The Cast show the latest submitted PNG.
-  - A resolved round, including in The Chronicles, shows the PNG from that time: the last one submitted at or before the round's resolvedAt.
+  - A resolved round, including in The Chronicles, shows the PNG from that time: the last one submitted at or before the server recorded the result.
   - If the portrait has changed since, a small control in the image's top right corner switches between Then and Now. Leave it out when both are the same image.
   - If there was no portrait at the time, show the current one labeled Now. If there is none at all, use the placeholder.
 
@@ -91,7 +91,7 @@ Data
   - A public-read table of submitted portraits: ID, combatant ID, image path, dimensions, submitter and submission time. Rows are added by the server and never edited by clients. The latest row that has not been removed is the current portrait.
   - A private table with one row per combatant: PSD path, version number and update time.
   - Keep portrait references out of the room data. The room edit rules compare combatants field by field and would reject an added field. Screens look portraits up by combatant ID.
-  - Work out a past round's image by comparing submission times with the round's resolvedAt. Do not store portrait references on rounds. Keep this in one pure, tested function. resolvedAt comes from the resolving player's device, so a wrong clock could pick a neighboring image. That is acceptable here.
+  - Work out a past round's image by comparing submission times with the round's serverResolvedAt. The database adds that time when it saves a result, so both come from one clock. resolvedAt comes from the resolving player's device and is not used for this. Rounds resolved before the portraits migration have no server time and are older than every portrait. Do not store portrait references on rounds. Keep this in one pure, tested function.
   - Load the portrait history for all combatants on a Chronicles page in one request.
   - Champions need no extra work for the same reason. The next game carries their ID, and the portrait is found from it.
 

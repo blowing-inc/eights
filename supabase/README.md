@@ -14,7 +14,7 @@ For hosted setup, see the [fresh deployment checklist](../docs/deployment.md). K
 
 ## Portraits
 
-The [portraits migration](migrations/20261218020000_combatant_portraits.sql) adds a public list of submitted images, private tables for editable drawings and two Storage buckets. It needs no backfill. Deploy the `portraits` and `admin-action` functions with it.
+The [portraits migration](migrations/20261218020000_combatant_portraits.sql) adds a public list of submitted images, private tables for editable drawings and two Storage buckets. It also adds `serverResolvedAt` to each round as its result is saved, so a past round is matched to its portrait on the database clock and not on a player's device. It needs no backfill: rounds resolved earlier are left unchanged and count as older than every portrait. Deploy the `portraits` and `admin-action` functions with it.
 
 - Every read or save of a drawing goes through the `portraits` function. It checks the Eights session and the owner on the combatant's own record each time. Room roles grant nothing.
 - `portrait-drawings` is private and has no Storage policies. Only the function can issue links to it, and they expire. `portraits` is public, with random file names and no listing. Files never change.

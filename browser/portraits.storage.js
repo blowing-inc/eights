@@ -51,9 +51,10 @@ const pixels = (page, src) => page.evaluate(async src => {
   return { width: image.width, data: Array.from(x.getImageData(0, 0, image.width, image.height).data) }
 }, src)
 
-async function voting(table, settings) {
+async function voting(table, settings, hostClock = 0) {
   const code = 'A' + Math.random().toString(36).slice(2, 7).toUpperCase()
   const host = await table.seat({ username: 'host' + code })
+  if (hostClock) await host.addInitScript(skew => { const now = Date.now; Date.now = () => now() + skew }, hostClock)
   const artist = await table.seat({ guestName: 'Artist' + code, phone: true })
   const voter = await table.seat({ guestName: 'Voter' + code, phone: true })
   const id = code + table.actor(artist).id + '0'
@@ -284,3 +285,39 @@ test('the next game starting mid-drawing keeps the drawing for later', async ({ 
   const card = await pixels(artist, '/storage/v1/object/public/portraits/' + image.image_path)
   expect(card.data.slice((256 * 512 + 256) * 4, (256 * 512 + 256) * 4 + 3)).toEqual([99, 200, 242])
 })
+
+for (const [clock, skew, result] of [['ahead', 3600_000, 'win'], ['behind', -3600_000, 'draw']]) {
+  test(`a ${result} resolved on a device with its clock ${clock} keeps the portrait from that time`, async ({ table }) => {
+    const { host, artist, voter, id, name, game } = await voting(table, {}, skew)
+    await openEditor(artist, name)
+    await isOpen(artist)
+    await drawFace(artist)
+    await finish(artist, 'Submit', 'Portrait submitted')
+    const [first] = await submitted(id)
+    for (const page of [host, voter]) await expect(portraitOf(page, name)).toBeVisible()
+    if (result === 'win') {
+      await button(host, name).first().click()
+      await button(host, 'Confirm win ✓').click()
+    } else {
+      await button(host, /Declare draw/).click()
+      await button(host, /^Next/).click()
+      await button(host, /Neither advances/).click()
+    }
+    await expect.poll(async () => Boolean((await game.read()).rounds[0].serverResolvedAt)).toBe(true)
+    const [round] = (await game.read()).rounds
+    expect(Math.abs(round.resolvedAt - round.serverResolvedAt)).toBeGreaterThan(3000_000) // the host's clock really was wrong
+    // The image was there at the time, so nothing says it came later.
+    for (const page of [host, voter]) await expect(page.locator('.portrait-time')).toHaveCount(0)
+
+    await button(artist, 'Keep drawing').click()
+    await isOpen(artist)
+    await tool(artist, 'Yellow').tap()
+    await tool(artist, 'Fill').tap()
+    await stroke(artist, [[.9, .9]])
+    await finish(artist, 'Submit', 'Portrait submitted')
+    for (const page of [host, voter]) {
+      await expect(page.getByRole('button', { name: new RegExp('^Then\\. Show ' + name) })).toBeVisible()
+      await expect(portraitOf(page, name)).toHaveAttribute('src', new RegExp(first.image_path))
+    }
+  })
+}

@@ -5,7 +5,7 @@ const row = (id, time, removed_at = null) => ({ id, submitted_at: new Date(time)
 const first = row('first', 1000)
 const second = row('second', 2000)
 const third = row('third', 3000)
-const resolved = resolvedAt => ({ winner: { id: 'c' }, resolvedAt })
+const resolved = serverResolvedAt => ({ winner: { id: 'c' }, serverResolvedAt })
 
 describe('choosePortrait', () => {
   it('shows the latest image outside resolved rounds', () => {
@@ -19,7 +19,7 @@ describe('choosePortrait', () => {
   })
   it('shows a resolved round as it looked, with the current image as the alternative', () => {
     expect(choosePortrait([first, second, third], resolved(2500))).toEqual({ image: second, label: 'Then', other: third })
-    expect(choosePortrait([first, second], { draw: true, resolvedAt: 1500 })).toEqual({ image: first, label: 'Then', other: second })
+    expect(choosePortrait([first, second], { draw: true, serverResolvedAt: 1500 })).toEqual({ image: first, label: 'Then', other: second })
   })
   it('includes an image submitted at the moment the round resolved', () => {
     expect(choosePortrait([first, second], resolved(1000)).image).toBe(first)
@@ -30,6 +30,14 @@ describe('choosePortrait', () => {
   it('labels the current image Now when the round came first', () => {
     expect(choosePortrait([first, second], resolved(500))).toEqual({ image: second, label: 'Now' })
     expect(choosePortrait([first], { winner: {} })).toEqual({ image: first, label: 'Now' })
+  })
+  it.each([['ahead', 9000], ['behind', 1]])('ignores a resolving device whose clock is %s', (_, resolvedAt) => {
+    const then = { image: second, label: 'Then', other: third }
+    for (const result of [{ winner: { id: 'c' } }, { winner: null, draw: { combatantIds: ['c', 'd'] } }]) {
+      expect(choosePortrait([first, second, third], { ...result, resolvedAt, serverResolvedAt: 2500 })).toEqual(then)
+      // Rounds resolved before portraits existed have no server time.
+      expect(choosePortrait([first, second, third], { ...result, resolvedAt })).toEqual({ image: third, label: 'Now' })
+    }
   })
   it('falls back to the previous submission after a removal', () => {
     expect(choosePortrait([first, row('second', 2000, 'later')])).toEqual({ image: first })

@@ -17,8 +17,8 @@ const round = { id: 'r1', number: 1, createdAt: Date.UTC(2025, 1, 1), combatants
 const game = { id: 'MOON', code: 'MOON', _revision: 1, host: 'p0', players: players.slice(0, 3),
   spectators: [{ id: 's', name: 'Jules' }], phase: 'voting', currentRound: 1, rounds: [round],
   combatants, settings: { rosterSize: 3 }, createdAt: Date.UTC(2025, 1, 1) }
-const resolvedAt = Date.UTC(2025, 1, 2)
-const complete = { ...game, phase: 'ended', rounds: [{ ...round, winner: fighters[0], resolvedAt }] }
+const resolvedAt = Date.UTC(2025, 1, 2), serverResolvedAt = resolvedAt
+const complete = { ...game, phase: 'ended', rounds: [{ ...round, winner: fighters[0], resolvedAt, serverResolvedAt }] }
 const character = { ...fighters[0], owner_id: 'p0', owner_name: 'Robin', status: 'published', created_at: '2025-02-01' }
 
 // Fixed drawings. The first fighter changed after the round, the second was first
@@ -235,8 +235,8 @@ test('transformed cards preserve opponents and open the new form', async ({ page
 })
 
 test('revealed matchups and battle review', async ({ page }) => {
-  const first = { ...round, resolvedAt, winner: fighters[1], arena: { name: 'The Uncharted Moon', houseRules: 'No gravity.' } }
-  const second = { ...round, resolvedAt, id: 'r2', number: 2, draw: { combatantIds: ['f0', 'f2'] }, drawOutcome: 'all_advance' }
+  const first = { ...round, resolvedAt, serverResolvedAt, winner: fighters[1], arena: { name: 'The Uncharted Moon', houseRules: 'No gravity.' } }
+  const second = { ...round, resolvedAt, serverResolvedAt, id: 'r2', number: 2, draw: { combatantIds: ['f0', 'f2'] }, drawOutcome: 'all_advance' }
   const roster = Object.fromEntries(fighters.map(c => [c.ownerId, [c, c, { ...c, id: 'secret' + c.id, name: 'Unrevealed' }]]))
   await open(page, { room: { ...game, combatants: roster, phase: 'battle', currentRound: 2, rounds: [first, second] } })
   await expect(button(page, 'Reveal Round 3')).toBeVisible()

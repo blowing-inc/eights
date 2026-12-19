@@ -15,13 +15,15 @@ export function mergePortraits(list, rows) {
 // has no label. A resolved round shows the last image submitted by then. `other`
 // is the current image, offered only when it is a different one. A round older
 // than the first portrait shows the current one labeled Now.
+// Only the server's time is compared. resolvedAt comes from a player's device,
+// whose clock may be wrong. A round without serverResolvedAt was resolved before
+// portraits existed.
 export function choosePortrait(list, round) {
   const shown = (list || []).filter(row => !row.removed_at)
   const now = shown.at(-1)
   if (!now) return null
   if (!round?.winner && !round?.draw) return { image: now }
-  const resolvedAt = new Date(round.resolvedAt ?? NaN).getTime()
-  const then = shown.findLast(row => Date.parse(row.submitted_at) <= resolvedAt)
+  const then = shown.findLast(row => Date.parse(row.submitted_at) <= round.serverResolvedAt)
   if (!then) return { image: now, label: 'Now' }
   return then === now ? { image: now } : { image: then, label: 'Then', other: now }
 }

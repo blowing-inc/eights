@@ -1005,7 +1005,50 @@ try {
       INSERT INTO public.combatant_portraits(combatant_id, image_path, width, height, submitted_by) VALUES ('portrait-b', 'kept.png', 512, 512, owner->>'id');
     END $$;
   ` })
-  process.stdout.write('Portrait ownership, conflicts, retries, removal and cleanup passed.\n')
+  // A result gets the database's time, whatever the resolving device's clock says.
+  run(psql, { input: `
+    DO $$
+    DECLARE host jsonb := public.eights_guest_session(); game jsonb; done jsonb; saved jsonb; stale jsonb; outcome jsonb; device bigint;
+      began bigint; stamp bigint; rev bigint; old_round jsonb := '{"id":"old","number":1,"winner":{"id":"a"},"resolvedAt":4102444800000}';
+    BEGIN
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', host->>'token')::text, true);
+      game := jsonb_build_object('id', 'CLOCK', 'host', host->>'id', 'phase', 'voting', 'currentRound', 2,
+        'players', jsonb_build_array(jsonb_build_object('id', host->>'id')), 'combatants', '{}'::jsonb,
+        'rounds', jsonb_build_array(old_round, '{"id":"new","number":2,"winner":null,"picks":{}}'::jsonb));
+      INSERT INTO public.rooms(id, data) VALUES ('CLOCK', game);
+      rev := 0;
+      FOREACH outcome IN ARRAY ARRAY['{"winner":{"id":"a"}}', '{"winner":null,"draw":{"combatantIds":["a","b"]}}',
+        '{"winner":null,"draw":{"combatantIds":["a","b"]},"drawOutcome":"all_advance","merge":{"toId":"c"}}']::jsonb[] LOOP
+        FOREACH device IN ARRAY ARRAY[1, 4102444800000] LOOP
+          began := floor(extract(epoch FROM clock_timestamp()) * 1000);
+          -- A time sent by the device is ignored too.
+          done := jsonb_set(game, '{rounds,1}', game->'rounds'->1 || outcome || jsonb_build_object('resolvedAt', device, 'serverResolvedAt', device));
+          rev := public.eights_save_room_authorized('CLOCK', jsonb_set(done, '{phase}', '"battle"'), rev);
+          SELECT data INTO saved FROM public.rooms WHERE id = 'CLOCK';
+          stamp := (saved->'rounds'->1->>'serverResolvedAt')::bigint;
+          IF stamp IS NULL OR stamp < began OR stamp > extract(epoch FROM clock_timestamp()) * 1000 THEN RAISE EXCEPTION 'Result time followed the device: %', saved; END IF;
+          IF (saved->'rounds'->1) - 'serverResolvedAt' <> (done->'rounds'->1) - 'serverResolvedAt' THEN RAISE EXCEPTION 'Stamping changed the round: %', saved; END IF;
+          -- The resolving device may save again before it has read the time back.
+          PERFORM pg_sleep(.005);
+          stale := jsonb_set(saved #- '{rounds,1,serverResolvedAt}', '{rounds,1,chat}', '["Good fight"]');
+          rev := public.eights_save_room_authorized('CLOCK', stale, rev);
+          SELECT data INTO saved FROM public.rooms WHERE id = 'CLOCK';
+          IF (saved->'rounds'->1->>'serverResolvedAt')::bigint IS DISTINCT FROM stamp OR saved->'rounds'->1->'chat' IS NULL THEN RAISE EXCEPTION 'An older copy changed the result time'; END IF;
+          -- Rounds resolved before this existed are history and stay untouched.
+          IF saved->'rounds'->0 <> old_round THEN RAISE EXCEPTION 'An earlier result was changed: %', saved->'rounds'->0; END IF;
+          -- Undone, even from a copy holding the old time, the round has no result time.
+          rev := public.eights_save_room_authorized('CLOCK', jsonb_set(game, '{rounds,1,serverResolvedAt}', to_jsonb(stamp)), rev);
+          IF (SELECT data->'rounds'->1 ? 'serverResolvedAt' FROM public.rooms WHERE id = 'CLOCK') THEN RAISE EXCEPTION 'An undone result kept its time'; END IF;
+        END LOOP;
+      END LOOP;
+      -- Delegated evolutions and merges take the same path.
+      IF EXISTS (SELECT 1 FROM public.rooms WHERE id IN ('actual-game', 'decline-game', 'merge-game') AND NOT data->'rounds'->0 ? 'serverResolvedAt') THEN
+        RAISE EXCEPTION 'A delegated result has no server time';
+      END IF;
+      DELETE FROM public.rooms WHERE id = 'CLOCK';
+    END $$;
+  ` })
+  process.stdout.write('Portrait ownership, conflicts, retries, removal, cleanup and result times passed.\n')
   process.stdout.write('Fresh schema loaded and structural checks passed.\n')
   // Rehearse a data-only restore on a second database. Keep the dump inside
   // this disposable container and never connect to the developer's stack.

@@ -240,7 +240,10 @@ export async function getPublicLobbies(playerId = null) {
 // Prerequisites: enable Realtime for the `rooms` table in the Supabase
 // dashboard (Table Editor → rooms → Realtime toggle), and ensure row-level
 // security allows SELECT for anon/authenticated as appropriate.
-export function subscribeToRoom(room, onUpdate) {
+// onConfirm receives the server's copy when the first read finds the revision this
+// device already has. The server adds serverResolvedAt to a result as it saves it,
+// so the device that saved the result lacks it until then.
+export function subscribeToRoom(room, onUpdate, onConfirm) {
   const roomId = room.id
   let revision = room._revision ?? -1
   let active = true
@@ -259,7 +262,10 @@ export function subscribeToRoom(room, onUpdate) {
       payload => deliver(payload.new?.data)
     )
     .subscribe(async status => {
-      if (active && status === 'SUBSCRIBED') deliver(await sget('room:' + roomId))
+      if (!active || status !== 'SUBSCRIBED') return
+      const read = await sget('room:' + roomId)
+      if (active && read?._revision === revision) onConfirm?.(read)
+      else deliver(read)
     })
   return () => {
     active = false

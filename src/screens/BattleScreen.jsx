@@ -101,7 +101,7 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
       prevRoundRef.current = r.currentRound
       setRoom(r)
       if (r.phase === 'voting' || r.phase === 'vote') onVote()
-    })
+    }, setRoom)
   }, [room.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

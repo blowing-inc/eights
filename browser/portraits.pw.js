@@ -153,7 +153,7 @@ test('a reconnect finds a missed portrait, and the old image stays until the new
 
 test('a resolved round finds its old image past the server row limit', async ({ page }) => {
   const images = [portrait('c', 3), portrait('b', 2), portrait('a', 1)]
-  const resolved = { ...room.rounds[0], winner: fighters[0], resolvedAt: '2026-01-01T12:00:00Z' }
+  const resolved = { ...room.rounds[0], winner: fighters[0], serverResolvedAt: Date.UTC(2026, 0, 1, 12) }
   await page.route('**/rest/v1/combatant_portraits*', route => {
     const from = Number(new URL(route.request().url()).searchParams.get('offset') || 0)
     return route.fulfill({ json: images.slice(from, from + 1), headers: { 'content-range': `${from}-${from}/3` } })
