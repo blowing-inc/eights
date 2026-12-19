@@ -309,7 +309,7 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
         {!hasMore && isResolved && <div className="round-card round-complete">
           <span aria-hidden="true">🏆</span>
           <h3>Game complete!</h3>
-          <p>All {totalRounds} rounds fought.</p>
+          <p>{totalRounds === 1 ? 'One round' : `All ${totalRounds} rounds`} fought.</p>
           {mvpError && <p role="alert">{mvpError}</p>}
           {/* Everyone votes once the ballot is open. */}
           {room.mvpVote && <Suspense fallback={<p role="status">Loading MVP…</p>}><VotingPanel key={room.mvpVote.awardId} awardId={room.mvpVote.awardId} label="MVP"

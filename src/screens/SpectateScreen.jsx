@@ -117,15 +117,16 @@ export default function SpectateScreen({ room: init, review, showSheet, playerId
     </ul>
   </section>
 
-  // Rounds (between rounds)
-  if (room.phase === 'battle') {
+  // Between rounds, and once the host has finished. The last result stays up.
+  const hasEnded = room.phase === 'ended'
+  if (room.phase === 'battle' || hasEnded) {
     const total = totalRoundsFor(room)
     const isComplete = room.rounds.filter(r => r.winner || r.draw).length >= total && total > 0
 
     return <RoundLayout sidebar={<>{table}{round && <ChatCard round={round} />}</>}>
       <PageBack onClick={onHome} home />
       {room.devMode && <DevBanner />}
-      {!round && <>
+      {!round && !hasEnded && <>
         <header className="round-heading"><h2>The Scene</h2><SpectatorList spectators={spectators} /></header>
         <p className="round-hint">Waiting for the first round to begin…</p>
       </>}
@@ -134,7 +135,14 @@ export default function SpectateScreen({ room: init, review, showSheet, playerId
         <RoundResult key={round.id} room={room} round={round} showSheet={showSheet} />
       </>}
       <ContextStrip room={room} live />
-      {round && <section className="round-actions" aria-label="What happens next">
+      {hasEnded && <section className="round-actions">
+        <div className="round-card round-complete" role="status">
+          <span aria-hidden="true">🏆</span>
+          <h3>{isComplete ? 'Game complete!' : 'The host ended this game early'}</h3>
+          {round && <p>Choose Review to look back over the rounds.</p>}
+        </div>
+      </section>}
+      {round && !hasEnded && <section className="round-actions" aria-label="What happens next">
         {!isComplete && <p role="status">Waiting for the host to reveal Round {round.number + 1}.</p>}
         {isComplete && <div className="round-card round-complete">
           <span aria-hidden="true">🏆</span>

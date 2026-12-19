@@ -161,13 +161,13 @@ test('lost delegates can be skipped and a disconnected spectator catches up', as
     await button(host, /Skip .*just confirm/).click()
     await expect(button(host, /Round 2/)).toBeVisible()
     await expect.poll(() => !!missed).toBe(true)
-    await expect(text(viewer, 'The Scene')).toHaveCount(0)
+    await expect(text(viewer, 'Orin Owl wins')).toHaveCount(0)
   } finally {
     disconnected = false
     await mobile.send('Page.setWebLifecycleState', { state: 'active' })
   }
   await missed.close({ code: 1001 })
-  await expect(text(viewer, 'The Scene')).toBeVisible({ timeout: 20_000 })
+  await expect(text(viewer, 'Orin Owl wins')).toBeVisible({ timeout: 20_000 })
   await expect(transfer(viewer)).toHaveCount(0)
   await expect(confirm).toHaveCount(0)
   const win = (await read()).rounds[0]
@@ -313,9 +313,9 @@ test('a bio holds the reveal through resolution and refresh for players and spec
   for (const page of [host, viewer]) {
     await button(page, 'Review').click()
     const dialog = page.getByRole('dialog', { name: 'Battle review' })
-    await expect(dialog.getByRole('button', { name: /Pip Owl.*Stats/ })).toContainText('Pip Owl')
+    await dialog.getByRole('button', { name: 'Pip Owl', exact: true }).click()
     await expect(page.getByText(/Pip Fox/)).toHaveCount(0)
-    await dialog.getByRole('button', { name: /Pip Owl.*Stats/ }).click()
+    await dialog.getByRole('button', { name: 'View record for Pip Owl' }).click()
     await expect(page.getByRole('dialog', { name: 'Combatant record' })).toBeVisible()
     await page.goBack()
     await expect(dialog).toBeVisible()
@@ -324,6 +324,7 @@ test('a bio holds the reveal through resolution and refresh for players and spec
   await expect(editor.getByLabel('Bio')).toHaveValue('Retired after a narrow escape.')
   await editor.getByRole('button', { name: 'Save changes' }).click()
   await expect(editor).toHaveCount(0)
+  await openCard(host, 'Pip Owl')
   await expect(host.getByText(/Retired after/)).toBeVisible()
   await expect(reveal).toBeEnabled()
   expect((await read()).rounds).toHaveLength(1)
@@ -331,7 +332,8 @@ test('a bio holds the reveal through resolution and refresh for players and spec
   for (const page of [host, writer, viewer]) await expect(text(page, 'Pip Fox')).toBeVisible()
   await pick(host, 'Selby Fox').click()
   await button(host, /Confirm .* as winner/).click()
-  await button(writer, 'Stats for Pip Fox').click()
+  await openCard(writer, 'Pip Fox')
+  await button(writer, 'View record for Pip Fox').click()
   await button(writer, 'Edit in this round').click()
   await editor.getByLabel('Bio').fill('Still writing')
   await expect(host.getByText(/Pip is editing/)).toBeVisible()

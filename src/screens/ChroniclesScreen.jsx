@@ -134,7 +134,8 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
         {resolved.map(r => <li key={r.id}>
           <button type="button" aria-current={r === round || undefined} onClick={() => setRoundIdx(allRounds.indexOf(r))}>
             <span>Round {r.number}</span>
-            <strong>{r.winner ? '🏆' : r.merge ? '⚡' : '🤝'} {roundOutcome(r).title}</strong>
+            <strong>{r.winner ? '🏆' : r.merge ? '⚡' : '🤝'} {roundOutcome(r).title}
+              {(r.winner?.ownerName || r.merge?.primaryOwnerName) && <small> by {r.winner?.ownerName || r.merge.primaryOwnerName}</small>}</strong>
           </button>
         </li>)}
       </ol>

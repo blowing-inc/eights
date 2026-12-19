@@ -35,4 +35,22 @@ describe('MatchupGrid render paths', () => {
     expect(html).toContain('aria-label="Your pick: Moss"')
     expect(html).toContain('aria-label="Vote for Nova"')
   })
+  it('shows how each one ended, with the link and tallies but no controls to change them', () => {
+    const round = { combatants, winner: combatants[0], evolution: { toId: 'x', toName: 'Fern' } }
+    const props = { round, openIds: ['c0'], reactions: { p0: { c0: 'heart' } } }
+    const html = render({ ...props, onRecord: () => {} })
+    expect(html.match(/data-result="win"/g)).toHaveLength(1)
+    for (const text of ['🏆 Winner', '<button type="button" class="matchup-change"', 'Evolved into', '❤️ 1', 'View record for Moss']) expect(html).toContain(text)
+    for (const text of ['React to', 'Vote for', 'View record for Nova']) expect(html).not.toContain(text)
+    // Without a record to open, the new form is still named.
+    expect(render(props)).toContain('<p class="matchup-change">Evolved into <strong>Fern</strong></p>')
+  })
+  it('labels an old image and offers the switch only inside the open card', () => {
+    const image = { src: '/then.png', label: 'Then', otherSrc: '/now.png' }
+    images = { c0: image, c1: image }
+    const html = render({ round: { combatants, winner: combatants[0] }, openIds: ['c0'] })
+    expect(html.match(/>Then</g)).toHaveLength(1)
+    expect(html.match(/Show Moss as they look now/g)).toHaveLength(1)
+    expect(html).not.toContain('Show Nova')
+  })
 })
