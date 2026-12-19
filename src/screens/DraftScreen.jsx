@@ -1,3 +1,4 @@
+import { PageBack } from '../components/PageHeader.jsx'
 import { useUnsavedWork } from '../navigation.js'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { useState, useEffect, useRef } from 'react'
@@ -360,7 +361,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
                 Waiting for the series owner to close the series…
               </p>
           }
-          <button style={{ ...btn('ghost'), fontSize: 13 }} onClick={onHome}>← Home</button>
+          <PageBack onClick={onHome} home />
         </div>
       </Screen>
     )
@@ -452,7 +453,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, isGuest, 
     <div style={{ padding: '1rem', maxWidth: 500, margin: '0 auto' }}>
       {room.devMode && <DevBanner />}
       {connections}
-      <button onClick={onBack} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13, marginBottom: '1rem' }}>← Back</button>
+      <PageBack onClick={onBack} />
       <ContextStrip room={room} currentArena={arenaMode === 'single' ? arenaConfig?.arenaSnapshot : null} />
       <p style={{ fontSize: 11, fontWeight: 500, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.08em', margin: '0 0 4px' }}>The Fight Card</p>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: '0.25rem' }}>

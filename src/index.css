@@ -89,7 +89,49 @@ button:disabled {
   .home-ticker [aria-hidden] { display: none; }
 }
 
-.account-menu { position: fixed; top: 12px; right: 14px; z-index: 999; }
+.page-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(46vw, 540px)) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 1rem;
+}
+.page-actions { display: contents; }
+.page-back, .account-menu > button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.page-back {
+  grid-area: 1 / 1;
+  justify-self: start;
+  padding: 6px 14px;
+  background: var(--color-background-secondary);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--border-radius-md);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.page-back:hover { border-color: currentColor; }
+.ticker-window { grid-area: 1 / 2; }
+.account-menu {
+  position: relative;
+  grid-area: 1 / -2;
+  justify-self: end;
+  max-width: 100%;
+  min-width: 0;
+  z-index: 999;
+}
+.account-menu > button { display: block; }
+@media (max-width: 720px) {
+  .page-header { grid-template-columns: auto minmax(0, 1fr); }
+  .ticker-window { grid-area: 2 / 1 / 3 / -1; }
+  .page-header:has(.ticker-window) ~ .home-screen { min-height: calc(100dvh - 104px) !important; }
+}
 .room-authority { position: fixed; bottom: 12px; right: 12px; z-index: 900; max-width: min(360px, calc(50vw - 270px)); }
 .room-authority select { max-width: 100%; }
 .room-authority button, .room-authority select {
@@ -120,7 +162,7 @@ button:disabled {
 
 /* Reserve space when there is no side margin for floating controls. */
 @media (max-width: 960px) {
-  .account-menu:not(:has(~ .home-screen)), .room-authority {
+  .room-authority {
     position: relative;
     inset: auto;
     width: fit-content;

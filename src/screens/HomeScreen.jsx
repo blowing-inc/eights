@@ -1,10 +1,11 @@
+import { PageAction } from '../components/PageHeader.jsx'
 import { useState, useEffect, useCallback } from 'react'
 import { btn } from '../styles.js'
 import { slist } from '../supabase.js'
 import { buildTickerMessages } from '../narrative.js'
 
 const TICKER_SPEED = 40  // px/s — raise to go faster
-const TICKER_CHAR_PX = 6.5 // estimated px per char at 11px font
+const TICKER_CHAR_PX = 7.5 // estimated px per char at 13px font
 const TICKER_SEP = '     ·     '
 
 function HomeTicker() {
@@ -23,11 +24,11 @@ function HomeTicker() {
   const duration = (textPx / TICKER_SPEED).toFixed(2)
 
   return (
-    <div className="ticker-window" style={{ width: '100%', maxWidth: 280, overflow: 'hidden', marginBottom: '1.75rem', borderRadius: 'var(--border-radius-md)', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', padding: '7px 0' }}>
+    <div className="ticker-window" style={{ width: '100%', overflow: 'hidden', borderRadius: 'var(--border-radius-md)', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', padding: '7px 0' }}>
       <style>{`@keyframes eights-ticker { from { transform: translateX(0) } to { transform: translateX(-50%) } }`}</style>
       <div className="home-ticker" style={{ display: 'inline-flex', whiteSpace: 'nowrap', willChange: 'transform', animation: `eights-ticker ${duration}s linear infinite` }}>
-        <span style={{ fontSize: 11, color: 'var(--color-text-secondary)', letterSpacing: '0.01em' }}>{text}{TICKER_SEP}</span>
-        <span aria-hidden="true" style={{ fontSize: 11, color: 'var(--color-text-secondary)', letterSpacing: '0.01em' }}>{text}{TICKER_SEP}</span>
+        <span style={{ fontSize: 13, color: 'var(--color-text-secondary)', letterSpacing: '0.01em' }}>{text}{TICKER_SEP}</span>
+        <span aria-hidden="true" style={{ fontSize: 13, color: 'var(--color-text-secondary)', letterSpacing: '0.01em' }}>{text}{TICKER_SEP}</span>
       </div>
     </div>
   )
@@ -44,10 +45,13 @@ export default function HomeScreen({ onCreate, onJoin, onChronicles, onArchive, 
   }, [])
 
   return (
-    <div className="home-screen" style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4rem 1rem 2rem', position: 'relative' }}>
-      <button data-focus-key="onHelp" onClick={onHelp} title="How to play" style={{ position: 'absolute', top: '1rem', left: '1rem', background: 'transparent', border: '0.5px solid var(--color-border-tertiary)', borderRadius: '50%', width: 28, height: 28, fontSize: 13, color: 'var(--color-text-tertiary)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>?</button>
+    <div className="home-screen" style={{ minHeight: 'calc(100dvh - 60px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '1.5rem 1rem 2rem', position: 'relative' }}>
+      <PageAction>
+        <button className="page-back" data-focus-key="onHelp" onClick={onHelp} title="How to play">? Help</button>
+        <HomeTicker />
+      </PageAction>
       {kickedNotice && (
-        <div style={{ position: 'absolute', top: '1rem', left: '50%', transform: 'translateX(-50%)', width: 'calc(100% - 2rem)', maxWidth: 320, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', zIndex: 10 }}>
+        <div style={{ marginBottom: '1rem', width: 'calc(100% - 2rem)', maxWidth: 320, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', zIndex: 10 }}>
           <span style={{ flex: 1, fontSize: 13, color: 'var(--color-text-warning)' }}>
             You were removed from game {kickedNotice.code} by the host.
           </span>
@@ -55,7 +59,6 @@ export default function HomeScreen({ onCreate, onJoin, onChronicles, onArchive, 
         </div>
       )}
       <div style={{ maxWidth: '100%', textAlign: 'center', marginBottom: '3rem' }}>
-        <HomeTicker />
         <div style={{ fontSize: 56, marginBottom: '0.5rem' }}>⚔️</div>
         <h1 style={{ fontSize: 40, fontWeight: 500, margin: '0 0 0.5rem', color: 'var(--color-text-primary)', letterSpacing: '-1px' }}>Eights</h1>
         <p style={{ color: 'var(--color-text-secondary)', margin: 0, fontSize: 16 }}>The game of improbable battles</p>
@@ -86,7 +89,7 @@ export default function HomeScreen({ onCreate, onJoin, onChronicles, onArchive, 
             <button data-focus-key="onLogin" onClick={onLogin} style={{ ...btn('ghost'), width: '100%', fontSize: 13 }}>Log in / Register</button>
           )}
           <button data-focus-key="onDev" onClick={onDev} style={{ ...btn('ghost'), width: '100%', fontSize: 13 }}>🧪 Dev mode — solo test</button>
-          <button data-focus-key="onAdmin" onClick={onAdmin} style={{ background: 'transparent', border: 'none', fontSize: 11, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '4px', alignSelf: 'center' }}>⚙ Admin</button>
+          <button data-focus-key="onAdmin" onClick={onAdmin} style={{ background: 'transparent', border: 'none', fontSize: 13, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '4px', alignSelf: 'center' }}>⚙ Admin</button>
         </div>
       </div>
     </div>

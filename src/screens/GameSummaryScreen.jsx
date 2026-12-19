@@ -1,3 +1,4 @@
+import { PageBack } from '../components/PageHeader.jsx'
 import { useState } from 'react'
 import { btn } from '../styles.js'
 
@@ -26,13 +27,13 @@ export default function GameSummaryScreen({ room, initialRound = 1, onClose }) {
     : null
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'var(--color-background-primary)', zIndex: 100, overflowY: 'auto' }}>
+    <div style={{ minHeight: 'calc(100dvh - 60px)' }}>
       <div style={{ padding: '1rem', maxWidth: 500, margin: '0 auto' }}>
 
         {/* ── Header ─────────────────────────────────────────────────────── */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button onClick={onClose} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13 }}>← Back</button>
+            <PageBack onClick={onClose} />
             <div>
               <h2 style={{ fontSize: 20, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>{room.code}</h2>
               {date && <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 1 }}>{date}</div>}
