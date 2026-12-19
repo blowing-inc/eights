@@ -57,6 +57,31 @@
 .round-arena { padding: 10px 14px; font-size: 14px; margin-bottom: 10px; border-left: 3px solid var(--color-border-info); }
 .record-fighter[data-result="true"], .record-card[data-result="true"] { border-color: var(--color-border-success); background: var(--color-background-success); }
 .record-fighter small, .record-card > small { display: block; margin-bottom: 4px; color: var(--color-text-success); }
+.record-transformed {
+  margin-bottom: 8px;
+  background: var(--color-background-success);
+  border: 1px solid var(--color-border-success);
+  border-radius: var(--border-radius-lg);
+}
+.record-transformed :is(.record-fighter, .record-card) { margin: 0; border: 0; }
+.record-change {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--color-border-success);
+  color: var(--color-text-success);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+button.record-change { cursor: pointer; }
+button.record-change:hover strong { text-decoration: underline; }
 .record-stats { align-self: flex-start; flex-shrink: 0; font-size: 13px; color: var(--color-text-secondary); padding: 8px; background: var(--color-background-primary); border-radius: 8px; }
 button.record-stats { margin-top: 8px; border: 0.5px solid var(--color-border-secondary); cursor: pointer; }
 .round-record summary { cursor: pointer; padding: 10px 0; }

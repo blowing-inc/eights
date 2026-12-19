@@ -45,7 +45,7 @@ async function open(page, { room, actor = 'p0', assisting = false, disconnected 
       json = ['MOON', 'STAR'].map((id, i) => ({ data: { ...complete, id, code: id, seriesId: 'SKY', seriesIndex: i + 1 } }))
     }
     if (endpoint === 'users') json = players.slice(0, 2).map(p => ({ id: p.id, username: p.name, is_super_host: p.id === 'p1' }))
-    if (endpoint === 'combatants') json = [character]
+    if (endpoint === 'combatants') json = url.searchParams.get('id') === 'eq.fern' ? [] : [character]
     if (endpoint === 'combatant_portraits') json = portraits
     if (endpoint === 'combatants' && url.searchParams.get('or')?.includes('rootId')) {
       json.push({ ...character, id: 'f3', name: 'The Uncharted Moon', lineage: {
@@ -204,6 +204,34 @@ test('admin access', async ({ page }) => {
   await expect(page.getByPlaceholder(/Search by username/)).toHaveCount(2)
   await expect(page.getByRole('combobox')).toHaveCount(3)
   await inspect(page, 'Admin', 'users', ['e.g. abc1234'])
+})
+
+test('transformed cards preserve opponents and open the new form', async ({ page }) => {
+  const first = { ...round, winner: fighters[1], evolution: {
+    fromId: 'f1', toId: 'fern', toName: 'Fern', toBio: 'Finally grew leaves.', ownerName: 'Morgan',
+  } }
+  const second = { ...round, id: 'r2', number: 2, draw: { combatantIds: ['f0', 'f2'] },
+    merge: { fromIds: ['f0', 'f2'], toId: 'star', toName: 'The Navigator of the Northern Star' } }
+  await open(page, { room: { ...game, phase: 'battle', currentRound: 2, rounds: [first, second] } })
+  const merged = page.locator('.record-transformed')
+  await expect(merged).toHaveCount(2)
+  await expect(merged.first()).toContainText(fighters[0].name)
+  await expect(merged.last()).toContainText(fighters[2].name)
+  await expect(button(page, /Merged into The Navigator/)).toHaveCount(2)
+  await inspect(page, 'Round', 'merged-forms')
+  await button(page, 'Review').click()
+  const review = page.getByRole('dialog', { name: 'Battle review' })
+  await button(review, /Round 1/).click()
+  await expect(review.locator('.record-transformed')).toContainText('Moss')
+  await inspect(page, 'Round', 'evolved-form')
+  await button(review, /Evolved into Fern/).click()
+  const sheet = page.getByRole('dialog', { name: 'Combatant record' })
+  await expect(sheet).toContainText('Fern')
+  await expect(sheet).toContainText('Finally grew leaves.')
+  await page.goBack()
+  await expect(sheet).toHaveCount(0)
+  await page.goForward()
+  await expect(sheet).toContainText('Finally grew leaves.')
 })
 
 test('revealed matchups and battle review', async ({ page }) => {

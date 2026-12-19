@@ -52,6 +52,9 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
   }, [playerId, attempt])
 
   const sortedLobbies = sortLobbies(publicLobbies || [], sort)
+  const selected = sortedLobbies.find(lobby => lobby.code === code.trim().toUpperCase())
+  const joinLabel = selected && selected.hostId === playerId ? 'Resume room'
+    : selected?.hasSeat ? 'Rejoin room' : 'Join room'
 
   async function checkRoom(id, missing) {
     try {
@@ -185,7 +188,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
         </div>
       ) : (
         <button style={{ ...btn('primary'), marginTop: 8 }} onClick={join} disabled={!code.trim() || loading}>
-          {loading ? 'Joining…' : 'Join room'}
+          {loading ? 'Joining…' : joinLabel}
         </button>
       )}
 
@@ -229,6 +232,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)' }}>
                       {lobby.hostName}
+                      {lobby.hostId === playerId ? ' · Your room' : lobby.hasSeat ? ' · Already joined' : ''}
                       {lobby.timesPlayedWithHost > 0 && (
                         <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--color-text-tertiary)', marginLeft: 6 }}>
                           played together {lobby.timesPlayedWithHost}×

@@ -1,3 +1,16 @@
+// Sheet history stores only an ID. Rebuild unpublished forms after Back/Forward.
+export function transformationRecord(room, id) {
+  if (!id) return
+  const rounds = (room.rounds || []).slice(0, room.currentRound)
+  const event = rounds.flatMap(r => [r.evolution, r.merge]).find(change => change?.toId === id)
+  if (!event) return
+  return {
+    id, name: event.toName, bio: event.toBio,
+    ownerId: event.ownerId ?? event.primaryOwnerId,
+    ownerName: event.ownerName ?? event.primaryOwnerName,
+  }
+}
+
 // Project only for display and export. Never write a filtered roster to a room.
 export function revealedHistory(room) {
   if (room.phase === 'ended') return room

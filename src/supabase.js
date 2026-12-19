@@ -202,6 +202,7 @@ export async function getPublicLobbies(playerId = null) {
         publicLobbies.push({
           code:        r.id,
           hostId:      r.host,
+          hasSeat:     !!playerId && (r.players || []).some(p => !p.isBot && p.id === playerId),
           hostName:    (r.players || []).find(p => p.id === r.host)?.name || 'Unknown',
           playerCount: (r.players || []).filter(p => !p.isBot).length,
           createdAt:   r.createdAt,

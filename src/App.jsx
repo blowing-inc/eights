@@ -16,7 +16,7 @@ import RoundEditor from './components/RoundEditor.jsx'
 import CombatantSheet from './components/CombatantSheet.jsx'
 import { PageHeader } from './components/PageHeader.jsx'
 import RoomAuthority from './components/RoomAuthority.jsx'
-import { revealedHistory } from './revealedHistory.js'
+import { revealedHistory, transformationRecord } from './revealedHistory.js'
 import { useRosterPortraits } from './portraitStore.js'
 
 const MyLobbiesScreen = lazy(() => import('./screens/MyLobbiesScreen.jsx'))
@@ -406,7 +406,8 @@ export default function App({ initialActor, identity }) {
       return <RoundEditor room={game} sheet={sheet} setRoom={setRoom} onClose={back} />
     const rounds = game.rounds || []
     const current = rounds.at(-1)?.combatants.find(c => c.id === sheet.id)
-    const fallback = current || sheet.combatant || rounds.flatMap(r => r.combatants).find(c => c.id === sheet.id)
+    const fallback = current || transformationRecord(game, sheet.id) || sheet.combatant ||
+      rounds.flatMap(r => r.combatants).find(c => c.id === sheet.id)
     const editable = entry.page === 'game' && current && (game.host === playerId || current.ownerId === playerId)
     const depth = sheet.depth - (sheet.review ? 1 : 0)
     return <>
