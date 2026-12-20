@@ -102,14 +102,22 @@ export class Player {
   }
 }
 
-export async function startHarness() {
+// `before` stops at an older schema. upgrade() then applies the rest to whatever was played on it.
+export async function startHarness({ before } = {}) {
   // A developer can lend a running container. CI and everyone else get a fresh one.
   const borrowed = process.env.BRACKETS_CONTAINER
   const labels = process.env.AO_SESSION_ID ? ['--label', `ao.session=${process.env.AO_SESSION_ID}`] : []
   const container = borrowed ?? run(['run', '--rm', '-d', ...labels, '-e', 'POSTGRES_PASSWORD=local-test-only', 'postgres:17', '-c', 'wal_level=logical'])
   const connections = []
-  const database = `brackets_${Date.now()}`
+  const database = `brackets_${Date.now()}_${randomUUID().slice(0, 4)}`
   const psql = (input, name = database) => run(['exec', '-i', container, 'psql', '-U', 'postgres', '-d', name, '-v', 'ON_ERROR_STOP=1', '-q', '-At', '-1', '-f', '-'], { input })
+  const files = readdirSync(migrations).filter(name => name.endsWith('.sql')).sort()
+  const apply = list => {
+    for (const file of list) {
+      try { psql(readFileSync(new URL(file, migrations), 'utf8')) } catch (error) { throw new Error(`${file}: ${error.stderr ?? error.message}`) }
+    }
+  }
+  const upgrade = () => apply(files.filter(file => file >= before))
   const open = role => {
     const connection = new Connection(container, database, role)
     connections.push(connection)
@@ -132,9 +140,7 @@ export async function startHarness() {
     run(['exec', container, 'createdb', '-U', 'postgres', database])
     psql(`CREATE PUBLICATION supabase_realtime; CREATE SCHEMA storage;
       CREATE TABLE storage.buckets (id text PRIMARY KEY, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);`)
-    for (const file of readdirSync(migrations).filter(name => name.endsWith('.sql')).sort()) {
-      try { psql(readFileSync(new URL(file, migrations), 'utf8')) } catch (error) { throw new Error(`${file}: ${error.stderr ?? error.message}`) }
-    }
+    apply(files.filter(file => !before || file < before))
     psql(testSchema)
   } catch (error) {
     stop()
@@ -148,5 +154,5 @@ export async function startHarness() {
     const visitor = new Player(connection, { token: null })
     return new Player(connection, await visitor.call('public.eights_guest_session()'))
   }
-  return { stop, release, guest, admin: sql => admin.rows(sql) }
+  return { stop, release, upgrade, guest, admin: sql => admin.rows(sql) }
 }

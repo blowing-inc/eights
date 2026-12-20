@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { BracketError, json, startHarness } from './bracket-harness.js'
 
-const harness = await startHarness()
-const { admin } = harness
+let harness = await startHarness()
+const admin = query => harness.admin(query)
 const only = process.argv[2]
 let passed = 0
 const failures = []
@@ -774,6 +774,8 @@ await check('an early end keeps every secret and resumes exactly where it stoppe
     const before = await host.view(id)
     const ended = await host.now(id, 'end_early')
     assert.deepEqual([ended.phase, ended.endedReason, ended.endedEarly, ended.championship], ['ended', 'early', true, undefined])
+    // The host keeps their private review, so a saved copy has to leave it out (src/export.js).
+    if (stop === 'draft') { assert.ok(ended.draft.review.some(s => s.entry)); assert.equal((await spectator.view(id)).draft.review, undefined) }
     assert.deepEqual(await awardsFor(id), [])
     const seen = await everything(spectator)
     for (const entry of (await entriesOf(id)).filter(e => !e.is_shown)) assert.ok(!seen.includes(entry.snapshot.name))
@@ -919,6 +921,400 @@ await check('spectators join only where they are welcome', async () => {
   assert.equal(view.you.role, 'spectator')
   await table.spectator.act(table.id, 'react', { roundId: round.id, combatantId: round.combatants[0].id, emoji: 'heart' })
   await refused(table.spectator.act(table.id, 'chat', { roundId: round.id, text: 'hi' }), 'not_allowed')
+})
+// ── Review findings on 103f56f ──────────────────────────────────────────────
+const KINDS = [['combatant', 'combatants'], ['arena', 'arenas']]
+const readable = async (person, kind, id) => (await person.read(`SELECT id FROM public.${kind}s WHERE id = ${sql(id)}`)).length
+const seenBy = async (table, kind, id) => ({ owner: await readable(table.owner, kind, id), player: await readable(table.other, kind, id), outsider: await readable(table.spectator, kind, id) })
+const onlyOwner = { owner: 1, player: 0, outsider: 0 }
+const everyone = { owner: 1, player: 1, outsider: 1 }
+async function stashRow(person, kind, name) {
+  if (kind === 'combatant') await person.call(`public.eights_upsert_own_draft_combatant(${sql(name)}, ${sql(name)}, '', ${sql(person.id)}, ${sql(person.name)})`)
+  else await admin(`INSERT INTO public.arenas (id, name, owner_id, owner_name) VALUES (${sql(name)}, ${sql(name)}, ${sql(person.id)}, ${sql(person.name)}) RETURNING 'true'::jsonb;`)
+  return name
+}
+// The Workshop's Publish button changes the row directly.
+const publishRow = (person, kind, id) => person.connection.send(`SELECT set_config('request.headers', ${sql(JSON.stringify({ 'x-eights-session': person.token }))}, false) IS NOT NULL; UPDATE public.${kind}s SET status = 'published' WHERE id = ${sql(id)};`)
+
+// One bracket where `owner` (not the host) has entered one creation of each kind.
+async function entered(options = {}) {
+  const table = await drafting({ names: ['Mara', 'Ana'], ...options })
+  const [host, owner] = table.people
+  Object.assign(table, { owner, other: host })
+  await fill(table)
+  const mine = (await owner.view(table.id)).draft.mine
+  table.entry = kind => mine.find(s => s.kind === kind)
+  return table
+}
+// The same people at a Classic table. Saves go through the calls the app makes.
+async function classic({ people, host }, settings = {}) {
+  const id = `CL${String(++games).padStart(4, '0')}`
+  const base = { id, code: id, phase: 'draft', host: host.id, createdAt: 3, spectators: [], rounds: [], drafts: {}, combatants: {}, currentRound: 0,
+    players: people.map(p => ({ id: p.id, name: p.name })), settings: { rosterSize: 1, ...settings } }
+  await host.call(`public.eights_save_room_authorized(${sql(id)}, ${json(base)}, NULL)`)
+  const save = async (person, change) => {
+    const [{ data, revision }] = await person.read(`SELECT data, revision FROM public.rooms WHERE id = ${sql(id)}`)
+    return person.call(`public.eights_save_room_authorized(${sql(id)}, ${json(change(data))}, ${revision})`)
+  }
+  const lockIn = (person, entryId) => save(person, room => ({ ...room, combatants: { ...room.combatants, [person.id]: [{ id: entryId, name: 'Locked in', ownerId: person.id }] } }))
+  return { id, save, lockIn }
+}
+// A second bracket for the same people, where `owner` enters something from their Stash.
+async function secondBracket(table, kind, sourceId, settings = {}) {
+  const id = `BR${String(++games).padStart(4, '0')}`
+  const room = { id, code: id, mode: 'brackets', phase: 'lobby', host: table.host.id, createdAt: 2, spectators: [], rounds: [], combatants: {}, currentRound: 0,
+    players: table.people.map(p => ({ id: p.id, name: p.name })), settings: { fieldSize: 4, arenaCount: 2, ...settings } }
+  await table.host.call(`public.eights_save_room_authorized(${sql(id)}, ${json(room)}, NULL)`)
+  await table.host.now(id, 'start_draft')
+  const slot = (await table.owner.view(id)).draft.mine.find(s => s.kind === kind)
+  await table.owner.act(id, 'submit_slot', { slotId: slot.slotId, work: { name: 'From the Stash', sourceId } })
+  const second = { ...table, id, slot }
+  await fill(second)
+  return second
+}
+async function finish(table, prefer) {
+  const { id, host } = table
+  await host.now(id, 'approve_all'); await host.now(id, 'begin_opening'); await host.now(id, 'skip_opening')
+  let view = await host.view(id)
+  while (view.phase === 'play') {
+    const round = await next(table)
+    const winner = round.combatants.find(c => c.id === prefer) || round.combatants[0]
+    view = await host.now(id, 'resolve', { roundId: round.id, winnerId: winner.id })
+  }
+  return host.now(id, 'publish')
+}
+
+await check('the host can put a submitted, approved or stalled slot on the Block', async () => {
+  const table = await drafting({ names: ['Mara', 'Ana'], bots: 1, settings: { fieldSize: 8 } })
+  const { id, host, people: [, ana] } = table
+  const [stalled, ...rest] = (await ana.view(id)).draft.mine.filter(s => s.kind === 'combatant')
+  await ana.act(id, 'save_work', { slotId: stalled.slotId, work: { name: 'Still thinking' } })
+  // The host taps while it is open, but Ana gets in first.
+  const before = await host.view(id)
+  await ana.act(id, 'submit_slot', { slotId: rest[0].slotId, work: { name: `Quick ${id}` } })
+  await refused(host.act(id, 'block_slot', { slotId: rest[0].slotId }, { expected: before._revision }), 'stale')
+  await fill({ id, people: [host] })
+  const entry = (await ana.view(id)).draft.mine.find(s => s.slotId === rest[0].slotId).entry
+  for (const approve of [false, true]) {
+    if (approve) {
+      await ana.act(id, 'take_on', { slotId: rest[0].slotId })
+      await ana.act(id, 'submit_slot', { slotId: rest[0].slotId, work: { name: `Again ${id}` } })
+      await host.now(id, 'approve_slot', { slotId: rest[0].slotId })
+    }
+    const view = await host.now(id, 'block_slot', { slotId: rest[0].slotId, note: '' })
+    assert.ok(view.draft.block.some(b => b.slotId === rest[0].slotId))
+    assert.ok(!(await ana.view(id)).draft.mine.some(s => s.slotId === rest[0].slotId))
+  }
+  const row = await stats(entry.id)
+  assert.deepEqual([row.status, row.owner_id], ['stashed', ana.id], 'the creation goes home')
+  assert.ok((await host.now(id, 'block_slot', { slotId: stalled.slotId })).draft.block.some(b => b.slotId === stalled.slotId))
+  assert.equal((await ana.view(id)).draft.kept.find(k => k.slotId === stalled.slotId).work.name, 'Still thinking')
+  const bot = (await host.view(id)).draft.review.find(s => s.entry?.isBot)
+  assert.ok((await host.now(id, 'block_slot', { slotId: bot.slotId })).draft.block.some(b => b.slotId === bot.slotId), 'a bot does not take it straight back')
+})
+await check('an arena a bracket never dealt is public once another bracket publishes it', async () => {
+  const table = await entered({ settings: { arenaCount: 8, hideArenaPool: true, arenaDeal: 'stage' } })
+  const mine = (await table.owner.view(table.id)).draft.mine.filter(s => s.kind === 'arena').map(s => s.entry.id)
+  const published = await finish(table)
+  const spare = mine.find(id => !published.rounds.some(r => r.arena.id === id))
+  assert.deepEqual(await seenBy(table, 'arena', spare), onlyOwner, 'never dealt, so never revealed')
+  const second = await secondBracket(table, 'arena', spare)
+  assert.deepEqual(await seenBy(table, 'arena', spare), onlyOwner, 'entering a draft reveals nothing')
+  await finish(second)
+  assert.deepEqual(await seenBy(table, 'arena', spare), everyone)
+})
+await check('a creation from a bracket that ended early can become a public champion elsewhere', async () => {
+  const table = await entered()
+  const { entry } = table.entry('combatant')
+  await table.host.now(table.id, 'end_early')
+  assert.deepEqual(await seenBy(table, 'combatant', entry.id), onlyOwner, 'the bracket can still resume')
+  await assert.rejects(table.owner.call(`public.eights_delete_stashed_combatant(${sql(entry.id)})`), /in a bracket/)
+  const view = await finish(await secondBracket(table, 'combatant', entry.id), entry.id)
+  assert.equal(view.championship.champions[0].id, entry.id)
+  assert.deepEqual(await seenBy(table, 'combatant', entry.id), everyone)
+  // The first bracket resumes and still says nothing about who entered what.
+  await table.host.now(table.id, 'reopen')
+  assert.ok(!JSON.stringify(await table.spectator.view(table.id)).includes(entry.id))
+})
+for (const [kind] of KINDS) {
+  await check(`Classic reuse of a hidden ${kind} looks exactly like any Stash creation, during and after play`, async () => {
+    const table = await entered()
+    const { entry } = table.entry(kind)
+    await table.host.now(table.id, 'end_early')
+    // Classic's own behaviour is the standard: an ordinary Stash creation in the same seat.
+    const ordinary = await stashRow(table.owner, kind, `Ordinary ${table.id}`)
+    const { id, save, lockIn } = await classic({ people: table.people, host: kind === 'arena' ? table.owner : table.host })
+    const same = async when => assert.deepEqual(await seenBy(table, kind, entry.id), await seenBy(table, kind, ordinary), when)
+    assert.deepEqual(await seenBy(table, kind, entry.id), onlyOwner)
+    const round = { id: 'r', number: 1, picks: {}, winner: null, arena: { id: entry.id, name: entry.name } }
+    if (kind === 'combatant') await lockIn(table.owner, entry.id)
+    else await save(table.owner, room => ({ ...room, rounds: [round] }))
+    await same('while it is played')
+    assert.deepEqual(await seenBy(table, kind, entry.id), everyone)
+    await table.other.call(`public.eights_publish_game_${kind}s(${sql(id)}, ARRAY[${sql(entry.id)}])`)
+    await same('after the game')
+    const [row] = await table.spectator.read(`SELECT status, name FROM public.${kind}s WHERE id = ${sql(entry.id)}`)
+    assert.deepEqual(row, { status: 'published', name: entry.name })
+  })
+}
+await check('nobody can unmask a hidden maker by naming their combatant in a Classic game', async () => {
+  const table = await drafting({ names: ['Mara', 'Ana', 'Ben'], settings: { anonymousCombatants: true } })
+  const { id, host, people: [, ana, ben], spectator } = table
+  await fill(table)
+  const own = (await ana.view(id)).you.combatantIds[0] ?? (await ana.view(id)).draft.mine.find(s => s.kind === 'combatant').entry.id
+  await host.now(id, 'approve_all'); await host.now(id, 'begin_opening'); await host.now(id, 'skip_opening')
+  assert.ok((await ben.view(id)).opening.combatants.some(c => c.id === own), 'the form is on show, its maker is not')
+  const game = await classic({ people: [ben, spectator], host: ben })
+  await game.lockIn(ben, own)
+  await ben.call(`public.eights_publish_game_combatants(${sql(game.id)}, ARRAY[${sql(own)}])`)
+  assert.equal(await readable(ben, 'combatant', own), 0)
+  assert.equal(await readable(spectator, 'combatant', own), 0)
+  assert.equal((await stats(own)).status, 'stashed')
+})
+for (const [kind] of KINDS) {
+  await check(`a vetoed ${kind} stays hidden after the veto, through publication and an early end`, async () => {
+    for (const ending of ['publish', 'end_early']) for (const action of ['veto_slot', 'block_slot']) {
+      const table = await entered()
+      const { id, host, owner, other, spectator } = table
+      const { slotId, entry } = table.entry(kind)
+      if (kind === 'combatant') await admin(`INSERT INTO public.combatant_portraits (combatant_id, image_path, width, height, submitted_by) VALUES (${sql(entry.id)}, ${sql(`veto-${entry.id}.png`)}, 1, 1, ${sql(owner.id)}) RETURNING 'true'::jsonb;`)
+      await host.now(id, action, { slotId })
+      const hidden = async when => {
+        assert.deepEqual(await seenBy(table, kind, entry.id), onlyOwner, when)
+        for (const person of [spectator, other]) {
+          const seen = await everything(person) + JSON.stringify(await person.view(id))
+          assert.ok(!seen.includes(entry.id) && !seen.includes(entry.name), `${when}: something public names it`)
+        }
+      }
+      await hidden('after the veto')
+      if (action === 'block_slot') await owner.act(id, 'take_on', { slotId })
+      await owner.act(id, 'submit_slot', { slotId, work: { name: `Replacement ${id}` } })
+      if (ending === 'publish') await finish(table)
+      else await host.now(id, 'end_early')
+      await hidden(ending)
+      const [mine] = await owner.read(`SELECT status, owner_id FROM public.${kind}s WHERE id = ${sql(entry.id)}`)
+      assert.deepEqual(mine, { status: 'stashed', owner_id: owner.id })
+    }
+  })
+  await check(`a vetoed ${kind} is released when its creator publishes it`, async () => {
+    const table = await entered()
+    const { slotId, entry } = table.entry(kind)
+    await table.host.now(table.id, 'veto_slot', { slotId })
+    await publishRow(table.other, kind, entry.id)
+    assert.deepEqual(await seenBy(table, kind, entry.id), onlyOwner, 'nobody else can publish it')
+    await publishRow(table.owner, kind, entry.id)
+    assert.deepEqual(await seenBy(table, kind, entry.id), everyone)
+  })
+  await check(`a vetoed ${kind} is released when its creator uses it in a Classic game`, async () => {
+    const table = await entered()
+    const { slotId, entry } = table.entry(kind)
+    await table.host.now(table.id, 'veto_slot', { slotId })
+    const { save, lockIn } = await classic({ people: table.people, host: table.owner })
+    if (kind === 'combatant') await lockIn(table.owner, entry.id)
+    else await save(table.owner, room => ({ ...room, settings: { ...room.settings, arenaMode: 'single', arenaConfig: { arenaSnapshot: { id: entry.id, name: entry.name } } } }))
+    assert.deepEqual(await seenBy(table, kind, entry.id), everyone)
+  })
+  await check(`a vetoed ${kind} follows a second bracket's secrecy until its reveal`, async () => {
+    const table = await entered()
+    const { slotId, entry } = table.entry(kind)
+    await table.host.now(table.id, 'veto_slot', { slotId })
+    const second = await secondBracket(table, kind, entry.id)
+    const { id, host } = second
+    assert.deepEqual(await seenBy(table, kind, entry.id), onlyOwner, 'in the draft')
+    await host.now(id, 'veto_slot', { slotId: second.slot.slotId })
+    assert.deepEqual(await seenBy(table, kind, entry.id), onlyOwner, 'vetoed again')
+    await table.owner.act(id, 'submit_slot', { slotId: second.slot.slotId, work: { name: 'x', sourceId: entry.id } })
+    await host.now(id, 'approve_all'); await host.now(id, 'begin_opening')
+    const [first] = (await host.view(id)).opening[`${kind}s`]
+    assert.equal(await readable(table.other, kind, entry.id), first?.id === entry.id ? 1 : 0, 'only the one on stage is out')
+    await host.now(id, 'skip_opening')
+    assert.deepEqual(await seenBy(table, kind, entry.id), everyone, 'revealed with the field')
+  })
+  await check(`a public ${kind} stays public through a veto and nothing mentions it`, async () => {
+    for (const how of ['published', 'classic']) {
+      const table = await drafting({ names: ['Mara', 'Ana'] })
+      const [host, owner] = table.people
+      Object.assign(table, { owner, other: host })
+      const favorite = await stashRow(owner, kind, `Favorite ${table.id}`)
+      if (how === 'published') await publishRow(owner, kind, favorite)
+      else {
+        const { save, lockIn } = await classic({ people: table.people, host: owner })
+        if (kind === 'combatant') await lockIn(owner, favorite)
+        else await save(owner, room => ({ ...room, rounds: [{ id: 'r', number: 1, arena: { id: favorite } }] }))
+      }
+      const { slotId } = (await owner.view(table.id)).draft.mine.find(s => s.kind === kind)
+      const row = () => table.spectator.read(`SELECT * FROM public.${kind}s WHERE id = ${sql(favorite)}`)
+      const before = await row()
+      assert.equal(before.length, 1)
+      await owner.act(table.id, 'submit_slot', { slotId, work: { name: 'x', sourceId: favorite } })
+      assert.deepEqual(await row(), before, `${how}: entering it changes nothing`)
+      await host.now(table.id, 'veto_slot', { slotId, note: 'Not this one' })
+      assert.deepEqual(await row(), before, `${how}: the veto changes nothing`)
+      const seen = JSON.stringify(await table.spectator.view(table.id))
+      assert.ok(!seen.includes(favorite) && !seen.includes('Not this one'))
+    }
+  })
+}
+await check('an evolution cannot find a vetoed name by colliding with it', async () => {
+  const table = await entered()
+  const { slotId, entry } = table.entry('combatant')
+  await table.host.now(table.id, 'veto_slot', { slotId })
+  const other = await playing()
+  const round = await win(other, { evolution: { name: entry.name, bio: '' } })
+  assert.equal(round.evolution.toName, entry.name)
+})
+await check('arena writing asked for in the final can be finished, declined or taken back before publishing', async () => {
+  for (const ending of ['write_arena_evolution', 'decline_writing', 'take_back']) {
+    const table = await playing({ settings: { arenaEvolutionEnabled: true } })
+    const { id, host, people: [, ana] } = table
+    await win(table); await win(table)
+    const final = await next(table)
+    await host.now(id, 'request_arena_evolution', { roundId: final.id, writerId: ana.id })
+    assert.equal((await host.now(id, 'resolve', { roundId: final.id, winnerId: final.combatants[0].id })).phase, 'review')
+    await refused(host.now(id, 'publish'), 'invalid', /writing/)
+    const text = ending === 'write_arena_evolution' ? { name: `Flooded ${id}`, bio: 'wet' } : { kind: 'arena' }
+    await (ending === 'take_back' ? host : ana).now(id, ending, { roundId: final.id, ...text })
+    const published = await host.now(id, 'publish')
+    assert.equal(byNumber(published, 3).arenaEvolutionPending, undefined)
+    assert.equal(byNumber(published, 3).arenaEvolution?.authorName, ending === 'write_arena_evolution' ? 'Ana' : undefined)
+    assert.deepEqual((await ana.view(id)).you.writing, [])
+  }
+})
+await check('undo waits for a replay to finish, then takes back the newest result', async () => {
+  const table = await playing({ settings: { fieldSize: 8, arenaCount: 3 } })
+  const { id, host } = table
+  const first = await win(table)
+  for (let i = 0; i < 4; i++) await win(table)
+  await next(table)
+  const states = view => view.rounds.map(r => r.status)
+  const { view } = await correct(table, first.id, { winnerId: first.combatants[1].id }, 'replay')
+  const replaying = await host.now(id, 'start_round', { roundId: view.rounds[4].id })
+  assert.deepEqual(states(replaying), ['resolved', 'resolved', 'resolved', 'resolved', 'live', 'live', 'waiting'])
+  await refused(host.now(id, 'undo_last'), 'invalid', /replay/)
+  assert.deepEqual(states(await host.view(id)), states(replaying))
+  const five = replaying.rounds[4]
+  await host.now(id, 'resolve', { roundId: five.id, winnerId: five.combatants[0].id })
+  const undone = await host.now(id, 'undo_last')
+  assert.deepEqual(states(undone), ['resolved', 'resolved', 'resolved', 'resolved', 'live', 'ready', 'waiting'])
+  assert.equal(undone.currentRound, 5)
+  await host.now(id, 'resolve', { roundId: five.id, winnerId: five.combatants[0].id })
+  await win(table); await win(table)
+  assert.equal((await host.view(id)).phase, 'review', 'nothing is stranded')
+})
+await check('undo after a replay takes back the replayed round, not a later one', async () => {
+  const table = await playing({ settings: { fieldSize: 8, arenaCount: 3 } })
+  const { id, host } = table
+  const first = await win(table)
+  for (let i = 0; i < 5; i++) await win(table)
+  const { view } = await correct(table, first.id, { winnerId: first.combatants[1].id }, 'replay')
+  const five = live(await host.now(id, 'start_round', { roundId: view.rounds[4].id }))
+  await host.now(id, 'resolve', { roundId: five.id, winnerId: five.combatants[0].id })
+  const undone = await host.now(id, 'undo_last')
+  assert.deepEqual(undone.rounds.map(r => r.status).slice(4), ['live', 'resolved', 'waiting'])
+  await host.now(id, 'resolve', { roundId: five.id, winnerId: five.combatants[1].id })
+  await win(table)
+  assert.equal((await host.view(id)).phase, 'review')
+})
+await check('a new or removed portrait needs the host to look again', async () => {
+  const table = await drafting()
+  const { id, host, people: [, ana], spectator } = table
+  await fill(table)
+  const { entry, slotId } = (await ana.view(id)).draft.mine.find(s => s.kind === 'combatant')
+  const draw = path => admin(`INSERT INTO public.combatant_portraits (combatant_id, image_path, width, height, submitted_by) VALUES (${sql(entry.id)}, ${sql(path)}, 1, 1, ${sql(ana.id)}) RETURNING 'true'::jsonb;`)
+  const slot = view => view.draft.review.find(s => s.slotId === slotId)
+  const submitted = await host.view(id)
+  await draw(`first-${entry.id}`)
+  await refused(host.act(id, 'approve_slot', { slotId }, { expected: submitted._revision }), 'stale')
+  for (const change of [() => draw(`second-${entry.id}`), () => admin(`UPDATE public.combatant_portraits SET removed_at = now() WHERE image_path = ${sql(`second-${entry.id}`)} RETURNING 'true'::jsonb;`)]) {
+    const approved = await host.now(id, 'approve_all')
+    assert.equal(slot(approved).status, 'approved')
+    await change()
+    const after = await host.view(id)
+    assert.equal(slot(after).status, 'submitted')
+    assert.ok(after._revision > approved._revision, 'the host screen hears about it')
+    await refused(host.act(id, 'begin_opening', {}, { expected: approved._revision }), 'stale')
+    await refused(host.now(id, 'begin_opening'), 'invalid', /approved/)
+  }
+  assert.ok(!JSON.stringify(await spectator.view(id)).includes(entry.id))
+  await host.now(id, 'approve_all'); await host.now(id, 'begin_opening')
+  const playingRevision = (await host.view(id))._revision
+  await draw(`third-${entry.id}`)
+  assert.equal((await host.view(id))._revision, playingRevision, 'approval is over once the opening begins')
+})
+await check('correcting an arena evolution keeps its writer', async () => {
+  const table = await playing({ settings: { arenaEvolutionEnabled: true } })
+  const { id, host, people: [, ana] } = table
+  const round = await next(table)
+  await host.now(id, 'request_arena_evolution', { roundId: round.id, writerId: ana.id })
+  await ana.now(id, 'write_arena_evolution', { roundId: round.id, name: `Floded ${id}`, bio: 'wet' })
+  await host.now(id, 'resolve', { roundId: round.id, winnerId: round.combatants[0].id })
+  for (const name of [`Floded ${id}`, `Flooded ${id}`]) {
+    const { view } = await correct(table, round.id, { arenaEvolution: { name, bio: 'very wet', houseRules: '' } })
+    const { arenaEvolution } = byNumber(view, 1)
+    assert.deepEqual([arenaEvolution.toName, arenaEvolution.toBio, arenaEvolution.authorName], [name, 'very wet', 'Ana'])
+  }
+})
+
+await check('upgrading a database that already played brackets', async () => {
+  const current = harness
+  harness = await startHarness({ before: '20261220050000' })
+  try {
+    // Sent back after being written in the draft, after coming from the Stash, and simply stashed.
+    const drafted = await entered()
+    const { id, host, owner } = drafted
+    const vetoed = Object.fromEntries(KINDS.map(([kind]) => [kind, drafted.entry(kind)]))
+    for (const { slotId } of Object.values(vetoed)) await host.now(id, 'veto_slot', { slotId })
+    const older = await stashRow(owner, 'combatant', 'Older Stash')
+    await owner.act(id, 'submit_slot', { slotId: vetoed.combatant.slotId, work: { name: 'x', sourceId: older } })
+    await host.now(id, 'veto_slot', { slotId: vetoed.combatant.slotId })
+    const ordinary = await stashRow(owner, 'combatant', 'Never Entered')
+    const replaced = await stashRow(owner, 'arena', 'Later Published')
+    // Two secrets from a bracket that stopped early. One went on to a Classic game.
+    const stopped = await entered()
+    await stopped.host.now(stopped.id, 'end_early')
+    const reused = stopped.entry('combatant').entry.id, kept = stopped.entry('arena').entry.id
+    await (await classic({ people: stopped.people, host: stopped.host })).lockIn(stopped.owner, reused)
+    // A secret that another bracket published, and one its maker published.
+    const elsewhere = await entered()
+    await elsewhere.host.now(elsewhere.id, 'end_early')
+    const champion = elsewhere.entry('combatant').entry.id, shown = elsewhere.entry('arena').entry.id
+    await finish(await secondBracket(elsewhere, 'combatant', champion), champion)
+    await publishRow(elsewhere.owner, 'arena', shown)
+    for (const [kind, entry] of [['combatant', champion], ['arena', shown], ['combatant', reused]]) assert.equal(await readable(drafted.spectator, kind, entry), 0, 'the old schema hides it')
+    // A championship with a request nobody can answer.
+    const stranded = await playing({ settings: { arenaEvolutionEnabled: true } })
+    await win(stranded); await win(stranded)
+    const final = await next(stranded)
+    await stranded.host.now(stranded.id, 'request_arena_evolution', { roundId: final.id, writerId: stranded.people[1].id })
+    await stranded.host.now(stranded.id, 'resolve', { roundId: final.id, winnerId: final.combatants[0].id })
+    assert.ok(byNumber(await stranded.host.now(stranded.id, 'publish'), 3).arenaEvolutionPending)
+    // And one still being played.
+    const running = await playing({ settings: { anonymousCombatants: true } })
+    await win(running, { evolution: { name: `Midway ${running.id}`, bio: '' } })
+    const before = await running.host.view(running.id)
+
+    harness.upgrade()
+
+    for (const [kind] of KINDS) assert.deepEqual(await seenBy(drafted, kind, vetoed[kind].entry.id), onlyOwner, `vetoed ${kind}`)
+    assert.deepEqual(await seenBy(drafted, 'combatant', older), everyone, 'the old schema kept no trace of this veto')
+    assert.deepEqual(await seenBy(drafted, 'combatant', ordinary), everyone)
+    assert.deepEqual(await seenBy(drafted, 'arena', replaced), everyone)
+    assert.deepEqual(await seenBy(stopped, 'arena', kept), onlyOwner)
+    assert.deepEqual(await seenBy(stopped, 'combatant', reused), everyone)
+    assert.deepEqual(await seenBy(elsewhere, 'combatant', champion), everyone)
+    assert.deepEqual(await seenBy(elsewhere, 'arena', shown), everyone)
+    const record = await stranded.spectator.view(stranded.id)
+    assert.equal(byNumber(record, 3).arenaEvolutionPending, undefined)
+    assert.deepEqual([record.endedReason, record.championship.champions.length], ['published', 1])
+    assert.deepEqual((await stranded.people[1].view(stranded.id)).you.writing, [])
+    assert.deepEqual(await running.host.view(running.id), before, 'a running bracket is untouched')
+    await win(running); await win(running)
+    assert.equal((await running.host.now(running.id, 'publish')).endedReason, 'published')
+    await drafted.owner.act(id, 'submit_slot', { slotId: vetoed.combatant.slotId, work: { name: 'x', sourceId: vetoed.combatant.entry.id } })
+    await owner.act(id, 'submit_slot', { slotId: vetoed.arena.slotId, work: { name: 'Fresh Place' } })
+    await finish(drafted)
+    assert.deepEqual(await seenBy(drafted, 'combatant', vetoed.combatant.entry.id), everyone)
+  } finally { harness.stop(); harness = current }
 })
 await check('a 32 field bracket plays through', async () => {
   const table = await reviewing({ settings: { fieldSize: 32, arenaCount: 5, arenaDeal: 'exhaust' }, bots: 2 })
