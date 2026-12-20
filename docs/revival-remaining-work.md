@@ -1,6 +1,6 @@
 # Eights revival: remaining work
 
-This is the handoff for the friends-only revival. Existing hosted data can be left behind; no deployment or deletion of hosted services is authorized by this plan. The five-digit PIN is a convenience safeguard for a private group. Preserve the game's narrative and vocabulary, and defer new backlog features.
+This is the handoff for the friends-only revival. No deployment or deletion of hosted services is authorized by this plan. The five-digit PIN is a convenience safeguard for a private group. See the [current priorities](mvp-roadmap.md#current-priorities) for ongoing playtesting and feature design.
 
 ## 1. Finish combatant ownership
 
@@ -53,7 +53,7 @@ Documentation updated. The [player guide](user-guide.md), in-game help and [glos
 
 See the [MVP roadmap](mvp-roadmap.md) for navigation, unsaved work and the remaining readiness checks.
 
-**Automated checks passed locally on Node 24.22.3. Live play is pending.** The PostgreSQL install and two isolated Supabase runs passed. The second run added simultaneous join and draft-save conflicts with retries. Coverage passed for 504 tests with 99.81% line coverage on the configured files. Four offline review tests, lint, workflow validation, dependency audit, production preview and Cloudflare dry runs passed. The build still warns about the main bundle size. No hosted CI, backup restoration or deployment was performed.
+**Live playtesting is underway.** At the Node 24.22.3 checkpoint, the PostgreSQL install and two isolated Supabase runs passed. The second run added simultaneous join and draft-save conflicts with retries. Coverage passed for 504 tests with 99.81% line coverage on the configured files. Four offline review tests, lint, workflow validation, dependency audit, production preview and Cloudflare dry runs passed. The build warned about the main bundle size. No hosted CI, backup restoration or deployment was performed in that check.
 
 ### Automated browser rehearsal
 

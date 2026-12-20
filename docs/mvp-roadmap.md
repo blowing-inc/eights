@@ -1,6 +1,14 @@
 # Eights MVP roadmap
 
-The five automated testing priorities are complete. This is the remaining work before calling the friends-only game ready. Keep the [live checklist](revival-remaining-work.md#live-playthrough) for recording human observations and the [deployment checklist](deployment.md) for bringing it online.
+Eights is in development. Friends are playing with no guarantee of uptime or data retention. Keep the [live checklist](revival-remaining-work.md#live-playthrough) for observations. The five automated testing priorities are complete.
+
+## Current priorities
+
+- **Priority −1 — ongoing play with friends.** Playtesting is underway. Keep collecting feedback, fixing problems and retesting alongside every project. The release checks below cover a particular build. Completing them doesn't end playtesting.
+- **Readiness is on hold.** Wait for an explicit MVP+ readiness request before starting a hosting, backup or release review. In the meantime, flag catastrophic risks such as imminent widespread data loss or a service compromise. Continue to preserve existing records in feature work.
+- **Next design priority — [Brackets](brackets.md).** Add a second way to play Eights at room creation. Explore it independently of the Users Lounge and leagues.
+- **First after MVP — [motion and presentation](eights-motion-presentation-plan.txt).** Keep implementation and experiments on hold until then.
+- **On hold — [TV mode](tv-mode.md), [portrait additions](eights-klecks-portrait-plan.txt), leagues and league awards.** Revisit leagues after weeks or months of playing seasons, once the group can say what it misses across seasons.
 
 ## Navigation first
 
@@ -21,18 +29,18 @@ Use desktop and phone Playwright tests for each slice. Include direct entry, ref
 - Admin tabs follow Back and Forward and recheck the admin session on return. Help and combatant records support Escape. A record has its own Back steps, including heritage links. Closing one keeps the underlying ballot mounted. Room setup warns before discarding edits.
 - **Table checks.** Exercise physical Back gestures, phone backgrounding, a slow rejoin and switching accounts on a shared browser. Confirm the keyboard returns to a useful control after closing a record or leaving a long list.
 
-## Other pre-playthrough work
+## Checks during play
 
 - [ ] **Interaction review.** Join distinguishes a failed lobby check from an empty list and retains the code through retries. Revoking guest recovery requires confirmation. Guest hosting prompts now describe temporary assistance. Failed username checks stay on sign-in. Failed chat sends retain the message for retry in the open round. Check the wording and recovery paths with the group, especially when a host or delegate leaves.
 - [ ] **Accessibility and phones.** Axe scans, touch target checks, keyboard account and switch controls, PIN entry, picks, focus return and dialog dismissal have automated coverage. Check zoom, touch targets, screen reader announcements, long names and bios, and on-screen keyboard behavior on real phones.
 - [x] **Administrative consistency.** Tested [stats repairs](../supabase/README.md#checking-combatant-stats) against partial draws, all advance, merges, reactions and undo. The scan rejects incomplete reads and changed previews. Stale writes fail visibly. A verified repair leaves nothing to fix.
 - [ ] **Performance.** [Automated phone checks](../README.md#phone-performance) cover startup, response sizes, repeated requests and late-game transitions. Verify invitation, background recovery, voting, Stats and reveal on physical phones during the group playthrough.
 
-## Release milestones
+## Deferred MVP+ readiness review
 
 - [ ] Complete the multi-device playthrough, including a dropped host and guest recovery. Record issues without credentials.
 - [ ] Correct playthrough findings and add regression cases. Retest the affected flows.
-- [ ] Verify fresh hosting configuration, backups and a restore rehearsal before relying on hosted history.
+- [ ] Use the [deployment checklist](deployment.md) to verify hosting configuration, backups and a restore rehearsal before relying on hosted history.
 - [ ] Smoke-test the hosted game after an authorized deployment.
 
-Keep [motion and shared infrastructure for other modes](backlog.md) deferred until the core game works well at the table. [Portraits](eights-klecks-portrait-plan.txt) are built. Check drawing on real phones during the playthrough.
+Check drawing on real phones during the playthrough. Keep general framework work for a [dedicated design pass](backlog.md#future-game-modes-and-minigames).

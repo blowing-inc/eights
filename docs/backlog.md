@@ -1,6 +1,6 @@
 # Eights — Feature Backlog
 
-Design context for complex features. **Not a task list** — GitHub issues own status and priority. Read the relevant section here when picking up an issue that has a design spec. When an issue is closed, remove or trim the corresponding section.
+Design context for complex features. See [current priorities](mvp-roadmap.md#current-priorities) for sequencing and GitHub issues for tracked work. Read the relevant section here when picking up an issue that has a design spec. When an issue is closed, remove or trim the corresponding section.
 
 Canonical terminology: [docs/glossary.md](glossary.md). The glossary wins over anything written here.
 
@@ -10,11 +10,11 @@ Canonical terminology: [docs/glossary.md](glossary.md). The glossary wins over a
 
 The long-term goal is to let friends bring the same Eights identity and creations into different narrative games. A new mode should be mostly about writing its rules and screens. Players should recognize how to join, play as a guest, sign in, find their creations and get back into a game.
 
-Use a bracket tournament as a design exercise. Can it reuse guest and PIN sessions, profiles, ownership checks, the Workshop, navigation, lobby, spectator views and host recovery? Let the mode decide how entrants are paired, how a draw affects advancement, when the next matchup starts and what concludes the tournament. Keep the existing game playable with its current rules and vocabulary.
+[Brackets](brackets.md) is the second mode and the next design priority. The host chooses a mode when creating a room. Keep the existing game playable with its current rules and vocabulary. The Users Lounge remains a separate idea.
 
-Before extracting a framework, walk through both modes from joining to revisiting the results. Decide which UI and services they actually share, how each records outcomes in The Chronicles and how character lineage carries across modes. Preserve the loose, collaborative storytelling at the table. The choice of a second mode remains open.
+Before extracting a framework, walk through both modes from joining to revisiting the results. Decide which UI and services they actually share, how each records outcomes in The Chronicles and how combatant lineage carries across modes. Preserve the loose, collaborative storytelling at the table.
 
-This design pass is deferred. It does not change the current testing priorities or call for a schema change or refactor now.
+General framework work stays deferred. Designing Brackets does not require a schema change or refactor now.
 
 ## Motion after the game MVP
 
@@ -640,7 +640,7 @@ Dedicated pass to bring all user-facing and contributor-facing documentation in 
 
 ### 1.6.x — Users Lounge (Vision)
 
-A vision, not a spec. A dedicated design doc is needed before any of this is planned for implementation.
+A separate concept for collecting one-of-one cards based on existing combatants and playing with those decks. Classic and [Brackets](brackets.md) share the original creations directly. The Lounge still needs a dedicated design before implementation.
 
 **User decks:**
 - Combatants released periodically as collectible trading cards, exclusive to the Users Lounge
