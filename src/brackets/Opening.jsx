@@ -2,7 +2,7 @@ import { useState } from 'react'
 import LivePortrait from '../components/LivePortrait.jsx'
 import Modal from '../components/Modal.jsx'
 import { arenaText } from './Assignment.jsx'
-import { Button, Confirm, Problem } from './Bits.jsx'
+import { Button, Confirm, EndEarly, Problem } from './Bits.jsx'
 import BracketTree from './BracketTree.jsx'
 import { nextReveal, openingBracket, openingSteps, revealRest, roundName } from './bracketLayout.js'
 import { useActions } from './useActions.js'
@@ -75,6 +75,7 @@ export default function Opening({ view, act, onReplay, onOpenRound, manageRef })
       </div>
       {!isTree && <Confirm kind="quiet" label="Skip the opening for everyone" question="Skip ahead to the bracket?" yes="Skip for everyone" disabled={Boolean(busy)} onConfirm={() => run('skip_opening')}>
         <p className="bk-note">Anyone can still replay the opening later.</p></Confirm>}
+      <EndEarly kind="quiet" run={run} busy={busy}>The field is kept as it was shuffled.</EndEarly>
       <div className="round-manage" ref={manageRef} />
     </div> : <p className="round-hint">{isTree ? 'Waiting for the host to start the first round.' : 'The host is making the introductions.'}</p>}
   </div>

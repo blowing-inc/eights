@@ -4,7 +4,7 @@ import { RoundLayout } from '../components/RoundLayout.jsx'
 import Pill from '../components/Pill.jsx'
 import { tab } from '../styles.js'
 import Assignment from './Assignment.jsx'
-import { Button, Confirm, Problem } from './Bits.jsx'
+import { Button, Confirm, EndEarly, Problem } from './Bits.jsx'
 import HostReview from './HostReview.jsx'
 import { useActions } from './useActions.js'
 
@@ -45,6 +45,7 @@ function Table({ view, act, playerId, presentIds, manageRef }) {
     <Problem problem={problem} onDismiss={dismiss} />
     {role === 'player' && !isHost && <Confirm kind="quiet" label="Leave the draft" question="Leave this draft?" yes="Leave" onConfirm={() => run('leave_draft')}>
       <p className="bk-note">What you submitted stays in. Unfinished assignments go on the Block and your words stay with you.</p></Confirm>}
+    {isHost && <EndEarly kind="quiet" run={run} busy={busy}>Everyone’s work is kept.</EndEarly>}
     <div className="round-manage" ref={manageRef} />
   </section>
 }
