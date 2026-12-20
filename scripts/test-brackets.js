@@ -149,6 +149,9 @@ await check('a draft leaks nothing through any public table, view or Block listi
   await ana.act(id, 'pass_off', { slotId: abandoned.slotId })
   await fill(table)
   const entries = await entriesOf(id)
+  const portrayed = entries.find(e => e.kind === 'combatant' && e.submitted_by === host.id).id
+  await admin(`INSERT INTO public.combatant_portraits (combatant_id, image_path, width, height, submitted_by) VALUES (${sql(portrayed)}, ${sql(`${id}.png`)}, 1, 1, ${sql(host.id)}) RETURNING 'true'::jsonb;`)
+  assert.equal((await host.view(id)).draft.mine.find(s => s.entry?.id === portrayed).entry.portrait.image_path, `${id}.png`)
   for (const outsider of [spectator, ben]) {
     const seen = await everything(outsider) + JSON.stringify(await outsider.view(id))
     for (const entry of entries.filter(e => e.submitted_by !== outsider.id)) {
@@ -156,6 +159,7 @@ await check('a draft leaks nothing through any public table, view or Block listi
       if (!entry.snapshot.isBot) assert.ok(!seen.includes(entry.snapshot.name), `${entry.kind} name leaked`)
     }
     assert.ok(!seen.includes('Private scribble'))
+    assert.ok(!seen.includes(`${id}.png`), 'a portrait would give the creation away')
     assert.equal((await outsider.view(id)).draft.review, undefined)
   }
   const block = (await ben.view(id)).draft.block
