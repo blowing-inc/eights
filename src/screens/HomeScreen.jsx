@@ -1,3 +1,4 @@
+import { BookOpen, CircleHelp, FlaskConical, Hammer, Library, Settings, Shield, Users, X } from 'lucide-react'
 import { PageAction } from '../components/PageHeader.jsx'
 import { useState, useEffect, useCallback } from 'react'
 import { btn } from '../styles.js'
@@ -47,7 +48,7 @@ export default function HomeScreen({ onCreate, onJoin, onChronicles, onArchive, 
   return (
     <div className="home-screen" style={{ minHeight: 'calc(100dvh - 60px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '1.5rem 1rem 2rem', position: 'relative' }}>
       <PageAction>
-        <button className="page-back" data-focus-key="onHelp" onClick={onHelp} title="How to play">? Help</button>
+        <button className="page-back" data-focus-key="onHelp" onClick={onHelp} title="How to play"><CircleHelp /> Help</button>
         <HomeTicker />
       </PageAction>
       {kickedNotice && (
@@ -55,7 +56,7 @@ export default function HomeScreen({ onCreate, onJoin, onChronicles, onArchive, 
           <span style={{ flex: 1, fontSize: 13, color: 'var(--color-text-warning)' }}>
             You were removed from game {kickedNotice.code} by the host.
           </span>
-          <button onClick={dismissKick} style={{ background: 'transparent', border: 'none', fontSize: 16, color: 'var(--color-text-warning)', cursor: 'pointer', padding: '2px 4px', lineHeight: 1, flexShrink: 0 }}>✕</button>
+          <button aria-label="Dismiss notice" onClick={dismissKick} style={{ background: 'transparent', border: 'none', fontSize: 16, color: 'var(--color-text-warning)', cursor: 'pointer', padding: '2px 4px', lineHeight: 1, flexShrink: 0 }}><X /></button>
         </div>
       )}
       <div style={{ maxWidth: '100%', textAlign: 'center', marginBottom: '3rem' }}>
@@ -72,12 +73,12 @@ export default function HomeScreen({ onCreate, onJoin, onChronicles, onArchive, 
         )}
         <button data-focus-key="onCreate" onClick={onCreate} style={btn('primary')}>Create a room</button>
         <button data-focus-key="onJoin" onClick={onJoin}   style={btn()}>Join a room</button>
-        <button data-focus-key="onChronicles" onClick={onChronicles} style={btn('ghost')}>The Chronicles ↗</button>
-        <button data-focus-key="onArchive" onClick={onArchive} style={btn('ghost')}>The Archive ↗</button>
-        <button data-focus-key="onPlayers" onClick={onPlayers} style={btn('ghost')}>Players ↗</button>
-        <button data-focus-key="onWorkshop" onClick={onWorkshop} style={btn('ghost')}>My Workshop ↗</button>
+        <button data-focus-key="onChronicles" onClick={onChronicles} style={btn('ghost')}><BookOpen /> The Chronicles</button>
+        <button data-focus-key="onArchive" onClick={onArchive} style={btn('ghost')}><Library /> The Archive</button>
+        <button data-focus-key="onPlayers" onClick={onPlayers} style={btn('ghost')}><Users /> Players</button>
+        <button data-focus-key="onWorkshop" onClick={onWorkshop} style={btn('ghost')}><Hammer /> My Workshop</button>
         {currentUser?.is_super_host && (
-          <button data-focus-key="onSuperHost" onClick={onSuperHost} style={btn('ghost')}>Super Host Tools ↗</button>
+          <button data-focus-key="onSuperHost" onClick={onSuperHost} style={btn('ghost')}><Shield /> Super Host Tools</button>
         )}
         <div style={{ borderTop: '0.5px solid var(--color-border-tertiary)', paddingTop: 12, marginTop: 4, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {currentUser ? (
@@ -88,8 +89,8 @@ export default function HomeScreen({ onCreate, onJoin, onChronicles, onArchive, 
           ) : (
             <button data-focus-key="onLogin" onClick={onLogin} style={{ ...btn('ghost'), width: '100%', fontSize: 13 }}>Log in / Register</button>
           )}
-          <button data-focus-key="onDev" onClick={onDev} style={{ ...btn('ghost'), width: '100%', fontSize: 13 }}>🧪 Dev mode — solo test</button>
-          <button data-focus-key="onAdmin" onClick={onAdmin} style={{ background: 'transparent', border: 'none', fontSize: 13, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '4px', alignSelf: 'center' }}>⚙ Admin</button>
+          <button data-focus-key="onDev" onClick={onDev} style={{ ...btn('ghost'), width: '100%', fontSize: 13 }}><FlaskConical /> Dev mode — solo test</button>
+          <button data-focus-key="onAdmin" onClick={onAdmin} style={{ background: 'transparent', border: 'none', fontSize: 13, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '4px', alignSelf: 'center' }}><Settings /> Admin</button>
         </div>
       </div>
     </div>

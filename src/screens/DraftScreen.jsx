@@ -1,3 +1,4 @@
+import { FlaskConical, X } from 'lucide-react'
 import { PageBack } from '../components/PageHeader.jsx'
 import { useUnsavedWork } from '../navigation.js'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
@@ -430,7 +431,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                       onClick={() => setConfirmKick(p.id)}
                       style={{ background: 'transparent', border: 'none', fontSize: 12, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '4px 6px' }}
                       title="Remove player"
-                    >✕</button>
+                    ><X /></button>
                   )}
                   {isHost && confirmKick === p.id && (
                     <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--color-text-danger)' }}>Remove?</span>
@@ -506,7 +507,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
           onClick={() => { setNames(DEV_ROSTER_NAMES.slice(0, rosterSize)); setBios(DEV_ROSTER_BIOS.slice(0, rosterSize)); setGlobalIds(Array(rosterSize).fill(null)); names.forEach((_, i) => removeDrawing(i)) }}
           style={{ ...btn('ghost'), width: '100%', fontSize: 13, marginBottom: '1.25rem', color: 'var(--color-text-warning)' }}
         >
-          🧪 Fill dummy roster
+          <FlaskConical /> Fill dummy roster
         </button>
       )}
 
@@ -584,7 +585,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                   onClick={() => setConfirmClearFor(confirmClearFor === i ? null : i)}
                   style={{ background: 'transparent', border: 'none', fontSize: 16, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 6px', lineHeight: 1, flexShrink: 0 }}
                   title="Clear this entry"
-                >×</button>
+                ><X /></button>
               )}
             </div>
 
@@ -638,7 +639,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                       onClick={() => { const t = [...traps]; t[i] = null; setTraps(t) }}
                       style={{ background: 'transparent', border: 'none', fontSize: 13, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '2px 4px', lineHeight: 1 }}
                       title="Remove trap"
-                    >×</button>
+                    ><X /></button>
                   </div>
                 ) : (
                   // No trap set yet — show toggle button

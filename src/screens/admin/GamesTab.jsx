@@ -1,3 +1,4 @@
+import { RefreshCw } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { btn } from '../../styles.js'
 import { slist, adminEndGame, adminDeleteGame } from '../../supabase.js'
@@ -49,7 +50,7 @@ export default function GamesTab() {
       <div style={{ display: 'flex', gap: 8, marginBottom: '1rem', alignItems: 'center' }}>
         <FilterBtn label="Active" active={filter === 'active'} onClick={() => setFilter('active')} />
         <FilterBtn label="All"    active={filter === 'all'}    onClick={() => setFilter('all')} />
-        <button onClick={load} style={{ ...btn('ghost'), padding: '5px 12px', fontSize: 12, width: 'auto', marginLeft: 'auto' }}>↻ Refresh</button>
+        <button onClick={load} style={{ ...btn('ghost'), padding: '5px 12px', fontSize: 12, width: 'auto', marginLeft: 'auto' }}><RefreshCw /> Refresh</button>
       </div>
 
       {rooms === null && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}

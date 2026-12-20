@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react'
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect } from 'react'
 import Screen from '../components/Screen.jsx'
@@ -405,8 +406,8 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
           {canEdit && onDraw && <button type="button" onClick={() => onDraw(c)} style={{ ...btn('ghost'), marginTop: 8, padding: '8px 14px', fontSize: 13 }}>✏️ Draw portrait</button>}
         </div>
         <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-          <button onClick={exportText} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }}>⬇ Text</button>
-          <button onClick={exportJson} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }}>⬇ JSON</button>
+          <button onClick={exportText} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }}><Download /> Text</button>
+          <button onClick={exportJson} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }}><Download /> JSON</button>
         </div>
       </div>
 
