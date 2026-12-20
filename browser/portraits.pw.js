@@ -177,6 +177,8 @@ test('a see-through portrait hides the placeholder only once it is there', async
   release.resolve()
   await expect(box.locator('img[data-loaded=true]')).toHaveAttribute('src', /a\.png/)
   await expect(box.locator('.portrait-empty')).toBeHidden()
+  await expect(box).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(box).toHaveCSS('border-width', '0px')
   expect(await box.boundingBox()).toEqual(size)
 
   // A newer one that cannot load leaves the old one, still without the placeholder.

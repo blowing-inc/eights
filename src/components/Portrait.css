@@ -2,7 +2,9 @@
   position: relative;
   flex: none;
   overflow: hidden;
-  border-radius: 2px; /* more would cut the corners off a square frame */
+}
+.portrait[data-filled="false"] {
+  border-radius: 2px;
   border: 1px solid var(--color-border-tertiary);
   background: var(--color-background-tertiary);
 }
