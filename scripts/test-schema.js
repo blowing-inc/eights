@@ -1059,6 +1059,20 @@ try {
       INSERT INTO public.combatants(id, name, owner_id, lineage)
         VALUES ('restore-fox', 'Lantern Fox', guest->>'id', '{"rootId":"restore-fox"}');
     END $$;
+    -- A bracket lives mostly outside the rooms table, so restore one that is mid-draft.
+    DO $$ DECLARE host jsonb := public.eights_guest_session(); slot jsonb; view jsonb;
+    BEGIN
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', host->>'token')::text, true);
+      PERFORM public.eights_save_room_authorized('RESTOREBRACKET', jsonb_build_object('id', 'RESTOREBRACKET', 'code', 'RESTOREBRACKET', 'mode', 'brackets',
+        'phase', 'lobby', 'host', host->'id', 'rounds', '[]'::jsonb, 'combatants', '{}'::jsonb, 'settings', '{"fieldSize":4,"arenaCount":2}'::jsonb,
+        'players', jsonb_build_array(jsonb_build_object('id', host->'id', 'name', 'Keeper'))), NULL);
+      view := public.eights_bracket_act('RESTOREBRACKET', 'start_draft', '{}', gen_random_uuid(), 0);
+      FOR slot IN SELECT value FROM jsonb_array_elements(view#>'{draft,mine}') LOOP
+        PERFORM public.eights_bracket_act('RESTOREBRACKET', 'submit_slot',
+          jsonb_build_object('slotId', slot->'slotId', 'work', jsonb_build_object('name', 'Kept ' || (slot->>'kind') || (slot->>'number'))), gen_random_uuid(), NULL);
+      END LOOP;
+      IF (SELECT count(*) FROM eights_private.bracket_slots WHERE status = 'submitted') <> 6 THEN RAISE EXCEPTION 'The bracket to restore is incomplete'; END IF;
+    END $$;
     CREATE DATABASE rehearsal;
   ` })
   const target = [...psql, '-d', 'rehearsal']
