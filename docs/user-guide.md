@@ -8,7 +8,7 @@
 
 Invent combatants, draft a roster and argue about who would win. Everyone gets a pick. The host makes the final call. The Chronicles keep the story so that years later you can still explain why a sentient traffic cone defeated the moon.
 
-**Play with people you trust.** Drafts, regular round picks, chat and stashed creations can be read through the game's data service. The screens keep surprises out of sight during play. Keep personal details and secrets out of the game.
+**Play with people you trust.** In Classic, drafts, regular round picks, chat and stashed creations can be read through the game's data service. Brackets keeps its drafts, pairings and hidden creators on the server until they are revealed. The screens keep surprises out of sight during play. Keep personal details and secrets out of the game.
 
 ---
 
@@ -55,6 +55,8 @@ For a lasting handoff, the current host chooses **Transfer game host**, selects 
 ### Creating a Room
 
 Tap "Create a room" on the home screen. You'll set your name and configure the room settings before the lobby opens.
+
+Choose **Classic** or **Brackets** first. The settings below are for Classic. See [Brackets](#brackets) for the other mode.
 
 **Room settings:**
 
@@ -164,6 +166,49 @@ The host can end the game before all rounds are played. The game is marked as en
 The game host can start an optional MVP ballot. The host or acting helper can close an open ballot early. Lock a nomination or abstain. Other voters see who has locked in. Individual choices are protected until resolution. A tie can trigger a runoff. A tied runoff can produce co-winners. An all-abstention ballot ends without a winner.
 
 Finish or close the ballot before continuing. The game host can complete the game or start another draft in the series. The Chronicles show the results.
+
+---
+
+## Brackets
+
+Build a field together, then argue it down to one champion. The combatants compete. Everyone keeps voting after their last creation goes out.
+
+### Set it up
+
+Pick **Brackets** when you create a room. Choose a field of 4, 8, 16 or 32 and how many arenas you want. Players can create the arenas, a Playlist can supply them, or you can mix both. If a Playlist is too small, the lobby says how many are missing and offers other choices. Any number of people can play, even more than there are entries.
+
+### Fill the field
+
+**Start Draft** deals the assignments. Everyone gets a fair share, and the extras go to random players. Write something new or bring back a favorite.
+
+- **Pass off** puts an assignment on **The Block**. Anyone can **Take on** it and starts from a blank page. Your unfinished text stays with you.
+- Only the host sees the field early. They approve each entry or send one back. A creation that is sent back returns to your Stash.
+
+Other players cannot see your work, even through the data service.
+
+### The opening
+
+The host reveals the combatants, the arenas and the bracket, one at a time, on every screen. Skip on your own screen to wait for the table, or replay it later without disturbing anyone. Some tables keep opponents or arenas hidden until they meet.
+
+### Play
+
+Everyone votes, including on their own creations. The host makes the call. A winner can evolve and carry on in the new form. A tie can become a merge. If not, the host picks a winner. Only the final can end in a draw, which crowns co-champions.
+
+**View Bracket** is always there and keeps your pick and unfinished writing. With arena evolution on, the host can change the current arena or ask a player to write it. The new form takes its place in later draws.
+
+### Fix a mistake
+
+Until the championship is published, the host can undo the last result or correct any earlier round. The preview shows which rounds are affected. Then choose **Revise results** to record them yourself or **Replay rounds** to let the table decide again. The earlier version stays in the history.
+
+### Publish the championship
+
+After the final, read the whole bracket back. Run any award votes you like, then choose **Publish championship**. Titles, awards and statistics count from that moment. Until then the host can still correct anything.
+
+**End early** keeps the story without a champion. The host can open it from The Chronicles, choose **Return to the table** and reopen it. **Next Game** starts a new bracket with the same settings.
+
+### Careers
+
+A combatant's page and a player's profile show overall, Classic and Brackets results side by side, with the stage reached in every bracket. Earlier forms of a champion are marked **Part of the champion's lineage**.
 
 ---
 
@@ -281,6 +326,6 @@ Spectators can react to combatants during deliberation. They cannot draft, cast 
 | Role | What they can do |
 |---|---|
 | Game host | Start the draft, remove players, force-start an incomplete draft, run rounds, undo a result, issue or revoke guest recovery, transfer hosting and end the game. |
-| Acting Super Host | Start the draft from the lobby, start rounds, settle votes and close an open MVP ballot while the host is absent. The original host retains the seat. |
+| Acting Super Host | Start the draft from the lobby, start rounds, settle votes and close an open MVP ballot while the host is absent. The original host retains the seat. In Brackets they run rounds and ballots only. |
 | Series, season or league owner | Manage their own layer. Series and season ballots stay with that layer's owner. |
 | Admin | Grant or revoke Super Host status, reset a PIN, link guest history and correct records. |

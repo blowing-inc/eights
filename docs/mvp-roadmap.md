@@ -6,7 +6,7 @@ Eights is in development. Friends are playing with no guarantee of uptime or dat
 
 - **Priority −1 — ongoing play with friends.** Playtesting is underway. Keep collecting feedback, fixing problems and retesting alongside every project. The release checks below cover a particular build. Completing them doesn't end playtesting.
 - **Readiness is on hold.** Wait for an explicit MVP+ readiness request before starting a hosting, backup or release review. In the meantime, flag catastrophic risks such as imminent widespread data loss or a service compromise. Continue to preserve existing records in feature work.
-- **Next design priority — [Brackets](brackets.md).** Add a second way to play Eights at room creation. Explore it independently of the Users Lounge and leagues.
+- **Second mode — [Brackets](brackets.md).** Built as its own choice at room creation, apart from the Users Lounge and leagues. Playtest it with friends next.
 - **First after MVP — [motion and presentation](eights-motion-presentation-plan.txt).** Keep implementation and experiments on hold until then.
 - **On hold — [TV mode](tv-mode.md), [portrait additions](eights-klecks-portrait-plan.txt), leagues and league awards.** Revisit leagues after weeks or months of playing seasons, once the group can say what it misses across seasons.
 

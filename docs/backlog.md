@@ -10,11 +10,11 @@ Canonical terminology: [docs/glossary.md](glossary.md). The glossary wins over a
 
 The long-term goal is to let friends bring the same Eights identity and creations into different narrative games. A new mode should be mostly about writing its rules and screens. Players should recognize how to join, play as a guest, sign in, find their creations and get back into a game.
 
-[Brackets](brackets.md) is the second mode and the next design priority. The host chooses a mode when creating a room. Keep the existing game playable with its current rules and vocabulary. The Users Lounge remains a separate idea.
+[Brackets](brackets.md) is the second mode. The host chooses a mode when creating a room. Classic keeps its rules and vocabulary. The Users Lounge remains a separate idea.
 
 Before extracting a framework, walk through both modes from joining to revisiting the results. Decide which UI and services they actually share, how each records outcomes in The Chronicles and how combatant lineage carries across modes. Preserve the loose, collaborative storytelling at the table.
 
-General framework work stays deferred. Designing Brackets does not require a schema change or refactor now.
+General framework work stays deferred. Brackets shares the existing identity, invitations, recovery, ballots and records, and keeps its own rules and screens.
 
 ## Motion after the game MVP
 
