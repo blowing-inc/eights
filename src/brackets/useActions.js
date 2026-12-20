@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 // One action at a time, with the reason when the server says no. A lost reply keeps its
 // request ID, so trying again can never do the same thing twice. Once the server has
-// answered, the next press is a new request.
+// answered, or the player has chosen something else, the next press is a new request.
 export function useActions(act) {
   const [busy, setBusy] = useState(null)
   const [problem, setProblem] = useState(null)
@@ -12,9 +12,12 @@ export function useActions(act) {
   const run = useCallback(async (action, payload = {}) => {
     if (running.current) return null
     running.current = true
-    const key = action + JSON.stringify(payload)
-    const requestId = requests.current.get(key) || crypto.randomUUID()
-    requests.current.set(key, requestId)
+    // One unconfirmed choice per thing acted on. Picking A, then B, then A is a third choice.
+    const key = [action, payload.slotId, payload.roundId, payload.type].join()
+    const choice = JSON.stringify(payload)
+    const unconfirmed = requests.current.get(key)
+    const requestId = unconfirmed?.choice === choice ? unconfirmed.requestId : crypto.randomUUID()
+    requests.current.set(key, { choice, requestId })
     setBusy(action)
     setProblem(null)
     try {

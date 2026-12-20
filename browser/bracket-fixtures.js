@@ -87,7 +87,9 @@ export function buildDraft({ as = 'p0', role, review, ...options } = {}) {
       block: [{ slotId: 'b1', kind: 'combatant' }, { slotId: 'b2', kind: 'arena' }],
       players: players.map((p, i) => ({ playerId: p.id, assigned: i === 5 ? 0 : 4, submitted: [2, 4, 3, 4, 2, 0][i] })),
       ...(isHost && { review: review || [...[0, 1, 12, 3, 4, 15].map((c, i) => ({ slotId: 'v' + i, kind: 'combatant', entry: combatant(c), submittedBy: 'p' + i, status: i < 3 ? 'approved' : 'submitted', approved: i < 3 })),
-        ...arenas.slice(0, 3).map((entry, i) => ({ slotId: 'w' + i, kind: 'arena', entry: { ...entry, ownerId: 'p' + i, ownerName: PLAYERS[i] }, submittedBy: 'p' + i, status: 'submitted', approved: false }))] }),
+        ...arenas.slice(0, 3).map((entry, i) => ({ slotId: 'w' + i, kind: 'arena', entry: { ...entry, ownerId: 'p' + i, ownerName: PLAYERS[i] }, submittedBy: 'p' + i, status: 'submitted', approved: false })),
+        { slotId: 'o1', kind: 'combatant', status: 'open', approved: false, assignee: 'p1' }, { slotId: 'o2', kind: 'arena', status: 'vetoed', approved: false, assignee: 'p5' },
+        { slotId: 'b1', kind: 'combatant', status: 'open', approved: false }, { slotId: 'b2', kind: 'arena', status: 'open', approved: false }] }),
       ...options.draft,
     } }
 }

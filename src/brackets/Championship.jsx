@@ -6,7 +6,7 @@ import { tallyReactions } from '../gameLogic.js'
 import { Button, Confirm, Problem } from './Bits.jsx'
 import BracketTree from './BracketTree.jsx'
 import { advancingForm, isResolved, nextRound, roundName } from './bracketLayout.js'
-import Decision from './Decision.jsx'
+import Decision, { Pending } from './Decision.jsx'
 import { affected } from './Sheets.jsx'
 import { useActions } from './useActions.js'
 
@@ -89,7 +89,8 @@ function Ballot({ type, label, hint, award, view, playerId, run, busy, onPending
     {award.flagged && <div className="round-notice" data-tone="warning"><p>A correction changed something on this ballot. Check it before publishing.</p>
       {isHost && <div className="bk-row" style={{ marginTop: 8 }}>
         <button type="button" className="round-button" disabled={Boolean(busy)} onClick={() => run('clear_flag', { type })}>Keep this result</button>
-        <button type="button" className="round-button" disabled={Boolean(busy)} onClick={() => run('open_award', { type })}>Vote again</button></div>}
+        <button type="button" className="round-button" disabled={Boolean(busy)} onClick={() => run('open_award', { type })}>Vote again</button>
+        <button type="button" className="round-button" disabled={Boolean(busy)} onClick={() => run('clear_flag', { type, discard: true })}>Leave this award out</button></div>}
     </div>}
   </li>
 }
@@ -105,7 +106,10 @@ export function ChampionshipReview({ view, act, playerId, showSheet, onOpenRound
   const repair = toRepair.length > 0 && nextRound(view.rounds)
   const isFlagged = awards.some(a => a.flagged)
   const isVoting = awards.some(a => pending[a.type] !== false)
-  const blocked = toRepair.length ? 'Repair the rounds a correction changed first.' : isFlagged ? 'Check the flagged award first.' : isVoting ? 'Finish or close the open vote first.' : null
+  // The arena can still be out with a writer when the host settles the final.
+  const writing = view.rounds.find(r => r.arenaEvolutionPending)
+  const isWritingProblem = ['write_arena_evolution', 'decline_writing', 'take_back'].includes(problem?.action)
+  const blocked = toRepair.length ? 'Repair the rounds a correction changed first.' : isFlagged ? 'Check the flagged award first.' : isVoting ? 'Finish or close the open vote first.' : writing ? 'Wait for the arena’s new form or take it back first.' : null
 
   return <div className="bk-page" data-wide="true">
     <header className="bk-head"><h2>Championship review</h2>
@@ -115,13 +119,14 @@ export function ChampionshipReview({ view, act, playerId, showSheet, onOpenRound
         : <p className="bk-note">A correction changed who fought here.</p>}
       {canHost && <div className="bk-row"><Button disabled={Boolean(busy)} onClick={() => run('start_round', { roundId: repair.id })}>Let the table replay it</Button></div>}
     </section>}
+    {writing && <Pending view={view} round={writing} send={run} busy={busy} problem={isWritingProblem ? problem : null} />}
     <Champions view={view} showSheet={showSheet} />
     <ChampionPath view={view} onOpenRound={onOpenRound} />
     <section className="bk-stack" aria-label="Full bracket"><h3>The full bracket</h3>
       <BracketTree rounds={view.rounds} fieldSize={view.settings.fieldSize} affectedIds={toRepair} onOpen={onOpenRound} /></section>
     {(canHost || awards.length > 0) && <section className="bk-stack" aria-label="Awards"><div><h3>Awards</h3>{canHost && <p className="bk-note">All optional. Skip straight to publishing if the table is done.</p>}</div>
       <ul className="bk-ballots">{BALLOTS.map(([type, label, hint]) => <Ballot key={type} {...{ type, label, hint, view, playerId, run, busy, onPendingChange }} award={awards.find(a => a.type === type)} />)}</ul></section>}
-    <Problem problem={problem} onDismiss={dismiss} />
+    {!isWritingProblem && <Problem problem={problem} onDismiss={dismiss} />}
     {isHost ? <div className="bk-stack bk-host">
       <div className="bk-row">
         <Confirm kind="primary" label="Publish championship" question="Publish this championship?" yes="Publish" disabled={Boolean(blocked || busy)} onConfirm={() => run('publish')}>

@@ -3,7 +3,7 @@ import { Download } from 'lucide-react'
 import { PageBack } from '../components/PageHeader.jsx'
 import BracketHistory from '../brackets/BracketHistory.jsx'
 import { bracketHeadline } from '../bracketStory.js'
-import { downloadFile, formatRoomAsText } from '../export.js'
+import { downloadFile, formatRoomAsText, publicRecord } from '../export.js'
 
 // One bracket in The Chronicles. onReturn goes back to the table, where the host can
 // reopen a bracket that ended early.
@@ -26,7 +26,7 @@ export default function BracketRecordScreen({ room, sheet, showSheet, onCloseShe
         <p>{bracketHeadline(room)}</p>
         <div className="round-tools">
           {onReturn && <button type="button" className="round-button" onClick={onReturn}>Return to the table</button>}
-          <button type="button" className="round-button" onClick={() => downloadFile(file + '.json', JSON.stringify(room, null, 2), 'application/json')}><Download /> JSON</button>
+          <button type="button" className="round-button" onClick={() => downloadFile(file + '.json', JSON.stringify(publicRecord(room), null, 2), 'application/json')}><Download /> JSON</button>
           <button type="button" className="round-button" onClick={() => downloadFile(file + '.txt', formatRoomAsText(room))}><Download /> Plain text</button>
           <button type="button" className="round-button" onClick={copyShareLink}>{linkCopied ? '✓ Copied' : '🔗 Share'}</button>
         </div>

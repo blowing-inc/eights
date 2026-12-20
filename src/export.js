@@ -15,6 +15,12 @@ export function downloadFile(filename, content, mimeType = 'text/plain;charset=u
   document.body.removeChild(a); URL.revokeObjectURL(url)
 }
 
+/** A bracket as the whole table may read it, without anything the server added for one viewer. */
+export function publicRecord(view) {
+  const isPrivate = key => ['you', 'draft', 'repair', 'actingHost'].includes(key)
+  return Object.fromEntries(Object.entries(view).filter(([key]) => !isPrivate(key)))
+}
+
 // ─── Combatant export ─────────────────────────────────────────────────────────
 
 /**

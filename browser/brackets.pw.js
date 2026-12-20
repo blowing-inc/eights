@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { test, expect } from '@playwright/test'
 import { award, buildBracket, buildDraft, buildOpening, combatant, serveBracket } from './bracket-fixtures.js'
 
@@ -93,6 +94,28 @@ test.describe('The draft', () => {
     expect(table.asked('veto_slot')[0].payload).toEqual({ slotId: 'v3', note: 'We have a Tuesday at home' })
     await button(page, 'Your assignments', false).click()
     await expect(bio).toHaveValue('Mine, unfinished.')
+  })
+
+  test('the host puts an entry, a sent back slot or a stalled one on the Block', async ({ page }) => {
+    const table = await serveBracket(page, buildDraft(), { answer(_a, { slotId }, view) {
+      const { kind } = view.draft.review.find(i => i.slotId === slotId)
+      view.draft.review = view.draft.review.map(i => i.slotId === slotId ? { slotId, kind, status: 'open', approved: false } : i)
+      view.draft.block.push({ slotId, kind })
+      return view
+    } })
+    await button(page, 'Review the field', false).click()
+    await button(page, 'Veto Tuesday').click()
+    await button(page, 'Put the slot on the Block').click()
+    await expect(page.getByRole('listitem', { name: 'Tuesday' })).toHaveCount(0)
+    const waiting = page.getByRole('region', { name: 'Not in yet' })
+    await expect(waiting.getByRole('listitem')).toHaveCount(2)
+    await button(waiting, 'Put Morgan’s combatant on the Block').click()
+    await expect(waiting.getByRole('listitem')).toHaveCount(1)
+    await expect(waiting).toContainText('Sent back')
+    await button(waiting, 'Put TheInfiniteStoryteller’s arena on the Block').click()
+    await expect(waiting).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'The Block' }).getByRole('listitem')).toHaveCount(5)
+    expect(table.asked('block_slot').map(a => a.payload)).toEqual([{ slotId: 'v3' }, { slotId: 'o1' }, { slotId: 'o2' }])
   })
 
   test('a player with nothing to write is still part of the table', async ({ page }) => {
@@ -215,6 +238,21 @@ test.describe('A round', () => {
     expect(table.asked('decline_writing')[0].payload).toEqual({ roundId: 'r5', kind: 'evolution' })
   })
 
+  test('changing back after a lost reply sends a new vote', async ({ page }) => {
+    let isLost = true
+    const table = await serveBracket(page, live({ as: 'p1' }), { answer(_a, { combatantId }, view) {
+      if (isLost) { isLost = false; return 'lost' }
+      return { ...view, you: { ...view.you, pick: combatantId } }
+    } })
+    await button(page, 'Vote for Steve').click()
+    await expect(page.getByRole('alert')).toContainText('Could not confirm that')
+    await button(page, 'Vote for Greg').click()
+    await expect(button(page, 'Your pick: Greg')).toBeVisible()
+    await button(page, 'Vote for Steve').click()
+    await expect(button(page, 'Your pick: Steve')).toBeVisible()
+    expect(table.asked('pick').some(a => a.isRepeat)).toBe(false)
+  })
+
   test('a slow reaction does not swallow a vote', async ({ page }) => {
     const table = await serveBracket(page, live({ as: 'p1' }))
     let release
@@ -297,6 +335,36 @@ test.describe('The end', () => {
     await expect(button(page, 'Publish championship')).toBeEnabled()
   })
 
+  for (const [who, as] of [['the host takes it back', 'p0'], ['the writer finishes it', 'p3'], ['the writer passes it back', 'p3']]) test('arena writing still open after the final: ' + who, async ({ page }) => {
+    const view = review([])
+    view.you = { ...view.you, id: as, isHost: as === 'p0', canHost: as === 'p0', writing: as === 'p3' ? [{ roundId: 'r15', kind: 'arena' }] : [] }
+    view.rounds[14].arenaEvolutionPending = { writerId: 'p3' }
+    const table = await serveBracket(page, view, { answer(_a, _p, next) { delete next.rounds[14].arenaEvolutionPending; next.you.writing = []; return next } })
+    if (as === 'p0') {
+      await expect(page.getByText(/June is writing what .* became/)).toBeVisible()
+      await expect(button(page, 'Publish championship')).toBeDisabled()
+      await button(page, 'Take it back').click()
+      await expect(button(page, 'Publish championship')).toBeEnabled()
+      expect(table.asked('take_back')[0].payload).toEqual({ roundId: 'r15', kind: 'arena' })
+      return
+    }
+    await page.getByLabel('New name').fill('Somewhere Else Entirely')
+    if (who.includes('finishes')) await button(page, 'Confirm arena evolution').click()
+    else { page.on('dialog', dialog => dialog.accept()); await button(page, 'Pass it back').click() }
+    await expect(page.getByLabel('New name')).toHaveCount(0)
+    expect(table.actions.map(a => a.action)).toEqual([who.includes('finishes') ? 'write_arena_evolution' : 'decline_writing'])
+  })
+
+  test('the host can leave out an award a correction changed', async ({ page }) => {
+    const table = await serveBracket(page, review([{ type: 'memorable_combatant', awardId: 'w1', flagged: true }]), {
+      awards: { w1: award('w1', { result: [{ id: 'c0', name: 'Moss' }] }) }, answer(_a, _p, view) { view.championship.awards = []; return view } })
+    await expect(button(page, 'Publish championship')).toBeDisabled()
+    await button(page, 'Leave this award out').click()
+    await expect(button(page, 'Publish championship')).toBeEnabled()
+    await expect(button(page, 'Open the vote for Most memorable combatant')).toBeVisible()
+    expect(table.asked('clear_flag')[0].payload).toEqual({ type: 'memorable_combatant', discard: true })
+  })
+
   test('publishing asks once and lands on the championship', async ({ page }) => {
     const table = await serveBracket(page, review([]), { answer: (_a, _p, view) => ({ ...view, phase: 'ended', endedReason: 'published' }) })
     await button(page, 'Publish championship').click()
@@ -318,6 +386,23 @@ test.describe('The end', () => {
     await button(page, 'Reopen this bracket').click()
     await button(page, 'Reopen it').click()
     await expect(button(page, 'Start Opening round 6')).toBeVisible()
+  })
+
+  test('a lobby an admin closed has nothing to reopen', async ({ page }) => {
+    await serveBracket(page, { ...lobby, phase: 'ended', endedEarly: true, endedByAdmin: true })
+    await expect(page.getByRole('heading', { name: 'Ended early' })).toBeVisible()
+    await expect(button(page, 'Reopen this bracket')).toHaveCount(0)
+  })
+
+  test('the host’s JSON copy of an unfinished draft holds only the public record', async ({ page }) => {
+    await serveBracket(page, { ...buildDraft(), phase: 'ended', endedReason: 'early', stoppedIn: 'draft' })
+    await page.evaluate(() => history.replaceState({ eights: { page: 'history-room', id: 'BRKT', index: 1 } }, ''))
+    await page.reload()
+    const download = page.waitForEvent('download')
+    await button(page, 'JSON').click()
+    const text = await readFile(await (await download).path(), 'utf8')
+    expect(JSON.parse(text)).toMatchObject({ code: 'BRKT', endedReason: 'early', settings: { fieldSize: 16 } })
+    for (const secret of ['Tuesday', 'The Laundromat', 'Half an Idea', '"review"', '"you"']) expect(text).not.toContain(secret)
   })
 
   test('the keyboard opens a round from the tree and comes back', async ({ page }) => {

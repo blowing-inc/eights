@@ -62,8 +62,17 @@ test('a table builds a bracket and crowns a champion', async ({ table }) => {
   await button(host, 'Ask Wren for another').click()
   await expect(guest.getByText(/Too close to the Sun/)).toBeVisible({ timeout: 15_000 })
   await write(guest, 'Combatant 1', 'Goose')
+  // The host can also hand a slot to the whole table, whether it is approved or still blank.
+  await button(host, 'Approve Goose').click({ timeout: 15_000 })
+  await button(host, 'Veto Goose').click()
+  await button(host, 'Put the slot on the Block').click()
+  await button(guest, 'Take on a combatant').click({ timeout: 15_000 })
+  await button(host, 'Put Wren’s combatant on the Block').click({ timeout: 15_000 })
+  await expect(region(guest, 'Combatant 1')).toHaveCount(0, { timeout: 15_000 })
+  await button(guest, 'Take on a combatant').click({ timeout: 15_000 })
+  await write(guest, 'Combatant 1', 'Heron')
   // Approving everything covers only what the host can already see.
-  await expect(button(host, 'Approve Goose')).toBeVisible({ timeout: 15_000 })
+  await expect(button(host, 'Approve Heron')).toBeVisible({ timeout: 15_000 })
   await button(host, /Approve all/).click()
   await capture(host, 'Host review')
   await button(host, 'Shuffle the bracket').click()

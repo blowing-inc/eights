@@ -29,7 +29,8 @@ export default function BracketHistory({ view, act, playerId, sheet, showSheet, 
     showSheet?.({ id: round.id }, 'bracket-round')
   }
   const hasOpening = view.opening?.combatants?.length > 0 || view.opening?.arenas?.length > 0
-  const canReopen = !isPublished && act && view.you?.isHost
+  // A lobby that was closed never started, so there is nothing to go back to.
+  const canReopen = view.endedReason === 'early' && act && view.you?.isHost
 
   return <>
     <RoundLayout label="About this bracket" sidebar={<>

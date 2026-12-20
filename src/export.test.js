@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { bracket, fighter } from './bracketFixture.js'
-import { formatRoomAsText } from './export.js'
+import { formatRoomAsText, publicRecord } from './export.js'
+
+describe('a bracket as a file', () => {
+  it('drops what only this viewer may know', () => {
+    const room = bracket({}, { phase: 'ended', endedReason: 'early' })
+    expect(publicRecord({ ...room, you: { writing: [] }, draft: { review: [], mine: [] }, repair: null, actingHost: 'x' })).toEqual(room)
+  })
+})
 
 describe('a bracket as text', () => {
   it('follows the stages, the changes and the awards', () => {
