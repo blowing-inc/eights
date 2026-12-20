@@ -404,24 +404,30 @@ test('Admin tabs restore only while the separate session is valid', async ({ pag
 test('The admin backup holds what the server sends, and a failure downloads nothing', async ({ page }) => {
   const token = btoa(JSON.stringify({ exp: Date.now() + 60000 })) + '.fixture'
   await page.route('**/functions/v1/verify-admin-pin', route => route.fulfill({ json: { token } }))
-  let answer = { json: { combatants: [{ id: 'sent-back', name: 'Withheld by a bracket' }] } }
+  const sent = { rooms: [{ id: 'R1' }], combatants: [{ id: 'sent-back', name: 'Withheld by a bracket' }], users: [{ id: 'u1', username: 'ana' }] }
+  let answer = { json: sent }
   const asked = []
   await page.route('**/functions/v1/admin-action', route => { asked.push(route.request().postDataJSON()); return route.fulfill(answer) })
+  // Reads through the public API would be partial; the backup must not depend on them.
+  await page.route(/\/rest\/v1\/(rooms|users)\b/, route => route.fulfill({ status: 500, json: {} }))
   await button(page, /Admin/).click()
   for (const name of '12345') await page.getByRole('button', { name, exact: true }).click()
   await button(page, 'Inspector').click()
   const download = page.waitForEvent('download')
   await button(page, /Export all data/).click()
   const backup = JSON.parse(await readFile(await (await download).path(), 'utf8'))
-  expect(backup.combatants).toEqual([{ id: 'sent-back', name: 'Withheld by a bracket' }])
-  expect(asked).toEqual([{ action: 'export-combatants', token, params: {} }])
+  expect({ rooms: backup.rooms, combatants: backup.combatants, users: backup.users }).toEqual(sent)
+  expect(asked).toEqual([{ action: 'export', token, params: {} }])
   await expect(page.getByRole('status')).toHaveText('Export downloaded.')
-  answer = { status: 401, json: { error: 'Invalid or expired admin session.' } }
   let downloads = 0
   page.on('download', () => downloads++)
-  await button(page, /Export all data/).click()
-  await expect(page.getByRole('alert')).toContainText('Export failed')
-  await expect(page.getByRole('alert')).toContainText('Nothing was downloaded.')
+  for (const failure of [{ status: 401, json: { error: 'Invalid or expired admin session.' } }, { json: { rooms: [], combatants: [] } }]) {
+    answer = failure
+    await button(page, /Export all data/).click()
+    const failed = page.getByRole('alert').filter({ hasText: 'Export failed' })
+    await expect(failed).toContainText(failure.status ? 'non-2xx' : 'incomplete backup')
+    await expect(failed).toContainText('Nothing was downloaded.')
+  }
   expect(downloads).toBe(0)
 })
 

@@ -1,7 +1,7 @@
 import { Download } from 'lucide-react'
 import { useState } from 'react'
 import { btn, inp } from '../../styles.js'
-import { sget, slist, getAllCombatantsForExport, listUsers } from '../../supabase.js'
+import { sget, adminExportData } from '../../supabase.js'
 import { downloadFile } from '../../export.js'
 
 export default function InspectorTab() {
@@ -28,7 +28,7 @@ export default function InspectorTab() {
   async function exportAll() {
     setExporting(true); setExportMsg(''); setExportFailed(false)
     try {
-      const [rooms, combatants, users] = await Promise.all([slist(), getAllCombatantsForExport(), listUsers()])
+      const { rooms, combatants, users } = await adminExportData()
       downloadFile(
         `eights-backup-${new Date().toISOString().slice(0, 10)}.json`,
         JSON.stringify({ exportedAt: new Date().toISOString(), rooms, combatants, users }, null, 2),

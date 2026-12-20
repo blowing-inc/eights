@@ -5,7 +5,7 @@ vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({ rpc, functions: { invoke } }),
 }))
 
-import { getAllCombatantsForExport, sset } from './supabase.js'
+import { adminExportData, sset } from './supabase.js'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -36,19 +36,27 @@ describe('room saving', () => {
 
 describe('admin backup', () => {
   const adminSession = token => vi.stubGlobal('sessionStorage', { getItem: () => token })
+  const backup = { rooms: [{ id: 'R' }], combatants: [{ id: 'hidden' }], users: [{ id: 'u', username: 'ana' }] }
 
-  it('asks the verified admin path for every combatant', async () => {
+  it('asks the verified admin path for every room, combatant and player', async () => {
     adminSession('signed')
-    invoke.mockResolvedValue({ data: { combatants: [{ id: 'hidden' }] }, error: null })
-    await expect(getAllCombatantsForExport()).resolves.toEqual([{ id: 'hidden' }])
-    expect(invoke).toHaveBeenCalledWith('admin-action', { body: { action: 'export-combatants', token: 'signed', params: {} } })
+    invoke.mockResolvedValue({ data: backup, error: null })
+    await expect(adminExportData()).resolves.toEqual(backup)
+    expect(invoke).toHaveBeenCalledWith('admin-action', { body: { action: 'export', token: 'signed', params: {} } })
   })
 
   it('fails loudly rather than handing back a partial backup', async () => {
     adminSession('signed')
     invoke.mockResolvedValue({ data: null, error: new Error('Invalid or expired admin session.') })
-    await expect(getAllCombatantsForExport()).rejects.toThrow('Invalid or expired admin session.')
+    await expect(adminExportData()).rejects.toThrow('Invalid or expired admin session.')
+    for (const missing of ['rooms', 'combatants', 'users']) {
+      const { [missing]: _gone, ...rest } = backup
+      invoke.mockResolvedValue({ data: rest, error: null })
+      await expect(adminExportData()).rejects.toThrow('incomplete backup')
+    }
+    invoke.mockResolvedValue({ data: null, error: null })
+    await expect(adminExportData()).rejects.toThrow('incomplete backup')
     adminSession(null)
-    await expect(getAllCombatantsForExport()).rejects.toThrow('No admin session.')
+    await expect(adminExportData()).rejects.toThrow('No admin session.')
   })
 })

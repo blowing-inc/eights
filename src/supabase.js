@@ -941,12 +941,13 @@ export async function adminLinkGuestToUser(guestId, userId, ownerName, rooms) {
   await callAdminAction('link-guest', { roomUpdates, guestId, userId, ownerName })
 }
 
-// Full combatant table dump for the admin backup. The server reads every row, including
-// creations a bracket keeps hidden from players. A failure throws: a partial backup must
-// never look complete.
-export async function getAllCombatantsForExport() {
-  const { combatants } = await callAdminAction('export-combatants', {})
-  return combatants
+// The admin backup: every room, combatant and player. The server reads every row, including
+// creations a bracket keeps hidden from players, past the API's row cap. A failure throws: a
+// partial backup must never look complete.
+export async function adminExportData() {
+  const { rooms, combatants, users } = await callAdminAction('export', {}) ?? {}
+  if (![rooms, combatants, users].every(Array.isArray)) throw new Error('The server sent an incomplete backup.')
+  return { rooms, combatants, users }
 }
 
 // Paginated Cast list — published only.

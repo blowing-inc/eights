@@ -21,7 +21,7 @@
 //   delete-game       { roomId }
 //   end-game          { roomId, revision }
 //   reopen-bracket    { roomId }
-//   export-combatants {}  → { combatants }
+//   export            { pageSize? }  → { rooms, combatants, users }
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { emptyTrash } from '../portraits/cleanup.ts'
@@ -225,19 +225,37 @@ Deno.serve(async (req: Request) => {
 
       // ── Combatants ─────────────────────────────────────────────────────────
 
-      // The backup must hold every row, including creations a bracket keeps hidden from
-      // players, so it reads past row security and past the API's row cap. Pages follow the
-      // id, which play never changes, and stop only at an empty page whatever the cap is.
-      case 'export-combatants': {
-        const combatants: unknown[] = []
-        for (let from = 0; ;) {
-          const { data, error } = await db.from('combatants').select('*').order('id').range(from, from + 999)
-          if (error) throw error
-          if (!data.length) break
-          combatants.push(...data)
-          from += data.length
+      // The admin backup. It must hold every row, including creations a bracket keeps hidden
+      // from players, so it reads past row security and past the API's row cap. Pages follow
+      // the id, which nothing changes, and stop only at an empty page. Users carry the same
+      // columns as before: no PINs or sessions, which live outside this table.
+      case 'export': {
+        const { pageSize = 1000 } = params as { pageSize?: unknown }
+        if (typeof pageSize !== 'number' || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 1000) {
+          return err('Invalid page size.')
         }
-        return json({ combatants })
+        const readAll = async (table: string, columns: string) => {
+          const rows: Record<string, unknown>[] = []
+          for (let from = 0; ;) {
+            const { data, error } = await db.from(table).select(columns).order('id').range(from, from + pageSize - 1)
+            if (error) throw error
+            if (!data.length) return rows
+            rows.push(...data as Record<string, unknown>[])
+            from += data.length
+          }
+        }
+        const [rooms, combatants, users] = await Promise.all([
+          readAll('rooms', 'id, data, updated_at'),
+          readAll('combatants', '*'),
+          readAll('users', 'id, username, needs_reset, is_super_host, created_at'),
+        ])
+        // The same order the export always had: newest first, players by name.
+        const newest = (a: Record<string, unknown>, b: Record<string, unknown>) => String(b.updated_at).localeCompare(String(a.updated_at))
+        return json({
+          rooms: rooms.sort(newest).map(row => row.data).filter(Boolean),
+          combatants: combatants.sort(newest),
+          users: users.sort((a, b) => String(a.username).localeCompare(String(b.username))),
+        })
       }
 
       case 'delete-combatant': {

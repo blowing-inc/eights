@@ -102,15 +102,33 @@ assert.ok(!announced.you && !announced.draft?.review)
 if (process.env.EIGHTS_TEST_ADMIN_PIN) {
   const { data: { token } } = await visitor.functions.invoke('verify-admin-pin', { body: { pin: process.env.EIGHTS_TEST_ADMIN_PIN } })
   const adminAction = (action, params) => visitor.functions.invoke('admin-action', { body: { action, token, params } })
-  // The admin backup holds every combatant, including the ones players cannot read.
-  const exported = await adminAction('export-combatants', {})
+  // The admin backup holds every room, combatant and player, including creations players
+  // cannot read. Two more accounts and a second room put every table past one-row pages.
+  for (const [i, extra] of (await Promise.all(['Backup One', 'Backup Two'].map(person))).entries()) {
+    unwrap(await visitor.rpc('eights_register', { p_token: extra.token, p_username: `bu${i}-${id}`, p_pin: '12345' }))
+  }
+  const second = `${id}B`
+  unwrap(await host.client.rpc('eights_save_room_authorized', { p_id: second, p_data: { ...room, id: second, code: second, mode: undefined, phase: 'lobby' }, p_expected_revision: null }))
+  const exported = await adminAction('export', {})
   assert.ifError(exported.error)
+  const paged = await adminAction('export', { pageSize: 1 })
+  assert.ifError(paged.error)
+  for (const table of ['rooms', 'combatants', 'users']) {
+    const ids = list => list.map(row => row.id).sort()
+    assert.ok(exported.data[table].length > 1, `${table} spans more than one page`)
+    assert.deepEqual(ids(paged.data[table]), ids(exported.data[table]), `${table} pages add up to the whole table`)
+    assert.equal(new Set(ids(paged.data[table])).size, paged.data[table].length, `${table} has no repeats`)
+  }
+  assert.ok(exported.data.rooms.some(r => r.id === id) && exported.data.rooms.some(r => r.id === second))
   const backedUp = new Set(exported.data.combatants.map(c => c.id))
   for (const secret of secrets.filter(s => s.kind === 'combatant')) assert.ok(backedUp.has(secret.id), `the backup holds ${secret.name}`)
   assert.equal(exported.data.combatants.find(c => c.id === sentBack.id).name, sentBack.name)
   for (const reader of [visitor, ben.client]) assert.deepEqual(unwrap(await reader.from('combatants').select('id').eq('id', sentBack.id)), [])
+  for (const user of exported.data.users) assert.deepEqual(Object.keys(user).sort(), ['created_at', 'id', 'is_super_host', 'needs_reset', 'username'], 'players carry no secrets')
+  assert.ok(exported.data.users.some(u => u.username === `bu0-${id}`))
+  for (const pageSize of [0, 1001, 2.5, '10']) assert.equal((await adminAction('export', { pageSize })).error?.context.status, 400)
   for (const forged of [null, 'nope', token.slice(0, -2) + 'xx']) {
-    const refused = await ben.client.functions.invoke('admin-action', { body: { action: 'export-combatants', token: forged, params: {} } })
+    const refused = await ben.client.functions.invoke('admin-action', { body: { action: 'export', token: forged, params: {} } })
     assert.equal(refused.error?.context.status, 401, 'only a verified admin gets the backup')
   }
   const revision = (await host.view(id))._revision
