@@ -11,6 +11,7 @@ import { getIconSvg, IconName, initIconCss } from '../icon/icon';
 import { loadAgPsd } from '../klecks/storage/load-ag-psd';
 import { klPsdToKlProject, psdToKlPsd } from '../klecks/storage/psd';
 import type { TKlProject, TRgb } from '../klecks/kl-types';
+import { backgroundLayerName, BACKGROUNDS, drawBackground } from './background';
 import type {
     TPortraitApi,
     TPortraitBlankLayer,
@@ -69,7 +70,7 @@ function showStatus(text: string): void {
 // Only a new or cleared drawing gets these. A saved one opens with the layers it has.
 function createBlankLayers(): TPortraitBlankLayer[] {
     return [
-        ['Background', '#ffffff'],
+        [backgroundLayerName(BACKGROUNDS[0]), '#ffffff'],
         ['Drawing', 'transparent'],
     ].map(([name, fill]) => ({
         name,
@@ -129,16 +130,17 @@ function start(project: TKlProject): void {
     const redoButton = button(toolsEl, 'Redo', () => api!.redo(), 'tool-undo');
     redoButton.className = 'flip';
 
-    // Only one panel is open at a time. Layers stays out of the way until asked for.
-    const panels = (['layers', 'view'] as const).map((id) => ({
+    // Only one panel is open at a time. They stay out of the way until asked for.
+    const panels = (
+        [
+            ['background', 'Background', 'tool-paint'],
+            ['layers', 'Layers', 'tab-layers'],
+            ['view', 'View', 'tool-zoom-in'],
+        ] as ['background' | 'layers' | 'view', string, IconName][]
+    ).map(([id, label, icon]) => ({
         id,
         el: byId(id),
-        button: button(
-            toolsEl,
-            id === 'layers' ? 'Layers' : 'View',
-            () => togglePanel(id),
-            id === 'layers' ? 'tab-layers' : 'tool-zoom-in',
-        ),
+        button: button(toolsEl, label, () => togglePanel(id), icon),
     }));
     const togglePanel = (id?: string) =>
         panels.forEach((panel) => {
@@ -268,6 +270,27 @@ function start(project: TKlProject): void {
             api!.clear();
         }
     });
+
+    const backgroundsEl = byId('backgrounds');
+    const backgroundButtons = BACKGROUNDS.map((background) => {
+        const el = button(backgroundsEl, background.label, () => api!.setBackground(background));
+        const thumb = document.createElement('canvas');
+        thumb.width = thumb.height = 120;
+        drawBackground(thumb.getContext('2d')!, background);
+        el.prepend(thumb);
+        el.setAttribute('aria-label', background.label + ' background'); // White is also a color
+        return { id: background.id, el };
+    });
+    const showBackground = () => {
+        const current = api!.getBackground();
+        backgroundsEl.hidden = !current;
+        byId('no-background').hidden = !!current;
+        byId('clear-note').hidden = current !== 'clear';
+        backgroundButtons.forEach((b) => b.el.setAttribute('aria-pressed', '' + (b.id === current)));
+    };
+    showBackground();
+    api.onChange(showBackground);
+
     stage.addEventListener('pointerdown', () => togglePanel(), true);
     // Drawing uses pointer events. Without this, a browser can read a quick stroke as a
     // scroll that is still moving, and the next tap on a color only stops it.

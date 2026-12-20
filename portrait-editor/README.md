@@ -39,7 +39,8 @@ Needs Node 24, Git and npm. The same commit gives identical files each time.
 
 ## Changes to Klecks
 
-- `kl-canvas.ts`: 8 layers instead of 16. New `portraitFill`, which fills line edges without a halo.
+- `kl-canvas.ts`: 8 layers instead of 16. New `portraitFill`, which fills line edges without a halo, and
+  `setPortraitBackground`.
 - `kl-app.ts`: an optional `portrait` mode. It hides Klecks' own toolbars, sizes the canvas to its parent
   element, limits shortcuts to the offered tools, and leaves unsaved-work warnings to Eights.
 - `line-smoothing.ts`: a stroke ends where the pointer was lifted. Klecks stops short when a quick stroke ends,
@@ -51,15 +52,31 @@ Needs Node 24, Git and npm. The same commit gives identical files each time.
 - `free-transform.ts`: a class on the handles, so `portrait.css` can give fingers a larger target.
 - `easel.config.ts`: no double-tap to fit the view. Waiting for a second tap delayed every fill and dot by 300 ms,
   so a fill could land in the next color. The View panel has a Fit button.
-- `layers-ui.ts`: in `portrait` mode the panel has no blending, clipping or advanced merge menu.
+- `layers-ui.ts`: in `portrait` mode the panel has no blending, clipping or advanced merge menu, and the background is locked.
 
 Filters, shapes, text, warping, image import and the other brushes are hidden, not removed, which keeps the patch small.
 
 ## Layers
 
-`createBlankLayers` in `portrait.ts` starts a new or cleared drawing with a white `Background` and a clear `Drawing`
-layer above it. The top layer is active when a drawing opens. Saved drawings open with exactly the layers they have,
-including older ones with a single white `Drawing` layer. The bottom layer erases to white and the others to clear.
+`createBlankLayers` in `portrait.ts` starts a new drawing with a white background layer and a clear `Drawing` layer
+above it. The top layer is active when a drawing opens. Saved drawings open with exactly the layers they have,
+including older ones with a single white `Drawing` layer, where erasing still paints white.
+
+## Backgrounds
+
+`background.ts` draws each background in code from flat colors, so there are no image files and a saved drawing grows by
+at most about 0.2 MB. To add one, add it to `BACKGROUNDS`. Keep the names of existing ones, because saved drawings rely on them.
+
+The background is an ordinary PSD layer, the lowest one, named `Background · Sunburst` and so on. The name is how the
+editor knows it again. The separator keeps it apart from a layer that a player called "Background". While it is there:
+
+- It can be hidden but not selected, drawn on, moved, merged, renamed or removed (`countLockedLayers`).
+- Fills look only at the player's own layers, so a shape in the background never stops one.
+- Choosing another is one undo step. Clear drawing keeps it.
+- It counts toward the limit of eight layers.
+
+Older drawings have no such layer and are never given one. Their white is part of the drawing and would cover it.
+A clear background gives a transparent PNG. Cards then show their own color behind it, which is dark in the dark theme.
 
 ## Select and move
 

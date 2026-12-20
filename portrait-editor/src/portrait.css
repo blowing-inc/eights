@@ -117,7 +117,7 @@ button:disabled {
 
 #tools {
     display: grid;
-    grid-template-columns: repeat(9, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 4px;
 }
 
@@ -329,6 +329,7 @@ button:disabled {
         0 0 0 2px var(--accent);
 }
 
+#background,
 #layers,
 #view {
     position: absolute;
@@ -343,6 +344,7 @@ button:disabled {
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
 }
 
+#background,
 #layers {
     width: 292px;
     max-width: calc(100vw - 16px);
@@ -352,6 +354,51 @@ button:disabled {
     display: grid;
     gap: 6px;
     padding: 8px;
+}
+
+#background p {
+    margin: 0;
+    padding: 0 12px 12px;
+    font-size: 13px;
+}
+
+#background #no-background {
+    padding-top: 12px;
+}
+
+#backgrounds:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px;
+}
+
+#backgrounds button {
+    display: grid;
+    gap: 3px;
+    padding: 3px 3px 5px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+#backgrounds button[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--active);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* The checks show through where a background is clear. */
+#backgrounds canvas {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 5px;
+    background: repeating-conic-gradient(#c8c8c8 0 25%, #fff 0 50%) 0 0 / 16px 16px;
 }
 
 #view button {
@@ -372,14 +419,22 @@ button:disabled {
 }
 
 #status[hidden],
+#background[hidden],
 #layers[hidden] {
     display: none;
+}
+
+/* Room for one row. Landscape keeps two, in its side panel. */
+@media (min-width: 600px) and (orientation: portrait) {
+    #tools {
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+    }
 }
 
 /* Wider than tall: a side panel leaves the square canvas the full height. */
 @media (orientation: landscape) {
     body {
-        grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(236px, 32vw, 320px);
+        grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(312px, 34vw, 340px);
     }
 
     #bar {
@@ -393,27 +448,24 @@ button:disabled {
         border-left: 1px solid var(--line);
     }
 
-    #tools {
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-    }
-
+    #background,
     #layers,
     #view {
-        right: calc(clamp(236px, 32vw, 320px) + 8px);
+        right: calc(clamp(312px, 34vw, 340px) + 8px);
+        max-width: calc(100vw - clamp(312px, 34vw, 340px) - 16px);
         bottom: 8px;
         max-height: calc(100% - 72px);
     }
 }
 
-@media (max-width: 340px) {
-    #tools {
-        gap: 2px;
-    }
-
+/* "Background" is the longest label. */
+@media (max-width: 340px), (orientation: landscape) and (max-width: 1000px) {
     #tools button {
         font-size: 10px;
     }
+}
 
+@media (max-width: 340px) {
     #bar {
         gap: 4px;
     }

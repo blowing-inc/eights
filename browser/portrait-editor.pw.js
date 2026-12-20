@@ -82,22 +82,20 @@ async function drag(page, box, points) {
   for (const point of points.slice(1)) await page.mouse.move(...at(point), { steps: 8 })
   await page.mouse.up()
 }
-const CLEAR = [0, 0, 0, 0], WHITE = [255, 255, 255, 255], RED = [224, 38, 43, 255], YELLOW = [255, 220, 46, 255]
+const CLEAR = [0, 0, 0, 0], WHITE = [255, 255, 255, 255], RED = [224, 38, 43, 255], SKY = [180, 227, 247, 255]
 const around = (x, y, r) => [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r], [x - r, y - r + .02]]
 
-// A yellow Background with a red disc on Drawing, left of the middle.
+async function pickBackground(page, name) {
+  if (await editor(page).locator('#background').isHidden()) await tool(page, 'Background').click()
+  await tool(page, name + ' background').click()
+  await expect(tool(page, name + ' background')).toHaveAttribute('aria-pressed', 'true')
+  await tool(page, 'Background').click()
+}
+
+// A red disc left of the middle, on Drawing. The Meadow behind it has plain sky there.
 async function redDisc(page, box) {
-  await tool(page, 'Layers').click()
-  await layerRow(page, 'Background').locator('.kl-layer__label').click()
-  await tool(page, 'Layers').click()
-  await tool(page, 'Yellow').click()
-  await tool(page, 'Fill').click()
-  await page.mouse.click(box.cx, box.cy)
-  await tool(page, 'Layers').click()
-  await layerRow(page, 'Drawing').locator('.kl-layer__label').click()
-  await tool(page, 'Layers').click()
+  await pickBackground(page, 'Meadow')
   await tool(page, 'Red').click()
-  await tool(page, 'Pen').click()
   await circle(page, box, -.4, 0, .15)
   await tool(page, 'Fill').click()
   await page.mouse.click(box.cx - box.r * .4, box.cy)
@@ -146,7 +144,7 @@ test('draw, fill and submit, then reopen with the same layers', async ({ page },
     const [a, b] = await Promise.all([window.pixels(window.sent.png), window.pixels(again.png)])
     return a.data.every((value, i) => value === b.data[i])
   })).toBe(true)
-  expect(await layers(page)).toEqual(['Layer 1', 'Drawing', 'Background'])
+  expect(await layers(page)).toEqual(['Layer 1', 'Drawing', 'Background · White'])
 })
 
 test('turning the device keeps the drawing and nothing scrolls', async ({ page }, info) => {
@@ -326,7 +324,7 @@ test('steady drawing is still copied, and Eights can ask for a copy at once', as
 test('a new drawing keeps its background on a layer of its own', async ({ page }, info) => {
   await openEditor(page)
   const box = await canvas(page)
-  expect(await layers(page)).toEqual(['Drawing', 'Background'])
+  expect(await layers(page)).toEqual(['Drawing', 'Background · White'])
   await circle(page, box, 0, 0, .5)
   await tool(page, 'Red').click()
   await tool(page, 'Fill').click()
@@ -358,7 +356,7 @@ test('a new drawing keeps its background on a layer of its own', async ({ page }
   await submit(page)
   for (let i = 0; i < 2; i++) {
     await reopen(page)
-    expect(await layers(page)).toEqual(['Drawing', 'Background'])
+    expect(await layers(page)).toEqual(['Drawing', 'Background · White'])
     await submit(page)
   }
   await tool(page, 'Pen').click()
@@ -368,16 +366,17 @@ test('a new drawing keeps its background on a layer of its own', async ({ page }
   await page.screenshot({ path: info.outputPath('no-background.png') })
 
   // Clearing starts over with the same two layers, in one undo step.
+  await setVisible(page, 'Background', true)
   page.once('dialog', dialog => dialog.accept())
   await tool(page, 'View').click()
   await tool(page, 'Clear drawing').click()
-  expect(await layers(page)).toEqual(['Drawing', 'Background'])
+  expect(await layers(page)).toEqual(['Drawing', 'Background · White'])
   expect(await colors(page, [-.8, -.8], [0, .3])).toEqual([WHITE, WHITE])
   await circle(page, box, 0, 0, .5)
   await setVisible(page, 'Background', false)
   expect(await colors(page, [.5, 0], [0, 0])).toEqual([[0, 0, 0, 255], CLEAR])
   for (let i = 0; i < 3; i++) await tool(page, 'Undo').click()
-  expect(await colors(page, [0, .3], [.9, .9])).toEqual([RED, CLEAR])
+  expect(await colors(page, [0, .3], [.9, .9])).toEqual([RED, WHITE])
 })
 
 test('a drawing saved with one layer opens and saves as it was', async ({ page }) => {
@@ -388,6 +387,9 @@ test('a drawing saved with one layer opens and saves as it was', async ({ page }
     expect(await layers(page)).toEqual(['Drawing'])
     expect(await colors(page, [0, 0], [.9, .9])).toEqual([RED, WHITE])
   }
+  await tool(page, 'Background').click()
+  await expect(editor(page).getByText('This drawing was started before backgrounds had their own layer.')).toBeVisible()
+  await expect(tool(page, 'Night background')).toBeHidden()
   const box = await canvas(page)
   await tool(page, 'Eraser').click()
   await drag(page, box, [[-.1, 0], [.1, 0]])
@@ -406,7 +408,7 @@ test('select and move part of a drawing without touching the background', async 
   const box = await canvas(page)
   await redDisc(page, box)
   const here = [-.4, 0], there = [.4, 0]
-  expect(await colors(page, here, there)).toEqual([RED, YELLOW])
+  expect(await colors(page, here, there)).toEqual([RED, SKY])
 
   const stage = await editor(page).locator('#stage').boundingBox()
   await tool(page, 'Select').click()
@@ -427,7 +429,7 @@ test('select and move part of a drawing without touching the background', async 
     }
     await tool(page, name).click()
     await expect(tool(page, 'Lasso')).toBeVisible()
-    expect(await colors(page, here, there)).toEqual([RED, YELLOW])
+    expect(await colors(page, here, there)).toEqual([RED, SKY])
   }
 
   // A step back within the move, then forward again.
@@ -439,11 +441,11 @@ test('select and move part of a drawing without touching the background', async 
   await expect(tool(page, 'Apply')).toBeVisible()
   await tool(page, 'Redo').click()
   await tool(page, 'Apply').click()
-  expect(await colors(page, here, there)).toEqual([YELLOW, RED])
+  expect(await colors(page, here, there)).toEqual([SKY, RED])
   await tool(page, 'Undo').click()
-  expect(await colors(page, here, there)).toEqual([RED, YELLOW])
+  expect(await colors(page, here, there)).toEqual([RED, SKY])
   await tool(page, 'Redo').click()
-  expect(await colors(page, here, there)).toEqual([YELLOW, RED])
+  expect(await colors(page, here, there)).toEqual([SKY, RED])
 
   // Nothing stays selected, so the pen draws anywhere.
   await tool(page, 'Pen').click()
@@ -456,8 +458,8 @@ test('select and move part of a drawing without touching the background', async 
   await setVisible(page, 'Background', true)
   await submit(page)
   await reopen(page)
-  expect(await colors(page, here, there)).toEqual([YELLOW, RED])
-  expect(await layers(page)).toEqual(['Drawing', 'Background'])
+  expect(await colors(page, here, there)).toEqual([SKY, RED])
+  expect(await layers(page)).toEqual(['Drawing', 'Background · Meadow'])
 })
 
 test('an unfinished move is applied by other tools and saved in every copy', async ({ page }) => {
@@ -495,26 +497,26 @@ test('an unfinished move is applied by other tools and saved in every copy', asy
   await drag(page, box, [here, there])
   await tool(page, 'Pen').click()
   await expect(tool(page, 'Apply')).toBeHidden()
-  expect(await colors(page, here, there)).toEqual([YELLOW, RED])
+  expect(await colors(page, here, there)).toEqual([SKY, RED])
   await tool(page, 'Select').click()
   await drag(page, box, [[.15, -.25], [.65, .25]])
   await drag(page, box, [there, here])
-  expect(await colors(page, here, there)).toEqual([RED, YELLOW])
+  expect(await colors(page, here, there)).toEqual([RED, SKY])
   await page.waitForTimeout(1500)
   expect(await page.evaluate(() => window.heard.map(m => m.type).slice(window.heard.findLastIndex(m => m.type === 'submit')))).toEqual(['submit'])
 
-  // Switching layers ends it as well, on the layer it started on.
+  // Adding or switching a layer ends it as well, on the layer it started on.
   await drag(page, box, [[-.65, -.25], [-.15, .25]])
   await drag(page, box, [here, there])
   await copy()
   await tool(page, 'Layers').click()
-  await layerRow(page, 'Background').locator('.kl-layer__label').click()
-  await expect(editor(page).getByText('Draw around something on the “Background” layer.')).toBeVisible()
+  await editor(page).locator('#layers').getByTitle(/New Layer/i).first().click()
+  await expect(editor(page).getByText('Draw around something on the “Layer 1” layer.')).toBeVisible()
   await tool(page, 'Layers').click()
   await setVisible(page, 'Background', false)
   expect(await colors(page, here, there)).toEqual([CLEAR, RED])
 
-  for (const [key, expected] of [['moved', [YELLOW, RED]], ['canceled', [RED, YELLOW]], ['copied', [YELLOW, RED]]]) {
+  for (const [key, expected] of [['moved', [SKY, RED]], ['canceled', [RED, SKY]], ['copied', [SKY, RED]]]) {
     await reopen(page, key)
     expect(await colors(page, here, there), key).toEqual(expected)
   }
@@ -536,7 +538,7 @@ test('a whole layer moves with the keyboard', async ({ page }, info) => {
   await page.keyboard.up('Shift')
   await tool(page, 'Apply').focus()
   await page.keyboard.press('Enter')
-  expect(await colors(page, [-.4, 0], [.4, 0])).toEqual([YELLOW, RED])
+  expect(await colors(page, [-.4, 0], [.4, 0])).toEqual([SKY, RED])
   await tool(page, 'Whole layer').click()
   await page.keyboard.press('Escape')
   await expect(tool(page, 'Whole layer')).toBeVisible()
@@ -577,7 +579,7 @@ test('fingers can select, move, resize and still pinch', async ({ page }, info) 
   const zoomed = await editor(page).locator('.kl-free-transform__grip.at-2').boundingBox()
   expect(zoomed.x).not.toBeCloseTo(larger.x, 0)
   await tool(page, 'Apply').tap()
-  expect(await colors(page, [-.4, 0], [.3, .3])).toEqual([YELLOW, RED])
+  expect(await colors(page, [-.4, 0], [.3, .3])).toEqual([SKY, RED])
 
   // The button on the canvas drops a selection too, even while moving around the canvas.
   await tool(page, 'View').tap()
@@ -589,16 +591,21 @@ test('fingers can select, move, resize and still pinch', async ({ page }, info) 
   await editor(page).getByTitle('Deselect').tap()
   await tool(page, 'Select').tap()
   await expect(tool(page, 'Whole layer')).toBeVisible()
-  expect(await colors(page, [-.4, 0], [.3, .3])).toEqual([YELLOW, RED])
+  expect(await colors(page, [-.4, 0], [.3, .3])).toEqual([SKY, RED])
 })
 
 test('the editor controls are labeled and large enough at every size', async ({ page }, info) => {
   await openEditor(page)
-  const sizes = info.project.name === 'phone' ? [[320, 568], [390, 844], [844, 390]] : [[1280, 800], [768, 1024]]
+  const sizes = info.project.name === 'phone' ? [[320, 568], [390, 844], [844, 390], [568, 320]] : [[1280, 800], [768, 1024]]
   const box = await canvas(page)
   await redDisc(page, box)
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height })
+    await tool(page, 'Background').click()
+    await page.screenshot({ path: info.outputPath(`${width}-Background-open.png`) })
+    const panel = await editor(page).locator('#background').boundingBox()
+    expect(panel.x).toBeGreaterThanOrEqual(0)
+    expect(panel.y).toBeGreaterThanOrEqual(0)
     for (const name of ['Pen', 'Select']) {
       await tool(page, name).click()
       for (const isMoving of name === 'Select' ? [false, true] : [false]) {
@@ -608,7 +615,7 @@ test('the editor controls are labeled and large enough at every size', async ({ 
           .exclude(['iframe', '.top-overlay']) // Klecks' zoom message, caught while it fades
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
         expect(violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([])
-        const small = await editor(page).locator('#controls button:visible').evaluateAll(all => all.filter(el => {
+        const small = await editor(page).locator('#controls button:visible, #background button:visible').evaluateAll(all => all.filter(el => {
           const { width, height, right } = el.getBoundingClientRect()
           return width < 24 || height < 24 || right > innerWidth || el.scrollWidth > el.clientWidth + 1
         }).map(el => el.textContent || el.ariaLabel))
@@ -616,5 +623,159 @@ test('the editor controls are labeled and large enough at every size', async ({ 
         if (isMoving) await tool(page, 'Cancel move').click()
       }
     }
+    await tool(page, 'Background').click()
   }
+})
+
+test('backgrounds change behind the drawing and stay with it', async ({ page }, info) => {
+  await openEditor(page)
+  const box = await canvas(page)
+  const pick = name => pickBackground(page, name)
+  const NIGHT = [39, 51, 107, 255]
+  await pick('Sunburst')
+  await circle(page, box, 0, 0, .5)
+  await tool(page, 'Red').click()
+  await tool(page, 'Fill').click()
+  // The rays meet inside this circle. They must not stop the fill or tint its edge.
+  await page.mouse.click(box.cx - box.r * .2, box.cy - box.r * .2)
+  await submit(page)
+  const wrongInside = () => page.evaluate(async () => {
+    const { data } = await window.pixels(window.sent.png)
+    let wrong = 0
+    for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) {
+      const i = (y * 1024 + x) * 4
+      // Only red, black or a blend of the two belongs inside.
+      if (Math.hypot(x - 512, y - 512) < 250 && (data[i + 1] > 45 || data[i + 2] > 50 || data[i + 3] < 255)) wrong++
+    }
+    return wrong
+  })
+  expect(await wrongInside()).toBe(0)
+  await page.screenshot({ path: info.outputPath('sunburst.png') })
+
+  await pick('Night')
+  expect(await colors(page, [0, 0], [-.95, -.95])).toEqual([RED, NIGHT])
+  expect(await wrongInside()).toBe(0)
+  await tool(page, 'Undo').click()
+  expect(await layers(page)).toEqual(['Drawing', 'Background · Sunburst'])
+  expect((await colors(page, [-.95, -.95]))[0]).not.toEqual(NIGHT)
+  await tool(page, 'Redo').click()
+  expect(await layers(page)).toEqual(['Drawing', 'Background · Night'])
+
+  // A hidden background comes back when one is chosen, even the same one.
+  await setVisible(page, 'Background', false)
+  expect(await colors(page, [-.95, -.95])).toEqual([CLEAR])
+  await pick('Night')
+  expect(await colors(page, [0, 0], [-.95, -.95])).toEqual([RED, NIGHT])
+
+  // It is still known after reopening, and drawing continues above it.
+  await reopen(page)
+  await tool(page, 'Background').click()
+  await expect(tool(page, 'Night background')).toHaveAttribute('aria-pressed', 'true')
+  await tool(page, 'Background').click()
+  await tool(page, 'Eraser').click()
+  await drag(page, box, [[-.1, 0], [.1, 0]])
+  expect(await colors(page, [0, 0], [0, .3])).toEqual([NIGHT, RED])
+
+  // Clear removes the drawing and keeps the background. Undo brings the drawing back.
+  page.once('dialog', dialog => dialog.accept())
+  await tool(page, 'View').click()
+  await tool(page, 'Clear drawing').click()
+  expect(await layers(page)).toEqual(['Drawing', 'Background · Night'])
+  expect(await colors(page, [0, .3], [-.95, -.95])).toEqual([NIGHT, NIGHT])
+  await tool(page, 'Undo').click()
+  expect(await colors(page, [0, .3])).toEqual([RED])
+
+  // Clear leaves real transparency, with the lines intact.
+  await pick('Clear')
+  await expect(editor(page).getByText('Cards show their own color')).toBeHidden()
+  expect(await colors(page, [0, .3], [-.95, -.95])).toEqual([RED, CLEAR])
+  await reopen(page)
+  expect(await layers(page)).toEqual(['Drawing', 'Background · Clear'])
+  await pick('White')
+  expect(await colors(page, [0, .3], [-.95, -.95])).toEqual([RED, WHITE])
+})
+
+test('the background layer cannot be drawn on, moved, merged or removed', async ({ page }, info) => {
+  await openEditor(page)
+  const box = await canvas(page)
+  const panel = editor(page).locator('#layers')
+  const row = name => layerRow(page, name)
+  await tool(page, 'Layers').click()
+  await page.screenshot({ path: info.outputPath('locked.png') })
+  await expect(row('Background')).toContainText('Locked')
+  await row('Background').locator('.kl-layer__label').click()
+  await row('Background').locator('.kl-layer__label').dblclick()
+  await expect(row('Drawing')).toHaveClass(/kl-layer--selected/)
+  await expect(row('Background')).not.toHaveClass(/kl-layer--selected/)
+  await expect(panel.getByTitle(/Remove Layer/i)).toBeDisabled()
+  await expect(panel.getByTitle(/Merge/i).first()).toBeDisabled()
+
+  const dragRow = async (name, dy) => {
+    const at = await row(name).locator('.kl-layer__label').boundingBox()
+    await page.mouse.move(at.x + 20, at.y + 8); await page.mouse.down()
+    await page.mouse.move(at.x + 20, at.y + 8 + dy, { steps: 8 }); await page.mouse.up()
+  }
+  await dragRow('Drawing', 60)
+  await dragRow('Background', -60)
+  expect(await layers(page)).toEqual(['Drawing', 'Background · White'])
+  await tool(page, 'Layers').click()
+  await panel.getByTitle(/New Layer/i).first().click()
+  await dragRow('Layer 1', 90)
+  expect(await layers(page)).toEqual(['Drawing', 'Layer 1', 'Background · White'])
+
+  // Removing the lowest drawing layer selects the next one, never the background.
+  await tool(page, 'Layers').click()
+  await panel.getByTitle(/Remove Layer/i).click()
+  await expect(row('Drawing')).toHaveClass(/kl-layer--selected/)
+  await expect(panel.getByTitle(/Remove Layer/i)).toBeDisabled()
+  await tool(page, 'Layers').click()
+  await drag(page, box, [[-.2, 0], [.2, 0]])
+  await setVisible(page, 'Background', false)
+  expect(await colors(page, [0, 0], [0, .5])).toEqual([[0, 0, 0, 255], CLEAR])
+  await setVisible(page, 'Background', true)
+
+  // Eight layers with the background. A full drawing reopens with the top one active.
+  await tool(page, 'Layers').click()
+  const add = panel.getByTitle(/New Layer/i).first()
+  for (let i = 0; i < 6; i++) await add.click()
+  await expect(add).toBeDisabled()
+  await tool(page, 'Layers').click()
+  const full = await layers(page)
+  expect(full).toHaveLength(8)
+  await submit(page)
+  await reopen(page)
+  expect(await layers(page)).toEqual(full)
+  await tool(page, 'Layers').click()
+  await expect(panel.locator('.kl-layer--selected .kl-layer__label')).toHaveText(full[0])
+})
+
+test('moving over the edge of the canvas cuts the drawing only when applied', async ({ page }) => {
+  await openEditor(page)
+  const box = await canvas(page)
+  await redDisc(page, box)
+  await tool(page, 'Select').click()
+  await drag(page, box, around(-.4, 0, .25))
+  // Over the edge and back again loses nothing while the move is open.
+  await drag(page, box, [[-.4, 0], [-.4, -.95]])
+  await drag(page, box, [[-.4, -.95], [-.4, 0]])
+  await tool(page, 'Apply').click()
+  expect(await colors(page, [-.4, -.1], [-.4, .1])).toEqual([RED, RED])
+
+  await drag(page, box, around(-.4, 0, .25))
+  await drag(page, box, [[-.4, 0], [-.4, -.95]])
+  await tool(page, 'Apply').click()
+  expect(await colors(page, [-.4, 0], [-.4, -.95])).toEqual([SKY, RED])
+
+  // A selection drawn past the edge takes what is there. The part that was cut off is gone.
+  await drag(page, box, [[-.65, -.7], [-.65, -1.1], [-.15, -1.1], [-.15, -.7], [-.63, -.7]])
+  // The view scrolls while a selection is drawn at the edge of the screen.
+  await tool(page, 'View').click()
+  await tool(page, 'Fit to screen').click()
+  await tool(page, 'View').click()
+  await drag(page, box, [[-.4, -.88], [-.4, .07]])
+  await tool(page, 'Apply').click()
+  expect(await colors(page, [-.4, -.1], [-.4, .07], [-.4, -.95])).toEqual([SKY, RED, SKY])
+  await tool(page, 'Undo').click()
+  await tool(page, 'Undo').click()
+  expect(await colors(page, [-.4, -.1], [-.4, .1], [-.4, -.95])).toEqual([RED, RED, SKY])
 })
