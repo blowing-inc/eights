@@ -12,6 +12,7 @@ import { loadAgPsd } from '../klecks/storage/load-ag-psd';
 import { klPsdToKlProject, psdToKlPsd } from '../klecks/storage/psd';
 import type { TKlProject, TRgb } from '../klecks/kl-types';
 import { backgroundLayerName, BACKGROUNDS, drawBackground } from './background';
+import { cutCircle, drawFrame, FRAMES } from './frame';
 import type {
     TPortraitApi,
     TPortraitBlankLayer,
@@ -125,23 +126,25 @@ function start(project: TKlProject): void {
     addTool('eraser', 'Eraser', 'brush-eraser');
     addTool('fill', 'Fill', 'tool-fill');
     addTool('picker', 'Pick', 'tool-picker');
-    addTool('select', 'Select', 'tool-select');
     const undoButton = button(toolsEl, 'Undo', () => api!.undo(), 'tool-undo');
     const redoButton = button(toolsEl, 'Redo', () => api!.redo(), 'tool-undo');
     redoButton.className = 'flip';
+    addTool('select', 'Select', 'tool-select');
 
     // Only one panel is open at a time. They stay out of the way until asked for.
     const panels = (
         [
             ['background', 'Background', 'tool-paint'],
+            ['frame', 'Frame', 'edit-crop'],
             ['layers', 'Layers', 'tab-layers'],
             ['view', 'View', 'tool-zoom-in'],
-        ] as ['background' | 'layers' | 'view', string, IconName][]
+        ] as ['background' | 'frame' | 'layers' | 'view', string, IconName][]
     ).map(([id, label, icon]) => ({
         id,
         el: byId(id),
         button: button(toolsEl, label, () => togglePanel(id), icon),
     }));
+    panels.forEach((panel) => (panel.button.dataset.panel = panel.id));
     const togglePanel = (id?: string) =>
         panels.forEach((panel) => {
             const isOpen = panel.id === id && panel.el.hidden;
@@ -290,6 +293,33 @@ function start(project: TKlProject): void {
     };
     showBackground();
     api.onChange(showBackground);
+
+    const noFrameButton = button(byId('frame'), 'No frame', () => api!.setFrame(undefined));
+    byId('frame').prepend(noFrameButton);
+    const frameButtons = FRAMES.map((frame) => {
+        const el = button(byId('frames'), frame.label, () => api!.setFrame(frame));
+        const thumb = document.createElement('canvas');
+        thumb.width = thumb.height = 120;
+        const ctx = thumb.getContext('2d')!;
+        ctx.fillStyle = '#a5dcf7';
+        ctx.fillRect(0, 0, 120, 120);
+        frame.shape === 'circle' && cutCircle(ctx, 120, 120);
+        const art = document.createElement('canvas');
+        art.width = art.height = 120;
+        drawFrame(art.getContext('2d')!, frame);
+        ctx.drawImage(art, 0, 0);
+        el.prepend(thumb);
+        el.setAttribute('aria-label', `${frame.label} ${frame.shape} frame`);
+        return { frame, el };
+    });
+    const showFrame = () => {
+        const current = api!.getFrame();
+        noFrameButton.setAttribute('aria-pressed', '' + !current);
+        byId('corner-note').hidden = current?.shape !== 'circle';
+        frameButtons.forEach((b) => b.el.setAttribute('aria-pressed', '' + (b.frame === current)));
+    };
+    showFrame();
+    api.onChange(showFrame);
 
     stage.addEventListener('pointerdown', () => togglePanel(), true);
     // Drawing uses pointer events. Without this, a browser can read a quick stroke as a

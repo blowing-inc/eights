@@ -160,6 +160,8 @@ test('a drawing moves between devices, and a newer save is never overwritten sil
   await stroke(artist, [[-.3, 0], [.3, 0]])
   await tool(artist, 'Background').tap()
   await tool(artist, 'Night background').tap()
+  await tool(artist, 'Frame').tap()
+  await tool(artist, 'Gold circle frame').tap()
   // Saving finishes a move that is still open.
   await tool(artist, 'Select').tap()
   await tool(artist, 'Whole layer').tap()
@@ -174,8 +176,8 @@ test('a drawing moves between devices, and a newer save is never overwritten sil
     await openEditor(second, name)
     await isOpen(second)
     await tool(second, 'Layers').tap()
-    await expect(editor(second).locator('#layers').locator('.kl-layer')).toHaveCount(3)
-    for (const layer of ['Layer 1', 'Drawing', 'Background']) await expect(editor(second).locator('#layers').getByText(layer)).toBeVisible()
+    await expect(editor(second).locator('#layers').locator('.kl-layer')).toHaveCount(4)
+    for (const layer of ['Frame · Gold circle', 'Layer 1', 'Drawing', 'Background']) await expect(editor(second).locator('#layers').getByText(layer)).toBeVisible()
     await tool(second, 'Background').tap()
     await expect(tool(second, 'Night background')).toHaveAttribute('aria-pressed', 'true')
     await capture(second, 'Reopened on a tablet')
@@ -195,6 +197,8 @@ test('a drawing moves between devices, and a newer save is never overwritten sil
     const [a, b] = await submitted(id)
     const [x, y] = await Promise.all([a, b].map(p => pixels(second, '/storage/v1/object/public/portraits/' + p.image_path)))
     expect(x.data).toEqual(y.data)
+    // The stored card image is see-through outside the circle, and only there.
+    expect([x.data[3], x.data[x.data.length - 1], x.data[(256 * 512 + 256) * 4 + 3]]).toEqual([0, 0, 255])
 
     // Reloading the newer one discards the local changes.
     await button(second, '✏️ Draw portrait').click()

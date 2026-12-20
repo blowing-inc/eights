@@ -117,8 +117,13 @@ button:disabled {
 
 #tools {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 4px;
+}
+
+/* The longest label gets the spare place. */
+#tools button[data-panel='background'] {
+    grid-column: span 2;
 }
 
 #tools button {
@@ -330,6 +335,7 @@ button:disabled {
 }
 
 #background,
+#frame,
 #layers,
 #view {
     position: absolute;
@@ -345,6 +351,7 @@ button:disabled {
 }
 
 #background,
+#frame,
 #layers {
     width: 292px;
     max-width: calc(100vw - 16px);
@@ -356,7 +363,8 @@ button:disabled {
     padding: 8px;
 }
 
-#background p {
+#background p,
+#frame p {
     margin: 0;
     padding: 0 12px 12px;
     font-size: 13px;
@@ -366,14 +374,16 @@ button:disabled {
     padding-top: 12px;
 }
 
-#backgrounds:not([hidden]) {
+#backgrounds:not([hidden]),
+#frames {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
     padding: 8px;
 }
 
-#backgrounds button {
+#backgrounds button,
+#frame button {
     display: grid;
     gap: 3px;
     padding: 3px 3px 5px;
@@ -387,10 +397,24 @@ button:disabled {
     touch-action: manipulation;
 }
 
-#backgrounds button[aria-pressed='true'] {
+#backgrounds button[aria-pressed='true'],
+#frame button[aria-pressed='true'] {
     border-color: var(--accent);
     background: var(--active);
     box-shadow: 0 0 0 1px var(--accent);
+}
+
+#frame > button {
+    width: calc(100% - 16px);
+    min-height: 36px;
+    margin: 8px 8px 0;
+    place-items: center;
+    font-size: 13px;
+}
+
+#frames canvas {
+    width: 100%;
+    aspect-ratio: 1;
 }
 
 /* The checks show through where a background is clear. */
@@ -420,6 +444,7 @@ button:disabled {
 
 #status[hidden],
 #background[hidden],
+#frame[hidden],
 #layers[hidden] {
     display: none;
 }
@@ -427,7 +452,7 @@ button:disabled {
 /* Room for one row. Landscape keeps two, in its side panel. */
 @media (min-width: 600px) and (orientation: portrait) {
     #tools {
-        grid-template-columns: repeat(10, minmax(0, 1fr));
+        grid-template-columns: repeat(12, minmax(0, 1fr));
     }
 }
 
@@ -449,6 +474,7 @@ button:disabled {
     }
 
     #background,
+    #frame,
     #layers,
     #view {
         right: calc(clamp(312px, 34vw, 340px) + 8px);
@@ -458,7 +484,7 @@ button:disabled {
     }
 }
 
-/* "Background" is the longest label. */
+/* Narrow buttons. */
 @media (max-width: 340px), (orientation: landscape) and (max-width: 1000px) {
     #tools button {
         font-size: 10px;

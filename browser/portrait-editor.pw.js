@@ -92,6 +92,13 @@ async function pickBackground(page, name) {
   await tool(page, 'Background').click()
 }
 
+async function pickFrame(page, name) {
+  if (await editor(page).locator('#frame').isHidden()) await tool(page, 'Frame').click()
+  await tool(page, name).click()
+  await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'true')
+  await tool(page, 'Frame').click()
+}
+
 // A red disc left of the middle, on Drawing. The Meadow behind it has plain sky there.
 async function redDisc(page, box) {
   await pickBackground(page, 'Meadow')
@@ -606,8 +613,13 @@ test('the editor controls are labeled and large enough at every size', async ({ 
     const panel = await editor(page).locator('#background').boundingBox()
     expect(panel.x).toBeGreaterThanOrEqual(0)
     expect(panel.y).toBeGreaterThanOrEqual(0)
-    for (const name of ['Pen', 'Select']) {
+    for (const name of ['Pen', 'Frame', 'Select']) {
       await tool(page, name).click()
+      if (name === 'Frame') {
+        const frames = await editor(page).locator('#frame').boundingBox()
+        expect(frames.x).toBeGreaterThanOrEqual(0)
+        expect(frames.y).toBeGreaterThanOrEqual(0)
+      }
       for (const isMoving of name === 'Select' ? [false, true] : [false]) {
         if (isMoving) await tool(page, 'Whole layer').click()
         await page.screenshot({ path: info.outputPath(`${width}-${name}-${isMoving ? 'moving' : 'idle'}.png`) })
@@ -615,7 +627,7 @@ test('the editor controls are labeled and large enough at every size', async ({ 
           .exclude(['iframe', '.top-overlay']) // Klecks' zoom message, caught while it fades
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
         expect(violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([])
-        const small = await editor(page).locator('#controls button:visible, #background button:visible').evaluateAll(all => all.filter(el => {
+        const small = await editor(page).locator('#controls button:visible, #background button:visible, #frame button:visible').evaluateAll(all => all.filter(el => {
           const { width, height, right } = el.getBoundingClientRect()
           return width < 24 || height < 24 || right > innerWidth || el.scrollWidth > el.clientWidth + 1
         }).map(el => el.textContent || el.ariaLabel))
@@ -623,7 +635,7 @@ test('the editor controls are labeled and large enough at every size', async ({ 
         if (isMoving) await tool(page, 'Cancel move').click()
       }
     }
-    await tool(page, 'Background').click()
+    await tool(page, 'Frame').click()
   }
 })
 
@@ -730,6 +742,9 @@ test('the background layer cannot be drawn on, moved, merged or removed', async 
   await expect(panel.getByTitle(/Remove Layer/i)).toBeDisabled()
   await tool(page, 'Layers').click()
   await drag(page, box, [[-.2, 0], [.2, 0]])
+  await tool(page, 'Undo').click()
+  expect(await colors(page, [0, 0])).toEqual([WHITE])
+  await tool(page, 'Redo').click()
   await setVisible(page, 'Background', false)
   expect(await colors(page, [0, 0], [0, .5])).toEqual([[0, 0, 0, 255], CLEAR])
   await setVisible(page, 'Background', true)
@@ -778,4 +793,213 @@ test('moving over the edge of the canvas cuts the drawing only when applied', as
   await tool(page, 'Undo').click()
   await tool(page, 'Undo').click()
   expect(await colors(page, [-.4, -.1], [-.4, .1], [-.4, -.95])).toEqual([RED, RED, SKY])
+})
+
+// How see-through the submitted picture is inside and outside the circle, leaving out its smooth edge.
+const alphaOfCircle = page => page.evaluate(async () => {
+  const { data } = await window.pixels(window.sent.png)
+  const wrong = { inside: 0, outside: 0 }
+  for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) {
+    const distance = Math.hypot(x + .5 - 512, y + .5 - 512), alpha = data[(y * 1024 + x) * 4 + 3]
+    if (distance < 508 && alpha !== 255) wrong.inside++
+    if (distance > 512 && alpha !== 0) wrong.outside++
+  }
+  return wrong
+})
+// What the editor itself shows there, as [r, g, b, a].
+const shown = (page, box, ...points) => editor(page).locator('#stage canvas').first().evaluate((canvas, points) => {
+  const { width, height } = canvas.getBoundingClientRect(), context = canvas.getContext('2d')
+  return points.map(([x, y]) => [...context.getImageData(Math.round(x * canvas.width / width), Math.round(y * canvas.height / height), 1, 1).data])
+}, points.map(([x, y]) => [box.width / 2 + box.r * x, box.height / 2 + box.r * y]))
+// Remembers the last submitted picture, then counts the pixels that differ from it.
+const keepPlain = page => page.evaluate(async () => { window.plain = (await window.pixels(window.sent.png)).data })
+const changedPixels = page => page.evaluate(async () => {
+  const { data } = await window.pixels(window.sent.png)
+  let changed = 0
+  for (let i = 0; i < data.length; i += 4) if ([0, 1, 2, 3].some(c => data[i + c] !== window.plain[i + c])) changed++
+  return changed
+})
+const CORNER = [-.88, -.88], RIM = [0, -.91] // under a circle's cut, and on every frame's band
+
+test('frames go over the drawing, cut true corners and come off again', async ({ page }, info) => {
+  await openEditor(page)
+  const box = await canvas(page)
+  await redDisc(page, box)
+  // Red in the corner, which a circle hides.
+  await tool(page, 'Pen').click()
+  await drag(page, box, [[-.9, -.88], [-.86, -.88]])
+  const before = await colors(page, CORNER, [-.4, 0], RIM)
+  const mark = before[0] // the pen rounds its color by one step
+  expect(mark[0] - mark[1]).toBeGreaterThan(150)
+  expect(before.slice(1)).toEqual([RED, SKY])
+  await keepPlain(page)
+
+  await pickFrame(page, 'Gold square frame')
+  expect(await layers(page)).toEqual(['Frame · Gold square', 'Drawing', 'Background · Meadow'])
+  const [corner, disc, rim] = await colors(page, CORNER, [-.4, 0], RIM)
+  expect([disc, rim[3], corner[3]]).toEqual([RED, 255, 255])
+  expect(rim).not.toEqual(SKY)
+  // Square edges: opaque right into the corners.
+  expect((await colors(page, [-1, -1], [1, 1], [-1, 1], [1, -1])).map(color => color[3])).toEqual([255, 255, 255, 255])
+
+  for (const name of ['Gold', 'Comic', 'Marquee', 'Hazard']) {
+    await pickFrame(page, name + ' circle frame')
+    expect(await colors(page, CORNER, [-.4, 0])).toEqual([CLEAR, RED])
+    expect(await alphaOfCircle(page), name).toEqual({ inside: 0, outside: 0 })
+  }
+  // The editor shows the same thing as the picture it makes.
+  await tool(page, 'View').click()
+  await tool(page, 'Fit to screen').click()
+  await tool(page, 'View').click()
+  await expect.poll(() => shown(page, box, CORNER, [-.4, 0])).toEqual([CLEAR, RED])
+  await page.screenshot({ path: info.outputPath('circle.png') })
+
+  // Each choice was one step.
+  await tool(page, 'Undo').click()
+  expect((await layers(page))[0]).toBe('Frame · Marquee circle')
+  for (let i = 0; i < 4; i++) await tool(page, 'Undo').click()
+  expect(await layers(page)).toEqual(['Drawing', 'Background · Meadow'])
+  await submit(page)
+  expect(await changedPixels(page)).toBe(0)
+  for (let i = 0; i < 2; i++) await tool(page, 'Redo').click()
+  expect((await layers(page))[0]).toBe('Frame · Gold circle')
+  expect(await colors(page, CORNER, [-.4, 0])).toEqual([CLEAR, RED])
+
+  // The corner is still in the saved file and comes back without the frame.
+  for (let i = 0; i < 2; i++) {
+    await reopen(page)
+    expect(await layers(page)).toEqual(['Frame · Gold circle', 'Drawing', 'Background · Meadow'])
+    expect(await colors(page, CORNER, [-.4, 0])).toEqual([CLEAR, RED])
+  }
+  await tool(page, 'Pen').click()
+  await drag(page, box, [[.2, .5], [.4, .5]])
+  expect((await colors(page, [.3, .5]))[0]).toEqual([0, 0, 0, 255])
+  await tool(page, 'Undo').click()
+  await tool(page, 'Frame').click()
+  await expect(tool(page, 'Gold circle frame')).toHaveAttribute('aria-pressed', 'true')
+  await tool(page, 'Frame').click()
+  await pickFrame(page, 'No frame')
+  await submit(page)
+  expect(await changedPixels(page)).toBe(0)
+  // Undo brings the frame back, and drawing still goes below it.
+  await tool(page, 'Undo').click()
+  expect((await layers(page))[0]).toBe('Frame · Gold circle')
+  await tool(page, 'Pen').click()
+  await drag(page, box, [[-.1, .6], [.1, .6]])
+  await pickFrame(page, 'No frame')
+  expect((await colors(page, [0, .6], CORNER))).toEqual([[0, 0, 0, 255], mark])
+})
+
+test('the frame stays on top, out of the way of every tool', async ({ page }, info) => {
+  await openEditor(page)
+  const box = await canvas(page)
+  const panel = editor(page).locator('#layers'), row = name => layerRow(page, name)
+  await pickFrame(page, 'Comic circle frame')
+  // A fill runs under the frame and into the corners.
+  await tool(page, 'Red').click()
+  await tool(page, 'Fill').click()
+  await page.mouse.click(box.cx, box.cy)
+  expect(await colors(page, [0, 0], CORNER)).toEqual([RED, CLEAR])
+  await setVisible(page, 'Frame', false)
+  expect(await colors(page, [0, 0], CORNER, RIM, [1, 1])).toEqual([RED, RED, RED, RED])
+  await tool(page, 'Frame').click()
+  await expect(tool(page, 'No frame')).toHaveAttribute('aria-pressed', 'true')
+  await pickFrame(page, 'Comic circle frame')
+  expect(await colors(page, CORNER)).toEqual([CLEAR])
+
+  await tool(page, 'Layers').click()
+  await expect(row('Frame')).toContainText('Locked')
+  await row('Frame').locator('.kl-layer__label').click()
+  await row('Frame').locator('.kl-layer__label').dblclick()
+  await expect(row('Drawing')).toHaveClass(/kl-layer--selected/)
+  await expect(panel.getByTitle(/Remove Layer/i)).toBeDisabled()
+  const dragRow = async (name, dy) => {
+    const at = await row(name).locator('.kl-layer__label').boundingBox()
+    await page.mouse.move(at.x + 20, at.y + 8); await page.mouse.down()
+    await page.mouse.move(at.x + 20, at.y + 8 + dy, { steps: 8 }); await page.mouse.up()
+  }
+  await dragRow('Drawing', -60)
+  await dragRow('Frame', 60)
+  expect(await layers(page)).toEqual(['Frame · Comic circle', 'Drawing', 'Background · White'])
+
+  // It does not use up a layer. A full drawing can still get one, change it and lose it.
+  await pickFrame(page, 'No frame')
+  await tool(page, 'Layers').click()
+  const add = panel.getByTitle(/New Layer/i).first()
+  for (let i = 0; i < 6; i++) await add.click()
+  await expect(add).toBeDisabled()
+  await tool(page, 'Layers').click()
+  const full = await layers(page)
+  expect(full).toHaveLength(8)
+  await pickFrame(page, 'Hazard circle frame')
+  expect(await layers(page)).toEqual(['Frame · Hazard circle', ...full])
+  await tool(page, 'Layers').click()
+  await expect(add).toBeDisabled()
+  await page.screenshot({ path: info.outputPath('full.png') })
+  await submit(page)
+  await reopen(page)
+  expect(await layers(page)).toEqual(['Frame · Hazard circle', ...full])
+  await tool(page, 'Layers').click()
+  await expect(panel.locator('.kl-layer--selected .kl-layer__label')).toHaveText(full[0])
+  await panel.getByTitle(/Remove Layer/i).click()
+  await expect(panel.locator('.kl-layer--selected .kl-layer__label')).toHaveText(full[1])
+  await add.click()
+  await expect(add).toBeDisabled()
+  await tool(page, 'Layers').click()
+  expect((await layers(page))[0]).toBe('Frame · Hazard circle')
+
+  // Clear starts the drawing over. The background and frame are choices, so they stay.
+  page.once('dialog', dialog => dialog.accept())
+  await tool(page, 'View').click()
+  await tool(page, 'Clear drawing').click()
+  expect(await layers(page)).toEqual(['Frame · Hazard circle', 'Drawing', 'Background · White'])
+  expect(await colors(page, [0, 0], CORNER)).toEqual([WHITE, CLEAR])
+  await tool(page, 'Pen').click()
+  await drag(page, box, [[-.1, 0], [.1, 0]])
+  expect((await colors(page, [0, 0]))[0]).not.toEqual(WHITE)
+  for (let i = 0; i < 2; i++) await tool(page, 'Undo').click()
+  expect(await layers(page)).toHaveLength(9)
+  expect(await colors(page, [0, 0], CORNER)).toEqual([RED, CLEAR])
+})
+
+test('a recovery copy keeps the frame and everything under it', async ({ page }) => {
+  await openEditor(page)
+  const box = await canvas(page)
+  await redDisc(page, box)
+  await pickFrame(page, 'Gold circle frame')
+  // Half of a move into the hidden corner is still open when the copy is made.
+  await tool(page, 'Select').click()
+  await drag(page, box, around(-.4, 0, .25))
+  await drag(page, box, [[-.4, 0], [-.85, -.85]])
+  // Ask for a copy, as Eights does. A timed one can fall in the middle of the drag.
+  await page.evaluate(() => frames[0].postMessage({ source: 'eights', type: 'copy' }, location.origin))
+  await page.waitForFunction(() => window.heard.some(m => m.isRequested && m.psd))
+  await page.evaluate(() => { window.copy = window.heard.findLast(m => m.isRequested) })
+  await reopen(page, 'copy')
+  expect(await layers(page)).toEqual(['Frame · Gold circle', 'Drawing', 'Background · Meadow'])
+  expect(await colors(page, [-.4, 0], CORNER)).toEqual([SKY, CLEAR])
+  await pickFrame(page, 'No frame')
+  expect(await colors(page, [-.4, 0], CORNER)).toEqual([SKY, RED])
+})
+
+test('a drawing saved with one layer can have a frame and lose it again', async ({ page }) => {
+  const old = gunzipSync(readFileSync('browser/portrait-one-layer.psd.gz')).toString('base64')
+  await page.evaluate(async data => { window.old = await (await fetch('data:image/vnd.adobe.photoshop;base64,' + data)).blob() }, old)
+  await reopen(page, 'old')
+  const before = await colors(page, [0, 0], [.9, .9])
+  await keepPlain(page)
+  await pickFrame(page, 'Marquee circle frame')
+  expect(await colors(page, [0, 0], [.9, .9])).toEqual([before[0], CLEAR])
+  await reopen(page)
+  expect(await layers(page)).toEqual(['Frame · Marquee circle', 'Drawing'])
+  // What the eraser leaves is still white here, as it was.
+  await tool(page, 'Eraser').click()
+  const box = await canvas(page)
+  await drag(page, box, [[-.1, 0], [.1, 0]])
+  expect(await colors(page, [0, 0])).toEqual([WHITE])
+  await tool(page, 'Undo').click()
+  await pickFrame(page, 'No frame')
+  expect(await layers(page)).toEqual(['Drawing'])
+  await submit(page)
+  expect(await changedPixels(page)).toBe(0)
 })

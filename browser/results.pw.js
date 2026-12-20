@@ -176,6 +176,7 @@ for (const place of ['at the table', 'in The Chronicles']) test(`portraits switc
   await then(moss).focus()
   await page.keyboard.press('Enter')
   await expect(shown).toHaveAttribute('src', /f0-20/)
+  await expect(moss.locator('.matchup-details .portrait-empty')).toBeHidden() // it would show through a round portrait
   await expect(now(moss)).toBeFocused()
   await expect(disclosure(moss)).toHaveAttribute('aria-expanded', 'true')
   await page.keyboard.press('Space')

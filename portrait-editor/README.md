@@ -39,8 +39,11 @@ Needs Node 24, Git and npm. The same commit gives identical files each time.
 
 ## Changes to Klecks
 
-- `kl-canvas.ts`: 8 layers instead of 16. New `portraitFill`, which fills line edges without a halo, and
-  `setPortraitBackground`.
+- `kl-canvas.ts`: 8 layers instead of 16, not counting a frame. New `portraitFill`, which fills line edges without a
+  halo, `setPortraitBackground` and `setPortraitFrame`.
+- `layer-compositor.ts`: cuts the corners for a round frame. The view, the PNG and the PSD preview all use it.
+- `project-to-composed.ts`, `kl-canvas.ts`: the active layer in the history is never the background or the frame. Klecks
+  records each stroke on that layer, so Undo would otherwise miss it.
 - `kl-app.ts`: an optional `portrait` mode. It hides Klecks' own toolbars, sizes the canvas to its parent
   element, limits shortcuts to the offered tools, and leaves unsaved-work warnings to Eights.
 - `line-smoothing.ts`: a stroke ends where the pointer was lifted. Klecks stops short when a quick stroke ends,
@@ -52,7 +55,7 @@ Needs Node 24, Git and npm. The same commit gives identical files each time.
 - `free-transform.ts`: a class on the handles, so `portrait.css` can give fingers a larger target.
 - `easel.config.ts`: no double-tap to fit the view. Waiting for a second tap delayed every fill and dot by 300 ms,
   so a fill could land in the next color. The View panel has a Fit button.
-- `layers-ui.ts`: in `portrait` mode the panel has no blending, clipping or advanced merge menu, and the background is locked.
+- `layers-ui.ts`: in `portrait` mode the panel has no blending, clipping or advanced merge menu, and the background and frame are locked.
 
 Filters, shapes, text, warping, image import and the other brushes are hidden, not removed, which keeps the patch small.
 
@@ -77,6 +80,19 @@ editor knows it again. The separator keeps it apart from a layer that a player c
 
 Older drawings have no such layer and are never given one. Their white is part of the drawing and would cover it.
 A clear background gives a transparent PNG. Cards then show their own color behind it, which is dark in the dark theme.
+
+## Frames
+
+`frame.ts` draws each frame in code, as square and as circle. To add one, add it to `STYLES`. Keep existing names here too.
+
+A frame is the top PSD layer, named `Frame · Gold circle` and so on. It is locked like the background, can be added to any
+drawing, including older ones, and is added, replaced or removed in one undo step. Clear drawing keeps it. It does not count
+toward the eight layers, so a full drawing can still get one. Such a file has nine layers, which an editor from
+before frames refuses to open.
+
+A circle makes everything outside it transparent, but only when the layers are combined. The layers themselves stay whole in
+the PSD and in recovery copies, so removing the frame brings the corners back exactly. Other PSD programs show the layers
+without the cut.
 
 ## Select and move
 

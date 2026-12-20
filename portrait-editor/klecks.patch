@@ -112,20 +112,21 @@ index ae0a77c..a61beac 100644
          }
          this.selectTool.reset();
 diff --git a/src/app/script/app/kl-app.ts b/src/app/script/app/kl-app.ts
-index bea10c1..cdfcf6b 100644
+index bea10c1..46e4249 100644
 --- a/src/app/script/app/kl-app.ts
 +++ b/src/app/script/app/kl-app.ts
-@@ -76,6 +76,9 @@ import { getSelectionPath2d } from '../bb/multi-polygon/get-selection-path-2d';
+@@ -76,6 +76,10 @@ import { getSelectionPath2d } from '../bb/multi-polygon/get-selection-path-2d';
  import { ToolspaceTopRow } from '../klecks/ui/components/toolspace-top-row';
  import { setupUnfocusOnClickService } from '../klecks/ui/onfocus-on-click-service';
  import { FloatingLayerPreview } from '../klecks/ui/components/floating-layer-preview';
 +import { getNextLayerId } from '../klecks/history/get-next-layer-id';
 +import { countLockedLayers, getBackground } from '../portrait/background';
++import { countLayersBelowFrame, getFrame } from '../portrait/frame';
 +import { TPortraitApi, TPortraitOptions, TPortraitTool } from '../portrait/portrait-api';
  
  const toolPaintImg = getIconUrl('tool-paint');
  const toolHandImg = getIconUrl('tool-hand');
-@@ -142,6 +145,7 @@ export type TKlAppParams = {
+@@ -142,6 +146,7 @@ export type TKlAppParams = {
      };
      aboutEl?: HTMLElement; // replaces info about Klecks in settings tab
      klRecoveryManager?: KlRecoveryManager; // undefined if IndexedDB fails connecting
@@ -133,7 +134,7 @@ index bea10c1..cdfcf6b 100644
  };
  
  type TKlAppToolId =
-@@ -190,6 +194,8 @@ export class KlApp {
+@@ -190,6 +195,8 @@ export class KlApp {
      private readonly unloadWarningTrigger: UnloadWarningTrigger | undefined;
      private lastSavedHistoryIndex: number = 0;
      private readonly klHistory: KlHistory;
@@ -142,7 +143,7 @@ index bea10c1..cdfcf6b 100644
  
      private updateLastSaved(): void {
          this.lastSavedHistoryIndex = this.klHistory.getTotalIndex();
-@@ -198,6 +204,15 @@ export class KlApp {
+@@ -198,6 +205,15 @@ export class KlApp {
      }
  
      private updateCollapse(): void {
@@ -158,7 +159,7 @@ index bea10c1..cdfcf6b 100644
          this.mobileUi.setOrientation(this.uiLayout);
          if (this.uiWidth < this.collapseThreshold) {
              this.mobileUi.setIsVisible(true);
-@@ -271,6 +286,7 @@ export class KlApp {
+@@ -271,6 +287,7 @@ export class KlApp {
  
      constructor(p: TKlAppParams) {
          setupUnfocusOnClickService();
@@ -166,7 +167,7 @@ index bea10c1..cdfcf6b 100644
          this.embed = p.embed;
          this.helpPath = p.helpPath ?? 'help.html';
          // default 2048, unless your screen is bigger than that (that computer then probably has the horsepower for that)
-@@ -298,8 +314,8 @@ export class KlApp {
+@@ -298,8 +315,8 @@ export class KlApp {
              },
          });
  
@@ -177,7 +178,19 @@ index bea10c1..cdfcf6b 100644
          let exportType: TExportType = 'png';
  
          const initialWidth = Math.max(
-@@ -405,6 +421,7 @@ export class KlApp {
+@@ -378,7 +395,10 @@ export class KlApp {
+         let currentBrushUi: TBrushUiInstance<any>;
+         let currentBrushId: TBrushId;
+         let lastNonEraserBrushId: TBrushId;
+-        let currentLayerIndex: number = this.klCanvas.getLayerCount() - 1;
++        let currentLayerIndex: number =
++            (this.portrait
++                ? countLayersBelowFrame(this.klCanvas.getLayers())
++                : this.klCanvas.getLayerCount()) - 1;
+ 
+         // when cycling through brushes you need to know the next non-eraser brush
+         const getNextBrushId = (): TBrushId => {
+@@ -405,6 +425,7 @@ export class KlApp {
                  currentBrushUi.setColor(color);
                  this.mobileColorUi.setColor(color);
                  currentColor = BB.copyObj(color);
@@ -185,7 +198,7 @@ index bea10c1..cdfcf6b 100644
              },
              onSetSize: (size) => {
                  currentBrushUi.setSize(size);
-@@ -512,7 +529,10 @@ export class KlApp {
+@@ -512,7 +533,10 @@ export class KlApp {
  
          const undo = (showMessage?: boolean) => {
              if (!tempHistory.canDecreaseIndex()) {
@@ -197,7 +210,7 @@ index bea10c1..cdfcf6b 100644
              }
              const composedBefore = this.klHistory.getComposed();
              const result = klHistoryExecutor.undo();
-@@ -543,7 +563,12 @@ export class KlApp {
+@@ -543,7 +567,12 @@ export class KlApp {
  
          const klAppSelect = new KlAppSelect({
              klCanvas: this.klCanvas,
@@ -211,7 +224,7 @@ index bea10c1..cdfcf6b 100644
              getCurrentLayerIndex: () => currentLayerIndex,
              onUpdateProject: () => this.easelProjectUpdater.update(),
              klHistory: this.klHistory,
-@@ -673,10 +698,22 @@ export class KlApp {
+@@ -673,10 +702,22 @@ export class KlApp {
                              this.mobileColorUi.setIsEyedropping(false);
                              this.easel.setTool(this.toolspaceToolRow.getActive());
                          }
@@ -234,7 +247,7 @@ index bea10c1..cdfcf6b 100644
                          this.klCanvas.floodFill(
                              currentLayerIndex,
                              p.x,
-@@ -873,6 +910,23 @@ export class KlApp {
+@@ -873,6 +914,23 @@ export class KlApp {
                      event.preventDefault();
                      redo();
                  }
@@ -258,7 +271,7 @@ index bea10c1..cdfcf6b 100644
                  if (!this.embed) {
                      if (['ctrl+s', 'cmd+s'].includes(comboStr) && !isRepeat) {
                          event.preventDefault();
-@@ -1193,6 +1247,9 @@ export class KlApp {
+@@ -1193,6 +1251,9 @@ export class KlApp {
  
          let overlayToolspace;
          setTimeout(() => {
@@ -268,18 +281,19 @@ index bea10c1..cdfcf6b 100644
              overlayToolspace = new KL.OverlayToolspace({
                  enabledTest: () => {
                      return KL.DIALOG_COUNTER.get() === 0 && !this.easel.getIsLocked();
-@@ -1426,6 +1483,10 @@ export class KlApp {
+@@ -1426,6 +1487,11 @@ export class KlApp {
          };
  
          const setCurrentLayer = (index: number) => {
 +            if (this.portrait) {
-+                const lowest = countLockedLayers(this.klCanvas.getLayers());
-+                index = Math.min(Math.max(index, lowest), this.klCanvas.getLayerCount() - 1);
++                const layers = this.klCanvas.getLayers();
++                index = Math.max(index, countLockedLayers(layers));
++                index = Math.min(index, countLayersBelowFrame(layers) - 1);
 +            }
              currentLayerIndex = index;
              currentBrushUi.setLayer(this.klCanvas.getLayer(currentLayerIndex));
          };
-@@ -1653,6 +1714,7 @@ export class KlApp {
+@@ -1653,6 +1719,7 @@ export class KlApp {
              klHistory: this.klHistory,
              onUpdateProject: () => this.easelProjectUpdater.update(),
              onClearLayer: () => clearLayer(false, true),
@@ -287,7 +301,7 @@ index bea10c1..cdfcf6b 100644
          });
          this.layerPreview = new KL.LayerPreview({
              klRootEl: this.rootEl,
-@@ -1695,6 +1757,7 @@ export class KlApp {
+@@ -1695,6 +1762,7 @@ export class KlApp {
              tempHistory,
              onCanUndoRedoChange: (canUndo, canRedo) => {
                  this.toolspaceToolRow.updateUndoRedo(canUndo, canRedo);
@@ -295,7 +309,7 @@ index bea10c1..cdfcf6b 100644
                  this.mobileUi.updateUndoRedo(canUndo, canRedo);
              },
          });
-@@ -2249,10 +2312,12 @@ export class KlApp {
+@@ -2249,10 +2317,12 @@ export class KlApp {
              );
          }
  
@@ -312,7 +326,7 @@ index bea10c1..cdfcf6b 100644
  
          {
              window.addEventListener('resize', () => {
-@@ -2327,6 +2392,113 @@ export class KlApp {
+@@ -2327,6 +2397,132 @@ export class KlApp {
              });
          }
          this.saveReminder?.init();
@@ -375,25 +389,44 @@ index bea10c1..cdfcf6b 100644
 +                        ctx.fillRect(0, 0, width, height);
 +                        return { ...layer, image, id: getNextLayerId() };
 +                    });
-+                    // The chosen background stays. reset() clears the original, so draw a copy.
-+                    const [background] = this.klCanvas.getLayers();
-+                    if (getBackground([background])) {
-+                        const ctx = BB.ctx(layers[0].image);
++                    // The chosen background and frame stay. reset() clears the originals, so
++                    // draw copies.
++                    const oldLayers = this.klCanvas.getLayers();
++                    const keep = (target: (typeof layers)[0], source: (typeof oldLayers)[0]) => {
++                        const ctx = BB.ctx(target.image);
 +                        ctx.clearRect(0, 0, width, height);
-+                        ctx.drawImage(background.canvas, 0, 0);
-+                        layers[0].name = background.name;
-+                        layers[0].isVisible = background.isVisible;
++                        ctx.drawImage(source.canvas, 0, 0);
++                        target.name = source.name;
++                        target.isVisible = source.isVisible;
++                    };
++                    if (getBackground(oldLayers)) {
++                        keep(layers[0], oldLayers[0]);
++                    }
++                    if (getFrame(oldLayers)) {
++                        const image = BB.canvas(width, height);
++                        const frame = { ...layers[0], image, id: getNextLayerId() };
++                        keep(frame, oldLayers[oldLayers.length - 1]);
++                        layers.push(frame);
 +                    }
 +                    const topIndex = this.klCanvas.reset({ width, height, layers });
 +                    layers.forEach((layer) => BB.freeCanvas(layer.image));
 +                    setCurrentLayer(topIndex);
-+                    this.layersUi.update(topIndex);
++                    this.layersUi.update(currentLayerIndex);
 +                    this.easelProjectUpdater.update();
 +                },
 +                getBackground: () => getBackground(this.klCanvas.getLayers())?.id,
 +                setBackground: (background) => {
 +                    applyUncommitted();
 +                    this.klCanvas.setPortraitBackground(background);
++                    this.easelProjectUpdater.update();
++                },
++                getFrame: () => {
++                    const layers = this.klCanvas.getLayers();
++                    return layers[layers.length - 1].isVisible ? getFrame(layers) : undefined;
++                },
++                setFrame: (frame) => {
++                    applyUncommitted();
++                    this.klCanvas.setPortraitFrame(frame);
 +                    this.easelProjectUpdater.update();
 +                },
 +                setSelectShape: (shape) => klAppSelect.setShape(shape),
@@ -412,7 +445,7 @@ index bea10c1..cdfcf6b 100644
 +                layersEl: this.layersUi.getElement(),
 +                showLayers: (isVisible) => {
 +                    this.layersUi.setIsVisible(isVisible);
-+                    isVisible && this.layersUi.update();
++                    isVisible && this.layersUi.update(currentLayerIndex);
 +                },
 +                getChangeCount: () => this.klHistory.getChangeCount() + pendingChanges,
 +                onChange: (listener) => {
@@ -426,7 +459,7 @@ index bea10c1..cdfcf6b 100644
      }
  
      // -------- interface --------
-@@ -2336,6 +2508,11 @@ export class KlApp {
+@@ -2336,6 +2532,11 @@ export class KlApp {
      }
  
      resize(w: number, h: number): void {
@@ -439,10 +472,10 @@ index bea10c1..cdfcf6b 100644
          if (window.scrollY > 0) {
              window.scrollTo(0, 0);
 diff --git a/src/app/script/klecks/canvas/kl-canvas.ts b/src/app/script/klecks/canvas/kl-canvas.ts
-index 54fe3dc..a13abe8 100644
+index 54fe3dc..6f67de8 100644
 --- a/src/app/script/klecks/canvas/kl-canvas.ts
 +++ b/src/app/script/klecks/canvas/kl-canvas.ts
-@@ -2,6 +2,14 @@ import { BB } from '../../bb/bb';
+@@ -2,6 +2,21 @@ import { BB } from '../../bb/bb';
  import { ctx, freeCanvas } from '../../bb/base/canvas';
  import { changeCanvasDimensions } from '../../bb/base/change-canvas-dimensions';
  import { floodFillBits } from '../image-operations/flood-fill';
@@ -454,10 +487,17 @@ index 54fe3dc..a13abe8 100644
 +    getBackground,
 +    TBackground,
 +} from '../../portrait/background';
++import {
++    countLayersBelowFrame,
++    drawFrame,
++    frameLayerName,
++    getFrame,
++    TFrame,
++} from '../../portrait/frame';
  import { drawShape } from '../image-operations/shape-tool';
  import { renderText, TRenderTextParam } from '../image-operations/render-text';
  import {
-@@ -48,7 +56,7 @@ import { TIndexBounds } from '../../bb/bb-types';
+@@ -48,7 +63,7 @@ import { TIndexBounds } from '../../bb/bb-types';
  import { LayerCompositor } from './layer-compositor';
  import { getMixModeStr } from './get-mix-mode';
  
@@ -466,7 +506,35 @@ index 54fe3dc..a13abe8 100644
  
  export type TKlCanvasLayer = {
      id: TLayerId;
-@@ -1021,6 +1029,81 @@ export class KlCanvas {
+@@ -193,7 +208,7 @@ export class KlCanvas {
+                     height: this.height,
+                 },
+                 selection: { value: this.selection },
+-                activeLayerId: this.layers.at(-1)!.id,
++                activeLayerId: this.layers[countLayersBelowFrame(this.layers) - 1].id,
+                 layerMap: createLayerMap(this.layers, {
+                     attributes: 'all',
+                 }) as Record<TLayerId, THistoryEntryLayerComposed>,
+@@ -205,7 +220,7 @@ export class KlCanvas {
+     }
+ 
+     isLayerLimitReached(): boolean {
+-        return this.layers.length >= MAX_LAYERS;
++        return countLayersBelowFrame(this.layers) >= MAX_LAYERS;
+     }
+ 
+     getWidth(): number {
+@@ -509,7 +524,8 @@ export class KlCanvas {
+         BB.freeCanvas(toDeleteLayer.canvas);
+         this.layers.splice(index, 1);
+         this.updateIndices();
+-        const activeLayerIndex = Math.max(0, index - 1);
++        // Eights: never the background, or the next stroke would be recorded on it
++        const activeLayerIndex = Math.max(countLockedLayers(this.layers), index - 1);
+         const activeLayerId = this.layers[activeLayerIndex].id;
+ 
+         if (!this.klHistory.isPaused()) {
+@@ -1021,6 +1037,123 @@ export class KlCanvas {
          }
      }
  
@@ -479,15 +547,18 @@ index 54fe3dc..a13abe8 100644
 +        }
 +        const size = [0, 0, this.width, this.height] as const;
 +        const targetLayer = this.layers[layerIndex];
-+        // The background is scenery. Its shapes must not stop a fill.
++        // The background and frame are scenery. Their shapes must not stop a fill.
 +        const project = this.getProject();
-+        project.layers.splice(0, countLockedLayers(this.layers));
++        const frameIndex = countLayersBelowFrame(this.layers);
++        project.layers = project.layers.slice(countLockedLayers(this.layers), frameIndex);
 +        const composedCanvas = drawProject(project, 1);
 +        const composed = BB.ctx(composedCanvas).getImageData(...size).data;
 +        BB.freeCanvas(composedCanvas);
 +
 +        let covered: Uint8ClampedArray | undefined;
-+        const above = this.layers.slice(layerIndex + 1).filter((l) => l.isVisible && l.opacity > 0);
++        const above = this.layers
++            .slice(layerIndex + 1, frameIndex)
++            .filter((l) => l.isVisible && l.opacity > 0);
 +        if (above.length) {
 +            const canvas = BB.canvas(this.width, this.height);
 +            const ctx = BB.ctx(canvas);
@@ -545,9 +616,91 @@ index 54fe3dc..a13abe8 100644
 +        });
 +    }
 +
++    /** Eights: adds, replaces or removes the locked frame layer, as one undo step. */
++    setPortraitFrame(frame: TFrame | undefined): void {
++        const current = getFrame(this.layers);
++        let layer = this.layers[this.layers.length - 1];
++        if (frame === current && (!frame || layer.isVisible)) {
++            return;
++        }
++        if (!frame) {
++            BB.freeCanvas(layer.canvas);
++            this.layers.pop();
++        } else if (current) {
++            drawFrame(layer.context, frame);
++            layer.name = frameLayerName(frame);
++            layer.isVisible = true;
++        } else {
++            const canvas = BB.canvas(this.width, this.height);
++            layer = {
++                id: getNextLayerId(),
++                index: this.layers.length,
++                name: frameLayerName(frame),
++                mixModeStr: 'source-over',
++                hasClipping: false,
++                isVisible: true,
++                opacity: 1,
++                canvas,
++                context: BB.ctx(canvas),
++            };
++            drawFrame(layer.context, frame);
++            this.layers.push(layer);
++        }
++        this.klHistory.push({
++            layerMap: createLayerMap(
++                this.layers,
++                { attributes: ['index'] },
++                { layerId: layer.id, attributes: 'all' },
++            ),
++        });
++    }
++
      /**
       * draw geometric shape (circle, line, rect)
       * @param layerIndex
+@@ -1181,17 +1314,19 @@ export class KlCanvas {
+     }
+ 
+     getProject(): TKlProject {
++        const isCircle = getFrame(this.layers)?.shape === 'circle';
+         return {
+             projectId: this.klHistory.getComposed().projectId.value,
+             width: this.width,
+             height: this.height,
+-            layers: this.layers.map((layer) => {
++            layers: this.layers.map((layer, index) => {
+                 return {
+                     name: layer.name,
+                     isVisible: layer.isVisible,
+                     opacity: layer.opacity,
+                     mixModeStr: layer.mixModeStr,
+                     hasClipping: layer.hasClipping,
++                    cutsCircle: isCircle && index === this.layers.length - 1,
+                     image: layer.canvas,
+                 };
+             }),
+diff --git a/src/app/script/klecks/canvas/layer-compositor.ts b/src/app/script/klecks/canvas/layer-compositor.ts
+index aa7ad73..9cde0e6 100644
+--- a/src/app/script/klecks/canvas/layer-compositor.ts
++++ b/src/app/script/klecks/canvas/layer-compositor.ts
+@@ -3,6 +3,7 @@ import { ctx, freeCanvas } from '../../bb/base/canvas';
+ import { changeCanvasDimensions } from '../../bb/base/change-canvas-dimensions';
+ import type { TKlLayer } from '../kl-types';
+ import { getClippingGroups } from './get-clipping-groups';
++import { cutCircle } from '../../portrait/frame';
+ 
+ type TCompositeLayer = Omit<TKlLayer<unknown>, 'image'>;
+ type TDrawLayer<GLayer> = (target: CanvasRenderingContext2D, layer: GLayer) => void;
+@@ -57,6 +58,9 @@ export class LayerCompositor {
+             if (!base.isVisible || base.opacity === 0) {
+                 continue;
+             }
++            if (base.cutsCircle) {
++                cutCircle(targetCtx, clippingCanvasWidth, clippingCanvasHeight);
++            }
+             targetCtx.save();
+             try {
+                 targetCtx.globalCompositeOperation = base.mixModeStr;
 diff --git a/src/app/script/klecks/events/line-smoothing.ts b/src/app/script/klecks/events/line-smoothing.ts
 index 3258c31..d46b94f 100644
 --- a/src/app/script/klecks/events/line-smoothing.ts
@@ -573,6 +726,51 @@ index 3258c31..d46b94f 100644
          if (event.type === 'down') {
              this.lastMixedInput = {
                  x: event.x,
+diff --git a/src/app/script/klecks/history/push-helpers/project-to-composed.ts b/src/app/script/klecks/history/push-helpers/project-to-composed.ts
+index b8101b7..7e656a9 100644
+--- a/src/app/script/klecks/history/push-helpers/project-to-composed.ts
++++ b/src/app/script/klecks/history/push-helpers/project-to-composed.ts
+@@ -3,12 +3,19 @@ import { THistoryEntryDataComposed, THistoryEntryLayerTile } from '../history.ty
+ import { canvasToLayerTiles } from './canvas-to-layer-tiles';
+ import { getNextLayerId } from '../get-next-layer-id';
+ import { BB } from '../../../bb/bb';
++import { countLayersBelowFrame } from '../../../portrait/frame';
+ 
+ export function projectToComposed(project: TKlProject): THistoryEntryDataComposed {
+     let lastId: string = '';
++    // Eights: strokes are recorded on the active layer, so it must not be the frame
++    const activeIndex = countLayersBelowFrame(project.layers) - 1;
++    let activeLayerId: string = '';
+     const layerMap = Object.fromEntries(
+         project.layers.map((layer, index) => {
+             lastId = getNextLayerId();
++            if (index === activeIndex) {
++                activeLayerId = lastId;
++            }
+             let tiles: THistoryEntryLayerTile[] = [];
+ 
+             if (layer.image instanceof Array) {
+@@ -54,7 +61,7 @@ export function projectToComposed(project: TKlProject): THistoryEntryDataCompose
+             height: project.height,
+         },
+         selection: {},
+-        activeLayerId: lastId,
++        activeLayerId,
+         layerMap,
+     };
+ }
+diff --git a/src/app/script/klecks/kl-types.ts b/src/app/script/klecks/kl-types.ts
+index b59ad5e..25c9b55 100644
+--- a/src/app/script/klecks/kl-types.ts
++++ b/src/app/script/klecks/kl-types.ts
+@@ -79,6 +79,7 @@ export type TKlLayer<GImage> = {
+     mixModeStr: TMixMode;
+     opacity: number;
+     hasClipping: boolean;
++    cutsCircle?: boolean; // Eights: hides what the layers below have outside a circle
+     image: GImage;
+ };
+ 
 diff --git a/src/app/script/klecks/storage/kl-canvas-to-psd-blob.ts b/src/app/script/klecks/storage/kl-canvas-to-psd-blob.ts
 index 140c844..340604c 100644
 --- a/src/app/script/klecks/storage/kl-canvas-to-psd-blob.ts
@@ -607,6 +805,29 @@ index 140c844..340604c 100644
                  blendMode: blendKlToPsd(item.mixModeStr),
                  clipping: item.hasClipping,
                  left: 0,
+diff --git a/src/app/script/klecks/storage/psd.ts b/src/app/script/klecks/storage/psd.ts
+index b2ff756..0ce9a29 100644
+--- a/src/app/script/klecks/storage/psd.ts
++++ b/src/app/script/klecks/storage/psd.ts
+@@ -3,6 +3,7 @@ import { BlendMode, Layer, Psd } from 'ag-psd/dist/psd';
+ import { TKlProject, TKlPsd, TKlPsdError, TKlPsdLayer, TMixMode } from '../kl-types';
+ import { LANG } from '../../language/language';
+ import { MAX_LAYERS } from '../canvas/kl-canvas';
++import { getFrame } from '../../portrait/frame';
+ import { BB } from '../../bb/bb';
+ import { randomUuid, throwIfUndefined } from '../../bb/base/base';
+ 
+@@ -91,7 +92,9 @@ export function psdToKlPsd(psdObj: Psd): TKlPsd {
+     }
+ 
+     // count resulting layers
+-    const maxLayers = MAX_LAYERS;
++    // Eights: a frame does not use up a layer
++    const names = psdObj.children.map((item) => ({ name: item.name ?? '' }));
++    const maxLayers = MAX_LAYERS + (getFrame(names) ? 1 : 0);
+     let layerCount = 0;
+     function countWithinGroup(groupObj: Layer): number {
+         let result = 0;
 diff --git a/src/app/script/klecks/ui/components/free-transform.ts b/src/app/script/klecks/ui/components/free-transform.ts
 index 535c164..44f0744 100644
 --- a/src/app/script/klecks/ui/components/free-transform.ts
@@ -627,6 +848,39 @@ index 535c164..44f0744 100644
                  css: {
                      cursor: 'url(' + rotateImg + ') 10 10, move',
                      width: gripSize,
+diff --git a/src/app/script/klecks/ui/easel/easel-project-updater.ts b/src/app/script/klecks/ui/easel/easel-project-updater.ts
+index 580941e..4750c3c 100644
+--- a/src/app/script/klecks/ui/easel/easel-project-updater.ts
++++ b/src/app/script/klecks/ui/easel/easel-project-updater.ts
+@@ -3,6 +3,7 @@ import { Easel } from './easel';
+ import { BB } from '../../../bb/bb';
+ import { changeCanvasDimensions } from '../../../bb/base/change-canvas-dimensions';
+ import { throwIfNull } from '../../../bb/base/base';
++import { getFrame } from '../../../portrait/frame';
+ 
+ export type TEaselProjectUpdaterParams<T extends string> = {
+     klCanvas: KlCanvas;
+@@ -42,10 +43,11 @@ export class EaselProjectUpdater<T extends string> {
+             }
+         }
+         const compositeCanvas = this.compositeCanvas;
++        const isCircle = getFrame(layers)?.shape === 'circle';
+         this.easel.setProject({
+             width,
+             height,
+-            layers: layers.map((layer) => {
++            layers: layers.map((layer, index) => {
+                 return {
+                     image:
+                         layer.compositeObj && compositeCanvas
+@@ -65,6 +67,7 @@ export class EaselProjectUpdater<T extends string> {
+                     opacity: layer.opacity,
+                     mixModeStr: layer.mixModeStr,
+                     hasClipping: layer.hasClipping,
++                    cutsCircle: isCircle && index === layers.length - 1,
+                 };
+             }),
+             selection: this.klCanvas.getSelection(),
 diff --git a/src/app/script/klecks/ui/easel/easel.config.ts b/src/app/script/klecks/ui/easel/easel.config.ts
 index e2e1fd5..60f5bef 100644
 --- a/src/app/script/klecks/ui/easel/easel.config.ts
@@ -641,15 +895,23 @@ index e2e1fd5..60f5bef 100644
  // triggers for switching into temp tool
  export const TEMP_TRIGGERS_KEYS = ['space', 'alt', 'r', 'z'] as const;
 diff --git a/src/app/script/klecks/ui/tool-tabs/layers-ui/layers-ui.ts b/src/app/script/klecks/ui/tool-tabs/layers-ui/layers-ui.ts
-index edd5a56..06b45f6 100644
+index edd5a56..749ac9c 100644
 --- a/src/app/script/klecks/ui/tool-tabs/layers-ui/layers-ui.ts
 +++ b/src/app/script/klecks/ui/tool-tabs/layers-ui/layers-ui.ts
-@@ -1,3 +1,4 @@
+@@ -1,9 +1,11 @@
 +import { countLockedLayers } from '../../../../portrait/background';
++import { countLayersBelowFrame } from '../../../../portrait/frame';
  import { getIconSvg } from '../../../../icon/icon';
  import { BB } from '../../../../bb/bb';
  import { changeCanvasDimensions } from '../../../../bb/base/change-canvas-dimensions';
-@@ -45,6 +46,7 @@ export type TLayersUiParams = {
+ import { SelectCustom } from '../../components/select-custom';
+ import { PointSlider } from '../../components/point-slider';
+-import { KlCanvas, MAX_LAYERS } from '../../../canvas/kl-canvas';
++import { KlCanvas } from '../../../canvas/kl-canvas';
+ import { TMixMode } from '../../../kl-types';
+ import { LANG } from '../../../../language/language';
+ import { translateBlending } from '../../../canvas/translate-blending';
+@@ -45,6 +47,7 @@ export type TLayersUiParams = {
      klHistory: KlHistory;
      onUpdateProject: () => void; // triggers update of easel
      onClearLayer: () => void;
@@ -657,7 +919,7 @@ index edd5a56..06b45f6 100644
  };
  
  export class LayersUi {
-@@ -57,6 +59,7 @@ export class LayersUi {
+@@ -57,6 +60,7 @@ export class LayersUi {
      private klHistory: KlHistory;
      private readonly onUpdateProject: () => void;
      private readonly onClearLayer: () => void;
@@ -665,7 +927,7 @@ index edd5a56..06b45f6 100644
  
      private readonly rootEl: HTMLElement;
      private isVisible: boolean = true;
-@@ -117,14 +120,19 @@ export class LayersUi {
+@@ -117,14 +121,25 @@ export class LayersUi {
          this.klCanvas.moveLayer(this.selectedSpotIndex, newSpotIndex - oldSpotIndex);
          this.klCanvasLayerArr = this.klCanvas.getLayers();
          this.selectedSpotIndex = newSpotIndex;
@@ -676,6 +938,12 @@ index edd5a56..06b45f6 100644
 +    /** Eights: the background below this spot stays where it is. */
 +    private getLowestSpot(): number {
 +        return this.isPortrait ? countLockedLayers(this.klCanvasLayerArr) : 0;
++    }
++
++    /** Eights: the frame above this spot stays where it is. */
++    private getHighestSpot(): number {
++        const layers = this.klCanvasLayerArr;
++        return (this.isPortrait ? countLayersBelowFrame(layers) : layers.length) - 1;
      }
  
      private posToSpot(p: number): number {
@@ -683,19 +951,19 @@ index edd5a56..06b45f6 100644
          result = Math.min(this.klCanvasLayerArr.length - 1, Math.max(0, result));
          result = this.klCanvasLayerArr.length - result - 1;
 -        return result;
-+        return Math.max(this.getLowestSpot(), result);
++        return Math.min(this.getHighestSpot(), Math.max(this.getLowestSpot(), result));
      }
  
      /**
-@@ -184,6 +192,7 @@ export class LayersUi {
+@@ -184,6 +199,7 @@ export class LayersUi {
              const layercanvas = this.klCanvasLayerArr[index].context.canvas;
              const hasClipping = this.klCanvasLayerArr[index].hasClipping;
              const clippingOffset = hasClipping ? 15 : 0;
-+            const isLocked = index < this.getLowestSpot();
++            const isLocked = index < this.getLowestSpot() || index > this.getHighestSpot();
  
              const layer: TLayerEl = BB.el({
                  className: 'kl-layer',
-@@ -319,6 +328,9 @@ export class LayersUi {
+@@ -319,6 +335,9 @@ export class LayersUi {
                  });
  
                  layer.label.ondblclick = () => {
@@ -705,7 +973,7 @@ index edd5a56..06b45f6 100644
                      this.applyUncommitted();
                      this.renameLayer(layer.spot);
                  };
-@@ -329,7 +341,9 @@ export class LayersUi {
+@@ -329,7 +348,9 @@ export class LayersUi {
                      className: 'kl-layer__opacity-label',
                  });
                  layer.opacity = opacity;
@@ -716,7 +984,7 @@ index edd5a56..06b45f6 100644
  
                  css(layer.opacityLabel, {
                      position: 'absolute',
-@@ -378,6 +392,9 @@ export class LayersUi {
+@@ -378,6 +399,9 @@ export class LayersUi {
                  top: 17,
              });
              layer.opacitySlider = opacitySlider;
@@ -726,7 +994,7 @@ index edd5a56..06b45f6 100644
  
              //larger layer preview - hover
              layer.thumb.onpointerover = (e) => {
-@@ -433,6 +450,9 @@ export class LayersUi {
+@@ -433,6 +457,9 @@ export class LayersUi {
              //events for moving layers up and down
              let isDragging = false;
              const dragEventHandler = (event: TPointerEvent) => {
@@ -736,12 +1004,14 @@ index edd5a56..06b45f6 100644
                  if (
                      event.type === 'pointerdown' &&
                      event.button === 'left' &&
-@@ -519,12 +539,12 @@ export class LayersUi {
+@@ -518,13 +545,13 @@ export class LayersUi {
+     }
  
      private updateButtons(): void {
-         const maxReached = this.klCanvasLayerArr.length === MAX_LAYERS;
+-        const maxReached = this.klCanvasLayerArr.length === MAX_LAYERS;
 -        const oneLayer = this.klCanvasLayerArr.length === 1;
-+        const oneLayer = this.klCanvasLayerArr.length <= this.getLowestSpot() + 1;
++        const maxReached = this.klCanvas.isLayerLimitReached();
++        const oneLayer = this.getHighestSpot() <= this.getLowestSpot();
  
          this.addBtn.disabled = maxReached;
          this.removeBtn.disabled = oneLayer;
@@ -751,7 +1021,7 @@ index edd5a56..06b45f6 100644
          this.moreDropdown.setEnabled('advanced-merge', !oneLayer);
          this.moreDropdown.setEnabled('merge-all', !oneLayer);
      }
-@@ -548,6 +568,7 @@ export class LayersUi {
+@@ -548,6 +575,7 @@ export class LayersUi {
          this.klHistory = p.klHistory;
          this.onUpdateProject = p.onUpdateProject;
          this.onClearLayer = p.onClearLayer;
@@ -759,7 +1029,16 @@ index edd5a56..06b45f6 100644
  
          this.layerElArr = [];
          this.layerHeight = 35;
-@@ -693,9 +714,13 @@ export class LayersUi {
+@@ -557,7 +585,7 @@ export class LayersUi {
+         this.largeThumbCanvas = BB.canvas();
+ 
+         this.klCanvasLayerArr = this.klCanvas.getLayers();
+-        this.selectedSpotIndex = this.klCanvasLayerArr.length - 1;
++        this.selectedSpotIndex = this.getHighestSpot();
+         this.rootEl = BB.el({
+             css: {
+                 marginRight: 10,
+@@ -693,9 +721,13 @@ export class LayersUi {
                          this.duplicateBtn,
                          this.mergeBtn,
                          renameBtn,
@@ -776,7 +1055,7 @@ index edd5a56..06b45f6 100644
                      ]),
                  );
  
-@@ -730,7 +755,7 @@ export class LayersUi {
+@@ -730,7 +762,7 @@ export class LayersUi {
                      }
  
                      this.klCanvas.removeLayer(this.selectedSpotIndex);
@@ -785,7 +1064,7 @@ index edd5a56..06b45f6 100644
                          this.selectedSpotIndex--;
                      }
                      this.klCanvasLayerArr = this.klCanvas.getLayers();
-@@ -804,6 +829,10 @@ export class LayersUi {
+@@ -804,6 +836,10 @@ export class LayersUi {
  
          this.rootEl.append(listDiv);
  
@@ -796,7 +1075,7 @@ index edd5a56..06b45f6 100644
          this.klHistory.addListener(() => {
              if (this.rootEl.style.display !== 'block') {
                  return;
-@@ -850,7 +879,7 @@ export class LayersUi {
+@@ -850,7 +886,7 @@ export class LayersUi {
              layer.opacitySlider.setActive(isSelected);
              layer.isSelected = isSelected;
          }

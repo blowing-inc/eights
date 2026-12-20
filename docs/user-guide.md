@@ -114,6 +114,8 @@ Pen, Eraser, Fill and Pick work with a mouse, finger or stylus. Pinch or use **V
 
 **Background** puts a scene behind your drawing. Change it whenever you like. It has a locked layer of its own, so drawing, erasing and **Clear drawing** leave it alone. With a clear background, cards show their own color behind the drawing, so dark lines can be hard to see in dark mode. A portrait started before backgrounds existed keeps its white one until you clear it.
 
+**Frame** puts a square or round border around your drawing: Gold, Comic, Marquee or Hazard. A round one also hides the corners, so cards show their own color there. Anything you drew in the corners is kept and comes back with **No frame**. You can change or remove a frame whenever you open the drawing.
+
 To move part of a drawing, choose **Select** and draw around it with **Lasso** or **Box**, or choose **Whole layer**. Drag it, pull a corner to resize it or use the blue dot to turn it, then choose **Apply**. **Cancel move** puts it back, and **Undo** reverses a move you have applied. Select works on one layer at a time.
 
 - **Save for later** keeps the drawing private. Open it again from any device where you are signed in.

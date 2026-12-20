@@ -1,5 +1,6 @@
 import type { TKlProjectLayer, TRgb } from '../klecks/kl-types';
 import type { TBackground, TBackgroundId } from './background';
+import type { TFrame } from './frame';
 
 export type TPortraitTool = 'pen' | 'eraser' | 'fill' | 'picker' | 'select' | 'hand';
 export type TPortraitSelectShape = 'lasso' | 'rect';
@@ -35,6 +36,8 @@ export type TPortraitApi = {
     getLayerName: () => string;
     getBackground: () => TBackgroundId | undefined; // none in drawings from before backgrounds
     setBackground: (background: TBackground) => void;
+    getFrame: () => TFrame | undefined; // the visible one
+    setFrame: (frame: TFrame | undefined) => void;
     layersEl: HTMLElement;
     showLayers: (isVisible: boolean) => void;
     getChangeCount: () => number;
