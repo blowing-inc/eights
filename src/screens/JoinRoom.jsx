@@ -4,6 +4,8 @@ import Screen from '../components/Screen.jsx'
 import { btn, inp, lbl } from '../styles.js'
 import { sget, sset, getPublicLobbies } from '../supabase.js'
 import { playerColor } from '../gameLogic.js'
+import { isBracket } from '../bracketRules.js'
+import { spectateBracket } from '../bracketsApi.js'
 
 const SORTS = [
   { key: 'familiar', label: 'Familiar' },
@@ -92,7 +94,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
       setError('This game has ended. Check your open games for a continuation.')
       setLoading(false); return
     }
-    const alreadyPlayer    = room.players.find(p => p.id === playerId)
+    const alreadyPlayer    = room.players.find(p => p.id === playerId && !p.left)
     const alreadySpectator = (room.spectators || []).find(s => s.id === playerId)
 
     // Already in as spectator — just route them in
@@ -140,6 +142,13 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
     const room = await checkRoom(spectateRoom.id, 'Room no longer available.')
     if (!room) return
     const alreadySpectator = (room.spectators || []).find(s => s.id === playerId)
+    if (!alreadySpectator && isBracket(room) && room.phase !== 'lobby') {
+      let watching
+      try { watching = await spectateBracket(room, name.trim()) }
+      catch (reason) { setLoading(false); setError(reason.message); return }
+      sessionStorage.setItem('eights_pname', name.trim()); setPlayerName(name.trim())
+      setLoading(false); onSpectated(watching); return
+    }
     if (!alreadySpectator) {
       const updated = { ...room, spectators: [...(room.spectators || []), { id: playerId, name: name.trim() }] }
       if (!await saveSeat(updated)) return
@@ -241,7 +250,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 1 }}>
                       {lobby.playerCount} {lobby.playerCount === 1 ? 'player' : 'players'} waiting · {timeAgo(lobby.createdAt)}
-                      {lobby.arenaMode !== 'none' && ` · ${lobby.arenaMode}`}
+                      {lobby.mode === 'brackets' ? ` · Brackets, ${lobby.fieldSize} combatants` : lobby.arenaMode !== 'none' && ` · ${lobby.arenaMode}`}
                     </div>
                   </div>
                   <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: 2, color: 'var(--color-text-secondary)', flexShrink: 0 }}>{lobby.code}</span>
