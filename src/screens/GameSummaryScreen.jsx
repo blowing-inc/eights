@@ -1,8 +1,11 @@
 import { PageBack } from '../components/PageHeader.jsx'
-import { useLayoutEffect, useState } from 'react'
+import { lazy, useLayoutEffect, useState } from 'react'
 import { ChatCard, RoundLayout } from '../components/RoundLayout.jsx'
 import RoundHistory from '../components/RoundHistory.jsx'
+import { isBracket } from '../bracketRules.js'
 import { revealedHistory } from '../revealedHistory.js'
+
+const BracketHistory = lazy(() => import('../brackets/BracketHistory.jsx'))
 
 // Read-only summary of a completed or in-progress game, for a shared link or over
 // the page that opened it.
@@ -12,12 +15,12 @@ import { revealedHistory } from '../revealedHistory.js'
 //   showSheet    — opens a combatant record. Omitted where the page cannot show one.
 //   returnTo     — scroll position of the page it replaces, restored on close
 //   onClose      — called when the user dismisses the screen
-export default function GameSummaryScreen({ room: source, initialRound = 1, showSheet, returnTo, onClose }) {
+export default function GameSummaryScreen({ room: source, initialRound: startsAt, showSheet, sheet, onCloseSheet, returnTo, onClose }) {
   const room = revealedHistory(source)
   const rounds = room.rounds || []
   const players = (room.players || []).filter(p => !p.isBot)
   // The round may not be recorded yet.
-  const [index, setIndex] = useState(Math.max(0, Math.min(initialRound, rounds.length) - 1))
+  const [index, setIndex] = useState(Math.max(0, Math.min(startsAt ?? 1, rounds.length) - 1))
   const date = room.createdAt &&
     new Date(room.createdAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
 
@@ -33,7 +36,7 @@ export default function GameSummaryScreen({ room: source, initialRound = 1, show
       <h3>The table</h3>
       <ul className="round-seats">{players.map(p => <li key={p.id}>{p.name}</li>)}</ul>
     </section>}
-    {rounds[index] && <ChatCard round={rounds[index]} />}
+    {!isBracket(room) && rounds[index] && <ChatCard round={rounds[index]} />}
   </>
 
   return <RoundLayout sidebar={sidebar}>
@@ -42,7 +45,8 @@ export default function GameSummaryScreen({ room: source, initialRound = 1, show
       <h2>{room.code}</h2>
       <div className="round-progress">{date && <span>{date}</span>}<span>{room.phase === 'ended' ? 'Ended' : 'In progress'}</span></div>
     </header>
-    {rounds.length ? <RoundHistory room={room} index={index} onIndex={setIndex} showSheet={showSheet} />
+    {isBracket(room) ? <BracketHistory view={room} initialRound={startsAt} showSheet={showSheet} sheet={sheet} onCloseSheet={onCloseSheet} />
+      : rounds.length ? <RoundHistory room={room} index={index} onIndex={setIndex} showSheet={showSheet} />
       : <p className="round-hint">No rounds recorded yet.</p>}
   </RoundLayout>
 }

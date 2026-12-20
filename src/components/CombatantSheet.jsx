@@ -3,6 +3,7 @@ import Modal from './Modal.jsx'
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect } from 'react'
 import LivePortrait from './LivePortrait.jsx'
+import { CombatantCareer } from './Career.jsx'
 import { btn, inp, lbl } from '../styles.js'
 import { getCombatant, updateGlobalCombatant, getLineageTree, getCombatantRoundHistory, getGroupsForCombatants } from '../supabase.js'
 import { buildStoryFromLineageTree } from '../lineage.js'
@@ -281,6 +282,8 @@ function GlobalView({ combatant: init, playerId, playerName, onDraw, onViewComba
           </div>
         ))}
       </div>
+
+      <CombatantCareer combatant={c} />
 
       {/* Reactions */}
       {(c.reactions_heart > 0 || c.reactions_angry > 0 || c.reactions_cry > 0) && (

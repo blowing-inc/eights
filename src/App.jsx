@@ -37,6 +37,7 @@ const ArchiveScreen = lazy(() => import('./screens/ArchiveScreen.jsx'))
 const GlobalCombatantDetail = lazy(() => import('./screens/GlobalCombatantDetail.jsx'))
 const ArenaDetailScreen = lazy(() => import('./screens/ArenaDetailScreen.jsx'))
 const SpectateScreen = lazy(() => import('./screens/SpectateScreen.jsx'))
+const BracketRecordScreen = lazy(() => import('./screens/BracketRecordScreen.jsx'))
 const GameSummaryScreen = lazy(() => import('./screens/GameSummaryScreen.jsx'))
 const WorkshopScreen = lazy(() => import('./screens/WorkshopScreen.jsx'))
 const SuperHostScreen = lazy(() => import('./screens/SuperHostScreen.jsx'))
@@ -488,7 +489,12 @@ export default function App({ initialActor, identity }) {
     content = <HelpModal onClose={back} />
   else if (['summary', 'history-room', 'history-fighter'].includes(screen))
     content = <Destination key={entry.page + entry.id + entry.filters?.fighterId} entry={entry} load={readRoom} back={back}>{game => {
-      if (screen === 'summary') return <><GameSummaryScreen showSheet={showSheet} room={game} onClose={back} />{renderSheet(game)}</>
+      if (screen === 'summary') return <><GameSummaryScreen sheet={sheet} onCloseSheet={back} showSheet={showSheet} room={game} onClose={back} />{renderSheet(game)}</>
+      if (isBracket(game)) {
+        const isSeated = [...(game.players || []), ...(game.spectators || [])].some(p => p.id === playerId && !p.left)
+        return <><BracketRecordScreen room={game} sheet={sheet} showSheet={showSheet} onCloseSheet={back} onBack={back}
+          onReturn={isSeated && !game.cancelledAt ? () => enterGame(game, !activeSeat({ ...game, phase: 'review' }, playerId)) : undefined} />{renderSheet(game)}</>
+      }
       const view = c => open('history-fighter', game.id, undefined, { fighterId: c.id })
       if (screen === 'history-room')
         return <><ChroniclesRoomDetail showSheet={showSheet} room={game} onBack={back} setViewCombatant={view} playerId={playerId} onNextGame={handleHostNextGame} />{renderSheet(game)}</>

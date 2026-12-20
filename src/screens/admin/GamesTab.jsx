@@ -3,8 +3,8 @@ import { useState, useEffect } from 'react'
 import { btn } from '../../styles.js'
 import { slist, adminEndGame, adminDeleteGame } from '../../supabase.js'
 
-const ACTIVE_PHASES = ['lobby', 'draft', 'battle', 'vote', 'voting']
-const PHASE_LABEL = { lobby: 'Lobby', draft: 'Drafting', battle: 'Rounds', vote: 'Vote', voting: 'Vote', ended: 'Ended' }
+const ACTIVE_PHASES = ['lobby', 'draft', 'battle', 'vote', 'voting', 'opening', 'play', 'review']
+const PHASE_LABEL = { lobby: 'Lobby', draft: 'Drafting', battle: 'Rounds', vote: 'Vote', voting: 'Vote', opening: 'Opening', play: 'Rounds', review: 'Championship review', ended: 'Ended' }
 
 export default function GamesTab() {
   const [rooms,     setRooms]     = useState(null)

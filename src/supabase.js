@@ -1,3 +1,4 @@
+import { bracketHeadline, isBracket, isPublished, playerBracketCareer } from './bracketRules.js'
 import { activeSeat, LIVE_PHASES } from './roomNavigation.js'
 import { createClient } from '@supabase/supabase-js'
 import { createSessionFetch } from './sessionFetch.js'
@@ -484,6 +485,14 @@ export async function getPlayerCombatants({ ownerId, query = '', sort = 'wins', 
   } catch (e) { console.error('getPlayerCombatants exception', e); return { items: [], total: 0 } }
 }
 
+// Every bracket with a published championship. Anything else gives no credit yet.
+export async function getPublishedBrackets() {
+  const { data, error } = await supabase.from('rooms').select('data')
+    .eq('data->>mode', 'brackets').eq('data->>phase', 'ended').eq('data->>endedReason', 'published')
+  if (error) { console.error('getPublishedBrackets error', error); return [] }
+  return data.map(row => row.data).filter(room => !room.devMode)
+}
+
 // Aggregate head-to-head records for a global combatant across all rooms.
 // Full table scan — acceptable for current scale (see getPlayerRoomStats note below).
 // Returns rows sorted by total matchups descending.
@@ -494,7 +503,7 @@ export async function getCombatantRoundHistory(combatantId) {
     const record = {}  // { [opponentId]: { opponentName, wins, losses, draws } }
     ;(data || []).forEach(row => {
       const r = row.data
-      if (!r || r.devMode) return
+      if (!r || r.devMode || (isBracket(r) && !isPublished(r))) return
       ;(r.rounds || []).forEach(round => {
         const mine = (round.combatants || []).find(c => c.id === combatantId)
         if (!mine) return
@@ -521,10 +530,10 @@ export async function getPlayerRoomStats(playerId) {
   try {
     const { data, error } = await supabase.from('rooms').select('data')
     if (error) { console.error('getPlayerRoomStats error', error); return null }
-    let games = 0, wins = 0, losses = 0, trapsSet = 0, trapsTriggered = 0
-    ;(data || []).forEach(row => {
-      const r = row.data
-      if (!r || r.devMode) return
+    let games = 0, wins = 0, losses = 0, draws = 0, trapsSet = 0, trapsTriggered = 0
+    const rooms = (data || []).map(row => row.data)
+    rooms.forEach(r => {
+      if (!r || r.devMode || isBracket(r)) return
       const participated = (r.players || []).some(p => p.id === playerId && !p.isBot)
       if (!participated) return
       games++
@@ -532,13 +541,18 @@ export async function getPlayerRoomStats(playerId) {
       myCombatants.forEach(c => {
         wins   += c.wins   || 0
         losses += c.losses || 0
+        draws  += c.draws  || 0
         if (c.trapTarget) {
           trapsSet++
           if (c.trapTriggered) trapsTriggered++
         }
       })
     })
-    return { games, wins, losses, trapsSet, trapsTriggered }
+    const brackets = playerBracketCareer(rooms, playerId)
+    return {
+      games: games + brackets.entered, wins: wins + brackets.wins, losses: losses + brackets.losses, draws: draws + brackets.draws,
+      classic: { games, wins, losses, draws }, brackets, trapsSet, trapsTriggered,
+    }
   } catch (e) { console.error('getPlayerRoomStats exception', e); return null }
 }
 
@@ -1008,6 +1022,7 @@ export async function getPlayerRooms(playerId) {
       .filter(r =>
         r && !r.devMode &&
         (r.rounds || []).some(rd => rd.winner || rd.draw) &&
+        (!isBracket(r) || r.phase === 'ended') &&
         (r.players || []).some(p => p.id === playerId && !p.isBot)
       )
       .map(r => {
@@ -1015,6 +1030,8 @@ export async function getPlayerRooms(playerId) {
         const roundWins     = myCombatants.reduce((n, c) => n + (c.wins   || 0), 0)
         const roundLosses   = myCombatants.reduce((n, c) => n + (c.losses || 0), 0)
         const otherPlayers  = (r.players || []).filter(p => p.id !== playerId && !p.isBot).map(p => p.name)
+        // The table made a bracket together, so it reads as a story instead of a score.
+        if (isBracket(r)) return { id: r.id, code: r.code, createdAt: r.createdAt, otherPlayers, headline: bracketHeadline(r) }
         return {
           id: r.id, code: r.code, createdAt: r.createdAt,
           seriesId: r.seriesId || null, seriesIndex: r.seriesIndex || null,
@@ -1904,16 +1921,19 @@ export async function getAwardsForScope(scopeId, layer) {
   return data || []
 }
 
-// Fetch all resolved awards received by a combatant, newest-last.
-export async function getAwardsForCombatant(combatantId) {
+// All resolved awards received by a combatant or an arena, newest-last.
+export const getAwardsForCombatant = id => getAwardsForRecipient(id, 'combatant')
+export const getAwardsForArena = id => getAwardsForRecipient(id, 'arena')
+
+async function getAwardsForRecipient(recipientId, type) {
   const { data, error } = await supabase
     .from('awards')
     .select('*')
-    .eq('recipient_id', combatantId)
-    .eq('recipient_type', 'combatant')
+    .eq('recipient_id', recipientId)
+    .eq('recipient_type', type)
     .not('awarded_at', 'is', null)
     .order('awarded_at', { ascending: true })
-  if (error) { console.error('getAwardsForCombatant error', error); return [] }
+  if (error) { console.error('getAwardsForRecipient error', error); return [] }
   return data || []
 }
 

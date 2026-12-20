@@ -4,6 +4,7 @@
 // Does not resolve game state — reads completed round and room data and formats
 //   it as text strings.
 
+import { bracketHeadline, isBracket, isPublished } from './bracketRules.js'
 import { tiedCombatants } from './matchup.js'
 
 // ─── Round outcomes ───────────────────────────────────────────────────────────
@@ -42,9 +43,10 @@ export function roundOutcome(round, hasEnded = false) {
  * network call.
  */
 export function buildTickerMessages(rooms) {
-  const valid = (rooms || []).filter(r => r && !r.devMode)
+  // A bracket in progress can still be corrected, so only published ones make the news.
+  const valid = (rooms || []).filter(r => r && !r.devMode && (!isBracket(r) || isPublished(r)))
   const winRounds  = valid.flatMap(r => (r.rounds || []).filter(rd => rd.winner))
-  const drawRounds = valid.flatMap(r => (r.rounds || []).filter(rd => rd.draw && !rd.winner))
+  const drawRounds = valid.flatMap(r => (r.rounds || []).filter(rd => rd.draw && !rd.winner && !(rd.merge && isBracket(r))))
   const players = [...new Set(valid.flatMap(r => (r.players || []).filter(p => !p.isBot).map(p => p.name)))]
 
   const stats = {}
@@ -77,6 +79,9 @@ export function buildTickerMessages(rooms) {
       `Officials confirm ${w} defeated ${l1}. No further explanation was provided.`,
     ]))
   })
+
+  valid.filter(isPublished).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 3)
+    .forEach(room => msgs.push('CHAMPIONSHIP DESK: ' + bracketHeadline(room)))
 
   ;[...drawRounds].sort(() => Math.random() - 0.5).slice(0, 3).forEach(rd => {
     const names = (rd.combatants || []).map(c => c.name)

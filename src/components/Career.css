@@ -1,0 +1,16 @@
+.career { margin-bottom: 1.5rem; padding: 14px 16px; background: var(--color-background-secondary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); font-size: 13px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.career h3 { margin: 0 0 10px; font-size: 14px; font-weight: 500; color: var(--color-text-primary); }
+.career table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+.career th, .career td { padding: 5px 6px; text-align: right; font-weight: 400; }
+.career th:first-child { text-align: left; padding-left: 0; }
+.career tbody tr { border-top: 0.5px solid var(--color-border-tertiary); color: var(--color-text-primary); }
+.career dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.career dt { font-size: 12px; }
+.career dd { margin: 0; font-size: 16px; font-weight: 500; color: var(--color-text-primary); }
+.career ul { list-style: none; display: grid; gap: 6px; margin: 0; padding: 0; }
+.career li > * { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 8px 10px; text-align: left; font: inherit; color: inherit; background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); }
+.career li button { cursor: pointer; }
+.career li strong { display: block; font-weight: 500; color: var(--color-text-primary); }
+.career li small { display: block; font-size: 12px; }
+.career li small[data-tone="gold"] { color: var(--color-text-warning); }
+.career p { margin: 12px 0 0; }
