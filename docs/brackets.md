@@ -1,71 +1,105 @@
 # Brackets
 
-Design draft for the second way to play Eights. The app keeps its name. The host chooses the mode in **Create a room**. Neither mode needs a trip through the Users Lounge.
+Design for a standalone, cooperative game in Eights. Players create the field together and decide what happens. The combatants compete. Everyone at the table can keep voting after their last creation goes out.
 
-## Choosing a mode
+## Create a room
 
-Proposed room setup copy, with the current mode selected by default:
+The host chooses **Classic** (the default) or **Brackets**. Set options in the lobby before drafting.
 
-- **Classic** — Everyone sends one combatant into each round.
-- **Brackets** — Build a field together. Fight head-to-head, evolve or merge until one champion remains.
+| Setting | Brackets |
+| --- | --- |
+| Field | 4, 8, 16 (default) or 32 combatants. No byes. |
+| Arenas | Default to half the field. Choose fewer, down to one evolving arena, or more. Mix new arenas, existing favorites and Arena Playlists. |
+| Arena selection | Shuffle each stage by default, exhaust the deck or draw at random. |
+| Reveals | Announce the field by default or reveal opponents as they meet. Independently show or hide the arena pool. |
+| Classic options | Keep public lobbies, spectators, bots, anonymous combatants, blind voting, required bios, combatant evolution, arena evolution and merges. |
 
-“Classic” is a working name. “Volley” is an alternative if we want the image of everyone firing at once.
+The field size replaces individual roster size. There is no ordinary draw setting. A **stage** is one column of matchups in the bracket. Each matchup is a **round** in the game record. With 16 entries, play eight opening rounds, four quarterfinals, two semifinals and a final.
 
 ## Collective draft
 
-Players fill one shared field and a pool of 8–10 arenas. Divide combatant slots evenly among the players, then give one extra slot each to randomly chosen distinct players until the field is full. Divide arena slots the same way. With six players, 16 combatants and eight arenas, everyone submits two combatants and one arena. Four players get an extra combatant slot and two get an extra arena slot. Keep those assignments across refreshes.
+The host chooses **Start Draft** to lock the participants and deal assignments. Divide combatant slots evenly and randomly give one extra to each of as many distinct players as needed. Repeat independently for arena slots. Keep both deals across refreshes.
 
-Encourage new creations and offer the same autocomplete as Classic, including published combatants and the player's own Workshop Stash. Selecting an existing combatant uses the same record. The creator keeps ownership across modes, even if someone else submits the entry. Record who submitted it separately.
+With six players, 16 combatants and ten arenas, everyone gets two combatants and one arena. Four players get another combatant. An independent draw gives four players another arena. A player can get both extras.
 
-Once the field is ready, shuffle all combatants into the opening slots completely at random. Two creations by the same person can face each other immediately. No seeding, creator protection or host rearrangement. Everyone stays involved in voting and deliberation even after their last entry loses.
+Encourage fresh creations. Reuse Classic's combatant autocomplete, including published entries and the player's own Workshop Stash. Offer equivalent arena search and Playlist selection. A Playlist supplies arenas to the pool and the chosen shuffle rule controls their order. Selecting an existing creation keeps its identity and owner. Record the submitter separately.
 
-## A game with 16 combatants
+### The Block
 
-For this draft, one room holds one game. A **stage** is a column of the bracket. Each head-to-head matchup is one **round** in the game record. This keeps a single result, arena and history entry together.
+- **Pass off** offers an unfinished assignment to the table. **Take on** claims it. Allow both combatant and arena assignments. Keep the total number of slots fixed.
+- Resolve a claim in one server operation. If two people try at once, exactly one gets the assignment. Show the other that it was taken and refresh the list. A retry or refresh must never duplicate a slot.
+- When someone leaves the draft, keep submitted work and put unfinished assignments on the Block. The host can take them on. A disconnected phone alone doesn't surrender an assignment.
+- Proposed privacy rule: show the type of assignment on the Block and keep unfinished text with its author. A new claimant starts with a blank prompt.
 
-| Stage | Combatants | Rounds | Arena assignments with a pool of eight |
-| --- | ---: | ---: | --- |
-| Opening | 16 | 8 | All eight in random order |
-| Quarterfinals | 8 | 4 | Four distinct arenas from the original eight |
-| Semifinals | 4 | 2 | Two distinct arenas from the original eight |
-| Final | 2 | 1 | Any one of the original eight |
+### Host review
 
-Show the bracket and known opponents as soon as they're set. **Reveal each arena only when its round starts.** Knowing the pool and deducing the last unused arena is fair play. A returning player sees the same reveals as everyone else.
+Keep submissions secret from other players during drafting. The host can inspect the whole field privately and veto a submission for any reason, including two concepts that feel too similar. Show names, portraits and bios together for comparison. Return a vetoed slot for a replacement, with the Block available if needed. A veto affects this bracket only.
 
-## Advancement and evolution
+Reject the same saved combatant ID twice anywhere in the field, including simultaneous submissions. Give the second player a chance to replace it without revealing another draft. Distinct variants or similar names are for host judgment. Once every slot is filled and approved, shuffle the field once, completely at random. Two creations from the same person can meet immediately.
 
-Every resolved round produces exactly one advancing combatant, or the champion in the final. A tied vote can lead to discussion, but a draw cannot be the result.
+## Opening ceremony and play
 
-- **Win.** The winner can advance unchanged or evolve after the victory. The new form takes the next slot and can evolve again after another win.
-- **Merge.** The two opponents can become one new form and advance together as a single entry. Make this available directly, since Classic's draw flow doesn't apply. Preserve both parents, the primary owner and the writer. The merged form can evolve or merge again.
-- **Arena evolution.** After the round, the arena can change too. Preserve the arena as played and the form it became. Proposed rule for Brackets: update that arena's slot in the pool. Its evolved form appears the next time the slot is drawn, without displacing unrelated arenas or resetting the shuffle.
+In the standard opening, announce the combatants, announce the arenas, reveal the pairings, then start the first round and reveal its arena. Build anticipation without requiring animation to play.
 
-For example, if the library floods in the opening round, the quarterfinals might draw the Flooded Library or miss it entirely. The opening round still shows the original library and how it flooded.
+- **Reveal opponents as they meet** keeps opening slots concealed until each matchup starts. Show known winners as they advance. Never hide a previously revealed combatant again just because a new stage begins.
+- **Hidden arena pool** skips the arena announcements. With either pool setting, reveal the assigned arena only when its matchup starts. Deducing the last arena is fair play.
+- **Anonymous combatants** hides creator attribution until elimination, with the champion revealed at the end. This is separate from hiding the combatant itself. Host review is the private exception.
 
-## Arena shuffle
+Play top to bottom, finishing each stage before starting the next. Favor two sides converging on a central final where the display permits. Keep the same play order on narrow screens. **View Bracket** is available throughout play without discarding a pick or unfinished writing. Spectators follow the same reveals and can react without voting. A reconnect restores what the table has seen.
 
-- **Shuffle each stage** (proposed default). Start every stage with the full pool, shuffle and deal one arena per matchup. An arena can return in the next stage even if it wasn't in the previous one.
-- **Use the whole deck** (optional). Shuffle once and keep dealing across stages. Reshuffle only when the deck runs out. With ten arenas, the opening uses eight. The quarterfinals use the two remaining arenas, then two from a fresh shuffle. Proposal for a mid-stage refill: skip arenas already used in that stage until the next stage so all four stay distinct.
+## Arena deck and evolution
 
-Keep the assignments when someone refreshes, the host reconnects or a result is undone. A replay should show the arena the table actually saw.
+| Rule | How to draw |
+| --- | --- |
+| Shuffle each stage | Shuffle the full pool at the start of each stage. Deal without replacement, refilling if the stage needs more arenas than the pool holds. |
+| Exhaust the deck | Keep dealing across stages. Shuffle the full pool only when exhausted. With ten arenas and 16 combatants, the quarterfinals use the last two and then two from a fresh deck. |
+| Pure random | Draw independently from the full pool every round. |
 
-## The Cast and The Chronicles
+Let the cards fall where they may. Consecutive appearances are valid, including across stages and refills. Keep slot assignments through refresh, reconnect and corrections.
 
-Add **Brackets entered** to the existing combatant record. For each appearance, show the furthest stage reached, distinguish a finalist from the champion and link to the bracket in The Chronicles. Show awards, accolades and superlatives alongside that history. A friend should be able to follow the champion back through every opponent, arena, evolution and merge.
+The host can evolve the current arena or delegate the writing to any participating player. Allow one evolution per use, during that round only. Past rounds keep the arena as played and the story of its change. Replace just that slot in the pool for future draws. Evolution neither resets the deck nor grants an extra draw.
 
-Open scoring question: if two entries merge in a quarterfinal and win the bracket, what appears on each parent's record? Preserve the full path regardless of how championship credit is assigned. Also open are supported field sizes, byes and the first set of superlatives.
+If the library floods in the opening round, the next draw of that slot brings back the Flooded Library. It can evolve again during that appearance. The original library remains in the opening round.
 
-## Scope
+## Decisions and advancement
 
-Classic and Brackets share creations, guest and account identities, and the same Workshop and Cast. The Users Lounge is a separate proposal for collecting one-of-one cards based on existing combatants and playing games with those decks. Neither drafting nor ownership in Brackets depends on cards.
+All participating players can vote, including for their own creations. The table deliberates and the host decides. A tied vote doesn't force a particular result. The host can call another vote, choose a winner or resolve a draw through a merge.
+
+- **Win.** Advance unchanged or evolve, including after the final. An evolution stays with the original owner even when someone else writes it.
+- **Draw and merge.** When enabled, resolve a draw directly as a merge. No tied vote is required. The host picks the primary owner. Preserve both parents and the writer. Allow repeated evolution and nesting, even a champion descended from the whole field.
+- **Keep play moving.** Preserve host writing, delegation and the option to take back stalled requests. If merges are off or a merge falls through, the host must choose one winner before advancing.
+
+Every pre-final round produces exactly one next entry. In the final, a merge or evolution can itself produce the champion. A **standalone draw in the final** remains an open exception. Decide whether it names co-champions or leaves the title vacant before adding it.
+
+**Absorption** is a story the table can tell now. A winner can evolve with a defeated opponent's powers, or a merge can emphasize the dominant parent through its name, bio and chosen owner. Classic credits both merge parents with a round win. Primary ownership doesn't mark a winning parent. Keep the two actions simple for now. Revisit a distinct result only if players need both recorded ancestry and a single victorious parent.
+
+## Play by post and corrections
+
+A bracket can last several evenings. Return to the current round, assignments, pending writing and votes without rerolling anything. Let the host move past stalled work deliberately. An early end preserves the partial record without a championship, runner-up credit or closing awards. The host or an admin can reopen it later. Ordinary pauses need no early end.
+
+Until the host publishes the championship, the host can correct **any** earlier round. Publication closes ordinary editing. Preserve the existing admin correction path for published history.
+
+### Proposed correction flow
+
+1. Preview the consequences before confirming. A spelling correction can leave the matchup intact. A changed winner can change later entrants, lineage, picks, results and awards.
+2. Trace dependencies through both bracket slots and evolved arena slots. Preserve unaffected results and the original deal. Retain superseded history separately and remove its effects from active records and statistics.
+3. Reopen only invalidated matchups in play order. Retain discussion and reactions with the matchup they described. Never apply old votes to a different pair. Reject stale submissions from devices still showing the old matchup.
+
+For example, during quarterfinal two the host discovers the wrong winner advanced from opening round one. If that winner already played quarterfinal one, reopen that quarterfinal with the correct entrant. Keep quarterfinal two intact unless it depends on a changed arena or another affected result. Resume it after the repair. Do not use correction to add retroactive arena evolutions.
+
+## Championship and history
+
+Show the final form's portrait, name, bio, creator and contributors, the completed bracket, opponents, arenas, reactions, evolution and merge history. Link the path in The Chronicles from each appearance in The Cast.
+
+- **Automatic distinctions** are Champion and Runner-up only. In an ordinary final the defeated finalist is runner-up. Proposed rule for a merged final: the merged form is champion and neither parent is runner-up.
+- **Optional votes** are Most memorable combatant, Most memorable round and Favorite arena. No additional superlatives. Keep creator recognition modest.
+- **Career** shows overall statistics and separate Classic and Brackets breakdowns. Include brackets entered, round wins, finals reached, championships, best finish and each appearance's actual stage. Count each form only as far as it went.
+- **Part of the champion's lineage** links ancestors to the winning path without granting them titles. If Steve wins and evolves into Steve with an Eye Patch, only Steve with an Eye Patch is champion. If two quarterfinalists merge, their records stop at the quarterfinal even if the merged form wins the final. Credit creators and contributors on their profiles without turning their participation into a competition.
+
+**Next Game** starts a fresh standalone bracket. No automatic carryover, rematch roster, series, season or league. Old favorites are always available through the usual pickers. The Users Lounge is a separate idea for collecting one-of-one cards based on existing creations.
 
 ## Next design pass
 
-Write a playable walkthrough and a proposed implementation sequence. Keep open decisions separate from agreed rules. Use six players, 16 combatants and ten arenas to exercise uneven contributions and a deck refill.
-
-1. Follow the host, a guest and a spectator from room creation through the final and back into The Chronicles. Show what each can see and do. Include a player leaving mid-draft and two submissions of the same combatant.
-2. Trace an evolution, a merge, an evolved arena returning and a final decided by a merge. Show the resulting Cast records. Recommend how to credit each form without counting a single entry twice.
-3. Walk through a lost connection, host assistance and undo. Check that reconnecting never rerolls the field or reveals a future arena. Explain how to keep future assignments hidden given that clients can read room data.
-4. Compare the walkthrough with Classic. Identify the places where the current code assumes one combatant per player, a fixed round count or a draw before a merge. Propose the smallest playable slice and regression checks for both modes.
-
-Keep this pass to design and code inspection. Leave implementation, migrations and a general framework for separate work.
+- Walk a host, a guest and a spectator through both reveal styles. Specify what remains private on the server given that Classic room data is readable through the API.
+- Resolve Playlist contributions to quotas, championship draws and the consequences of edits that change later arena history. Test the proposed correction flow against a bracket with a nested merge and a pending delegated evolution.
+- Map Classic assumptions in the current code, including one combatant per player, the host-only arena editor, round count and draws before merges. Propose a small playable slice and regression checks for both modes. Keep implementation, migrations and a general framework for separate work.
