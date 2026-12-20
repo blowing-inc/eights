@@ -522,7 +522,7 @@ export default function App({ initialActor, identity }) {
     content = <BracketsScreen key={room.id} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} isGuest={isGuest}
       holding={holding} sheet={sheet} showSheet={showSheet} onCloseSheet={back} manageRef={setManageSlot} onDraw={draw} onLogin={goAuth} onHome={goHome} onBack={leave}
       onViewPlayer={id => open('profile', id)} onChronicles={() => open('history-room', room.id)}
-      onNextGame={view => open('create', undefined, undefined, { bracket: nextBracketSettings(view) })} />
+      onNextGame={() => open('create', undefined, undefined, { bracket: nextBracketSettings(room) })} />
   else if (screen === 'spectate')
     content = <SpectateScreen review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} onHome={goHome} />
   else if (screen === 'lobby')
