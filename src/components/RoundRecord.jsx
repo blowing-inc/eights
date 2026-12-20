@@ -14,7 +14,8 @@ import { roundOutcome } from '../narrative.js'
 //              room's anonymous and blind voting settings still apply.
 //   titled     false where the title is already on screen
 //   showSheet  omitted where records cannot be opened
-export function RoundResult({ room, round: source, showSheet, open = 'result', isHistory = false, titled = true }) {
+//   voting     given by a mode that counts its votes differently
+export function RoundResult({ room, round: source, showSheet, open = 'result', isHistory = false, titled = true, voting }) {
   const round = { ...source, combatants: source.combatants || [] } // the oldest records can lack them
   const { anonymousCombatants, blindVoting } = normalizeRoomSettings(room.settings)
   const isResolved = Boolean(round.winner || round.draw)
@@ -30,7 +31,7 @@ export function RoundResult({ room, round: source, showSheet, open = 'result', i
       {quotes.map(quote => <blockquote key={quote}>{quote}</blockquote>)}
     </div>}
     <MatchupGrid key={round.id} round={round} combatants={round.combatants} players={room.players} openIds={openIds}
-      anonymous={anonymousCombatants && isPrivate} voting={votingStatus(round, room.players, { blindVoting: blindVoting && isPrivate })}
+      anonymous={anonymousCombatants && isPrivate} voting={voting || votingStatus(round, room.players, { blindVoting: blindVoting && isPrivate })}
       reactions={round.playerReactions} onRecord={showSheet} />
     <ArenaPanel arena={round.arena} evolution={round.arenaEvolution} />
   </>
