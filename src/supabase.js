@@ -941,14 +941,12 @@ export async function adminLinkGuestToUser(guestId, userId, ownerName, rooms) {
   await callAdminAction('link-guest', { roomUpdates, guestId, userId, ownerName })
 }
 
-// Full combatant table dump for admin export (includes unpublished)
+// Full combatant table dump for the admin backup. The server reads every row, including
+// creations a bracket keeps hidden from players. A failure throws: a partial backup must
+// never look complete.
 export async function getAllCombatantsForExport() {
-  try {
-    const { data, error } = await supabase
-      .from('combatants').select('*').order('updated_at', { ascending: false })
-    if (error) { console.error('getAllCombatantsForExport error', error); return [] }
-    return data || []
-  } catch (e) { console.error('getAllCombatantsForExport exception', e); return [] }
+  const { combatants } = await callAdminAction('export-combatants', {})
+  return combatants
 }
 
 // Paginated Cast list — published only.

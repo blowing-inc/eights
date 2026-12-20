@@ -21,6 +21,7 @@
 //   delete-game       { roomId }
 //   end-game          { roomId, revision }
 //   reopen-bracket    { roomId }
+//   export-combatants {}  → { combatants }
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { emptyTrash } from '../portraits/cleanup.ts'
@@ -64,6 +65,12 @@ async function verifyAdminToken(token: string, signingKey: string): Promise<bool
 
 function ok() {
   return new Response(JSON.stringify({ ok: true }), {
+    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+  })
+}
+
+function json(body: unknown) {
+  return new Response(JSON.stringify(body), {
     headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
   })
 }
@@ -217,6 +224,20 @@ Deno.serve(async (req: Request) => {
       }
 
       // ── Combatants ─────────────────────────────────────────────────────────
+
+      // The backup must hold every row, including creations a bracket keeps hidden from
+      // players, so it reads past row security and past the API's row cap.
+      case 'export-combatants': {
+        const combatants: unknown[] = []
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await db.from('combatants').select('*')
+            .order('updated_at', { ascending: false }).order('id').range(from, from + 999)
+          if (error) throw error
+          combatants.push(...data)
+          if (data.length < 1000) break
+        }
+        return json({ combatants })
+      }
 
       case 'delete-combatant': {
         const { id } = params as { id: string }

@@ -63,6 +63,13 @@ for (const player of players) {
     secrets.push({ owner: player, name, kind: slot.kind, id: draft.mine.find(s => s.slotId === slot.slotId).entry.id })
   }
 }
+// One entry is sent back and rewritten, so a creation is withheld as well as secret.
+const sentBack = secrets.find(s => s.owner === ana && s.kind === 'combatant')
+const redo = (await ana.view(id)).draft.mine.find(s => s.entry?.id === sentBack.id)
+await host.now(id, 'veto_slot', { slotId: redo.slotId })
+const rewritten = `Hidden ${randomUUID()}`
+const { draft: redrafted } = await ana.act(id, 'submit_slot', { slotId: redo.slotId, work: { name: rewritten, bio: 'A second try' } })
+secrets.push({ owner: ana, name: rewritten, kind: 'combatant', id: redrafted.mine.find(s => s.slotId === redo.slotId).entry.id })
 const drafted = (await host.view(id))._revision
 await hears(change => change.new?.data?._revision >= drafted && change.new.id === id)
 const searches = secrets.map(secret => visitor.from(secret.kind === 'combatant' ? 'combatants' : 'arenas').select('*').or(`id.eq.${secret.id},name.ilike.%${secret.name}%`).then(unwrap))
@@ -95,6 +102,17 @@ assert.ok(!announced.you && !announced.draft?.review)
 if (process.env.EIGHTS_TEST_ADMIN_PIN) {
   const { data: { token } } = await visitor.functions.invoke('verify-admin-pin', { body: { pin: process.env.EIGHTS_TEST_ADMIN_PIN } })
   const adminAction = (action, params) => visitor.functions.invoke('admin-action', { body: { action, token, params } })
+  // The admin backup holds every combatant, including the ones players cannot read.
+  const exported = await adminAction('export-combatants', {})
+  assert.ifError(exported.error)
+  const backedUp = new Set(exported.data.combatants.map(c => c.id))
+  for (const secret of secrets.filter(s => s.kind === 'combatant')) assert.ok(backedUp.has(secret.id), `the backup holds ${secret.name}`)
+  assert.equal(exported.data.combatants.find(c => c.id === sentBack.id).name, sentBack.name)
+  for (const reader of [visitor, ben.client]) assert.deepEqual(unwrap(await reader.from('combatants').select('id').eq('id', sentBack.id)), [])
+  for (const forged of [null, 'nope', token.slice(0, -2) + 'xx']) {
+    const refused = await ben.client.functions.invoke('admin-action', { body: { action: 'export-combatants', token: forged, params: {} } })
+    assert.equal(refused.error?.context.status, 401, 'only a verified admin gets the backup')
+  }
   const revision = (await host.view(id))._revision
   assert.equal((await adminAction('end-game', { roomId: id, revision: revision - 1 })).error.context.status, 409)
   assert.ifError((await adminAction('end-game', { roomId: id, revision })).error)

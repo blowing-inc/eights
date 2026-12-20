@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { createTable } from './matchup-fixtures.js'
 import { buildResolved } from './results-fixtures.js'
 import { test, expect } from '@playwright/test'
@@ -398,6 +399,30 @@ test('Admin tabs restore only while the separate session is valid', async ({ pag
   await page.goForward()
   await expect(page.getByText(/Enter the admin PIN/)).toBeVisible()
   await expect(selected).toHaveCount(0)
+})
+
+test('The admin backup holds what the server sends, and a failure downloads nothing', async ({ page }) => {
+  const token = btoa(JSON.stringify({ exp: Date.now() + 60000 })) + '.fixture'
+  await page.route('**/functions/v1/verify-admin-pin', route => route.fulfill({ json: { token } }))
+  let answer = { json: { combatants: [{ id: 'sent-back', name: 'Withheld by a bracket' }] } }
+  const asked = []
+  await page.route('**/functions/v1/admin-action', route => { asked.push(route.request().postDataJSON()); return route.fulfill(answer) })
+  await button(page, /Admin/).click()
+  for (const name of '12345') await page.getByRole('button', { name, exact: true }).click()
+  await button(page, 'Inspector').click()
+  const download = page.waitForEvent('download')
+  await button(page, /Export all data/).click()
+  const backup = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+  expect(backup.combatants).toEqual([{ id: 'sent-back', name: 'Withheld by a bracket' }])
+  expect(asked).toEqual([{ action: 'export-combatants', token, params: {} }])
+  await expect(page.getByRole('status')).toHaveText('Export downloaded.')
+  answer = { status: 401, json: { error: 'Invalid or expired admin session.' } }
+  let downloads = 0
+  page.on('download', () => downloads++)
+  await button(page, /Export all data/).click()
+  await expect(page.getByRole('alert')).toContainText('Export failed')
+  await expect(page.getByRole('alert')).toContainText('Nothing was downloaded.')
+  expect(downloads).toBe(0)
 })
 
 test('A failed room creation leaves guest setup editable and guarded', async ({ page }) => {
