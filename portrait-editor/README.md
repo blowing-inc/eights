@@ -40,7 +40,8 @@ Needs Node 24, Git and npm. The same commit gives identical files each time.
 ## Changes to Klecks
 
 - `kl-canvas.ts`: 8 layers instead of 16. New `portraitFill`, which fills line edges without a halo, and
-  `setPortraitBackground`.
+  `setPortraitBackground`. Removing a layer never makes the background the active one in the history. Klecks records
+  each stroke on the active layer, so Undo would otherwise miss it.
 - `kl-app.ts`: an optional `portrait` mode. It hides Klecks' own toolbars, sizes the canvas to its parent
   element, limits shortcuts to the offered tools, and leaves unsaved-work warnings to Eights.
 - `line-smoothing.ts`: a stroke ends where the pointer was lifted. Klecks stops short when a quick stroke ends,

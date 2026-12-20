@@ -439,7 +439,7 @@ index bea10c1..cdfcf6b 100644
          if (window.scrollY > 0) {
              window.scrollTo(0, 0);
 diff --git a/src/app/script/klecks/canvas/kl-canvas.ts b/src/app/script/klecks/canvas/kl-canvas.ts
-index 54fe3dc..a13abe8 100644
+index 54fe3dc..5ffa191 100644
 --- a/src/app/script/klecks/canvas/kl-canvas.ts
 +++ b/src/app/script/klecks/canvas/kl-canvas.ts
 @@ -2,6 +2,14 @@ import { BB } from '../../bb/bb';
@@ -466,7 +466,17 @@ index 54fe3dc..a13abe8 100644
  
  export type TKlCanvasLayer = {
      id: TLayerId;
-@@ -1021,6 +1029,81 @@ export class KlCanvas {
+@@ -509,7 +517,8 @@ export class KlCanvas {
+         BB.freeCanvas(toDeleteLayer.canvas);
+         this.layers.splice(index, 1);
+         this.updateIndices();
+-        const activeLayerIndex = Math.max(0, index - 1);
++        // Eights: never the background, or the next stroke would be recorded on it
++        const activeLayerIndex = Math.max(countLockedLayers(this.layers), index - 1);
+         const activeLayerId = this.layers[activeLayerIndex].id;
+ 
+         if (!this.klHistory.isPaused()) {
+@@ -1021,6 +1030,81 @@ export class KlCanvas {
          }
      }
  

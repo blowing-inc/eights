@@ -730,6 +730,10 @@ test('the background layer cannot be drawn on, moved, merged or removed', async 
   await expect(panel.getByTitle(/Remove Layer/i)).toBeDisabled()
   await tool(page, 'Layers').click()
   await drag(page, box, [[-.2, 0], [.2, 0]])
+  // The stroke belongs to Drawing in the history too, so Undo and Redo find it.
+  await tool(page, 'Undo').click()
+  expect(await colors(page, [0, 0])).toEqual([WHITE])
+  await tool(page, 'Redo').click()
   await setVisible(page, 'Background', false)
   expect(await colors(page, [0, 0], [0, .5])).toEqual([[0, 0, 0, 255], CLEAR])
   await setVisible(page, 'Background', true)
