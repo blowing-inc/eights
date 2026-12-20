@@ -42,14 +42,14 @@
 
 /* Settings */
 .bk-settings { display: flex; flex-direction: column; gap: var(--space-5); }
-.bk-settings fieldset { border: 0; min-width: 0; }
-.bk-settings legend { margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: 600; color: var(--color-text-secondary); }
+.bk-settings fieldset, .bk-choices { margin: 0; padding: 0; border: 0; min-width: 0; }
+:is(.bk-settings, .bk-choices) legend { margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: 600; color: var(--color-text-secondary); }
 .bk-sizes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
 .bk-sizes legend { grid-column: 1 / -1; }
 .bk-sizes label, .bk-choices label { position: relative; background: var(--surface-card); border: 1px solid var(--color-border-secondary); border-radius: var(--border-radius-md); cursor: pointer; }
 .bk-sizes label { display: flex; flex-direction: column; align-items: center; padding: var(--space-3) var(--space-1); }
 .bk-sizes strong { font-size: var(--text-xl); line-height: 1.2; }
-.bk-settings small { display: block; font-size: var(--text-xs); line-height: 1.4; color: var(--color-text-tertiary); }
+:is(.bk-settings, .bk-choices) small { display: block; font-size: var(--text-xs); line-height: 1.4; color: var(--color-text-tertiary); }
 .bk-sizes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .bk-choices { display: flex; flex-direction: column; gap: var(--space-2); }
 .bk-choices label { display: flex; gap: var(--space-3); padding: var(--space-3); }
@@ -57,7 +57,7 @@
 .bk-choices strong { display: block; font-size: var(--text-md); font-weight: 500; }
 :is(.bk-sizes, .bk-choices) label[data-picked=true] { background: var(--surface-picked); border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
 :is(.bk-sizes, .bk-choices) label:has(:focus-visible) { outline: 3px solid var(--color-text-primary); outline-offset: 2px; }
-.bk-settings fieldset:disabled { opacity: .6; }
+fieldset:is(.bk-choices, .bk-sizes, .bk-switches):disabled { opacity: .6; }
 .bk-setting { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 56px; padding: 6px 0; border-bottom: 1px solid var(--color-border-tertiary); font-size: var(--text-md); }
 .bk-setting > div:first-child { min-width: 0; }
 .bk-stepper { flex: none; display: flex; align-items: center; gap: var(--space-2); }
@@ -72,6 +72,7 @@
 .bk-people li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-height: 52px; padding: 8px 12px; background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); }
 .bk-people .bk-person { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
 .bk-people small { font-size: var(--text-sm); color: var(--color-text-secondary); }
+.bk-people li > .bk-button[data-kind=quiet] { min-height: 36px; margin: -4px -6px -4px auto; padding: 4px 6px; font-size: var(--text-sm); }
 .bk-people small[data-tone=success] { color: var(--color-text-success); }
 
 /* Tree. The same list is stages in order, or two sides that meet in the middle. */
@@ -100,7 +101,7 @@ button.tree-card:hover { border-color: var(--color-text-secondary); }
 .tree-round { display: flex; flex-wrap: wrap; gap: 0 8px; font-size: var(--text-xs); line-height: 1.5; color: var(--color-text-tertiary); }
 .tree-round strong { color: var(--color-text-info); }
 .tree-round strong[data-tone=warning] { color: var(--color-text-warning); }
-.tree-entrant { display: flex; align-items: center; gap: 6px; min-height: 28px; font-size: var(--text-sm); line-height: 1.25; }
+.tree-entrant { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 0; font-size: var(--text-sm); line-height: 1.25; }
 .tree-entrant + .tree-entrant { border-top: 1px solid var(--color-border-tertiary); }
 .tree-name { flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .tree-entrant[data-state=win] .tree-name { font-weight: 700; }
@@ -116,55 +117,45 @@ button.tree-card:hover { border-color: var(--color-text-secondary); }
    the number of columns, so each field size repeats the same placement. */
 .tree-cell { min-width: 0; }
 @container tree (min-width: 480px) {
-  [data-size="4"] > .tree { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--rows), auto); gap: 0; }
+  [data-size="4"] > .tree { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--rows), 1fr); gap: 0; }
   [data-size="4"] > .tree :is(.tree-stage, ol) { display: contents; }
   [data-size="4"] > .tree :is(h3, .tree-mirror) { display: block; grid-area: 1 / var(--column); margin: 0 4px var(--space-2); text-align: center; }
-  [data-size="4"] > .tree .tree-cell { --joined: 1; position: relative; display: flex; align-items: center; grid-row: calc(var(--row) + 1) / span var(--span); grid-column: var(--column); padding: 5px 9px; }
+  [data-size="4"] > .tree .tree-cell { --joined: block; position: relative; display: flex; align-items: center; grid-row: calc(var(--row) + 1) / span var(--span); grid-column: var(--column); padding: 5px 9px; }
 }
 @container tree (min-width: 720px) {
-  [data-size="8"] > .tree { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--rows), auto); gap: 0; }
+  [data-size="8"] > .tree { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--rows), 1fr); gap: 0; }
   [data-size="8"] > .tree :is(.tree-stage, ol) { display: contents; }
   [data-size="8"] > .tree :is(h3, .tree-mirror) { display: block; grid-area: 1 / var(--column); margin: 0 4px var(--space-2); text-align: center; }
-  [data-size="8"] > .tree .tree-cell { --joined: 1; position: relative; display: flex; align-items: center; grid-row: calc(var(--row) + 1) / span var(--span); grid-column: var(--column); padding: 5px 9px; }
+  [data-size="8"] > .tree .tree-cell { --joined: block; position: relative; display: flex; align-items: center; grid-row: calc(var(--row) + 1) / span var(--span); grid-column: var(--column); padding: 5px 9px; }
 }
 @container tree (min-width: 960px) {
-  [data-size="16"] > .tree { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--rows), auto); gap: 0; }
+  [data-size="16"] > .tree { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--rows), 1fr); gap: 0; }
   [data-size="16"] > .tree :is(.tree-stage, ol) { display: contents; }
   [data-size="16"] > .tree :is(h3, .tree-mirror) { display: block; grid-area: 1 / var(--column); margin: 0 4px var(--space-2); text-align: center; }
-  [data-size="16"] > .tree .tree-cell { --joined: 1; position: relative; display: flex; align-items: center; grid-row: calc(var(--row) + 1) / span var(--span); grid-column: var(--column); padding: 5px 9px; }
+  [data-size="16"] > .tree .tree-cell { --joined: block; position: relative; display: flex; align-items: center; grid-row: calc(var(--row) + 1) / span var(--span); grid-column: var(--column); padding: 5px 9px; }
 }
 @container tree (min-width: 1200px) {
-  [data-size="32"] > .tree { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--rows), auto); gap: 0; }
+  [data-size="32"] > .tree { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--rows), 1fr); gap: 0; }
   [data-size="32"] > .tree :is(.tree-stage, ol) { display: contents; }
   [data-size="32"] > .tree :is(h3, .tree-mirror) { display: block; grid-area: 1 / var(--column); margin: 0 4px var(--space-2); text-align: center; }
-  [data-size="32"] > .tree .tree-cell { --joined: 1; position: relative; display: flex; align-items: center; grid-row: calc(var(--row) + 1) / span var(--span); grid-column: var(--column); padding: 5px 9px; }
+  [data-size="32"] > .tree .tree-cell { --joined: block; position: relative; display: flex; align-items: center; grid-row: calc(var(--row) + 1) / span var(--span); grid-column: var(--column); padding: 5px 9px; }
 }
-/* Lines between a round and the two that feed it. Drawn only where --joined is set,
-   since the stacked list has nothing to join. */
-.tree-cell::before, .tree-cell::after { content: none; }
-@container tree (min-width: 480px) {
-  [data-size="4"] > .tree .tree-cell:not([data-side=center])::after { content: ""; position: absolute; top: 50%; width: 9px; border-top: 2px solid var(--color-border-primary); }
-  [data-size="4"] > .tree .tree-cell:not([data-first=true], [data-side=center])::before { content: ""; position: absolute; top: 25%; bottom: calc(25% - 2px); width: 9px; border: 0 solid var(--color-border-primary); border-width: 0 2px; }
-}
-@container tree (min-width: 720px) {
-  [data-size="8"] > .tree .tree-cell:not([data-side=center])::after { content: ""; position: absolute; top: 50%; width: 9px; border-top: 2px solid var(--color-border-primary); }
-  [data-size="8"] > .tree .tree-cell:not([data-first=true], [data-side=center])::before { content: ""; position: absolute; top: 25%; bottom: calc(25% - 2px); width: 9px; border: 0 solid var(--color-border-primary); border-width: 0 2px; }
-}
-@container tree (min-width: 960px) {
-  [data-size="16"] > .tree .tree-cell:not([data-side=center])::after { content: ""; position: absolute; top: 50%; width: 9px; border-top: 2px solid var(--color-border-primary); }
-  [data-size="16"] > .tree .tree-cell:not([data-first=true], [data-side=center])::before { content: ""; position: absolute; top: 25%; bottom: calc(25% - 2px); width: 9px; border: 0 solid var(--color-border-primary); border-width: 0 2px; }
-}
-@container tree (min-width: 1200px) {
-  [data-size="32"] > .tree .tree-cell:not([data-side=center])::after { content: ""; position: absolute; top: 50%; width: 9px; border-top: 2px solid var(--color-border-primary); }
-  [data-size="32"] > .tree .tree-cell:not([data-first=true], [data-side=center])::before { content: ""; position: absolute; top: 25%; bottom: calc(25% - 2px); width: 9px; border: 0 solid var(--color-border-primary); border-width: 0 2px; }
-}
+/* Lines between a round and the two that feed it. --joined turns them on, since the
+   stacked list has nothing to join. Equal rows put the feeders at 25% and 75%. */
+.tree-cell::before, .tree-cell::after { content: ""; display: var(--joined, none); position: absolute; width: 9px; }
+.tree-cell::after, .tree-cell[data-side=center]::before { top: calc(50% - 1px); border-top: 2px solid var(--color-border-primary); }
+.tree-cell[data-side=left]::after, .tree-cell[data-side=center]::after { right: 0; }
+.tree-cell[data-side=right]::after, .tree-cell[data-side=center]::before { left: 0; }
+.tree-cell:not([data-side=center])::before { top: calc(25% - 1px); bottom: calc(25% - 1px); border: 0 solid var(--color-border-primary); background: linear-gradient(var(--color-border-primary), var(--color-border-primary)) 0 50% / 100% 2px no-repeat; }
+.tree-cell[data-side=left]::before { left: 0; border-width: 0 0 0 2px; }
+.tree-cell[data-side=right]::before { right: 0; border-width: 0 2px 0 0; }
+.tree-cell[data-first=true]::before { display: none; }
 
 /* Lobby and draft */
 .bk-code { padding: var(--space-5) var(--space-2); text-align: center; font-size: clamp(36px, 12vw, 52px); font-weight: 600; letter-spacing: .15em; text-indent: .15em; background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
 .bk-link { padding: 0; font: inherit; color: var(--color-text-info); background: none; border: 0; text-decoration: underline; cursor: pointer; }
 .bk-confirm { flex: 1 1 100%; }
 .bk-confirm p { font-size: var(--text-sm); }
-.bk-sticky { position: sticky; bottom: 0; z-index: 3; margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-4)); padding: var(--space-3) var(--space-4); background: var(--surface-card); border-top: 1px solid var(--color-border-tertiary); border-radius: 0 0 var(--border-radius-lg) var(--border-radius-lg); }
 .bk-stack[hidden] { display: none; }
 .bk-progress { flex: 1 1 120px; max-width: 320px; height: 8px; border: 0; border-radius: 99px; overflow: hidden; accent-color: var(--color-accent); appearance: none; background: var(--surface-control); }
 .bk-progress::-webkit-progress-bar { background: var(--surface-control); box-shadow: inset 0 0 0 1px var(--color-border-secondary); border-radius: 99px; }
@@ -185,7 +176,7 @@ button.tree-card:hover { border-color: var(--color-text-secondary); }
 /* Opening */
 .bk-spotlight { display: grid; gap: var(--space-4); padding: var(--space-5); background: var(--surface-card); border: 1px solid var(--color-border-secondary); border-radius: var(--border-radius-xl); }
 .bk-spotlight :is(h3, p) { margin: 0; overflow-wrap: anywhere; }
-.bk-spotlight h3 { margin: 4px 0 var(--space-2); font-size: clamp(26px, 7vw, 40px); font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; }
+.bk-spotlight h3 { margin: 4px 0 var(--space-2); font-size: clamp(26px, 7vw, 40px); font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; }
 .bk-spotlight p { font-size: var(--text-md); line-height: 1.5; white-space: pre-line; color: var(--color-text-secondary); }
 .bk-spotlight p + p { margin-top: var(--space-2); }
 .bk-spotlight .round-eyebrow { font-size: var(--text-xs); color: var(--color-text-tertiary); }
@@ -195,6 +186,11 @@ button.tree-card:hover { border-color: var(--color-text-secondary); }
 .bk-roll li > span:only-child { padding-left: 10px; }
 .bk-roll span { min-width: 0; overflow-wrap: anywhere; }
 @media (min-width: 600px) { .bk-spotlight[data-kind=combatants] { grid-template-columns: 280px minmax(0, 1fr); align-items: center; } }
+
+/* Nobody drew this one. The name carries the moment instead of a large blank square. */
+:is(.bk-spotlight-art, .bk-champion-art):not(:has(img)) { display: none; }
+.bk-page .bk-spotlight:not(:has(img)), .bk-sheet .bk-spotlight:not(:has(img)), .bk-champions ul:not([data-shared=true]) li:not(:has(img)) { grid-template-columns: minmax(0, 1fr); }
+.bk-nowrap { white-space: nowrap; }
 
 /* Sheets over the game */
 .bk-sheet { width: min(100%, 640px); display: flex; flex-direction: column; overflow: hidden; background: var(--color-background-tertiary) !important; }
@@ -224,7 +220,7 @@ button.tree-card:hover { border-color: var(--color-text-secondary); }
 .bk-champions li { display: grid; gap: var(--space-4); align-items: center; min-width: 0; }
 .bk-champions :is(h3, p) { margin: 0; overflow-wrap: anywhere; }
 .bk-champions li p { white-space: pre-line; line-height: 1.5; color: var(--color-text-secondary); }
-.bk-champions h3 { margin: 4px 0 var(--space-2); font-size: clamp(28px, 7vw, 44px); line-height: 1.1; letter-spacing: -0.02em; }
+.bk-champions h3 { margin: 4px 0 var(--space-2); font-size: clamp(28px, 7vw, 44px); line-height: 1.3; letter-spacing: -0.02em; }
 .bk-champions h3 button { font: inherit; letter-spacing: inherit; line-height: inherit; text-align: left; color: inherit; padding: 0; background: none; border: 0; cursor: pointer; overflow-wrap: anywhere; }
 .bk-champions h3 button:hover { text-decoration: underline; text-decoration-thickness: 2px; }
 .bk-champions .round-eyebrow { color: var(--color-text-success); }
@@ -245,3 +241,8 @@ button.tree-card:hover { border-color: var(--color-text-secondary); }
 .bk-ballots { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: start; gap: var(--space-3); padding: 0; }
 .bk-ballots h4 { margin: 0; font-size: var(--text-md); }
 @media (max-width: 599px) { .bk-path li { grid-template-columns: minmax(0, 1fr); } .bk-path-art { flex-direction: row; } }
+
+/* Stage names are longer than "Round 4", so the tools move below them when short of room. */
+.bk-heading { display: flex; flex-wrap: wrap; }
+.bk-heading h2 { flex: 1 1 150px; min-width: min-content; }
+.bk-heading .round-progress { flex: 1 1 100%; }

@@ -28,7 +28,7 @@ function RoundCell({ round, fieldSize, images, isCurrent, isAffected, onOpen }) 
   const body = <>
     <span className="tree-round">
       {name}
-      {isCurrent && <strong>Now playing</strong>}
+      {isCurrent && round.status === 'live' && <strong>Now playing</strong>}
       {isAffected && <strong data-tone="warning">Needs repair</strong>}
       {round.isRevision && <em>Host revision</em>}
     </span>
@@ -39,7 +39,7 @@ function RoundCell({ round, fieldSize, images, isCurrent, isAffected, onOpen }) 
   return <li className="tree-cell" data-side={side} data-first={round.stage === 0}
     style={{ '--column': column, '--row': row, '--span': span }}>
     {canOpen
-      ? <button type="button" className="tree-card" data-current={isCurrent} data-affected={isAffected} aria-label={'Open ' + name} onClick={() => onOpen(round)}>{body}</button>
+      ? <button type="button" className="tree-card" data-current={isCurrent} data-affected={isAffected} onClick={() => onOpen(round)}>{body}</button>
       : <div className="tree-card" data-current={isCurrent} data-affected={isAffected}>{body}</div>}
   </li>
 }

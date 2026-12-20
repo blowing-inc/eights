@@ -69,7 +69,7 @@ export function ChampionPath({ view, onOpenRound }) {
           ].filter(Boolean).join(' · ')}</p>
           <div className="bk-row">
             {FACES.map(([key, icon]) => faces[key] > 0 && <span key={key} className="bk-note">{icon} {faces[key]}</span>)}
-            {onOpenRound && <button type="button" className="bk-link" aria-label={'Open ' + roundName(round, view.settings.fieldSize)} onClick={() => onOpenRound(round)}>See the round</button>}
+            {onOpenRound && <button type="button" className="bk-link" onClick={() => onOpenRound(round)}>See the round<span className="sr-only">, {roundName(round, view.settings.fieldSize)}</span></button>}
           </div>
         </div>
       </li>
@@ -95,7 +95,7 @@ function Ballot({ type, label, hint, award, view, playerId, run, busy, onPending
 }
 
 // After the final. Everything can still be corrected until the host publishes.
-export function ChampionshipReview({ view, act, playerId, showSheet, onOpenRound, onCorrect }) {
+export function ChampionshipReview({ view, act, playerId, showSheet, onOpenRound, onCorrect, manageRef }) {
   const { run, busy, problem, dismiss } = useActions(act)
   const [pending, setPending] = useState({})
   const onPendingChange = useCallback((type, isPending) => setPending(all => all[type] === isPending ? all : { ...all, [type]: isPending }), [])
@@ -131,6 +131,7 @@ export function ChampionshipReview({ view, act, playerId, showSheet, onOpenRound
         <Confirm kind="quiet" label="End without publishing" question="End without a championship?" yes="End it here" disabled={Boolean(busy)} onConfirm={() => run('end_early')}><p className="bk-note">The rounds are kept, without a champion or awards. You can reopen it later.</p></Confirm>
       </div>
       {blocked && <p className="bk-note" role="status">{blocked}</p>}
+      <div className="round-manage" ref={manageRef} />
     </div> : <p role="status" className="round-hint">Waiting for the host to publish.</p>}
   </div>
 }

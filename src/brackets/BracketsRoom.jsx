@@ -35,10 +35,10 @@ export default function BracketsRoom({ view, act, api, playerId, isGuest, holdin
   return <>
     <PageBack onClick={phase === 'lobby' ? onBack : onHome} home={phase !== 'lobby'} />
     {phase === 'lobby' && <BracketsLobby {...common} onViewPlayer={onViewPlayer} />}
-    {phase === 'draft' && <BracketsDraft {...common} holding={holding} onDraw={onDraw} />}
-    {phase === 'opening' && <Opening view={view} act={act} onReplay={replay} onOpenRound={openRound} />}
+    {phase === 'draft' && <BracketsDraft {...common} holding={holding} onDraw={onDraw} manageRef={manageRef} />}
+    {phase === 'opening' && <Opening view={view} act={act} onReplay={replay} onOpenRound={openRound} manageRef={manageRef} />}
     {phase === 'play' && <BracketsPlay {...common} manageRef={manageRef} showSheet={showSheet} onViewBracket={() => showSheet(null, 'bracket')} onCorrect={() => correct()} />}
-    {phase === 'review' && <ChampionshipReview {...{ view, act, playerId, showSheet }} onOpenRound={openRound} onCorrect={() => correct()} />}
+    {phase === 'review' && <ChampionshipReview {...{ view, act, playerId, showSheet }} onOpenRound={openRound} onCorrect={() => correct()} manageRef={manageRef} />}
 
     {isReplaying && <OpeningReplay view={view} onClose={() => setIsReplaying(false)} />}
     {!isReplaying && sheet?.kind === 'bracket' && <BracketSheet view={view} onOpen={openRound} onReplay={replay} onClose={onCloseSheet} />}

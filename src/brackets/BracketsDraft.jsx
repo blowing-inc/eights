@@ -25,7 +25,7 @@ function Block({ view, act }) {
   </section>
 }
 
-function Table({ view, act, playerId, presentIds }) {
+function Table({ view, act, playerId, presentIds, manageRef }) {
   const { run, busy, problem, dismiss } = useActions(act)
   const { isHost, role } = view.you
   return <section className="round-card bk-stack" aria-label="The table" style={{ gap: 10 }}>
@@ -45,10 +45,11 @@ function Table({ view, act, playerId, presentIds }) {
     <Problem problem={problem} onDismiss={dismiss} />
     {role === 'player' && !isHost && <Confirm kind="quiet" label="Leave the draft" question="Leave this draft?" yes="Leave" onConfirm={() => run('leave_draft')}>
       <p className="bk-note">What you submitted stays in. Unfinished assignments go on the Block and your words stay with you.</p></Confirm>}
+    <div className="round-manage" ref={manageRef} />
   </section>
 }
 
-export default function BracketsDraft({ view, act, api, playerId, presentIds, isGuest, onLogin, holding, onDraw }) {
+export default function BracketsDraft({ view, act, api, playerId, presentIds, isGuest, onLogin, holding, onDraw, manageRef }) {
   const { run, busy, problem, dismiss } = useActions(act)
   const { draft, you } = view
   const [shown, setShown] = useState('mine')
@@ -67,7 +68,7 @@ export default function BracketsDraft({ view, act, api, playerId, presentIds, is
   const isReady = draft.approved === draft.total
   const submitted = canReview && draft.review.filter(item => item.entry && !item.approved).length
 
-  return <RoundLayout label="The draft" sidebar={<><Block view={view} act={act} /><Table {...{ view, act, playerId, presentIds }} /></>}>
+  return <RoundLayout label="The draft" sidebar={<><Block view={view} act={act} /><Table {...{ view, act, playerId, presentIds, manageRef }} /></>}>
     <header className="round-heading">
       <h2>The Fight Card</h2>
       <div className="round-progress"><progress className="bk-progress" max={draft.total} value={draft.submitted} aria-label="Field progress" /><span role="status">{draft.submitted} of {draft.total} submitted</span></div>

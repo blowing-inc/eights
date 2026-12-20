@@ -120,8 +120,8 @@ export default function BracketsPlay({ view, act, playerId, presentIds, manageRe
 
   if (!round) return <RoundLayout sidebar={sidebar}>{next && <Next key={next.id} {...{ view, next, send, busy, problem }} />}</RoundLayout>
   return <RoundLayout sidebar={sidebar}>
-    <header className="round-heading">
-      <h2>{roundName(round, settings.fieldSize)}<span> · {round.number} of {rounds.length}</span></h2>
+    <header className="round-heading bk-heading">
+      <h2>{roundName(round, settings.fieldSize)} <span className="bk-nowrap">· {round.number} of {rounds.length}</span></h2>
       <div className="round-heading-tools"><SpectatorList spectators={view.spectators} /><button type="button" className="round-button" onClick={onViewBracket}>View Bracket</button></div>
       {isLive && <div className="round-progress">
         <span className="round-pips" aria-hidden="true">{Array.from({ length: voting.total }, (_, i) => <i key={i} data-picked={i < voting.picked} />)}</span>

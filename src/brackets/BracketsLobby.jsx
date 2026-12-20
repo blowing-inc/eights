@@ -69,7 +69,7 @@ function SettingsPanel({ view, api, run, busy }) {
   return <section className="bk-panel" aria-label="Settings">
     <h3>Settings</h3>
     <BracketsSettings value={draft} onChange={setDraft} api={api} disabled={Boolean(busy)} />
-    <div className="bk-row bk-sticky">
+    <div className="bk-row">
       <Button kind="primary" disabled={!isChanged || Boolean(busy)} onClick={save}>{busy === 'update_settings' ? 'Saving…' : 'Save settings'}</Button>
       <Button kind="quiet" onClick={() => setDraft(null)}>Cancel</Button>
     </div>

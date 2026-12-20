@@ -35,7 +35,7 @@ function Roll({ step, items, label }) {
 
 // The table moves through the opening together. Only the host moves it. A player can
 // look away from the introductions without changing anything for the others.
-export default function Opening({ view, act, onReplay, onOpenRound }) {
+export default function Opening({ view, act, onReplay, onOpenRound, manageRef }) {
   const { run, busy, problem, dismiss } = useActions(act)
   const [isSkipping, setIsSkipping] = useState(false)
   const { opening, settings, rounds } = view
@@ -75,6 +75,7 @@ export default function Opening({ view, act, onReplay, onOpenRound }) {
       </div>
       {!isTree && <Confirm kind="quiet" label="Skip the opening for everyone" question="Skip ahead to the bracket?" yes="Skip for everyone" disabled={Boolean(busy)} onConfirm={() => run('skip_opening')}>
         <p className="bk-note">Anyone can still replay the opening later.</p></Confirm>}
+      <div className="round-manage" ref={manageRef} />
     </div> : <p className="round-hint">{isTree ? 'Waiting for the host to start the first round.' : 'The host is making the introductions.'}</p>}
   </div>
 }
