@@ -53,6 +53,7 @@
   --surface-card: #ffffff;
   --surface-control: #f5f5f4;
   --surface-picked: #f0f6fd;
+  --surface-won: #f0faf6;
   --color-accent: #185FA5;
   --color-on-accent: #ffffff;
 
@@ -98,6 +99,7 @@
     --surface-card: #1a1a18;
     --surface-control: #2e2e2c;
     --surface-picked: #10233a;
+    --surface-won: #0c2620;
     --color-accent: #85B7EB;
     --color-on-accent: #06182b;
   }

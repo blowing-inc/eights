@@ -50,6 +50,7 @@ export function useNavigation(start, onTravel) {
   const travel = useEffectEvent(onTravel)
   const saved = useRef(false)
   const activeEntry = useRef(null)
+  const goingHome = useRef(false)
   const [entry, setEntry] = useState(() => readEntry(window.history.state) || start)
   // Sheets add Back steps without remounting the room or leaving a ballot.
   const [sheet, setSheet] = useState(entry.sheet)
@@ -73,6 +74,7 @@ export function useNavigation(start, onTravel) {
     const previous = window.history.scrollRestoration
     window.history.scrollRestoration = 'manual'
     function pop(event) {
+      goingHome.current = false
       const next = readEntry(event.state) || { page: 'home', index: 0 }
       // popstate fires after traversal. Reverse a canceled move without
       // remounting the editor, including when several entries were skipped.
@@ -133,8 +135,14 @@ export function useNavigation(start, onTravel) {
     return true
   }
 
+  // Ending a game asks twice, once for the save and once for its live update. The
+  // browser moves later, so a second move from the same place would leave Eights.
   function home() {
-    if (position()) window.history.go(-position())
+    if (goingHome.current) return
+    if (position()) {
+      goingHome.current = true
+      window.history.go(-position())
+    }
     else if (confirmLeave()) replace('home')
   }
 

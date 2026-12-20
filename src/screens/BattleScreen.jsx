@@ -1,16 +1,21 @@
 import { PageBack } from '../components/PageHeader.jsx'
-import { useState, useEffect, useRef } from 'react'
-import { RoundRecord } from '../components/RoundRecord.jsx'
+import { Suspense, lazy, useState, useEffect, useRef } from 'react'
+import { RoundResult } from '../components/RoundRecord.jsx'
 import RevealButton from '../components/RevealButton.jsx'
 import { useUnsavedWork } from '../navigation.js'
 import DevBanner from '../components/DevBanner.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
-import { btn, inp } from '../styles.js'
+import { ChatCard, RoundHeading, RoundLayout } from '../components/RoundLayout.jsx'
+import { btn } from '../styles.js'
 import OwnCombatants from '../components/OwnCombatants.jsx'
 import { overrideReveal, sget, sset, saveArenaVariant, subscribeToRoom, trackRoomPresence, getRandomArenaFromPool, getHeritageChain, getArena, getPlaylistForDelivery, openRoomBallot } from '../supabase.js'
-import VotingPanel from '../components/VotingPanel.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
 import { totalRoundsFor, uid, canUndoLastRound, undoRound, normalizeRoomSettings } from '../gameLogic.js'
+
+// Only a finished game needs the ballot. Failing to load it must not take the result down.
+const VotingPanel = lazy(() => import('../components/VotingPanel.jsx').catch(() => ({
+  default: () => <p role="alert">Could not load the ballot. Check your connection, then reload Eights.</p>,
+})))
 
 // Inline form for evolving the current arena after a round resolves.
 // Pre-fills house rules from the parent arena; name and description start blank.
@@ -20,55 +25,38 @@ function ArenaEvolveForm({ currentArena, onSubmit, onCancel, error, submitting }
   const [houseRules,  setHouseRules]  = useState(currentArena.houseRules || '')
   useUnsavedWork(Boolean(name || description || houseRules !== (currentArena.houseRules || '')))
 
-  return (
-    <div style={{ padding: '12px 16px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)', marginBottom: 8 }}>
-      <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', margin: '0 0 10px' }}>
-        How did <strong>{currentArena.name}</strong> change?
-      </p>
-
-      <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginBottom: 3 }}>New name (required)</div>
-      <input
-        style={{ ...inp(), margin: '0 0 4px', fontSize: 14, borderColor: error ? 'var(--color-border-danger)' : undefined }}
-        value={name}
-        onChange={e => setName(e.target.value)}
-        placeholder="What is this arena called now?"
-        autoFocus
-      />
-      {error && <p style={{ fontSize: 12, color: 'var(--color-text-danger)', margin: '0 0 8px', lineHeight: 1.4 }}>{error}</p>}
-
-      <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginBottom: 3 }}>Description (required)</div>
-      <textarea
-        style={{ ...inp(), margin: '0 0 8px', resize: 'none', height: 72, fontSize: 13, width: '100%' }}
-        value={description}
-        onChange={e => setDescription(e.target.value)}
-        placeholder="What's different about this version?"
-      />
-
-      <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginBottom: 3 }}>House rules <span style={{ fontStyle: 'italic' }}>(optional)</span></div>
-      <textarea
-        style={{ ...inp(), margin: '0 0 10px', resize: 'none', height: 48, fontSize: 13, width: '100%' }}
-        value={houseRules}
-        onChange={e => setHouseRules(e.target.value)}
-        placeholder="Any rule changes for this form?"
-      />
-
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button
-          onClick={() => onSubmit(name.trim(), description.trim(), houseRules.trim() || null)}
-          disabled={!name.trim() || !description.trim() || submitting}
-          style={{ ...btn('primary'), flex: 1, fontSize: 13, padding: '9px' }}
-        >
-          {submitting ? 'Saving…' : 'Save evolution 🏟️'}
-        </button>
-        <button onClick={onCancel} style={{ ...btn('ghost'), fontSize: 13, padding: '9px 14px' }}>
-          Cancel
-        </button>
-      </div>
+  return <div className="round-panel round-form">
+    <p>How did <strong>{currentArena.name}</strong> change?</p>
+    <label>New name (required)
+      <input value={name} onChange={e => setName(e.target.value)} placeholder="What is this arena called now?" autoFocus />
+    </label>
+    {error && <p role="alert">{error}</p>}
+    <label>Description (required)
+      <textarea rows={3} value={description} onChange={e => setDescription(e.target.value)} placeholder="What's different about this version?" />
+    </label>
+    <label>House rules (optional)
+      <textarea rows={2} value={houseRules} onChange={e => setHouseRules(e.target.value)} placeholder="Any rule changes for this form?" />
+    </label>
+    <div className="round-decide">
+      <button type="button" onClick={() => onSubmit(name.trim(), description.trim(), houseRules.trim() || null)}
+        disabled={!name.trim() || !description.trim() || submitting}>{submitting ? 'Saving…' : 'Save evolution 🏟️'}</button>
+      <button type="button" onClick={onCancel}>Cancel</button>
     </div>
-  )
+  </div>
 }
 
-export default function BattleScreen({ room, review, showSheet, playerId, setRoom, isAssistant, onVote, onChronicles, onHome, onNextGame, onRejoinNextGame, onDraw }) {
+// A question before something the host cannot easily take back.
+function Confirm({ yes, onYes, onNo, children }) {
+  return <div className="round-notice" data-tone="danger">
+    {children}
+    <div className="round-decide">
+      <button type="button" onClick={onYes}>{yes}</button>
+      <button type="button" onClick={onNo}>Cancel</button>
+    </div>
+  </div>
+}
+
+export default function BattleScreen({ room, review, showSheet, playerId, setRoom, isAssistant, onVote, onChronicles, onHome, onNextGame, onRejoinNextGame, onDraw, manageRef }) {
   const [confirmUndo, setConfirmUndo] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [undoNotice, setUndoNotice] = useState(null) // "Host undid Round X"
@@ -277,215 +265,100 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
     setArenaEvolving(false)
   }
 
-  return (<>
-    <div style={{ padding: '1rem', maxWidth: 500, margin: '0 auto' }}>
-      {room.devMode && <DevBanner />}
-      <ConnectionStatus players={room.players} presentIds={presentIds} isHost={isHost} roomCode={room.code} />
-      <ContextStrip room={room} currentArena={null} />
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-        <h2 style={{ fontSize: 22, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>{round ? 'Round ' + round.number : 'Battle arena'}</h2>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button onClick={round ? review : onChronicles} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 13 }}>{round ? 'Review' : 'The Chronicles'}</button>
-          <PageBack onClick={onHome} home />
-        </div>
-      </div>
+  const isRunning = isHost || isAssistant
+  const isResolved = Boolean(round?.winner || round?.draw)
+  const hasMore = room.currentRound < totalRounds
+  const sidebar = <>
+    <section className="round-card">
+      <h3>The table</h3>
+      <ConnectionStatus players={room.players} presentIds={presentIds} isHost={isHost} roomCode={room.code} stacked />
+      <div className="round-manage" ref={manageRef} />
+    </section>
+    {round && <ChatCard round={round} />}
+    <OwnCombatants room={room} playerId={playerId} onDraw={onDraw} />
+  </>
 
-      {room.currentRound === 0 && (
-        <div style={{ textAlign: 'center', padding: '3rem 0' }}>
-          <p style={{ color: 'var(--color-text-secondary)', marginBottom: '1.5rem' }}>All combatants are ready. Let the battles begin!</p>
-          {isHost || isAssistant ? <button style={btn('primary')} onClick={() => startRound()}>Begin Round 1 ⚔️</button>
-                  : <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Waiting for host to begin…</p>}
-        </div>
-      )}
+  return <RoundLayout sidebar={sidebar}>
+    <PageBack onClick={onHome} home />
+    {room.devMode && <DevBanner />}
+    {undoNotice && <div className="round-notice" data-tone="warning" role="status">↩ {undoNotice}</div>}
+    {!isHost && hostOnline === false && <div className="round-notice">Host is out of the room</div>}
 
-      {room.currentRound > 0 && <>
-        <RoundRecord round={round} showSheet={showSheet} />
-        {(isHost || isAssistant) && room.currentRound < totalRounds && (round?.winner || round?.draw) && !arenaEvolveFlow && !confirmUndo && !confirmEnd && (
-          <RevealButton key={round.id} room={room} startRound={startRound} isHost={isHost} />
-        )}
+    {!round && <>
+      <header className="round-heading">
+        <h2>Ready for Round 1</h2>
+        <button type="button" className="round-button" onClick={onChronicles}>The Chronicles</button>
+      </header>
+      <ContextStrip room={room} live />
+      <section className="round-actions" aria-label="Round decisions">
+        <p>All combatants are ready.{!isRunning && ' Waiting for host to begin…'}</p>
+        {isRunning && <button style={btn('primary')} onClick={() => startRound()}>Begin Round 1 ⚔️</button>}
+      </section>
+    </>}
 
-        {canUndo && !arenaEvolveFlow && !confirmUndo && (
-          <button onClick={() => setConfirmUndo(true)} style={{ ...btn('ghost'), width: '100%', fontSize: 13, marginBottom: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>
-            ↩ Undo last round
-          </button>
-        )}
-        {isHost && confirmUndo && (
-          <div style={{ padding: '12px 14px', background: 'var(--color-background-danger)', border: '0.5px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)', marginBottom: 12 }}>
-            <p style={{ fontSize: 13, color: 'var(--color-text-danger)', margin: '0 0 10px' }}>
-              Undo Round {room.currentRound}? This will reverse {round?.draw ? 'the draw' : `${round?.winner?.name}'s win`} and remove that round from the record.
-              {room.mvpVote && ' This also removes the MVP ballot, votes and any MVP credit for this game.'}
-            </p>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={undoLastRound} style={{ ...btn('primary'), flex: 1, background: 'var(--color-text-danger)', fontSize: 13, padding: '8px' }}>Yes, undo it</button>
-              <button onClick={() => setConfirmUndo(false)} style={{ ...btn(), flex: 1, fontSize: 13, padding: '8px' }}>Cancel</button>
+    {round && <>
+      <RoundHeading number={round.number} total={totalRounds} spectators={room.spectators} onReview={review} />
+      <RoundResult key={round.id} room={room} round={round} showSheet={showSheet} />
+      <ContextStrip room={room} live />
+
+      <section className="round-actions" aria-label="Round decisions">
+        {isRunning && hasMore && isResolved && !arenaEvolveFlow && !confirmUndo && !confirmEnd &&
+          <RevealButton key={round.id} room={room} startRound={startRound} isHost={isHost} />}
+        {!isRunning && hasMore && isResolved && <p role="status">Waiting for host to start Round {room.currentRound + 1}…</p>}
+
+        {!hasMore && isResolved && <div className="round-card round-complete">
+          <span aria-hidden="true">🏆</span>
+          <h3>Game complete!</h3>
+          <p>{totalRounds === 1 ? 'One round' : `All ${totalRounds} rounds`} fought.</p>
+          {mvpError && <p role="alert">{mvpError}</p>}
+          {/* Everyone votes once the ballot is open. */}
+          {room.mvpVote && <Suspense fallback={<p role="status">Loading MVP…</p>}><VotingPanel key={room.mvpVote.awardId} awardId={room.mvpVote.awardId} label="MVP"
+            playerId={playerId} isHost={isRunning} onPendingChange={setMvpPending} /></Suspense>}
+
+          {isHost && !arenaEvolveFlow && !room.mvpVote && <div className="round-mvp" role="group" aria-label="MVP vote">
+            <p className="round-eyebrow">MVP vote (optional)</p>
+            <div className="round-choices">
+              {[['winners', 'Round winners'], ['full', 'Full roster']].map(([pool, label]) =>
+                <button type="button" key={pool} aria-pressed={mvpPoolMode === pool} onClick={() => setMvpPoolMode(pool)}>{label}</button>)}
             </div>
-          </div>
-        )}
-
-        {/* ── Arena evolution affordance (non-final rounds) ─────────────────── */}
-        {isHost && arenaEvolutionEnabled && round?.arena && (round?.winner || round?.draw) &&
-          !round.arenaEvolution && room.currentRound < totalRounds && (
-          <>
-            {!arenaEvolveFlow && (
-              <button
-                onClick={() => { setArenaEvolveFlow({ stage: 'form' }); setArenaEvolveError(null) }}
-                style={{ ...btn('ghost'), width: '100%', fontSize: 13, marginBottom: 8, color: 'var(--color-text-tertiary)', borderColor: 'var(--color-border-tertiary)' }}
-              >
-                🏟️ Evolve arena
-              </button>
-            )}
-            {arenaEvolveFlow?.stage === 'form' && (
-              <ArenaEvolveForm
-                currentArena={round.arena}
-                onSubmit={handleArenaEvolution}
-                onCancel={() => { setArenaEvolveFlow(null); setArenaEvolveError(null) }}
-                error={arenaEvolveError}
-                submitting={arenaEvolving}
-              />
-            )}
-          </>
-        )}
-
-        {isHost && !confirmEnd && !arenaEvolveFlow && room.currentRound < totalRounds && (
-          <button onClick={() => setConfirmEnd(true)} style={{ ...btn('ghost'), width: '100%', fontSize: 13, marginTop: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>
-            End game early
-          </button>
-        )}
-        {isHost && confirmEnd && (
-          <div style={{ padding: '12px 14px', background: 'var(--color-background-danger)', border: '0.5px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)', marginTop: 12 }}>
-            <p style={{ fontSize: 13, color: 'var(--color-text-danger)', margin: '0 0 4px', fontWeight: 500 }}>End the game early?</p>
-            <p style={{ fontSize: 12, color: 'var(--color-text-danger)', margin: '0 0 10px' }}>
-              The game will end as no-contest. Unpublished combatants stay unpublished. This can't be undone.
-            </p>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={endGameEarly} style={{ ...btn('primary'), flex: 1, background: 'var(--color-text-danger)', fontSize: 13, padding: '8px' }}>Yes, end it</button>
-              <button onClick={() => setConfirmEnd(false)} style={{ ...btn(), flex: 1, fontSize: 13, padding: '8px' }}>Cancel</button>
+            <button type="button" className="round-button" onClick={startMvpVote} disabled={mvpStarting}>{mvpStarting ? 'Opening vote…' : 'Start MVP vote'}</button>
+          </div>}
+          {isHost && mvpPending && <p>Finish the MVP ballot or close it early to continue.</p>}
+          {isHost && !arenaEvolveFlow && !mvpPending && !mvpStarting && <>
+            <div className="round-decide">
+              <button type="button" onClick={completeGame}>Complete game ✓</button>
+              <button type="button" onClick={() => onNextGame(room)}>Next Game ⚔️</button>
+              <button type="button" onClick={onChronicles}>The Chronicles</button>
             </div>
-          </div>
-        )}
-        {!isHost && room.phase === 'voting' && (
-          <p style={{ textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: 14 }}>Deliberating — waiting for host to confirm…</p>
-        )}
-        {undoNotice && (
-          <div style={{ marginTop: 8, padding: '8px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', fontSize: 13, color: 'var(--color-text-warning)' }}>
-            ↩ {undoNotice}
-          </div>
-        )}
-        {!isHost && hostOnline === false && (
-          <div style={{ marginTop: 8, padding: '8px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', fontSize: 13, color: 'var(--color-text-tertiary)' }}>
-            Host is out of the room
-          </div>
-        )}
-        {!isHost && !isAssistant && room.phase === 'battle' && room.currentRound < totalRounds && (round?.winner || round?.draw) && (
-          <div style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <p style={{ color: 'var(--color-text-tertiary)', fontSize: 13, margin: 0 }}>Waiting for host to start Round {room.currentRound + 1}…</p>
-            <PageBack onClick={onHome} home />
-          </div>
-        )}
-        {room.currentRound >= totalRounds && (round?.winner || round?.draw) && (
-          <div style={{ textAlign: 'center', padding: '2rem', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
-            <div style={{ fontSize: 32, marginBottom: 8 }}>🏆</div>
-            <h3 style={{ fontSize: 18, fontWeight: 500, margin: '0 0 8px', color: 'var(--color-text-primary)' }}>Game complete!</h3>
-            <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, margin: 0 }}>All {totalRounds} rounds fought.</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
-
-              {/* ── MVP voting panel (all players once vote is open) ─────── */}
-              {mvpError && <p role="alert">{mvpError}</p>}
-              {room.mvpVote && (
-                <VotingPanel
-                  key={room.mvpVote.awardId}
-                  awardId={room.mvpVote.awardId}
-                  label="MVP"
-                  playerId={playerId}
-                  isHost={isHost || isAssistant}
-                  onPendingChange={setMvpPending}
-                />
-              )}
-
-              {isHost && (
-                <>
-                  {/* Arena evolution on the final round — records the variant but no future rounds benefit */}
-                  {arenaEvolutionEnabled && round?.arena && !round.arenaEvolution && (
-                    <>
-                      {!arenaEvolveFlow && (
-                        <button
-                          onClick={() => { setArenaEvolveFlow({ stage: 'form' }); setArenaEvolveError(null) }}
-                          style={{ ...btn('ghost'), width: '100%', fontSize: 13, color: 'var(--color-text-tertiary)', borderColor: 'var(--color-border-tertiary)' }}
-                        >
-                          🏟️ Evolve arena
-                        </button>
-                      )}
-                      {arenaEvolveFlow?.stage === 'form' && (
-                        <ArenaEvolveForm
-                          currentArena={round.arena}
-                          onSubmit={handleArenaEvolution}
-                          onCancel={() => { setArenaEvolveFlow(null); setArenaEvolveError(null) }}
-                          error={arenaEvolveError}
-                          submitting={arenaEvolving}
-                        />
-                      )}
-                    </>
-                  )}
-                  {!arenaEvolveFlow && !room.mvpVote && (
-                    /* MVP vote setup — optional; host picks pool then starts */
-                    <div style={{ textAlign: 'left', padding: '12px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
-                      <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>MVP vote (optional)</div>
-                      <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-                        {[['winners', 'Round winners'], ['full', 'Full roster']].map(([val, lbl]) => (
-                          <button
-                            key={val}
-                            onClick={() => setMvpPoolMode(val)}
-                            style={{ ...btn(mvpPoolMode === val ? 'primary' : 'ghost'), flex: 1, fontSize: 12, padding: '6px' }}
-                          >
-                            {lbl}
-                          </button>
-                        ))}
-                      </div>
-                      <button
-                        onClick={startMvpVote}
-                        disabled={mvpStarting}
-                        style={{ ...btn('ghost'), width: '100%', fontSize: 13 }}
-                      >
-                        {mvpStarting ? 'Opening vote…' : 'Start MVP vote'}
-                      </button>
-                    </div>
-                  )}
-                  {mvpPending && <p>Finish the MVP ballot or close it early to continue.</p>}
-                  {!arenaEvolveFlow && !mvpPending && !mvpStarting && (
-                    <>
-                      <button style={btn('primary')} onClick={completeGame}>Complete game ✓</button>
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <button style={btn()} onClick={onChronicles}>The Chronicles</button>
-                        <button style={btn()} onClick={() => onNextGame(room)}>Next Game ⚔️</button>
-                      </div>
-                      <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: 0 }}>
-                        This room stays open until you complete or start the next game.
-                      </p>
-                    </>
-                  )}
-                </>
-              )}
-              {!isHost && !room.mvpVote && (
-                <>
-                  <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0 }}>Waiting for host to start next game…</p>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button style={btn()} onClick={onChronicles}>The Chronicles</button>
-                    <button style={btn()} onClick={onHome}>Back to home</button>
-                  </div>
-                </>
-              )}
-              {!isHost && room.mvpVote && (
-                <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                  <button style={{ ...btn('ghost'), flex: 1 }} onClick={onChronicles}>The Chronicles</button>
-                  <button style={{ ...btn('ghost'), flex: 1 }} onClick={onHome}>Back to home</button>
-                </div>
-              )}
+            <p>This room stays open until you complete or start the next game.</p>
+          </>}
+          {!isHost && <>
+            {!room.mvpVote && <p>Waiting for host to start next game…</p>}
+            <div className="round-choices">
+              <button type="button" onClick={onChronicles}>The Chronicles</button>
+              <button type="button" onClick={onHome}>Back to home</button>
             </div>
-          </div>
-        )}
-      </>}
-      <OwnCombatants room={room} playerId={playerId} onDraw={onDraw} />
-    </div>
-    </>
-  )
+          </>}
+        </div>}
+
+        {/* After the final round this records the change. There is no later round to carry it. */}
+        {isHost && arenaEvolutionEnabled && round.arena && isResolved && !round.arenaEvolution && (arenaEvolveFlow
+          ? <ArenaEvolveForm currentArena={round.arena} onSubmit={handleArenaEvolution}
+              onCancel={() => { setArenaEvolveFlow(null); setArenaEvolveError(null) }} error={arenaEvolveError} submitting={arenaEvolving} />
+          : <button type="button" className="round-button" onClick={() => { setArenaEvolveFlow({ stage: 'form' }); setArenaEvolveError(null) }}>🏟️ Evolve arena</button>)}
+
+        {confirmUndo && isHost && <Confirm yes="Yes, undo it" onYes={undoLastRound} onNo={() => setConfirmUndo(false)}>
+          <p>Undo Round {room.currentRound}? This will reverse {round.draw ? 'the draw' : `${round.winner?.name}'s win`} and remove that round from the record.
+            {room.mvpVote && ' This also removes the MVP ballot, votes and any MVP credit for this game.'}</p>
+        </Confirm>}
+        {confirmEnd && isHost && <Confirm yes="Yes, end it" onYes={endGameEarly} onNo={() => setConfirmEnd(false)}>
+          <p><strong>End the game early?</strong> The game will end as no-contest. Unpublished combatants stay unpublished. This can't be undone.</p>
+        </Confirm>}
+        {isHost && !arenaEvolveFlow && <div className="round-corrections">
+          {canUndo && !confirmUndo && <button type="button" onClick={() => setConfirmUndo(true)}>↩ Undo last round</button>}
+          {hasMore && !confirmEnd && <button type="button" onClick={() => setConfirmEnd(true)}>End game early</button>}
+        </div>}
+      </section>
+    </>}
+  </RoundLayout>
 }

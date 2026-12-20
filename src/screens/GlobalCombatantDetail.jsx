@@ -238,7 +238,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
   const [ownChainTree,  setOwnChainTree]  = useState([])  // raw tree data for own chain — needed for navigation
   const [h2hOpen,  setH2hOpen]  = useState(false)
   const [h2hRows,  setH2hRows]  = useState(null)   // null = not yet loaded
-  const [roomOverlay, setRoomOverlay] = useState(null) // { room, initialRound }
+  const [roomOverlay, setRoomOverlay] = useState(null) // { room, initialRound, returnTo }
 
   // Super Host state
   const [shTagEdit,     setShTagEdit]     = useState(false)
@@ -382,6 +382,8 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
     setShGroupSaving(false); setShGroupOpen(false)
   }
 
+  if (roomOverlay) return <GameSummaryScreen {...roomOverlay} onClose={() => setRoomOverlay(null)} />
+
   return (
     <Screen title={c.name} onBack={onBack}>
 
@@ -416,7 +418,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
           rawTree={lineageTree}
           currentId={c.id}
           onViewCombatant={onViewCombatant}
-          onViewRoom={(room, initialRound) => setRoomOverlay({ room, initialRound })}
+          onViewRoom={(room, initialRound) => setRoomOverlay({ room, initialRound, returnTo: window.scrollY })}
         />
       )}
       {ownChainStory.length > 1 && (
@@ -426,14 +428,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
           rawTree={ownChainTree}
           currentId={c.id}
           onViewCombatant={onViewCombatant}
-          onViewRoom={(room, initialRound) => setRoomOverlay({ room, initialRound })}
-        />
-      )}
-      {roomOverlay && (
-        <GameSummaryScreen
-          room={roomOverlay.room}
-          initialRound={roomOverlay.initialRound}
-          onClose={() => setRoomOverlay(null)}
+          onViewRoom={(room, initialRound) => setRoomOverlay({ room, initialRound, returnTo: window.scrollY })}
         />
       )}
 

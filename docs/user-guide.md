@@ -108,7 +108,7 @@ Choose **Draw portrait** while you create or edit a combatant in the Workshop, o
 - If you sign into an account from a guest seat, the drawings for that game come with it.
 - If the combatant is saved but its portrait is not, a message offers **Try again**. The drawing is kept until it is saved or you discard it, even after a reload.
 
-You can also draw saved combatants. Choose **Draw** in the Workshop, on the combatant's page, in its Stats record or under **Draw your combatants** once your draft is locked.
+You can also draw saved combatants. Choose **Draw** in the Workshop, on the combatant's page, in its Record or under **Draw your combatants** once your draft is locked.
 
 Pen, Eraser, Fill and Pick work with a mouse, finger or stylus. Pinch or use **View** to zoom. **Layers** is there if you want it.
 
@@ -119,13 +119,13 @@ Pen, Eraser, Fill and Pick work with a mouse, finger or stylus. Pinch or use **V
 
 Only the player who owns the combatant can draw it. Drafting or hosting it does not count. A new form made by an evolution or merge starts without a portrait.
 
-A finished round shows how each combatant looked at the time. If the portrait has changed, tap **Then** to switch to **Now**. A round from before the first portrait shows the current one, marked **Now**.
+A finished round shows how each combatant looked at the time. If the portrait has changed, open the card and tap **Then** to switch to **Now**. A round from before the first portrait shows the current one, marked **Now**.
 
 ---
 
 ## Rounds
 
-The host starts Round 1. After each decision the matchup stays visible with the result. Choose **Review** to revisit revealed rounds, arena rules and chat. Each combatant has a **Stats** control on their own row. Back returns to the review. Spectators can review too.
+The host starts Round 1. After each decision the matchup stays in place with the story of the result. Whoever won or tied is marked and opened. An evolution or merge names the new form on the card it came from, and tapping it opens its record. Choose **Review** to revisit revealed rounds, arena rules and chat. Open any combatant there for their bio, drawing and **Record**. Back returns to the review. Spectators can review too.
 
 When the table is ready, the host or acting Super Host chooses **Reveal Round**. A delegated merge or evolution must be finished or skipped first. An open combatant edit holds the reveal, even if the result arrives while the writer is typing. Save or cancel to release it. Chat never holds up play.
 
@@ -145,7 +145,7 @@ If merges are enabled, the host can combine advancing combatants. Choose the pla
 
 ### Undo
 
-The game host can undo the last result before revealing another round. This reverses its recorded stats. Undoing the final round also removes that game's MVP ballot and credits.
+The game host can undo the last result before revealing another round. **Undo** sits below the reveal button. This reverses its recorded stats. Undoing the final round also removes that game's MVP ballot and credits.
 
 ### End Game Early
 
@@ -191,7 +191,7 @@ If **Allow evolutions** is off, winners carry forward into the next series game 
 
 ### Reading the evolution in history
 
-Every round that had an evolution shows "⚡ → [evolved name]" in the round list. The full round detail shows the evolution callout with the story: "[Original] evolved to [Variant] after the fight with [Opponent]."
+The results list shows "[Original] wins and becomes [Variant]" for a round with an evolution. The round itself adds who they beat: "[Original] beat [Opponent] and became [Variant]." The original stays on its card with a link to the new form.
 
 ---
 
@@ -204,8 +204,8 @@ Games in a series are grouped together. Each group shows the total rounds played
 ### Game detail
 
 Tap a game to open its full record:
-- **Winners list** — a quick summary of every round result
-- **Round navigator** — step through each round to see the combatants, votes, reactions, chat, and evolution record
+- **Results** — every round in a line, including draws. Tap one to open it
+- **Rounds** — step through each round to see the combatants, votes, reactions, chat, the arena and any evolution or merge
 - **Combatant roster** — all combatants from the game, sortable by player. Shows each combatant's result (W/L/D) and who they faced.
 
 ### Series standings
@@ -261,8 +261,8 @@ Tap any combatant to see their full profile:
 If the host allowed spectators, a separate share link is available in the lobby. Spectators join via that link and see:
 - The lobby and player list
 - The current round's combatants and matchup
-- The round results as they are confirmed
-- A running round history
+- Each result as it is confirmed, with its arena, reactions and chat
+- Earlier rounds, under **Review**
 
 Spectators can react to combatants during deliberation. They cannot draft, cast a round pick, chat or claim host assistance as spectators.
 

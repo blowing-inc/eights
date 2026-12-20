@@ -3,8 +3,8 @@ import { useState, useEffect } from 'react'
 import MatchupGrid from '../components/MatchupGrid.jsx'
 import ArenaPanel from '../components/ArenaPanel.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
-import { RoundEvents, RoundHeading, RoundLayout } from '../components/RoundLayout.jsx'
-import { RoundRecord } from '../components/RoundRecord.jsx'
+import { ChatCard, RoundEvents, RoundHeading, RoundLayout } from '../components/RoundLayout.jsx'
+import { RoundResult } from '../components/RoundRecord.jsx'
 import DevBanner from '../components/DevBanner.jsx'
 import SpectatorList from '../components/SpectatorList.jsx'
 import { btn } from '../styles.js'
@@ -106,45 +106,56 @@ export default function SpectateScreen({ room: init, review, showSheet, playerId
     )
   }
 
-  // Rounds (between rounds)
-  if (room.phase === 'battle') {
-    const completedRounds = room.rounds.filter(r => r.winner || r.draw)
-    const totalRounds = totalRoundsFor(room)
-    const isComplete = completedRounds.length >= totalRounds && totalRounds > 0
+  const voting = inVote && round && votingStatus(round, room.players, normalizeRoomSettings(room.settings))
+  const table = <section className="round-card">
+    <h3>The table</h3>
+    <ul className="connection-strip stacked round-seats">
+      {realPlayers.map(p => <li key={p.id}>
+        <i aria-hidden="true" style={{ background: p.color }} /> {p.name}
+        {voting && voting.pickedIds.includes(p.id) && <span className="connection-picked">✓ Picked</span>}
+      </li>)}
+    </ul>
+  </section>
 
-    return (
-      <div style={{ padding: '1rem', maxWidth: 500, margin: '0 auto' }}>
-        {room.devMode && <DevBanner />}
-        <Header title="The Scene" />
-        {completedRounds.length === 0 && (
-          <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Waiting for the first round to begin…</p>
-        )}
-        {round && <RoundRecord round={round} showSheet={showSheet} />}
-        {round && !isComplete && <p role="status">Waiting for the host to reveal Round {round.number + 1}.</p>}
-        {isComplete && (
-          <div style={{ textAlign: 'center', padding: '1.5rem', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
-            <div style={{ fontSize: 28, marginBottom: 6 }}>🏆</div>
-            <p style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)', margin: '0 0 4px' }}>Game complete!</p>
-            <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>Waiting to see if the host starts another game…</p>
-          </div>
-        )}
-      </div>
-    )
+  // Between rounds, and once the host has finished. The last result stays up.
+  const hasEnded = room.phase === 'ended'
+  if (room.phase === 'battle' || hasEnded) {
+    const total = totalRoundsFor(room)
+    const isComplete = room.rounds.filter(r => r.winner || r.draw).length >= total && total > 0
+
+    return <RoundLayout sidebar={<>{table}{round && <ChatCard round={round} />}</>}>
+      <PageBack onClick={onHome} home />
+      {room.devMode && <DevBanner />}
+      {!round && !hasEnded && <>
+        <header className="round-heading"><h2>The Scene</h2><SpectatorList spectators={spectators} /></header>
+        <p className="round-hint">Waiting for the first round to begin…</p>
+      </>}
+      {round && <>
+        <RoundHeading number={round.number} total={total} spectators={spectators} onReview={review} />
+        <RoundResult key={round.id} room={room} round={round} showSheet={showSheet} />
+      </>}
+      <ContextStrip room={room} live />
+      {hasEnded && <section className="round-actions">
+        <div className="round-card round-complete" role="status">
+          <span aria-hidden="true">🏆</span>
+          <h3>{isComplete ? 'Game complete!' : 'The host ended this game early'}</h3>
+          {round && <p>Choose Review to look back over the rounds.</p>}
+        </div>
+      </section>}
+      {round && !hasEnded && <section className="round-actions" aria-label="What happens next">
+        {!isComplete && <p role="status">Waiting for the host to reveal Round {round.number + 1}.</p>}
+        {isComplete && <div className="round-card round-complete">
+          <span aria-hidden="true">🏆</span>
+          <h3>Game complete!</h3>
+          <p>Waiting to see if the host starts another game…</p>
+        </div>}
+      </section>}
+    </RoundLayout>
   }
 
   // Vote / deliberation — full reaction UI
   if (inVote && round) {
-    const { anonymousCombatants: anonymous, blindVoting } = normalizeRoomSettings(room.settings)
-    const voting = votingStatus(round, room.players, { blindVoting })
-    const table = <section className="round-card">
-      <h3>The table</h3>
-      <ul className="connection-strip stacked round-seats">
-        {realPlayers.map(p => <li key={p.id}>
-          <i aria-hidden="true" style={{ background: p.color }} /> {p.name}
-          {voting.pickedIds.includes(p.id) && <span className="connection-picked">✓ Picked</span>}
-        </li>)}
-      </ul>
-    </section>
+    const { anonymousCombatants: anonymous } = normalizeRoomSettings(room.settings)
 
     return <RoundLayout sidebar={table}>
       <PageBack onClick={onHome} home />
@@ -157,7 +168,6 @@ export default function SpectateScreen({ room: init, review, showSheet, playerId
         onReact={castReaction} onRecord={showSheet} />
       <ArenaPanel arena={round.arena} />
       <ContextStrip room={room} live />
-      {round.winner && <div className="round-notice">🏆 {round.winner.name} wins Round {round.number}</div>}
     </RoundLayout>
   }
 

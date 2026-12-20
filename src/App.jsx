@@ -167,7 +167,7 @@ export default function App({ initialActor, identity }) {
   const [currentUser, setCurrentUser] = useState(initialActor.username ? initialActor : null)
   const [identityError, setIdentityError] = useState('')
   const [assistance, setAssistance] = useState(null)
-  const [manageSlot, setManageSlot] = useState(null) // a live round's place for host management
+  const [manageSlot, setManageSlot] = useState(null) // a round's place for host management
   // A successful heartbeat need not render the entire table every ten seconds.
   const updateAssistance = useCallback(next => {
     setAssistance(prev => prev?.roomId === next?.roomId && prev?.hostId === next?.hostId &&
@@ -212,6 +212,13 @@ export default function App({ initialActor, identity }) {
   useRosterPortraits(room)
   const inRoom = entry.page === 'game' || entry.page === 'spectate'
   const screen = entry.page === 'game' ? gameScreen(requestedScreen, room) : entry.page
+  // A result or the next matchup starts at the top, wherever the last one was left.
+  const step = inRoom && room ? room.id + room.currentRound + room.phase : ''
+  const lastStep = useRef('')
+  useEffect(() => {
+    if (step && lastStep.current) window.scrollTo(0, 0)
+    lastStep.current = step
+  }, [step])
   // RoomAuthority depends on this callback. A new identity on every render
   // would restart its timer after each successful heartbeat.
   const setRoom = useCallback(value => {
@@ -474,7 +481,7 @@ export default function App({ initialActor, identity }) {
     content = <HelpModal onClose={back} />
   else if (['summary', 'history-room', 'history-fighter'].includes(screen))
     content = <Destination key={entry.page + entry.id + entry.filters?.fighterId} entry={entry} load={readRoom} back={back}>{game => {
-      if (screen === 'summary') return <GameSummaryScreen room={game} onClose={back} />
+      if (screen === 'summary') return <><GameSummaryScreen showSheet={showSheet} room={game} onClose={back} />{renderSheet(game)}</>
       const view = c => open('history-fighter', game.id, undefined, { fighterId: c.id })
       if (screen === 'history-room')
         return <><ChroniclesRoomDetail showSheet={showSheet} room={game} onBack={back} setViewCombatant={view} playerId={playerId} onNextGame={handleHostNextGame} />{renderSheet(game)}</>
@@ -498,11 +505,11 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'draft')
     content = <DraftScreen holding={holding} onDraw={draw} room={room} playerId={playerId} setRoom={setRoom} onDone={() => nav('round')} isGuest={isGuest} onLogin={goAuth} onBack={leave} onHome={goHome} onEndSeries={handleEndSeries} />
   else if (screen === 'round')
-    content = <BattleScreen onDraw={draw} review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onVote={() => nav('vote')} onChronicles={() => open('chronicles')} onHome={goHome} onNextGame={handleHostNextGame} onRejoinNextGame={resumeRoom} />
+    content = <BattleScreen manageRef={setManageSlot} onDraw={draw} review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onVote={() => nav('vote')} onChronicles={() => open('chronicles')} onHome={goHome} onNextGame={handleHostNextGame} onRejoinNextGame={resumeRoom} />
   else if (screen === 'vote')
     content = <VoteScreen manageRef={setManageSlot} onDraw={draw} review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={id => open('profile', id)} onHome={goHome} isGuest={isGuest} onLogin={goAuth} />
 
-  return <PageHeader account={userPill}>{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} inRound={roomScreen(room.phase) === 'vote'} manageSlot={manageSlot} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={updateAssistance} />}<Suspense fallback={<p className="page-status" role="status">Loading...</p>}>{content}</Suspense>{inRoom && renderSheet(room)}
+  return <PageHeader account={userPill}>{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} inRound={['vote', 'round'].includes(roomScreen(room.phase))} manageSlot={manageSlot} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={updateAssistance} />}<Suspense fallback={<p className="page-status" role="status">Loading...</p>}>{content}</Suspense>{inRoom && renderSheet(room)}
     <PortraitQueue playerId={playerId} room={room} />
     {sheet?.kind === 'draw' && <PortraitEditor key={sheet.id + sheet.depth} combatantId={sheet.id} name={sheet.combatant?.name} playerId={playerId} onClose={back} />}
     {sheet?.kind === 'hold' && !canHold && <CloseSheet onClose={back} />}</PageHeader>

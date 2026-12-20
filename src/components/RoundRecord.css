@@ -16,80 +16,37 @@
   background: var(--color-background-primary);
   overflow-wrap: anywhere;
 }
-.review-panel header, .review-heading, .record-fighter {
+.review-panel header, .review-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
-.review-panel header {
-  padding: 16px 0;
-  background: var(--color-background-primary);
-}
-.battle-review { display: flex; flex-direction: column; overflow: hidden; }
-.review-list { overflow-y: auto; overscroll-behavior: contain; }
-.review-list .record-fighter { padding: 10px 12px; align-items: center; }
-.review-list .record-stats { align-self: center; }
+.review-panel header { padding: 16px 0; background: var(--color-background-primary); }
 .review-panel header h2 { font-size: 20px; margin: 0; }
 .review-panel header button { width: auto !important; min-height: 40px; }
-.review-heading, .record-fighter, .record-card {
+
+.battle-review { width: min(100%, 960px); display: flex; flex-direction: column; overflow: hidden; }
+.review-list { overflow-y: auto; overscroll-behavior: contain; }
+.review-list :is(h3, h4, p) { margin: 0; }
+.review-round { margin-bottom: 8px; }
+.review-heading {
   width: 100%;
   padding: 14px;
   color: inherit;
   font-size: 16px;
   text-align: left;
-  background: var(--color-background-secondary);
+  background: transparent;
   border: 1px solid var(--color-border-tertiary);
   border-radius: var(--border-radius-lg);
-  margin-bottom: 8px;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.review-heading { background: transparent; }
-.review-heading small, .round-arena p {
-  color: var(--color-text-secondary);
-  display: block;
-  font-size: 14px;
-  margin: 4px 0 0;
-}
-.round-record { margin-bottom: 16px; overflow-wrap: anywhere; }
-.round-record h3 { font-weight: 500; font-size: 18px; color: var(--color-text-success); margin: 10px 0 16px; }
-.round-arena { padding: 10px 14px; font-size: 14px; margin-bottom: 10px; border-left: 3px solid var(--color-border-info); }
-.record-fighter[data-result="true"], .record-card[data-result="true"] { border-color: var(--color-border-success); background: var(--color-background-success); }
-.record-fighter small, .record-card > small { display: block; margin-bottom: 4px; color: var(--color-text-success); }
-.record-transformed {
-  margin-bottom: 8px;
-  background: var(--color-background-success);
-  border: 1px solid var(--color-border-success);
-  border-radius: var(--border-radius-lg);
-}
-.record-transformed :is(.record-fighter, .record-card) { margin: 0; border: 0; }
-.record-change {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  text-align: left;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 14px;
-  background: transparent;
-  border: none;
-  border-top: 1px solid var(--color-border-success);
-  color: var(--color-text-success);
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-button.record-change { cursor: pointer; }
-button.record-change:hover strong { text-decoration: underline; }
-.record-stats { align-self: flex-start; flex-shrink: 0; font-size: 13px; color: var(--color-text-secondary); padding: 8px; background: var(--color-background-primary); border-radius: 8px; }
-button.record-stats { margin-top: 8px; border: 0.5px solid var(--color-border-secondary); cursor: pointer; }
-.round-record summary { cursor: pointer; padding: 10px 0; }
+.review-heading small { display: block; margin: 4px 0 0; font-size: 14px; color: var(--color-text-secondary); }
+.review-round .round-main { gap: var(--space-3); padding: var(--space-3) 0 var(--space-4); }
 
 @media (max-height: 640px) {
   .battle-review { max-height: 98dvh; padding-bottom: 6px; }
   .battle-review header { padding: 7px 0; }
-  .review-heading, .review-list .record-fighter { padding: 8px 10px; margin-bottom: 5px; }
-  .review-list .round-record { margin-bottom: 0; }
-  .review-list .round-arena { padding: 4px 10px; margin-bottom: 6px; }
+  .review-heading { padding: 8px 10px; }
 }

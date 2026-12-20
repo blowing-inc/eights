@@ -1,6 +1,6 @@
 # Eights UI refresh — Live rounds and results
 
-**Status** — Live deliberation is implemented for players, hosts and spectators on mobile and desktop (sections 1–3 and Desktop gameplay). Results are planned. TV mode is a future design target.
+**Status** — Implemented for live rounds, results and the history of a game, on mobile and desktop. TV mode is [designed](tv-mode.md) but not built.
 
 ## Summary
 
@@ -172,6 +172,20 @@ Carry the same card design and responsive structure into resolved rounds.
 - Make next-round actions prominent and administrative corrections secondary.
 - Preserve MVP voting, game completion and continuation flows.
 
+#### Where a resolved round appears
+
+One presentation serves all of them. They differ in what is open and what is private.
+
+| Surface | Cards open at first | Owners and picks |
+|---|---|---|
+| Live result, for players, hosts and spectators | Whoever won or tied | Room settings still apply |
+| Battle review, during a game | None | Room settings still apply |
+| The Chronicles and the game summary | All | Shown once a round is resolved |
+
+- The result sits where the Vote button was, so the matchup keeps its shape when a round ends. A new form is named and linked there, with its story above the matchup.
+- **Then / Now** stays inside the open card. A small label marks an old image on a closed one.
+- On a tablet, three columns put the thumbnail above the name. Long names keep the full width of the card.
+
 ## 5. Architecture and future TV mode
 
 ### Shared presentation
@@ -193,7 +207,7 @@ Design for a dedicated, explicitly selected TV presentation. A wide browser wind
 - Omit player controls, account menus and administrative actions.
 - Fit typical rounds on screen without scrolling.
 
-Reuse the shared round presentation. Implement TV mode in a separate pass.
+Reuse the shared round presentation. Implement TV mode in a separate pass. See the [TV mode design](tv-mode.md).
 
 ## 6. Delivery and validation
 
@@ -208,16 +222,18 @@ Reuse the shared round presentation. Implement TV mode in a separate pass.
 
 ### Acceptance criteria
 
-- [ ] Verify light and dark themes at 320, 390, 768, 1280, 1440 and 1920px widths.
-- [ ] Exercise two through six combatants, emphasizing three and four. Check larger games for overflow.
-- [ ] Test missing, partial, complete and newly submitted portraits, including the transition to all thumbnails and removal of a portrait.
-- [ ] Verify long names, multiline bios, lengthy house rules and rounds without arenas. Check that absent supplemental information leaves no empty panels.
-- [ ] Confirm expanding a card never casts a vote and voting never unintentionally expands a card. Check keyboard operation, visible focus and reduced motion.
-- [ ] Verify multiple expanded cards, incoming updates and expansion reset on a new round.
-- [ ] Verify anonymous combatants and blind voting across player, host, assisting host and spectator views.
-- [ ] Exercise host assistance, draws, merges, combatant and arena evolutions, MVP voting and completed games.
-- [ ] Verify historical portrait switching and arena snapshots in resolved rounds.
-- [ ] Add unit tests for shared helpers and smoke tests for conditional rendering paths. Run existing unit, accessibility, browser and visual regression checks.
+- [x] Verify light and dark themes at 320, 390, 768, 1280, 1440 and 1920px widths.
+- [x] Exercise two through six combatants, emphasizing three and four. Check larger games for overflow.
+- [x] Test missing, partial, complete and newly submitted portraits, including the transition to all thumbnails and removal of a portrait.
+- [x] Verify long names, multiline bios, lengthy house rules and rounds without arenas. Check that absent supplemental information leaves no empty panels.
+- [x] Confirm expanding a card never casts a vote and voting never unintentionally expands a card. Check keyboard operation, visible focus and reduced motion.
+- [x] Verify multiple expanded cards, incoming updates and expansion reset on a new round.
+- [x] Verify anonymous combatants and blind voting across player, host, assisting host and spectator views.
+- [x] Exercise host assistance, draws, merges, combatant and arena evolutions, MVP voting and completed games.
+- [x] Verify historical portrait switching and arena snapshots in resolved rounds.
+- [x] Add unit tests for shared helpers and smoke tests for conditional rendering paths. Run existing unit, accessibility, browser and visual regression checks.
+
+The round styles have no animations or transitions, so there is no motion to reduce. Checks ran in Chromium. Real phones and screen readers were not tried.
 
 The first pass is complete when typical three- and four-player rounds are easy to understand at a glance, player-created content remains the focal point and desktop gameplay makes productive use of the available space.
 

@@ -283,6 +283,17 @@ test('a host confirms, cancels a draw and asks an owner to write an evolution', 
   await owner.context().close()
 })
 
+test('a spectator keeps the last result when the game ends', async ({ page }) => {
+  const table = createTable(buildRoom({ count: 2 }))
+  await table.seat(page, 's')
+  await expect(cards(page)).toHaveCount(2)
+  table.update((round, room) => { round.winner = round.combatants[0]; room.phase = 'ended' })
+  await expect(page.getByRole('heading', { name: / wins$/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^(Game complete!|The host ended this game early)$/ })).toBeVisible()
+  await expect(page.getByText(/Waiting/)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Review', exact: true })).toBeVisible()
+})
+
 // Columns from docs/ui-refresh.md. One page per count covers every width.
 const columns = (count, width) => width < 768 ? (count === 3 ? 1 : 2) : [2, 4].includes(count) ? 2 : 3
 for (const count of [2, 3, 4, 6, 8]) {

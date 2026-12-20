@@ -2,13 +2,12 @@ import { PageBack } from '../components/PageHeader.jsx'
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
 import DevBanner from '../components/DevBanner.jsx'
-import RoundChat from '../components/RoundChat.jsx'
 import EvolutionForm from '../components/EvolutionForm.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { btn, inp } from '../styles.js'
 import MatchupGrid from '../components/MatchupGrid.jsx'
 import ArenaPanel from '../components/ArenaPanel.jsx'
-import { RoundEvents, RoundHeading, RoundLayout } from '../components/RoundLayout.jsx'
+import { ChatCard, RoundEvents, RoundHeading, RoundLayout } from '../components/RoundLayout.jsx'
 import OwnCombatants from '../components/OwnCombatants.jsx'
 import { sget, sset, pickRound, saveRoomVariant, publishCombatants, publishArenas, publishPlaylist, subscribeToRoom, checkCombatantNameExists, getCombatant, trackRoomPresence, getArenaReaction, upsertArenaReaction, deleteArenaReaction, getGroupsForCombatants } from '../supabase.js'
 import ContextStrip from '../components/ContextStrip.jsx'
@@ -606,10 +605,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       <ConnectionStatus players={room.players} presentIds={presentIds} isHost={isHost} roomCode={room.code} pickedIds={voting.pickedIds} stacked />
       <div className="round-manage" ref={manageRef} />
     </section>
-    <details className="round-card" open>
-      <summary>Round chat{round.chat?.length > 0 && ` (${round.chat.length})`}</summary>
-      <RoundChat key={round.id} messages={round.chat} onSend={sendChat} />
-    </details>
+    <ChatCard round={round} onSend={sendChat} />
     <OwnCombatants room={room} playerId={playerId} onDraw={onDraw} />
   </>
 

@@ -1,8 +1,39 @@
 // Narrative copy: ticker messages and future flavor text (match intros, evolution
 // announcements, series recaps). Pure module — no Supabase, no React.
-// Owns: buildTickerMessages and all player-facing copy generation.
+// Owns: buildTickerMessages, roundOutcome and all player-facing copy generation.
 // Does not resolve game state — reads completed round and room data and formats
 //   it as text strings.
+
+import { tiedCombatants } from './matchup.js'
+
+// ─── Round outcomes ───────────────────────────────────────────────────────────
+
+const list = names => names.length < 3 ? names.join(' and ') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1)
+
+/**
+ * What happened in one round, readable by someone who was not there.
+ * Returns { title, story, quotes }. The story names the opponents, since they
+ * are the reason a form changed. quotes holds what the table wrote about it.
+ * hasEnded says the game is over, so an open round will never get a result.
+ */
+export function roundOutcome(round, hasEnded = false) {
+  const { winner, evolution, merge } = round
+  if (winner) {
+    const beaten = round.combatants.filter(c => c.id !== winner.id).map(c => c.name)
+    const cause = beaten.length ? 'beat ' + list(beaten) : 'stood alone'
+    return evolution
+      ? { title: winner.name + ' wins and becomes ' + evolution.toName, story: winner.name + ' ' + cause + ' and became ' + evolution.toName + '.', quotes: [evolution.toBio].filter(Boolean) }
+      : { title: winner.name + ' wins', story: winner.name + ' ' + cause + '.', quotes: [] }
+  }
+  const tied = tiedCombatants(round).map(c => c.name)
+  if (merge) {
+    const parents = list(merge.fromNames || tied)
+    return { title: parents + ' merge into ' + merge.toName, story: parents + ' drew with each other and became ' + merge.toName + '.', quotes: [merge.mergeNote, merge.toBio].filter(Boolean) }
+  }
+  if (!round.draw) return { title: hasEnded ? 'No result recorded' : 'No result yet', story: '', quotes: [] }
+  const advance = round.drawOutcome === 'all_advance'
+  return { title: list(tied) + ' draw', story: !advance ? 'No one advances.' : tied.length === 2 ? 'Both advance.' : 'They all advance.', quotes: [] }
+}
 
 // ─── Ticker messages ──────────────────────────────────────────────────────────
 

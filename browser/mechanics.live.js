@@ -80,7 +80,7 @@ test('partial draw, undo, all advance and a three-parent merge survive publicati
   await expect(text(host, 'Room FUSE')).toBeVisible()
   await expect(button(host, /Round 1.*Iris Owl.*Zoe Owl/)).toBeVisible()
   await button(host, /Round 2.*Three Foxes/).click()
-  await expect(text(host, 'Iris Fox + Arlo Fox + Zoe Fox')).toBeVisible()
+  await expect(text(host, 'Iris Fox, Arlo Fox and Zoe Fox merge into Three Foxes in a Trenchcoat')).toBeVisible()
   await capture(host, 'Draw and merge history')
   await host.reload()
   await expect(text(host, 'Room FUSE')).toBeVisible()

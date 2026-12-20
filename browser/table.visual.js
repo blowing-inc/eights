@@ -28,7 +28,7 @@ const portraits = [['f0', 'before', 15], ['f0', 'after', 60], ['f1', 'first', 60
 const drawing = { before: '#63c8f2', after: '#e0262b', first: '#9bdc3c' }
 
 // Exercise the actual app and link entry paths with only the transport stubbed.
-async function open(page, { room, actor = 'p0', assisting = false, disconnected = false, series = false } = {}) {
+async function open(page, { room, actor = 'p0', assisting = false, disconnected = false, series = false, drawings = portraits, path } = {}) {
   await page.routeWebSocket('**/realtime/**', () => {})
   await page.route('**/storage/v1/object/public/portraits/*', route => route.fulfill({ contentType: 'image/svg+xml', body:
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" width="512" height="512"><path fill="#fff" d="M0 0h8v8H0z"/><path fill="${
@@ -46,7 +46,7 @@ async function open(page, { room, actor = 'p0', assisting = false, disconnected 
     }
     if (endpoint === 'users') json = players.slice(0, 2).map(p => ({ id: p.id, username: p.name, is_super_host: p.id === 'p1' }))
     if (endpoint === 'combatants') json = url.searchParams.get('id') === 'eq.fern' ? [] : [character]
-    if (endpoint === 'combatant_portraits') json = portraits
+    if (endpoint === 'combatant_portraits') json = drawings
     if (endpoint === 'combatants' && url.searchParams.get('or')?.includes('rootId')) {
       json.push({ ...character, id: 'f3', name: 'The Uncharted Moon', lineage: {
         rootId: 'f0', parentId: 'f0', generation: 1,
@@ -62,6 +62,7 @@ async function open(page, { room, actor = 'p0', assisting = false, disconnected 
   })
   await page.addInitScript(() => localStorage.setItem('eights_session_token', 'fixture'))
   const watching = room?.spectators.some(s => s.id === actor)
+  if (path) return page.goto(path)
   await page.goto(room ? (watching ? '/?spectate=MOON' : '/?join=MOON') : '/')
   if (room) await button(page, 'Join room').click()
 }
@@ -150,6 +151,14 @@ test('matchup · everyone illustrated', async ({ page }) => {
   await inspect(page, 'Round', 'illustrated', ['Add a message…'])
 })
 
+// Three columns on a tablet leave little room for a picture beside a long name.
+test('matchup · three illustrated', async ({ page }) => {
+  const third = { ...portraits[2], id: 'f2first', combatant_id: 'f2' }
+  await open(page, { room: { ...game, rounds: [{ ...round, arena }] }, actor: 'p1', drawings: [...portraits, third] })
+  await expect(page.locator('.matchup-thumb')).toHaveCount(3)
+  await inspect(page, 'Round', 'illustrated-three', ['Add a message…'])
+})
+
 test('matchup · spectating', async ({ page }) => {
   await open(page, { room: four, actor: 's' })
   await page.getByRole('button', { name: 'Nova ⚡', exact: true }).click()
@@ -163,6 +172,29 @@ test('end of game and MVP', async ({ page }) => {
   await expect(button(page, /Complete game/)).toBeEnabled()
   await expect(page.getByText('MVP', { exact: true })).toBeVisible()
   await inspect(page, 'Round', 'results')
+})
+
+test('a spectator reads an evolution in a changed arena', async ({ page }) => {
+  const changed = { ...four.rounds[0], resolvedAt, serverResolvedAt, winner: fighters[0],
+    evolution: { fromId: 'f0', fromName: longName, toId: 'fern', toName: 'Fern', toBio: 'Finally grew leaves.' },
+    arenaEvolution: { variantId: 'a2', variantName: 'The Flooded Laundromat', snapshot: { description: 'The rinse cycle won.', houseRules: 'Bring a snorkel.' } } }
+  await open(page, { room: { ...four, phase: 'battle', rounds: [changed] }, actor: 's' })
+  const place = page.getByRole('region', { name: 'Arena' })
+  await expect(place).toContainText(arena.description)
+  await expect(place).toContainText('Bring a snorkel.')
+  await expect(page.getByRole('complementary')).toContainText('The map says otherwise!')
+  await expect(button(page, /Undo|Reveal|End game|Evolve arena/)).toHaveCount(0)
+  await inspect(page, 'Round', 'spectating-result')
+})
+
+test('shared game summary', async ({ page }) => {
+  const second = { ...complete.rounds[0], id: 'r2', number: 2, winner: null, arena,
+    draw: { combatantIds: ['f0', 'f2'] }, drawOutcome: 'no_advance' }
+  await open(page, { room: { ...complete, currentRound: 2, rounds: [complete.rounds[0], second] }, path: '/?room=MOON' })
+  await expect(page.getByRole('heading', { name: longName + ' wins' })).toBeVisible()
+  await button(page, 'Next round').click()
+  await expect(page.getByText('No one advances.')).toBeVisible()
+  await inspect(page, 'History', 'summary')
 })
 
 test('combatant history', async ({ page }) => {
@@ -245,7 +277,7 @@ test('transformed cards preserve opponents and open the new form', async ({ page
   const second = { ...round, id: 'r2', number: 2, draw: { combatantIds: ['f0', 'f2'] },
     merge: { fromIds: ['f0', 'f2'], toId: 'star', toName: 'The Navigator of the Northern Star' } }
   await open(page, { room: { ...game, phase: 'battle', currentRound: 2, rounds: [first, second] } })
-  const merged = page.locator('.record-transformed')
+  const merged = page.locator('.matchup-card[data-result=win]')
   await expect(merged).toHaveCount(2)
   await expect(merged.first()).toContainText(fighters[0].name)
   await expect(merged.last()).toContainText(fighters[2].name)
@@ -254,7 +286,7 @@ test('transformed cards preserve opponents and open the new form', async ({ page
   await button(page, 'Review').click()
   const review = page.getByRole('dialog', { name: 'Battle review' })
   await button(review, /Round 1/).click()
-  await expect(review.locator('.record-transformed')).toContainText('Moss')
+  await expect(review.locator('.matchup-card[data-result=win]')).toContainText('Moss')
   await inspect(page, 'Round', 'evolved-form')
   await button(review, /Evolved into Fern/).click()
   const sheet = page.getByRole('dialog', { name: 'Combatant record' })
@@ -274,7 +306,7 @@ test('revealed matchups and battle review', async ({ page }) => {
   await expect(button(page, 'Reveal Round 3')).toBeVisible()
   await expect(page.getByText('Unrevealed')).toHaveCount(0)
   await inspect(page, 'Round', 'resolved')
-  await button(page, 'Stats for ' + longName).click()
+  await button(page, 'View record for ' + longName).click()
   await expect(button(page, /Draw portrait/)).toBeVisible()
   await inspect(page, 'Round', 'record')
   await page.route('**/functions/v1/portraits', route => route.fulfill({ status: 403, json: { error: 'not_owner' } }))
@@ -289,9 +321,11 @@ test('revealed matchups and battle review', async ({ page }) => {
   await expect(review.getByText('No gravity.', { exact: false })).toBeVisible()
   await expect(review.getByText('Unrevealed')).toHaveCount(0)
   for (const c of fighters) {
-    const row = review.getByRole('button', { name: c.name }).filter({ hasText: 'Stats' })
-    await expect(row).toContainText(c.name)
-    await expect(row).toContainText('Stats')
+    const toggle = review.getByRole('button', { name: c.name, exact: true })
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await toggle.click()
+    await expect(button(review, 'View record for ' + c.name)).toBeVisible()
+    if (c !== fighters[1]) await toggle.click()
   }
   await review.locator('.review-list').evaluate(list => { list.scrollTop = 0 })
   await inspect(page, 'Round', 'review')

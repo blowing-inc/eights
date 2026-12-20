@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildTickerMessages } from './narrative.js'
+import { buildTickerMessages, roundOutcome } from './narrative.js'
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -209,5 +209,37 @@ describe('buildTickerMessages', () => {
     }
     const msgs = buildTickerMessages([room])
     expect(Array.isArray(msgs)).toBe(true)
+  })
+})
+
+describe('roundOutcome', () => {
+  const combatants = ['Moss', 'Nova', 'Wet Sock'].map((name, i) => ({ id: 'c' + i, name }))
+  const tied = { combatants, draw: { combatantIds: ['c0', 'c1'] } }
+
+  it('names who was beaten', () => {
+    expect(roundOutcome({ combatants, winner: combatants[0] })).toEqual({ title: 'Moss wins', story: 'Moss beat Nova and Wet Sock.', quotes: [] })
+    expect(roundOutcome({ combatants: [combatants[0]], winner: combatants[0] }).story).toBe('Moss stood alone.')
+  })
+  it('gives the cause of an evolution', () => {
+    const evolution = { toName: 'Fern', toBio: 'Grew leaves.' }
+    expect(roundOutcome({ combatants, winner: combatants[0], evolution })).toEqual({
+      title: 'Moss wins and becomes Fern', story: 'Moss beat Nova and Wet Sock and became Fern.', quotes: ['Grew leaves.'],
+    })
+  })
+  it('keeps what the table wrote about a merge', () => {
+    const merge = { fromNames: ['Moss', 'Nova', 'Wet Sock'], toName: 'Wildfire', mergeNote: 'Regret.', toBio: '' }
+    expect(roundOutcome({ ...tied, merge })).toEqual({
+      title: 'Moss, Nova and Wet Sock merge into Wildfire', story: 'Moss, Nova and Wet Sock drew with each other and became Wildfire.', quotes: ['Regret.'],
+    })
+    expect(roundOutcome({ ...tied, merge: { toName: 'Wildfire' } }).title).toBe('Moss and Nova merge into Wildfire')
+  })
+  it('says whether tied combatants advance', () => {
+    expect(roundOutcome(tied)).toMatchObject({ title: 'Moss and Nova draw', story: 'No one advances.' })
+    expect(roundOutcome({ ...tied, drawOutcome: 'all_advance' }).story).toBe('Both advance.')
+    expect(roundOutcome({ combatants, draw: true, drawOutcome: 'all_advance' }).story).toBe('They all advance.')
+  })
+  it('tells an open round from one that never finished', () => {
+    expect(roundOutcome({ combatants, winner: null })).toEqual({ title: 'No result yet', story: '', quotes: [] })
+    expect(roundOutcome({ combatants }, true).title).toBe('No result recorded')
   })
 })

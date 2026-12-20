@@ -13,6 +13,15 @@ export function layoutIssues() {
   const surface = Array.from(document.querySelectorAll('dialog[open]')).at(-1) || document.body
   const elements = surface.querySelectorAll('button,input,textarea,select,a[href],[role=button],h1,h2,h3,label,p')
   const boxes = []
+  // Content scrolled out of a panel is not drawn, so it cannot collide with anything.
+  const visible = (el, { left, right, top, bottom }) => {
+    for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+      if (parent === document.body || !/auto|scroll/.test(getComputedStyle(parent).overflowY)) continue
+      const clip = parent.getBoundingClientRect()
+      top = Math.max(top, clip.top); bottom = Math.min(bottom, clip.bottom)
+    }
+    return bottom > top && { left, right, top, bottom }
+  }
   for (const el of elements) {
     const r = el.getBoundingClientRect()
     if (!r.width || !r.height || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
@@ -30,19 +39,19 @@ export function layoutIssues() {
         (r.width < 31.5 || r.height < 35.5)) {
       issues.add('Small touch target ' + name)
     }
-    const x = r.left + r.width / 2
-    const y = r.top + r.height / 2
-    if (y >= 0 && y < innerHeight && !el.disabled && !el.contains(document.elementFromPoint(x, y))) {
-      issues.add('Covered control · ' + name)
-    }
+    const shown = visible(el, r)
+    if (!shown) continue
+    // Nothing is found at the very edge of the viewport.
+    const front = document.elementFromPoint((shown.left + shown.right) / 2, (shown.top + shown.bottom) / 2)
+    if (front && !el.disabled && !el.contains(front)) issues.add('Covered control · ' + name)
     for (const b of boxes) {
       if (el.contains(b.el) || b.el.contains(el)) continue
-      if (Math.min(r.right, b.r.right) - Math.max(r.left, b.r.left) > 2 &&
-          Math.min(r.bottom, b.r.bottom) - Math.max(r.top, b.r.top) > 2) {
+      if (Math.min(shown.right, b.r.right) - Math.max(shown.left, b.r.left) > 2 &&
+          Math.min(shown.bottom, b.r.bottom) - Math.max(shown.top, b.r.top) > 2) {
         issues.add('Overlapping controls · ' + b.name + ' / ' + name)
       }
     }
-    boxes.push({ el, name, r })
+    boxes.push({ el, name, r: shown })
   }
   // A heading may spill into a sibling button without either control moving.
   const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT)
@@ -55,8 +64,9 @@ export function layoutIssues() {
     // Clipped text is not drawn outside its box.
     const clip = getComputedStyle(parent).overflow === 'hidden' && parent.getBoundingClientRect()
     for (const line of range.getClientRects()) {
-      const r = clip ? { left: Math.max(line.left, clip.left), right: Math.min(line.right, clip.right),
-        top: Math.max(line.top, clip.top), bottom: Math.min(line.bottom, clip.bottom) } : line
+      const r = visible(parent, clip ? { left: Math.max(line.left, clip.left), right: Math.min(line.right, clip.right),
+        top: Math.max(line.top, clip.top), bottom: Math.min(line.bottom, clip.bottom) } : line)
+      if (!r) continue
       for (const b of boxes) {
         if (Math.min(r.right, b.r.right) - Math.max(r.left, b.r.left) > 3 &&
             Math.min(r.bottom, b.r.bottom) - Math.max(r.top, b.r.top) > 3) {

@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { sget, supabase } from '../supabase.js'
 
-// inRound places it in the page above a live round. manageSlot is that round's
+// inRound places it in the page above a round. manageSlot is that round's
 // sidebar element for controls the host rarely needs. Assistance stays up top.
 export default function RoomAuthority({ room, playerId, setRoom, spectating, onNavigate, onLeave, onAuthorityChange, inRound, manageSlot }) {
   const [open, setOpen] = useState(false)

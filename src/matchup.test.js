@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { civilWars, matchupColumns, portraitTreatment, sprungTrap, votingStatus } from './matchup.js'
+import { civilWars, combatantResult, matchupColumns, portraitTreatment, sprungTrap, tiedCombatants, votingStatus } from './matchup.js'
 
 describe('matchupColumns', () => {
   it.each([
@@ -75,4 +75,33 @@ describe('civilWars', () => {
     const clowns = { id: 'g1', name: 'Clown School' }, cryptids = { id: 'g2', name: 'Local Cryptids' }
     expect(civilWars([{ id: 'a' }, { id: 'b' }, { id: 'c' }], { a: [clowns, cryptids], b: [clowns] })).toEqual(['Clown School'])
   })
+})
+
+describe('how a round ended', () => {
+  const combatants = ['a', 'b', 'c'].map(id => ({ id }))
+  const tied = { combatants, draw: { combatantIds: ['c', 'a'] } }
+
+  it('lists tied combatants in round order, and everyone for an early record', () => {
+    expect(tiedCombatants(tied).map(c => c.id)).toEqual(['a', 'c'])
+    expect(tiedCombatants({ combatants, draw: true })).toHaveLength(3)
+    expect(tiedCombatants({ combatants, winner: { id: 'a' } })).toEqual([])
+  })
+  it('marks only the winner, with the form they became', () => {
+    const evolution = { toId: 'x', toName: 'Fern' }
+    const round = { combatants, winner: { id: 'a' }, evolution }
+    expect(combatantResult(round, 'a')).toEqual({ tone: 'win', label: '🏆 Winner', change: evolution })
+    expect(combatantResult(round, 'b')).toBeNull()
+  })
+  it('tells a draw that advances from one that does not', () => {
+    expect(combatantResult(tied, 'a')).toEqual({ tone: 'draw', label: '🤝 Draw' })
+    expect(combatantResult({ ...tied, drawOutcome: 'all_advance' }, 'a')).toEqual({ tone: 'win', label: '🤝 Advances' })
+    expect(combatantResult(tied, 'b')).toBeNull()
+  })
+  it('links every merged parent, including records without parent ids', () => {
+    const merge = { fromIds: ['a', 'c'], toName: 'Wildfire' }
+    expect(combatantResult({ ...tied, merge }, 'c')).toEqual({ tone: 'win', label: '⚡ Merged', change: merge })
+    expect(combatantResult({ ...tied, merge }, 'b')).toBeNull()
+    expect(combatantResult({ ...tied, merge: { toName: 'Wildfire' } }, 'a').label).toBe('⚡ Merged')
+  })
+  it('has nothing to say about an open round', () => expect(combatantResult({ combatants, winner: null }, 'a')).toBeNull())
 })
