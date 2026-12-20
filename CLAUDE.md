@@ -6,6 +6,8 @@ These principles apply to every feature decision. When in doubt, refer back here
 
 **Planned features and open tickets:** `docs/backlog.md` — read this before picking up any issue not already in the GitHub tracker. Contains open bugs, settings/admin items, the draw+merge design spec, and the full release roadmap (1.1.x–1.6.x).
 
+**Testing:** `docs/testing.md` — the canonical policy for choosing, running and reporting checks. When this file conflicts with it on testing, the testing policy wins.
+
 ---
 
 ## Narrative Driven
@@ -94,7 +96,7 @@ The codebase should be readable by someone who didn't write it — including fut
 
 - **Pure functions for game logic.** `gameLogic.js` and `adminLogic.js` have no Supabase imports, no side effects, no React. All meaningful logic lives there and is unit-testable in isolation.
 - **Thin screens.** React components handle display and user interaction. They call pure functions and Supabase helpers — they don't contain business logic inline.
-- **Test what matters.** Every pure function should have tests. UI components don't need tests. If logic drifts into a component, move it to `gameLogic.js` first, then test it.
+- **Test what matters.** Every pure function should have tests. UI components don't need unit tests by default, apart from the smoke tests below. Browser, visual and accessibility checks cover UI changes according to [their risk](docs/testing.md). If logic drifts into a component, move it to `gameLogic.js` first, then test it.
   - *Exception — settings-gate smoke tests:* A small number of screen-level tests are intentional. These don't test rendering behavior; they verify that a room setting (e.g. `allowEvolutions`, `allowDraws`) wires through to the expected conditional UI. The gate logic lives in the component and can't be tested in isolation without mocking away the point. Keep these tests scoped to one `describe` per screen, clearly labeled, and limited to `renderToStaticMarkup` + `toContain` assertions — no interaction, no state transitions.
 - **Smoke tests for components with conditional render paths.** A component
   warrants a smoke test file when it has a `return null` guard or meaningfully
@@ -106,9 +108,10 @@ The codebase should be readable by someone who didn't write it — including fut
   `ContextStrip` (context visibility paths), `CombatantCard` (portrait,
   placeholder and Then/Now paths), `MatchupGrid` (portrait treatment, voting
   and spectator paths), `ArenaPanel` (absent and partial arenas), `RoundResult` (outcomes, and what stays
-  private at the table). Add to this list when a new
+  private at the table), `RoomAuthority` (who can transfer the game host). Add to this list when a new
   component qualifies — do not add tests simply because a component is complex.
-  Smoke test files are excluded from coverage metrics by convention.
+  Smoke tests run with the unit tests. Coverage thresholds apply only to the pure
+  modules listed in `vite.config.js`.
 - **One source of truth per concept.** `normalizeRoomSettings` is the canonical place for setting defaults. `applyWinner` is the canonical place for resolving a round. Don't re-implement these inline.
 - **Name things for what they do.** A future reader should be able to understand a function from its name and signature without reading its body first.
 - **Comments for why, not what.** The code says what it does. Comments explain decisions that aren't obvious from the code alone.
@@ -192,13 +195,14 @@ git branch          # confirm you're on main (or know which branch you're on)
 gh pr list --repo blowing-inc/eights --state open  # check for open PRs
 ```
 
-If there's an open PR for a feature branch, check whether it has unresolved Codex review comments before starting new work:
+If there's an open PR for a feature branch, check whether it has unresolved review comments before starting new work:
 
 ```bash
-gh pr view --repo blowing-inc/eights  # review status and any open comments
+gh pr view <number> --comments --repo blowing-inc/eights        # reviews and discussion
+gh api --paginate repos/blowing-inc/eights/pulls/<number>/comments  # inline comments
 ```
 
-If unresolved Codex comments exist, address those before picking up a new issue. Don't start new work until the user confirms whether to merge, continue, or abandon an open PR.
+If unresolved review comments exist, address those before picking up a new issue. Don't start new work until the user confirms whether to merge, continue, or abandon an open PR.
 
 ### Picking up an issue
 
@@ -227,6 +231,7 @@ git checkout -b <branch-name>
 ### Doing the work
 
 - Read the full issue body before writing any code.
+- Classify the change and plan its checks with `docs/testing.md`. Run focused checks while iterating.
 - Cross-reference any linked design docs in `docs/` before making decisions.
 - All game logic goes in `gameLogic.js` as pure functions — no Supabase, no React, fully unit-testable.
 - If the issue touches the schema, add a timestamped migration under `supabase/migrations/` and note any backfill requirements in the PR body.
@@ -258,25 +263,25 @@ gh pr create \
 <brief summary>
 
 ## Test notes
-<how to verify — what to look for in the UI or in unit tests>" \
+<how to verify, plus the evidence template from docs/testing.md>" \
   --draft
 ```
 
 Open as **draft** by default. Remove draft status when ready for review.
 
-### Automated checks
+### Checks and review
 
-Two checks run automatically on every push to an open PR:
+[The testing policy](docs/testing.md) decides which checks a change needs at each stage. Documentation-only changes skip the application suites.
 
-**Lint** — runs `npm run lint` on all changed `.js/.jsx/.ts/.tsx` files. Must pass before marking the PR ready. Run locally before pushing to catch issues early:
+**Hosted workflows** may be disabled, so [check their status](docs/testing.md#hosted-workflows-and-gates) for each PR. When enabled, Lint and Codex PR Review run when a PR is opened, updated or reopened. CI runs on PRs and on pushes to `main`. When disabled, run the relevant local equivalents and record the gap. A missing check is not a pass.
+
+**Lint** covers the whole repository. Before pushing code it applies to, run:
 
 ```bash
 npm run lint
 ```
 
-**Codex PR review** — posts inline comments on changed files, grouped by severity (high / medium / low). Read every comment before removing draft status. Address what applies; dismiss what doesn't with a brief note in the PR thread explaining why. If the check fails or the `codex-review-skipped` label appears, it's safe to proceed — the review may have been skipped due to a missing API key or transient error.
-
-Both checks trigger on `pull_request` events (opened and synchronize). They do not run on pushes to `main`.
+**Review** applies to an exact commit. Read every comment from any reviewer, including Codex when it runs. Fix what applies and dismiss what doesn't with a brief reason in the thread. After a fix, rerun the affected checks and report the new commit. A skipped or failed Codex review does not replace independent review.
 
 ### Definition of done
 
@@ -286,12 +291,16 @@ Before marking a PR ready:
 - [ ] If game logic changed: unit tests added or updated in the relevant `.test.js` file
 - [ ] If UI copy changed: verified against `docs/glossary.md`
 - [ ] If schema changed: migration SQL is present and backfill approach is documented
-- [ ] `npm run lint` passes with no new errors on changed files
-- [ ] Codex PR review comments addressed or dismissed with a note in the PR thread
+- [ ] Checks for the final diff's level pass on the current commit, or reused evidence is justified (`docs/testing.md`)
+- [ ] If lintable code changed: `npm run lint` passes with no new errors
+- [ ] PR notes record the level, results, skips and remaining risks
+- [ ] Review comments addressed or dismissed with a note in the PR thread
 - [ ] Stay on the feature branch after the PR is open — only switch back to `main` when the PR is merged and main is pulled
 
 Once all checklist items above are complete, mark the PR ready for review:
 
 ```bash
-gh pr ready --repo blowing-inc/eights
+gh pr ready <number> --repo blowing-inc/eights
 ```
+
+Before merging, complete the [final check](docs/testing.md#final-check-before-merge) against the current head and base. Merge only when authorized.
