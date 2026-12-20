@@ -1001,6 +1001,56 @@ async function finish(table, prefer) {
   return host.now(id, 'publish')
 }
 
+await check('a vetoed creation follows its maker whichever room they sign in through', async () => {
+  // Sent back in bracket A, which ends early. `again` also sends it back in bracket B.
+  const vetoedIn = async again => {
+    const table = await entered()
+    const items = ['combatant', 'arena'].map(kind => ({ kind, entry: table.entry(kind).entry, slotId: table.entry(kind).slotId }))
+    for (const { slotId } of items) await table.host.now(table.id, 'veto_slot', { slotId })
+    await table.host.now(table.id, 'end_early')
+    const b = `BR${String(++games).padStart(4, '0')}`
+    await table.host.call(`public.eights_save_room_authorized(${sql(b)}, ${json({ id: b, code: b, mode: 'brackets', phase: 'lobby', host: table.host.id, createdAt: 2,
+      spectators: [], rounds: [], combatants: {}, currentRound: 0, players: table.people.map(p => ({ id: p.id, name: p.name })), settings: { fieldSize: 4, arenaCount: 2 } })}, NULL)`)
+    await table.host.now(b, 'start_draft')
+    if (again) for (const item of items) {
+      const slot = (await table.owner.view(b)).draft.mine.find(s => s.kind === item.kind)
+      await table.owner.act(b, 'submit_slot', { slotId: slot.slotId, work: { name: 'From the Stash', sourceId: item.entry.id } })
+      await table.host.now(b, 'veto_slot', { slotId: slot.slotId })
+    }
+    return { table, items, rooms: [table.id, b] }
+  }
+  const revision = async (table, room) => (await table.host.read(`SELECT revision FROM public.rooms WHERE id = ${sql(room)}`))[0].revision
+  const followed = async ({ table, items }, account, how) => {
+    for (const { kind, entry } of items) {
+      assert.deepEqual([await readable(account, kind, entry.id), await readable(table.host, kind, entry.id), await readable(table.spectator, kind, entry.id)], [1, 0, 0], `${how}: ${kind}`)
+      const [{ owner_id }] = await admin(`SELECT jsonb_build_object('owner_id', owner_id) FROM public.${kind}s WHERE id = ${sql(entry.id)};`)
+      assert.equal(owner_id, account.id, `${how}: ${kind} owner`)
+    }
+  }
+  for (const [again, through] of [[false, 1], [true, 0]]) {
+    const case_ = await vetoedIn(again)
+    const room = case_.rooms[through]
+    const account = await harness.guest()
+    await register(account, `Elsewhere ${room}`)
+    await account.call(`public.eights_link_room_identity(${sql(room)}, ${sql(case_.table.owner.token)}, ${await revision(case_.table, room)})`)
+    await followed(case_, account, `signed in through ${through ? 'another bracket' : 'the first bracket after a second veto'}`)
+  }
+  // An admin links the guest's whole history at once, as the admin screen does.
+  const linked = await vetoedIn(true)
+  const account = await harness.guest()
+  await register(account, `Linked ${linked.rooms[1]}`)
+  const updates = []
+  for (const id of linked.rooms) updates.push({ id, data: (await linked.table.host.read(`SELECT data FROM public.rooms WHERE id = ${sql(id)}`))[0].data })
+  await admin(`SELECT to_jsonb(1) FROM public.eights_admin_link_guest(${sql(linked.table.owner.id)}, ${sql(account.id)}, 'x', ${json(updates)});`)
+  await followed(linked, account, 'admin link')
+  // A registered maker merged into another account.
+  const merged = await vetoedIn(true)
+  await register(merged.table.owner, `Dropped ${merged.rooms[1]}`)
+  const kept = await harness.guest()
+  await register(kept, `Kept ${merged.rooms[1]}`)
+  await admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(merged.table.owner.id)}, ${sql(kept.id)}, '[]');`)
+  await followed(merged, kept, 'merge')
+})
 await check('the host can put a submitted, approved or stalled slot on the Block', async () => {
   const table = await drafting({ names: ['Mara', 'Ana'], bots: 1, settings: { fieldSize: 8 } })
   const { id, host, people: [, ana] } = table
