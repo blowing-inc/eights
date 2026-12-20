@@ -20,6 +20,7 @@
 //   set-combatant-stats { id, diffs }
 //   delete-game       { roomId }
 //   end-game          { roomId, revision }
+//   reopen-bracket    { roomId }
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { emptyTrash } from '../portraits/cleanup.ts'
@@ -120,11 +121,29 @@ Deno.serve(async (req: Request) => {
         if (!room) return err('Game not found.', 404)
         if (room.revision !== revision) return err('Game changed; refresh and try again.', 409)
         if (room.data?.phase === 'ended') return err('Game has already ended.', 409)
+        // A bracket keeps its record privately and can resume from it later.
+        if (room.data?.mode === 'brackets') {
+          const { error } = await db.rpc('eights_admin_end_bracket', { p_room_id: roomId, p_revision: revision })
+          if (error?.code === '40001') return err('Game changed; refresh and try again.', 409)
+          if (error) throw error
+          return ok()
+        }
         const { data: saved, error } = await db.from('rooms')
           .update({ data: { ...room.data, phase: 'ended', endedEarly: true, endedByAdmin: true }, updated_at: new Date().toISOString() })
           .eq('id', roomId).eq('revision', revision).select('id').maybeSingle()
         if (error) throw error
         if (!saved) return err('Game changed; refresh and try again.', 409)
+        return ok()
+      }
+
+      // Resumes an early end. For a published championship it takes back the credit it gave,
+      // so the host can correct the record and publish again.
+      case 'reopen-bracket': {
+        const { roomId } = params as { roomId: unknown }
+        if (typeof roomId !== 'string' || !roomId) return err('Invalid room.')
+        const { error } = await db.rpc('eights_admin_reopen_bracket', { p_room_id: roomId })
+        if (error?.code === '22023') return err('Only an ended bracket can be reopened.', 409)
+        if (error) throw error
         return ok()
       }
 
@@ -168,24 +187,18 @@ Deno.serve(async (req: Request) => {
 
       case 'merge-users': {
         // Client pre-computes room transforms via applyMergeToRoom (pure fn).
-        // We receive the finished payloads and only execute the writes here.
+        // One transaction applies them, so a failure never leaves half a merge.
         const { roomUpdates, dropUserId, keepId } = params as {
           roomUpdates: { id: string; data: unknown }[]
           dropUserId: string
           keepId: string
         }
-        for (const { id, data } of roomUpdates) {
-          const { error } = await db.from('rooms')
-            .update({ data, updated_at: new Date().toISOString() })
-            .eq('id', id)
-          if (error) throw error
-        }
-        const { error: cErr } = await db.from('combatants')
-          .update({ owner_id: keepId, updated_at: new Date().toISOString() })
-          .eq('owner_id', dropUserId)
-        if (cErr) throw cErr
-        const { error: uErr } = await db.from('users').delete().eq('id', dropUserId)
-        if (uErr) throw uErr
+        const { error } = await db.rpc('eights_admin_merge_users', {
+          p_drop_id: dropUserId, p_keep_id: keepId, p_room_updates: roomUpdates,
+        })
+        if (error?.code === '22023') return err(error.message, 409)
+        if (error?.code === '40001') return err('A game changed; refresh and try again.', 409)
+        if (error) throw error
         return ok()
       }
 

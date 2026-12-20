@@ -5,7 +5,7 @@
 -- Fix the words everywhere this bracket uses them. Old favorites keep their own Workshop text.
 create function eights_private.reword(p_room text, p_kind text, p_id text, p jsonb) returns void
 language plpgsql set search_path = '' as $$
-declare w jsonb := eights_private.clean_work(p); f record; born jsonb;
+declare w jsonb := eights_private.clean_work(p); form record; born jsonb;
 begin
   if trim(w->>'name') = '' then perform eights_private.fail('invalid', 'Give it a name first.'); end if;
   update eights_private.bracket_forms set snapshot = snapshot || jsonb_build_object('name', trim(w->>'name'))
@@ -23,17 +23,17 @@ begin
   update public.combatants c set name = trim(w->>'name'), bio = case when p ? 'bio' then w->>'bio' else c.bio end, updated_at = now()
     from eights_private.bracket_forms f where f.room_id = p_room and f.kind = 'combatant' and f.id = p_id and f.is_created and c.id = p_id and c.status = 'stashed';
   -- Origin stories made in this bracket quote the name.
-  for f in select * from eights_private.bracket_forms where room_id = p_room and kind = 'combatant' and parents <> '{}' loop
-    born := f.snapshot->'bornFrom';
+  for form in select * from eights_private.bracket_forms where room_id = p_room and kind = 'combatant' and parents <> '{}' loop
+    born := form.snapshot->'bornFrom';
     if born->>'opponentId' = p_id then born := born || jsonb_build_object('opponentName', trim(w->>'name')); end if;
-    if f.parents[1] = p_id then born := born || jsonb_build_object('parentName', trim(w->>'name')); end if;
+    if form.parents[1] = p_id then born := born || jsonb_build_object('parentName', trim(w->>'name')); end if;
     if born ? 'parentIds' then
       born := born || jsonb_build_object('parentNames', (select jsonb_agg(case when id = p_id then to_jsonb(trim(w->>'name')) else born->'parentNames'->(n::integer - 1) end order by n)
         from jsonb_array_elements_text(born->'parentIds') with ordinality parent(id, n)));
     end if;
-    if born is distinct from f.snapshot->'bornFrom' then
-      update eights_private.bracket_forms set snapshot = jsonb_set(snapshot, '{bornFrom}', born) where room_id = p_room and kind = 'combatant' and id = f.id;
-      update public.combatants set lineage = jsonb_set(lineage, '{bornFrom}', born), updated_at = now() where id = f.id and status = 'stashed';
+    if born is distinct from form.snapshot->'bornFrom' then
+      update eights_private.bracket_forms set snapshot = jsonb_set(snapshot, '{bornFrom}', born) where room_id = p_room and kind = 'combatant' and id = form.id;
+      update public.combatants set lineage = jsonb_set(lineage, '{bornFrom}', born), updated_at = now() where id = form.id and status = 'stashed';
     end if;
   end loop;
 end;
