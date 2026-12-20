@@ -1,3 +1,4 @@
+import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { btn } from '../../styles.js'
 import { adminStatsSource, adminSetCombatantStats } from '../../supabase.js'
@@ -66,7 +67,7 @@ export default function StatsTab() {
       </p>
       <button onClick={runRecalc} disabled={loading || applying}
         style={{ ...btn('ghost'), padding: '8px 16px', fontSize: 13, width: 'auto', marginBottom: '1.25rem' }}>
-        {loading ? 'Scanning…' : '🔍 Scan for discrepancies'}
+        {loading ? 'Scanning…' : <><Search /> Scan for discrepancies</>}
       </button>
 
       {error && <p role="alert">{error}</p>}

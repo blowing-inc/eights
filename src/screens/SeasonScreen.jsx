@@ -1,3 +1,4 @@
+import { X } from 'lucide-react'
 import { useUnsavedWork } from '../navigation.js'
 import { useState, useEffect } from 'react'
 import Screen from '../components/Screen.jsx'
@@ -493,7 +494,7 @@ export function CreateSeasonForm({ playerId, playerName, onBack, onCreate }) {
           {players.map((p, i) => (
             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, padding: '3px 8px 3px 10px', borderRadius: 99, background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-primary)' }}>
               {p.name}
-              <button onClick={() => removePlayer(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-tertiary)', fontSize: 14, lineHeight: 1, padding: '0 2px' }}>✕</button>
+              <button aria-label={`Remove ${p.name}`} onClick={() => removePlayer(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-tertiary)', fontSize: 14, lineHeight: 1, padding: '0 2px' }}><X /></button>
             </div>
           ))}
         </div>

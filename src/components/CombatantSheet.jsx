@@ -1,3 +1,4 @@
+import { ArrowLeft, X } from 'lucide-react'
 import Modal from './Modal.jsx'
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect } from 'react'
@@ -44,12 +45,12 @@ export default function CombatantSheet({ combatantId, combatant: inRoom, playerI
         {/* Sheet header */}
         <div style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', borderBottom: '0.5px solid var(--color-border-tertiary)', flexShrink: 0, gap: 8 }}>
           {depth > 1 && (
-            <button aria-label="Previous combatant" onClick={onBack} style={{ background: 'transparent', border: 'none', fontSize: 18, color: 'var(--color-text-secondary)', cursor: 'pointer', padding: '0 6px 0 0', lineHeight: 1 }}>←</button>
+            <button aria-label="Previous combatant" onClick={onBack} style={{ background: 'transparent', border: 'none', fontSize: 18, color: 'var(--color-text-secondary)', cursor: 'pointer', padding: '0 6px 0 0', lineHeight: 1 }}><ArrowLeft /></button>
           )}
           <span style={{ flex: 1, fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {waiting ? 'Loading…' : current?.name || '—'}
           </span>
-          <button aria-label="Close record" onClick={onClose} style={{ background: 'transparent', border: 'none', fontSize: 20, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '0 0 0 8px', lineHeight: 1 }}>×</button>
+          <button aria-label="Close record" onClick={onClose} style={{ background: 'transparent', border: 'none', fontSize: 20, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '0 0 0 8px', lineHeight: 1 }}><X /></button>
         </div>
 
         {/* Sheet body */}

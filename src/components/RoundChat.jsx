@@ -1,3 +1,4 @@
+import { Send } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 import { inp, btn } from '../styles.js'
 
@@ -55,7 +56,7 @@ export default function RoundChat({ messages, onSend }) {
             onChange={e => setText(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) send() }}
           />
-          <button aria-label="Send message" onClick={send} disabled={sending || !text.trim()} style={{ ...btn('primary'), width: 'auto', padding: '0 18px', fontSize: 18, flexShrink: 0 }}>→</button>
+          <button aria-label="Send message" onClick={send} disabled={sending || !text.trim()} style={{ ...btn('primary'), width: 'auto', padding: '0 18px', fontSize: 18, flexShrink: 0 }}><Send /></button>
         </div>
       )}
     </div>

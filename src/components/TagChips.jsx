@@ -1,5 +1,6 @@
+import { X } from 'lucide-react'
 // TagChips: renders a tag array as small inline chips.
-// onRemove: optional — if provided, renders an × button on each chip.
+// onRemove: optional — if provided, renders a remove button on each chip.
 // onFilter: optional — if provided, clicking the tag label triggers a filter action.
 export default function TagChips({ tags = [], onRemove, onFilter }) {
   if (!tags.length) return null
@@ -26,14 +27,14 @@ export default function TagChips({ tags = [], onRemove, onFilter }) {
           </span>
           {onRemove && (
             <button
-              onClick={() => onRemove(tag)}
+              aria-label={`Remove tag ${tag}`} onClick={() => onRemove(tag)}
               style={{
                 background: 'none', border: 'none', padding: '0 0 0 3px',
                 cursor: 'pointer', color: 'var(--color-text-tertiary)',
                 fontSize: 12, lineHeight: 1, display: 'flex', alignItems: 'center',
               }}
             >
-              ×
+              <X />
             </button>
           )}
         </span>
