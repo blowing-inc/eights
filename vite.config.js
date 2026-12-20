@@ -22,6 +22,8 @@ export default defineConfig({
       include: [
         'src/adminLogic.js',
         'src/awards.js',
+        'src/bracketRules.js',
+        'src/brackets/bracketLayout.js',
         'src/gameLogic.js',
         'src/lineage.js',
         'src/matchup.js',
