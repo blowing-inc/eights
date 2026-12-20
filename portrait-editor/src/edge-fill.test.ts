@@ -84,6 +84,25 @@ describe('fillWithEdges', () => {
     expect(worst(pixels, draw(line, () => RED))).toBeLessThan(VISIBLE)
   })
 
+  // New drawings put the line on a transparent layer over the Background layer.
+  for (const [name, line] of Object.entries({ thin: ring(15, 1.5), medium: ring(15, 2.5), thick: ring(15, 5) }))
+    it(`leaves no halo along a ${name} line drawn above an opaque background`, () => {
+      const target = new Uint8ClampedArray(SIZE * SIZE * 4), blue = [33, 88, 214]
+      for (let i = 0; i < SIZE * SIZE; i++) target[i * 4 + 3] = line(i % SIZE, Math.floor(i / SIZE)) * 255
+      // What the player sees, with white underneath.
+      const shown = () => target.map((value, i) => {
+        const alpha = target[i - i % 4 + 3] / 255
+        return i % 4 === 3 ? 255 : value * alpha + 255 * (1 - alpha)
+      })
+      fill(target, 24, 24, RED, shown())
+      expect(worst(shown(), draw(line, (x, y) => inRing(x, y) ? RED : WHITE))).toBeLessThan(VISIBLE)
+      fill(target, 0, 0, RED, shown())
+      fill(target, 24, 24, blue, shown())
+      expect(worst(shown(), draw(line, (x, y) => inRing(x, y) ? blue : RED))).toBeLessThan(VISIBLE)
+      // The filled layer covers the background completely, so nothing shows through later.
+      expect(target.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true)
+    })
+
   it('paints underneath a line on a layer above', () => {
     const line = ring(15, 0.6), composed = draw(line, () => WHITE)
     const above = new Uint8ClampedArray(SIZE * SIZE * 4), target = new Uint8ClampedArray(SIZE * SIZE * 4)

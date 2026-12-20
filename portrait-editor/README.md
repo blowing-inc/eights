@@ -44,11 +44,28 @@ Needs Node 24, Git and npm. The same commit gives identical files each time.
   element, limits shortcuts to the offered tools, and leaves unsaved-work warnings to Eights.
 - `line-smoothing.ts`: a stroke ends where the pointer was lifted. Klecks stops short when a quick stroke ends,
   which left outlines open and let fills leak.
+- `kl-app-select.ts`: in `portrait` mode a selection can be moved as soon as it is drawn and is gone when the move
+  ends. It never becomes an undo step, so one Undo reverts one move. Klecks keeps selections as masks for painting,
+  which would leave a player wondering why the pen stopped working.
+- `kl-canvas-to-psd-blob.ts`: a copy made during a move shows the moved pixels where the player sees them.
+- `free-transform.ts`: a class on the handles, so `portrait.css` can give fingers a larger target.
 - `easel.config.ts`: no double-tap to fit the view. Waiting for a second tap delayed every fill and dot by 300 ms,
   so a fill could land in the next color. The View panel has a Fit button.
 - `layers-ui.ts`: in `portrait` mode the panel has no blending, clipping or advanced merge menu.
 
-Filters, shapes, text, transforms, image import and the other brushes are hidden, not removed, which keeps the patch small.
+Filters, shapes, text, warping, image import and the other brushes are hidden, not removed, which keeps the patch small.
+
+## Layers
+
+`createBlankLayers` in `portrait.ts` starts a new or cleared drawing with a white `Background` and a clear `Drawing`
+layer above it. The top layer is active when a drawing opens. Saved drawings open with exactly the layers they have,
+including older ones with a single white `Drawing` layer. The bottom layer erases to white and the others to clear.
+
+## Select and move
+
+**Select** is Klecks' own lasso, box and transform tool. Drawing around something on the active layer opens the box to
+drag, resize or turn it. **Apply**, Enter, another tool, another layer, saving and submitting all finish the move.
+**Cancel move**, Escape and Undo put it back. An open move is part of the local recovery copy.
 
 ## Messages
 
@@ -100,6 +117,7 @@ visibly from a perfect fill, at canvas size and card size (Chromium, WebKit was 
 | Separate Lines and Colors layers, Grow 2 | 0 | 0 |
 
 No Klecks setting removes the halo on a single layer, and Grow eats the outline. `edge-fill.ts` works out how much of each
-edge pixel is line and replaces only the rest. That makes separate Lines and Colors layers unnecessary, so a drawing starts with one layer.
+edge pixel is line and replaces only the rest. That makes separate Lines and Colors layers unnecessary, so lines and fills
+share the `Drawing` layer. The fill treats a color that shows through from a lower layer as background, not as part of the line.
 Gaps in an outline still leak, as in any flood fill. Parts of a line thinner than the smallest pen can pick up some of the old color
 when recolored from a very dark one.

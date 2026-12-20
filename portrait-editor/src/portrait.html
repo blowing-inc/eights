@@ -25,17 +25,26 @@
         <main id="stage" aria-label="Drawing canvas"></main>
         <section id="controls" aria-label="Drawing tools">
             <div id="tools" role="toolbar" aria-label="Tools"></div>
-            <div id="ink">
-                <label id="size-label">
-                    <span>Size</span>
-                    <input id="size" type="range" min="0" max="100" aria-label="Brush size" />
-                    <span id="dot" aria-hidden="true"><i></i></span>
-                </label>
-                <label id="custom" title="Any color">
-                    <input id="color" type="color" aria-label="Any color" />
-                </label>
+            <div id="options">
+                <div id="brush-options">
+                    <div id="ink">
+                        <label id="size-label">
+                            <span>Size</span>
+                            <input id="size" type="range" min="0" max="100" aria-label="Brush size" />
+                            <span id="dot" aria-hidden="true"><i></i></span>
+                        </label>
+                        <label id="custom" title="Any color">
+                            <input id="color" type="color" aria-label="Any color" />
+                        </label>
+                    </div>
+                    <div id="palette" role="group" aria-label="Colors"></div>
+                </div>
+                <div id="select-options" class="off" role="group" aria-label="Selection">
+                    <p id="select-hint" role="status"></p>
+                    <div id="select-shapes"></div>
+                    <div id="select-moving" hidden></div>
+                </div>
             </div>
-            <div id="palette" role="group" aria-label="Colors"></div>
         </section>
         <aside id="layers" aria-label="Layers" hidden></aside>
         <aside id="view" aria-label="View" hidden></aside>

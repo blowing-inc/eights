@@ -72,7 +72,9 @@ Include:
   - Visible Save for later, Submit and Cancel, with clear saving, success and failure states.
   - Recovery of unsaved work on the same device (section 6).
 
-Leave out: filters, blending modes, shapes, text, transforms, specialty brushes, image import and a custom layers interface.
+Added later: selecting part of a layer to move, resize or turn it, and a separate Background layer in new drawings. See portrait-editor/README.md.
+
+Leave out: filters, blending modes, shapes, text, warping, specialty brushes, image import and a custom layers interface.
 
 Start with a 1024 x 1024 canvas, a 512 x 512 lossless PNG for cards and a limit of eight layers. Confirm these on real phones. One 1024-square layer takes about 4 MiB in memory before undo history.
 
@@ -181,7 +183,7 @@ Evolutions and merges
   - Start an evolution from its parent's drawing, or a merge from its parents' images. Check permission for each parent separately. Controlling the new form does not unlock a parent's PSD. A merge with missing artwork must still work.
 
 Creative tools
-  - Shapes, text, transforms, more brushes, stamps, templates and a simpler layers interface.
+  - Shapes, text, more brushes, stamps, templates and a simpler layers interface.
   - Image import, with validation and limits.
   - Drawing for arenas, league logos and team banners.
   - Optional drawing phases or art awards, without requiring drawing in every game.
@@ -193,7 +195,7 @@ Reliability
 
 10. ANSWERS AND NON-GOALS
 
-Phase 0 chose PSD. No Klecks fill setting removed the halo, so the fork has its own edge fill and needs no Lines and Colors layers. The canvas, card and layer limits stay as planned. Phone performance has only been emulated.
+Phase 0 chose PSD. No Klecks fill setting removed the halo, so the fork has its own edge fill and needs no Lines and Colors layers. New drawings do keep their background on a layer of its own. The canvas, card and layer limits stay as planned. Phone performance has only been emulated.
 
 Not planned: a professional illustration suite, vector drawing, live collaborative drawing, AI image generation or a separate application server.
 

@@ -29,6 +29,9 @@ export function fillWithEdges(p: TEdgeFillParams): void {
         return c === 3 ? a : (composed[i * 4 + c] * a) / 255;
     };
     const from = [0, 1, 2, 3].map((c) => channel(p.start, c));
+    // How much of the tapped color is on the target layer. None, if it shows from a layer below.
+    const ownAlpha = target[p.start * 4 + 3];
+    const own = [0, 1, 2].map((c) => (target[p.start * 4 + c] * ownAlpha) / 255).concat(ownAlpha);
     const distance = (i: number): number => {
         let sum = 0;
         for (let c = 0; c < 4; c++) {
@@ -158,7 +161,7 @@ export function fillWithEdges(p: TEdgeFillParams): void {
 
         const targetAlpha = target[i * 4 + 3];
         // The line is on a layer below when the target is empty here.
-        const base = targetAlpha === 0 ? [0, 0, 0, 0] : from;
+        const base = targetAlpha === 0 ? [0, 0, 0, 0] : own;
         const alpha = targetAlpha + background * (255 - base[3]);
         for (let c = 0; c < 3; c++) {
             const premultiplied =

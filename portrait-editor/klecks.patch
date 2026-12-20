@@ -1,16 +1,130 @@
+diff --git a/src/app/script/app/kl-app-select.ts b/src/app/script/app/kl-app-select.ts
+index ae0a77c..a61beac 100644
+--- a/src/app/script/app/kl-app-select.ts
++++ b/src/app/script/app/kl-app-select.ts
+@@ -1,7 +1,7 @@
+ import { SelectUi, TSelectToolMode } from '../klecks/ui/tool-tabs/select-ui';
+ import { EaselSelect } from '../klecks/ui/easel/tools/easel-select';
+ import { KlCanvas } from '../klecks/canvas/kl-canvas';
+-import { SelectTool } from '../klecks/select-tool/select-tool';
++import { SelectTool, TSelectShape } from '../klecks/select-tool/select-tool';
+ import { FfdRenderer } from '../klecks/transform/ffd-renderer';
+ import { KlTempHistory, TTempHistoryEntry } from '../klecks/history/kl-temp-history';
+ import { StatusOverlay } from '../klecks/ui/components/status-overlay';
+@@ -97,6 +97,10 @@ export type TKlAppSelectParams = {
+     onFill: () => void;
+     onErase: () => void;
+     onChangeMode?: (mode: TSelectToolMode) => void;
++    // Eights: a selection is only a way to move something. It can be moved as soon as it is
++    // drawn, is gone once the move ends, and never becomes an undo step of its own.
++    isMomentary?: boolean;
++    onNothingSelected?: () => void; // Eights: replaces the error dialog
+ };
+ 
+ /**
+@@ -113,6 +117,7 @@ export class KlAppSelect {
+     private readonly onFill: () => void;
+     private readonly onChangeMode: ((mode: TSelectToolMode) => void) | undefined;
+     private readonly onErase: () => void;
++    private readonly isMomentary: boolean;
+ 
+     private readonly selectUi: SelectUi;
+     private readonly easelSelect: EaselSelect; // easel tool
+@@ -247,6 +252,13 @@ export class KlAppSelect {
+         }
+     }
+ 
++    private setCanvasSelection(selection: MultiPolygon | undefined): void {
++        this.isMomentary && this.klHistory.pause(true);
++        this.klCanvas.setSelection(selection);
++        this.isMomentary && this.klHistory.pause(false);
++        this.selectUi.setHasSelection(!!selection);
++    }
++
+     private clearTransformState(): void {
+         if (this.transformState) {
+             BB.freeCanvas(this.transformState.selectionSample.image);
+@@ -265,6 +277,7 @@ export class KlAppSelect {
+         this.onFill = p.onFill;
+         this.onErase = p.onErase;
+         this.onChangeMode = p.onChangeMode;
++        this.isMomentary = !!p.isMomentary;
+ 
+         // keep layer list up-to-date
+         this.klHistory.addListener(() => {
+@@ -295,8 +308,11 @@ export class KlAppSelect {
+             onEndSelect: () => {
+                 this.selectTool.endSelect();
+                 const selection = this.selectTool.getSelection();
+-                this.klCanvas.setSelection(selection);
+-                this.selectUi.setHasSelection(!!selection);
++                this.setCanvasSelection(selection);
++                if (this.isMomentary && selection && !this.selectUi.setMode('transform')) {
++                    this.selectTool.reset();
++                    this.setCanvasSelection(undefined);
++                }
+             },
+             onStartMoveSelect: (p) => {
+                 this.selectTool.startMoveSelect(p);
+@@ -360,7 +376,9 @@ export class KlAppSelect {
+                                 backgroundIsTransparent:
+                                     this.transformState.backgroundIsTransparent,
+                                 algorithm: this.transformState.algorithm,
+-                                selection: this.transformState.selection,
++                                selection: this.isMomentary
++                                    ? undefined
++                                    : this.transformState.selection,
+                             });
+                         } else {
+                             const ffd =
+@@ -408,6 +426,7 @@ export class KlAppSelect {
+                     this.resetKlCanvasLayerComposites();
+                     this.ffdRenderer.freeResources();
+                     this.easelSelect.clearRenderedSelection(true);
++                    this.isMomentary && this.setCanvasSelection(undefined);
+                     const selection = this.klCanvas.getSelection();
+                     this.selectTool.setSelection(selection);
+                     this.selectUi.setHasSelection(!!selection);
+@@ -421,7 +440,9 @@ export class KlAppSelect {
+                     const selectionSample = createSelectionSample(layerIndex, this.klCanvas);
+                     if (!selectionSample) {
+                         setTimeout(() => {
+-                            showError(LANG('select-transform-empty'));
++                            p.onNothingSelected
++                                ? p.onNothingSelected()
++                                : showError(LANG('select-transform-empty'));
+                         });
+                         return false;
+                     }
+@@ -740,8 +761,14 @@ export class KlAppSelect {
+         return this.selectMode;
+     }
+ 
++    setShape(shape: TSelectShape): void {
++        this.selectTool.setShape(shape);
++        this.easelSelect.setSelectShape(shape);
++    }
++
+     resetSelection(): void {
+         if (this.selectMode === 'transform') {
++            this.isMomentary && this.discardTransform();
+             return;
+         }
+         this.selectTool.reset();
 diff --git a/src/app/script/app/kl-app.ts b/src/app/script/app/kl-app.ts
-index bea10c1..dee446a 100644
+index bea10c1..15c4b6b 100644
 --- a/src/app/script/app/kl-app.ts
 +++ b/src/app/script/app/kl-app.ts
-@@ -76,6 +76,7 @@ import { getSelectionPath2d } from '../bb/multi-polygon/get-selection-path-2d';
+@@ -76,6 +76,8 @@ import { getSelectionPath2d } from '../bb/multi-polygon/get-selection-path-2d';
  import { ToolspaceTopRow } from '../klecks/ui/components/toolspace-top-row';
  import { setupUnfocusOnClickService } from '../klecks/ui/onfocus-on-click-service';
  import { FloatingLayerPreview } from '../klecks/ui/components/floating-layer-preview';
++import { getNextLayerId } from '../klecks/history/get-next-layer-id';
 +import { TPortraitApi, TPortraitOptions, TPortraitTool } from '../portrait/portrait-api';
  
  const toolPaintImg = getIconUrl('tool-paint');
  const toolHandImg = getIconUrl('tool-hand');
-@@ -142,6 +143,7 @@ export type TKlAppParams = {
+@@ -142,6 +144,7 @@ export type TKlAppParams = {
      };
      aboutEl?: HTMLElement; // replaces info about Klecks in settings tab
      klRecoveryManager?: KlRecoveryManager; // undefined if IndexedDB fails connecting
@@ -18,7 +132,7 @@ index bea10c1..dee446a 100644
  };
  
  type TKlAppToolId =
-@@ -190,6 +192,8 @@ export class KlApp {
+@@ -190,6 +193,8 @@ export class KlApp {
      private readonly unloadWarningTrigger: UnloadWarningTrigger | undefined;
      private lastSavedHistoryIndex: number = 0;
      private readonly klHistory: KlHistory;
@@ -27,7 +141,7 @@ index bea10c1..dee446a 100644
  
      private updateLastSaved(): void {
          this.lastSavedHistoryIndex = this.klHistory.getTotalIndex();
-@@ -198,6 +202,15 @@ export class KlApp {
+@@ -198,6 +203,15 @@ export class KlApp {
      }
  
      private updateCollapse(): void {
@@ -43,7 +157,7 @@ index bea10c1..dee446a 100644
          this.mobileUi.setOrientation(this.uiLayout);
          if (this.uiWidth < this.collapseThreshold) {
              this.mobileUi.setIsVisible(true);
-@@ -271,6 +284,7 @@ export class KlApp {
+@@ -271,6 +285,7 @@ export class KlApp {
  
      constructor(p: TKlAppParams) {
          setupUnfocusOnClickService();
@@ -51,7 +165,7 @@ index bea10c1..dee446a 100644
          this.embed = p.embed;
          this.helpPath = p.helpPath ?? 'help.html';
          // default 2048, unless your screen is bigger than that (that computer then probably has the horsepower for that)
-@@ -298,8 +312,8 @@ export class KlApp {
+@@ -298,8 +313,8 @@ export class KlApp {
              },
          });
  
@@ -62,7 +176,7 @@ index bea10c1..dee446a 100644
          let exportType: TExportType = 'png';
  
          const initialWidth = Math.max(
-@@ -405,6 +419,7 @@ export class KlApp {
+@@ -405,6 +420,7 @@ export class KlApp {
                  currentBrushUi.setColor(color);
                  this.mobileColorUi.setColor(color);
                  currentColor = BB.copyObj(color);
@@ -70,7 +184,33 @@ index bea10c1..dee446a 100644
              },
              onSetSize: (size) => {
                  currentBrushUi.setSize(size);
-@@ -673,10 +688,22 @@ export class KlApp {
+@@ -512,7 +528,10 @@ export class KlApp {
+ 
+         const undo = (showMessage?: boolean) => {
+             if (!tempHistory.canDecreaseIndex()) {
+-                discardUncommitted();
++                if (discardUncommitted() && this.portrait) {
++                    // Only put the selection back. The earlier step is the next undo.
++                    return;
++                }
+             }
+             const composedBefore = this.klHistory.getComposed();
+             const result = klHistoryExecutor.undo();
+@@ -543,7 +562,12 @@ export class KlApp {
+ 
+         const klAppSelect = new KlAppSelect({
+             klCanvas: this.klCanvas,
+-            onChangeMode: () => this.mobileToolUi.update(),
++            onChangeMode: (mode) => {
++                this.mobileToolUi.update();
++                this.portrait?.onMoving(mode === 'transform');
++            },
++            isMomentary: !!this.portrait,
++            onNothingSelected: this.portrait?.onNothingSelected,
+             getCurrentLayerIndex: () => currentLayerIndex,
+             onUpdateProject: () => this.easelProjectUpdater.update(),
+             klHistory: this.klHistory,
+@@ -673,10 +697,22 @@ export class KlApp {
                              this.mobileColorUi.setIsEyedropping(false);
                              this.easel.setTool(this.toolspaceToolRow.getActive());
                          }
@@ -93,22 +233,31 @@ index bea10c1..dee446a 100644
                          this.klCanvas.floodFill(
                              currentLayerIndex,
                              p.x,
-@@ -873,6 +900,14 @@ export class KlApp {
+@@ -873,6 +909,23 @@ export class KlApp {
                      event.preventDefault();
                      redo();
                  }
 +                if (this.portrait) {
 +                    // The remaining shortcuts reach tools that are not offered.
-+                    const tool = { b: 'pen', e: 'eraser', g: 'fill' }[comboStr];
++                    const tool = { b: 'pen', e: 'eraser', g: 'fill', l: 'select' }[comboStr];
 +                    if (tool && !isRepeat) {
 +                        this.portraitApi?.setTool(tool as TPortraitTool);
++                    }
++                    // Enter on a focused button presses that button.
++                    if (
++                        (comboStr === 'enter' &&
++                            !(document.activeElement instanceof HTMLButtonElement) &&
++                            applyUncommitted()) ||
++                        (comboStr === 'esc' && discardUncommitted())
++                    ) {
++                        event.preventDefault();
 +                    }
 +                    return;
 +                }
                  if (!this.embed) {
                      if (['ctrl+s', 'cmd+s'].includes(comboStr) && !isRepeat) {
                          event.preventDefault();
-@@ -1193,6 +1228,9 @@ export class KlApp {
+@@ -1193,6 +1246,9 @@ export class KlApp {
  
          let overlayToolspace;
          setTimeout(() => {
@@ -118,7 +267,7 @@ index bea10c1..dee446a 100644
              overlayToolspace = new KL.OverlayToolspace({
                  enabledTest: () => {
                      return KL.DIALOG_COUNTER.get() === 0 && !this.easel.getIsLocked();
-@@ -1653,6 +1691,7 @@ export class KlApp {
+@@ -1653,6 +1709,7 @@ export class KlApp {
              klHistory: this.klHistory,
              onUpdateProject: () => this.easelProjectUpdater.update(),
              onClearLayer: () => clearLayer(false, true),
@@ -126,7 +275,7 @@ index bea10c1..dee446a 100644
          });
          this.layerPreview = new KL.LayerPreview({
              klRootEl: this.rootEl,
-@@ -1695,6 +1734,7 @@ export class KlApp {
+@@ -1695,6 +1752,7 @@ export class KlApp {
              tempHistory,
              onCanUndoRedoChange: (canUndo, canRedo) => {
                  this.toolspaceToolRow.updateUndoRedo(canUndo, canRedo);
@@ -134,7 +283,7 @@ index bea10c1..dee446a 100644
                  this.mobileUi.updateUndoRedo(canUndo, canRedo);
              },
          });
-@@ -2249,10 +2289,12 @@ export class KlApp {
+@@ -2249,10 +2307,12 @@ export class KlApp {
              );
          }
  
@@ -151,20 +300,38 @@ index bea10c1..dee446a 100644
  
          {
              window.addEventListener('resize', () => {
-@@ -2327,6 +2369,59 @@ export class KlApp {
+@@ -2327,6 +2387,98 @@ export class KlApp {
              });
          }
          this.saveReminder?.init();
 +
 +        if (p.portrait) {
-+            const setCanvasTool = (tool: 'brush' | 'paintBucket' | 'hand') => {
++            const setCanvasTool = (tool: 'brush' | 'paintBucket' | 'hand' | 'select') => {
 +                this.toolspaceToolRow.setActive(tool);
 +                this.easel.setTool(tool);
 +            };
 +            this.layersUi.setIsVisible(false);
++            // A move is only in tempHistory until it is applied. It still needs a recovery copy.
++            let pendingChanges = 0;
++            let isPending = false;
++            const pendingListeners: (() => void)[] = [];
++            tempHistory.addListener(() => {
++                const wasPending = isPending;
++                isPending = tempHistory.canDecreaseIndex() || tempHistory.canIncreaseIndex();
++                if (wasPending || isPending) {
++                    pendingChanges++;
++                    pendingListeners.forEach((listener) => listener());
++                }
++            });
 +            this.portraitApi = {
 +                setTool: (tool) => {
-+                    if (tool === 'picker') {
++                    // Moving around the canvas can interrupt a move. Any other tool ends it.
++                    if (tool !== 'hand' && tool !== 'select') {
++                        applyUncommitted();
++                    }
++                    if (tool === 'select') {
++                        setCanvasTool('select');
++                    } else if (tool === 'picker') {
 +                        this.easel.setTool('eyedropper');
 +                    } else if (tool === 'fill' || tool === 'hand') {
 +                        setCanvasTool(tool === 'fill' ? 'paintBucket' : 'hand');
@@ -186,15 +353,33 @@ index bea10c1..dee446a 100644
 +                undo: () => undo(),
 +                redo: () => redo(),
 +                clear: () => {
-+                    this.klCanvas.reset({
-+                        width: this.klCanvas.getWidth(),
-+                        height: this.klCanvas.getHeight(),
-+                        color: { r: ERASE_COLOR, g: ERASE_COLOR, b: ERASE_COLOR },
++                    discardUncommitted();
++                    const width = this.klCanvas.getWidth();
++                    const height = this.klCanvas.getHeight();
++                    const layers = p.portrait!.createBlankLayers().map((layer) => {
++                        const image = BB.canvas(width, height);
++                        const ctx = BB.ctx(image);
++                        ctx.fillStyle = layer.image.fill;
++                        ctx.fillRect(0, 0, width, height);
++                        return { ...layer, image, id: getNextLayerId() };
 +                    });
-+                    this.layersUi.update(0);
-+                    setCurrentLayer(0);
++                    const topIndex = this.klCanvas.reset({ width, height, layers });
++                    layers.forEach((layer) => BB.freeCanvas(layer.image));
++                    setCurrentLayer(topIndex);
++                    this.layersUi.update(topIndex);
 +                    this.easelProjectUpdater.update();
 +                },
++                setSelectShape: (shape) => klAppSelect.setShape(shape),
++                moveLayer: () => {
++                    klAppSelect.getSelectUi().setMode('transform');
++                },
++                applyMove: () => {
++                    applyUncommitted();
++                },
++                cancelMove: () => {
++                    discardUncommitted();
++                },
++                getLayerName: () => this.klCanvas.getLayer(currentLayerIndex).name,
 +                fit: () => this.easel.fitTransform(),
 +                zoom: (factor) => this.easel.scale(factor),
 +                layersEl: this.layersUi.getElement(),
@@ -202,8 +387,11 @@ index bea10c1..dee446a 100644
 +                    this.layersUi.setIsVisible(isVisible);
 +                    isVisible && this.layersUi.update();
 +                },
-+                getChangeCount: () => this.klHistory.getChangeCount(),
-+                onChange: (listener) => this.klHistory.addListener(listener),
++                getChangeCount: () => this.klHistory.getChangeCount() + pendingChanges,
++                onChange: (listener) => {
++                    this.klHistory.addListener(listener);
++                    pendingListeners.push(listener);
++                },
 +            };
 +            this.portraitApi.setTool('pen');
 +            new ResizeObserver(() => this.resize(0, 0)).observe(p.portrait.parent);
@@ -211,7 +399,7 @@ index bea10c1..dee446a 100644
      }
  
      // -------- interface --------
-@@ -2336,6 +2431,11 @@ export class KlApp {
+@@ -2336,6 +2488,11 @@ export class KlApp {
      }
  
      resize(w: number, h: number): void {
@@ -330,6 +518,60 @@ index 3258c31..d46b94f 100644
          if (event.type === 'down') {
              this.lastMixedInput = {
                  x: event.x,
+diff --git a/src/app/script/klecks/storage/kl-canvas-to-psd-blob.ts b/src/app/script/klecks/storage/kl-canvas-to-psd-blob.ts
+index 140c844..340604c 100644
+--- a/src/app/script/klecks/storage/kl-canvas-to-psd-blob.ts
++++ b/src/app/script/klecks/storage/kl-canvas-to-psd-blob.ts
+@@ -3,6 +3,7 @@ import type { Psd } from 'ag-psd/dist/psd';
+ import { blendKlToPsd } from './psd';
+ import { psdToBlob } from './psd-to-blob';
+ import { attempt, AttemptError } from '../../bb/base/base';
++import { BB } from '../../bb/bb';
+ 
+ export async function klCanvasToPsdBlob(
+     klCanvas: KlCanvas,
+@@ -24,12 +25,20 @@ export async function klCanvasToPsdBlob(
+         height: klCanvas.getHeight(),
+         canvas,
+         children: layerArr.map((item) => {
++            // Eights: a copy made during a move shows the moved pixels where the player sees them
++            let layerCanvas = item.canvas;
++            if (item.compositeObj) {
++                layerCanvas = BB.canvas(item.canvas.width, item.canvas.height);
++                const ctx = BB.ctx(layerCanvas);
++                ctx.drawImage(item.canvas, 0, 0);
++                item.compositeObj.draw(ctx);
++            }
+             // todo - can be optimized if layer mostly empty
+             return {
+                 name: item.name,
+                 hidden: !item.isVisible,
+                 opacity: item.opacity,
+-                canvas: item.canvas,
++                canvas: layerCanvas,
+                 blendMode: blendKlToPsd(item.mixModeStr),
+                 clipping: item.hasClipping,
+                 left: 0,
+diff --git a/src/app/script/klecks/ui/components/free-transform.ts b/src/app/script/klecks/ui/components/free-transform.ts
+index 535c164..44f0744 100644
+--- a/src/app/script/klecks/ui/components/free-transform.ts
++++ b/src/app/script/klecks/ui/components/free-transform.ts
+@@ -588,6 +588,7 @@ export class FreeTransform {
+                 const g = (this.corners[i] = {
+                     i: i,
+                     el: BB.el({
++                        className: 'kl-free-transform__grip at-' + i, // Eights: enlarged for touch
+                         css: {
+                             width: gripSize,
+                             height: gripSize,
+@@ -936,6 +937,7 @@ export class FreeTransform {
+ 
+         this.angleGrip = {
+             el: BB.el({
++                className: 'kl-free-transform__grip',
+                 css: {
+                     cursor: 'url(' + rotateImg + ') 10 10, move',
+                     width: gripSize,
 diff --git a/src/app/script/klecks/ui/easel/easel.config.ts b/src/app/script/klecks/ui/easel/easel.config.ts
 index e2e1fd5..60f5bef 100644
 --- a/src/app/script/klecks/ui/easel/easel.config.ts

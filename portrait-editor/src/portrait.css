@@ -82,7 +82,8 @@ body {
 
 #bar button,
 #tools button,
-#view button {
+#view button,
+#select-options button {
     min-height: 44px;
     border: 1px solid var(--line);
     border-radius: 8px;
@@ -116,7 +117,7 @@ button:disabled {
 
 #tools {
     display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(9, minmax(0, 1fr));
     gap: 4px;
 }
 
@@ -130,12 +131,14 @@ button:disabled {
 }
 
 #tools button[aria-pressed='true'],
-#tools button[aria-expanded='true'] {
+#tools button[aria-expanded='true'],
+#select-options button[aria-pressed='true'] {
     border-color: var(--accent);
     background: var(--active);
 }
 
-#tools svg {
+#tools svg,
+#select-options svg {
     color: #000; /* some icons follow the text color, the rest are black */
     width: 20px;
     height: 20px;
@@ -146,9 +149,91 @@ button:disabled {
 }
 
 @media (prefers-color-scheme: dark) {
-    #tools svg {
+    #tools svg,
+    #select-options svg {
         filter: invert(1);
     }
+}
+
+/* Both sets of options share one space, so changing tools never resizes the canvas. */
+#options {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+#options > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+}
+
+#options > .off {
+    visibility: hidden;
+}
+
+#brush-options {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+}
+
+#select-options {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 8px;
+}
+
+#select-hint {
+    margin: 0;
+    font-size: 14px;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+#select-shapes:not([hidden]),
+#select-moving:not([hidden]) {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 6px;
+}
+
+#select-options button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 4px;
+}
+
+#select-options .main {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+/* A finger needs more than the visible 20px dot. Grow it away from the box, so the
+   middle of a small selection can still be dragged. at-0 to at-3 are the corners. */
+.kl-free-transform__grip::before {
+    content: '';
+    position: absolute;
+    inset: -22px -12px -2px;
+}
+
+.kl-free-transform__grip.at-0::before {
+    inset: -22px -2px -2px -22px;
+}
+
+.kl-free-transform__grip.at-1::before {
+    inset: -22px -22px -2px -2px;
+}
+
+.kl-free-transform__grip.at-2::before {
+    inset: -2px -22px -22px -2px;
+}
+
+.kl-free-transform__grip.at-3::before {
+    inset: -2px -2px -22px -22px;
 }
 
 #ink {
@@ -309,7 +394,7 @@ button:disabled {
     }
 
     #tools {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(5, minmax(0, 1fr));
     }
 
     #layers,
@@ -321,6 +406,14 @@ button:disabled {
 }
 
 @media (max-width: 340px) {
+    #tools {
+        gap: 2px;
+    }
+
+    #tools button {
+        font-size: 10px;
+    }
+
     #bar {
         gap: 4px;
     }

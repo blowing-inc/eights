@@ -1,15 +1,20 @@
-import type { TRgb } from '../klecks/kl-types';
+import type { TKlProjectLayer, TRgb } from '../klecks/kl-types';
 
-export type TPortraitTool = 'pen' | 'eraser' | 'fill' | 'picker' | 'hand';
+export type TPortraitTool = 'pen' | 'eraser' | 'fill' | 'picker' | 'select' | 'hand';
+export type TPortraitSelectShape = 'lasso' | 'rect';
+export type TPortraitBlankLayer = TKlProjectLayer & { image: { fill: string } };
 
 /** What the compact controls give KlApp. */
 export type TPortraitOptions = {
     parent: HTMLElement; // the canvas fills this element
     fillTolerance: number; // 0 - 255
+    createBlankLayers: () => TPortraitBlankLayer[]; // what an empty drawing is made of, bottom first
     onTool: (tool: TPortraitTool) => void;
     onColor: (color: TRgb) => void;
     onPicked: () => void;
     onUndoRedo: (canUndo: boolean, canRedo: boolean) => void;
+    onMoving: (isMoving: boolean) => void; // a selection can be dragged
+    onNothingSelected: () => void; // the active layer is empty there
 };
 
 /** What KlApp offers the compact controls. */
@@ -22,6 +27,11 @@ export type TPortraitApi = {
     clear: () => void;
     fit: () => void;
     zoom: (factor: number) => void;
+    setSelectShape: (shape: TPortraitSelectShape) => void;
+    moveLayer: () => void; // everything on the active layer
+    applyMove: () => void;
+    cancelMove: () => void;
+    getLayerName: () => string;
     layersEl: HTMLElement;
     showLayers: (isVisible: boolean) => void;
     getChangeCount: () => number;

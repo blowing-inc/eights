@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 // Drives the committed editor build through the same iframe and messages Eights uses.
@@ -41,6 +43,65 @@ async function circle(page, box, x, y, radius) {
   await page.mouse.up()
 }
 const tool = (page, name) => editor(page).getByRole('button', { name, exact: true })
+
+// Submits, then reads [r, g, b, a] at canvas positions from -1 to 1, as drawn by the helpers above.
+async function submit(page) {
+  await page.evaluate(() => { window.heard.length = 0 })
+  await tool(page, 'Submit').click()
+  await heard(page, 'submit')
+  await page.evaluate(() => { window.sent = window.heard.findLast(m => m.type === 'submit') })
+}
+async function colors(page, ...points) {
+  await submit(page)
+  return page.evaluate(async points => {
+    const { data } = await window.pixels(window.sent.png)
+    return points.map(([x, y]) => { const i = (Math.round(512 + y * 511) * 1024 + Math.round(512 + x * 511)) * 4; return [...data.slice(i, i + 4)] })
+  }, points)
+}
+const reopen = async (page, psd = 'sent') => {
+  await page.evaluate(key => window.open(window[key].psd || window[key]), psd)
+  await page.waitForFunction(() => window.heard.some(m => m.opened))
+}
+const layerRow = (page, name) => editor(page).locator('#layers .kl-layer').filter({ hasText: name })
+// Opens Layers if needed and lists it from the top down.
+async function layers(page) {
+  if (await editor(page).locator('#layers').isHidden()) await tool(page, 'Layers').click()
+  const rows = await editor(page).locator('#layers .kl-layer').evaluateAll(all => all
+    .map(row => [row.getBoundingClientRect().top, row.querySelector('.kl-layer__label').textContent]).sort((a, b) => a[0] - b[0]))
+  await tool(page, 'Layers').click()
+  return rows.map(([, name]) => name)
+}
+async function setVisible(page, name, isVisible) {
+  await tool(page, 'Layers').click()
+  await layerRow(page, name).getByRole('checkbox').setChecked(isVisible)
+  await tool(page, 'Layers').click()
+}
+async function drag(page, box, points) {
+  const at = ([x, y]) => [box.cx + box.r * x, box.cy + box.r * y]
+  await page.mouse.move(...at(points[0])); await page.mouse.down()
+  for (const point of points.slice(1)) await page.mouse.move(...at(point), { steps: 8 })
+  await page.mouse.up()
+}
+const CLEAR = [0, 0, 0, 0], WHITE = [255, 255, 255, 255], RED = [224, 38, 43, 255], YELLOW = [255, 220, 46, 255]
+const around = (x, y, r) => [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r], [x - r, y - r + .02]]
+
+// A yellow Background with a red disc on Drawing, left of the middle.
+async function redDisc(page, box) {
+  await tool(page, 'Layers').click()
+  await layerRow(page, 'Background').locator('.kl-layer__label').click()
+  await tool(page, 'Layers').click()
+  await tool(page, 'Yellow').click()
+  await tool(page, 'Fill').click()
+  await page.mouse.click(box.cx, box.cy)
+  await tool(page, 'Layers').click()
+  await layerRow(page, 'Drawing').locator('.kl-layer__label').click()
+  await tool(page, 'Layers').click()
+  await tool(page, 'Red').click()
+  await tool(page, 'Pen').click()
+  await circle(page, box, -.4, 0, .15)
+  await tool(page, 'Fill').click()
+  await page.mouse.click(box.cx - box.r * .4, box.cy)
+}
 
 test('draw, fill and submit, then reopen with the same layers', async ({ page }, info) => {
   await openEditor(page)
@@ -85,8 +146,7 @@ test('draw, fill and submit, then reopen with the same layers', async ({ page },
     const [a, b] = await Promise.all([window.pixels(window.sent.png), window.pixels(again.png)])
     return a.data.every((value, i) => value === b.data[i])
   })).toBe(true)
-  await tool(page, 'Layers').click()
-  await expect(editor(page).locator('#layers').getByText('Drawing')).toBeVisible()
+  expect(await layers(page)).toEqual(['Layer 1', 'Drawing', 'Background'])
 })
 
 test('turning the device keeps the drawing and nothing scrolls', async ({ page }, info) => {
@@ -261,4 +321,300 @@ test('steady drawing is still copied, and Eights can ask for a copy at once', as
   expect(await copies()).toEqual([false])
   await page.evaluate(() => window.frames[0].postMessage({ source: 'eights', type: 'copy' }, location.origin))
   await expect.poll(async () => (await copies()).at(-1)).toBe(true)
+})
+
+test('a new drawing keeps its background on a layer of its own', async ({ page }, info) => {
+  await openEditor(page)
+  const box = await canvas(page)
+  expect(await layers(page)).toEqual(['Drawing', 'Background'])
+  await circle(page, box, 0, 0, .5)
+  await tool(page, 'Red').click()
+  await tool(page, 'Fill').click()
+  await page.mouse.click(box.cx, box.cy)
+  expect(await colors(page, [0, 0], [.9, .9])).toEqual([RED, WHITE])
+  // Filling beside a line above the background leaves no pale or see-through edge.
+  await setVisible(page, 'Background', false)
+  expect(await colors(page, [0, 0], [.9, .9])).toEqual([RED, CLEAR])
+  expect(await page.evaluate(async () => {
+    const { data } = await window.pixels(window.sent.png)
+    let halo = 0
+    for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) {
+      const i = (y * 1024 + x) * 4
+      if (Math.hypot(x - 512, y - 512) < 250 && (data[i + 3] < 250 || data[i + 1] > 60)) halo++
+    }
+    return halo
+  })).toBe(0)
+  await setVisible(page, 'Background', true)
+
+  // Erasing reveals the background instead of painting over it.
+  await tool(page, 'Eraser').click()
+  await drag(page, box, [[-.1, 0], [.1, 0]])
+  expect(await colors(page, [0, 0])).toEqual([WHITE])
+  await setVisible(page, 'Background', false)
+  expect(await colors(page, [0, 0])).toEqual([CLEAR])
+  await setVisible(page, 'Background', true)
+
+  // Reopening twice adds nothing, and new strokes still go on the upper layer.
+  await submit(page)
+  for (let i = 0; i < 2; i++) {
+    await reopen(page)
+    expect(await layers(page)).toEqual(['Drawing', 'Background'])
+    await submit(page)
+  }
+  await tool(page, 'Pen').click()
+  await drag(page, box, [[-.9, -.8], [-.7, -.8]])
+  await setVisible(page, 'Background', false)
+  expect(await colors(page, [-.8, -.8], [0, 0], [0, .3], [.9, .9])).toEqual([[0, 0, 0, 255], CLEAR, RED, CLEAR])
+  await page.screenshot({ path: info.outputPath('no-background.png') })
+
+  // Clearing starts over with the same two layers, in one undo step.
+  page.once('dialog', dialog => dialog.accept())
+  await tool(page, 'View').click()
+  await tool(page, 'Clear drawing').click()
+  expect(await layers(page)).toEqual(['Drawing', 'Background'])
+  expect(await colors(page, [-.8, -.8], [0, .3])).toEqual([WHITE, WHITE])
+  await circle(page, box, 0, 0, .5)
+  await setVisible(page, 'Background', false)
+  expect(await colors(page, [.5, 0], [0, 0])).toEqual([[0, 0, 0, 255], CLEAR])
+  for (let i = 0; i < 3; i++) await tool(page, 'Undo').click()
+  expect(await colors(page, [0, .3], [.9, .9])).toEqual([RED, CLEAR])
+})
+
+test('a drawing saved with one layer opens and saves as it was', async ({ page }) => {
+  const old = gunzipSync(readFileSync('browser/portrait-one-layer.psd.gz')).toString('base64')
+  await page.evaluate(async data => { window.old = await (await fetch('data:image/vnd.adobe.photoshop;base64,' + data)).blob() }, old)
+  for (const source of ['old', 'sent']) {
+    await reopen(page, source)
+    expect(await layers(page)).toEqual(['Drawing'])
+    expect(await colors(page, [0, 0], [.9, .9])).toEqual([RED, WHITE])
+  }
+  const box = await canvas(page)
+  await tool(page, 'Eraser').click()
+  await drag(page, box, [[-.1, 0], [.1, 0]])
+  expect(await colors(page, [0, 0])).toEqual([WHITE])
+  // Moving works here too. What it leaves behind is white, as with the eraser.
+  await tool(page, 'Select').click()
+  await drag(page, box, around(0, 0, .3))
+  await drag(page, box, [[.2, .2], [.2, -.45]])
+  await tool(page, 'Apply').click()
+  expect(await colors(page, [.2, .2], [.2, -.45])).toEqual([WHITE, RED])
+  expect(await layers(page)).toEqual(['Drawing'])
+})
+
+test('select and move part of a drawing without touching the background', async ({ page }, info) => {
+  await openEditor(page)
+  const box = await canvas(page)
+  await redDisc(page, box)
+  const here = [-.4, 0], there = [.4, 0]
+  expect(await colors(page, here, there)).toEqual([RED, YELLOW])
+
+  const stage = await editor(page).locator('#stage').boundingBox()
+  await tool(page, 'Select').click()
+  expect(await editor(page).locator('#stage').boundingBox()).toEqual(stage)
+  await expect(tool(page, 'Select')).toHaveAttribute('aria-pressed', 'true')
+  await expect(tool(page, 'Lasso')).toHaveAttribute('aria-pressed', 'true')
+  await expect(editor(page).getByText('Draw around something on the “Drawing” layer.')).toBeVisible()
+  await expect(tool(page, 'Red')).toBeHidden()
+  await page.screenshot({ path: info.outputPath('select.png') })
+
+  // Cancel puts it back. So does Undo, which must not reach the earlier fill.
+  for (const name of ['Cancel move', 'Undo']) {
+    await drag(page, box, around(-.4, 0, .25))
+    await expect(tool(page, 'Apply')).toBeVisible()
+    if (name === 'Cancel move') {
+      await drag(page, box, [here, there])
+      await page.screenshot({ path: info.outputPath('moving.png') })
+    }
+    await tool(page, name).click()
+    await expect(tool(page, 'Lasso')).toBeVisible()
+    expect(await colors(page, here, there)).toEqual([RED, YELLOW])
+  }
+
+  // A step back within the move, then forward again.
+  await drag(page, box, around(-.4, 0, .25))
+  await drag(page, box, [here, there])
+  await expect(tool(page, 'Redo')).toBeDisabled()
+  await page.waitForTimeout(400) // Klecks groups the steps of one drag
+  await tool(page, 'Undo').click()
+  await expect(tool(page, 'Apply')).toBeVisible()
+  await tool(page, 'Redo').click()
+  await tool(page, 'Apply').click()
+  expect(await colors(page, here, there)).toEqual([YELLOW, RED])
+  await tool(page, 'Undo').click()
+  expect(await colors(page, here, there)).toEqual([RED, YELLOW])
+  await tool(page, 'Redo').click()
+  expect(await colors(page, here, there)).toEqual([YELLOW, RED])
+
+  // Nothing stays selected, so the pen draws anywhere.
+  await tool(page, 'Pen').click()
+  await drag(page, box, [[-.1, .7], [.1, .7]])
+  expect((await colors(page, [0, .7]))[0][1]).toBeLessThan(60)
+
+  // The moved part is on the Drawing layer and survives a save.
+  await setVisible(page, 'Background', false)
+  expect(await colors(page, here, there)).toEqual([CLEAR, RED])
+  await setVisible(page, 'Background', true)
+  await submit(page)
+  await reopen(page)
+  expect(await colors(page, here, there)).toEqual([YELLOW, RED])
+  expect(await layers(page)).toEqual(['Drawing', 'Background'])
+})
+
+test('an unfinished move is applied by other tools and saved in every copy', async ({ page }) => {
+  await openEditor(page)
+  const box = await canvas(page)
+  await redDisc(page, box)
+  const here = [-.4, 0], there = [.4, 0]
+  const copy = async () => {
+    await page.evaluate(() => { window.heard.length = 0; window.frames[0].postMessage({ source: 'eights', type: 'copy' }, location.origin) })
+    await page.waitForFunction(() => window.heard.some(m => m.isRequested))
+    await page.evaluate(() => { window.copied = window.heard.findLast(m => m.isRequested).psd })
+  }
+
+  // An empty area says so and selects nothing.
+  await tool(page, 'Select').click()
+  await tool(page, 'Box').click()
+  await drag(page, box, [[.3, .3], [.8, .8]])
+  await expect(editor(page).getByText('Nothing there on the “Drawing” layer. Use Layers to switch.')).toBeVisible()
+  await expect(tool(page, 'Apply')).toBeHidden()
+
+  // The local copy follows the move without ending it, and forgets a canceled one.
+  await page.waitForTimeout(1500)
+  await drag(page, box, [[-.65, -.25], [-.15, .25]])
+  await page.evaluate(() => { window.heard.length = 0 })
+  await drag(page, box, [here, there])
+  await page.waitForFunction(() => window.heard.some(m => m.type === 'changed' && m.psd))
+  await expect(tool(page, 'Apply')).toBeVisible()
+  await page.evaluate(() => { window.moved = window.heard.findLast(m => m.psd).psd; window.heard.length = 0 })
+  await tool(page, 'Cancel move').click()
+  await page.waitForFunction(() => window.heard.some(m => m.type === 'changed' && m.psd))
+  await page.evaluate(() => { window.canceled = window.heard.findLast(m => m.psd).psd })
+
+  // Another tool ends the move. Submitting does too, and nothing counts as unsaved after it.
+  await drag(page, box, [[-.65, -.25], [-.15, .25]])
+  await drag(page, box, [here, there])
+  await tool(page, 'Pen').click()
+  await expect(tool(page, 'Apply')).toBeHidden()
+  expect(await colors(page, here, there)).toEqual([YELLOW, RED])
+  await tool(page, 'Select').click()
+  await drag(page, box, [[.15, -.25], [.65, .25]])
+  await drag(page, box, [there, here])
+  expect(await colors(page, here, there)).toEqual([RED, YELLOW])
+  await page.waitForTimeout(1500)
+  expect(await page.evaluate(() => window.heard.map(m => m.type).slice(window.heard.findLastIndex(m => m.type === 'submit')))).toEqual(['submit'])
+
+  // Switching layers ends it as well, on the layer it started on.
+  await drag(page, box, [[-.65, -.25], [-.15, .25]])
+  await drag(page, box, [here, there])
+  await copy()
+  await tool(page, 'Layers').click()
+  await layerRow(page, 'Background').locator('.kl-layer__label').click()
+  await expect(editor(page).getByText('Draw around something on the “Background” layer.')).toBeVisible()
+  await tool(page, 'Layers').click()
+  await setVisible(page, 'Background', false)
+  expect(await colors(page, here, there)).toEqual([CLEAR, RED])
+
+  for (const [key, expected] of [['moved', [YELLOW, RED]], ['canceled', [RED, YELLOW]], ['copied', [YELLOW, RED]]]) {
+    await reopen(page, key)
+    expect(await colors(page, here, there), key).toEqual(expected)
+  }
+})
+
+test('a whole layer moves with the keyboard', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop')
+  await openEditor(page)
+  const box = await canvas(page)
+  await redDisc(page, box)
+  await tool(page, 'Select').focus()
+  await page.keyboard.press('Enter')
+  await tool(page, 'Whole layer').focus()
+  await page.keyboard.press('Enter')
+  await expect(tool(page, 'Apply')).toBeVisible()
+  // 80 steps of 5 px move the disc from the left to the right.
+  await page.keyboard.down('Shift')
+  for (let i = 0; i < 80; i++) await page.keyboard.press('ArrowRight')
+  await page.keyboard.up('Shift')
+  await tool(page, 'Apply').focus()
+  await page.keyboard.press('Enter')
+  expect(await colors(page, [-.4, 0], [.4, 0])).toEqual([YELLOW, RED])
+  await tool(page, 'Whole layer').click()
+  await page.keyboard.press('Escape')
+  await expect(tool(page, 'Whole layer')).toBeVisible()
+})
+
+test('fingers can select, move, resize and still pinch', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone')
+  await openEditor(page)
+  const box = await canvas(page)
+  await redDisc(page, box)
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) })
+  const at = ([x, y]) => [box.cx + box.r * x, box.cy + box.r * y]
+  const swipe = async (...path) => {
+    await touch('touchStart', path[0])
+    for (let i = 1; i < path.length; i++) for (let step = 1; step <= 6; step++) {
+      await touch('touchMove', path[i].map((v, axis) => path[i - 1][axis] + (v - path[i - 1][axis]) * step / 6))
+    }
+    await touch('touchEnd')
+  }
+  await tool(page, 'Select').tap()
+  await swipe(...around(-.4, 0, .25).map(at))
+  await expect(tool(page, 'Apply')).toBeVisible()
+  await swipe(at([-.4, 0]), at([.3, .3]))
+  await page.screenshot({ path: info.outputPath('touch-moving.png') })
+
+  // A finger just outside the corner still catches it.
+  const grip = await editor(page).locator('.kl-free-transform__grip.at-2').boundingBox()
+  await swipe([grip.x + grip.width + 8, grip.y + grip.height + 8], [grip.x + 60, grip.y + 60])
+  const larger = await editor(page).locator('.kl-free-transform__grip.at-2').boundingBox()
+  expect(larger.x - grip.x).toBeGreaterThan(30)
+
+  // Two fingers zoom and leave the move open.
+  await touch('touchStart', [box.x + 60, box.y + 40], [box.x + 120, box.y + 40])
+  for (let i = 1; i <= 6; i++) await touch('touchMove', [box.x + 60 - i * 6, box.y + 40], [box.x + 120 + i * 6, box.y + 40])
+  await touch('touchEnd')
+  await expect(tool(page, 'Apply')).toBeVisible()
+  const zoomed = await editor(page).locator('.kl-free-transform__grip.at-2').boundingBox()
+  expect(zoomed.x).not.toBeCloseTo(larger.x, 0)
+  await tool(page, 'Apply').tap()
+  expect(await colors(page, [-.4, 0], [.3, .3])).toEqual([YELLOW, RED])
+
+  // The button on the canvas drops a selection too, even while moving around the canvas.
+  await tool(page, 'View').tap()
+  await tool(page, 'Fit to screen').tap()
+  await tool(page, 'Box').tap()
+  await swipe(at([0, 0]), at([.6, .6]))
+  await tool(page, 'View').tap()
+  await tool(page, 'Move around').tap()
+  await editor(page).getByTitle('Deselect').tap()
+  await tool(page, 'Select').tap()
+  await expect(tool(page, 'Whole layer')).toBeVisible()
+  expect(await colors(page, [-.4, 0], [.3, .3])).toEqual([YELLOW, RED])
+})
+
+test('the editor controls are labeled and large enough at every size', async ({ page }, info) => {
+  await openEditor(page)
+  const sizes = info.project.name === 'phone' ? [[320, 568], [390, 844], [844, 390]] : [[1280, 800], [768, 1024]]
+  const box = await canvas(page)
+  await redDisc(page, box)
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height })
+    for (const name of ['Pen', 'Select']) {
+      await tool(page, name).click()
+      for (const isMoving of name === 'Select' ? [false, true] : [false]) {
+        if (isMoving) await tool(page, 'Whole layer').click()
+        await page.screenshot({ path: info.outputPath(`${width}-${name}-${isMoving ? 'moving' : 'idle'}.png`) })
+        const { violations } = await new AxeBuilder({ page }).include(['iframe', 'body'])
+          .exclude(['iframe', '.top-overlay']) // Klecks' zoom message, caught while it fades
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+        expect(violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([])
+        const small = await editor(page).locator('#controls button:visible').evaluateAll(all => all.filter(el => {
+          const { width, height, right } = el.getBoundingClientRect()
+          return width < 24 || height < 24 || right > innerWidth || el.scrollWidth > el.clientWidth + 1
+        }).map(el => el.textContent || el.ariaLabel))
+        expect(small, `${width} ${name}`).toEqual([])
+        if (isMoving) await tool(page, 'Cancel move').click()
+      }
+    }
+  }
 })

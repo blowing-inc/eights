@@ -110,7 +110,9 @@ Choose **Draw portrait** while you create or edit a combatant in the Workshop, o
 
 You can also draw saved combatants. Choose **Draw** in the Workshop, on the combatant's page, in its Record or under **Draw your combatants** once your draft is locked.
 
-Pen, Eraser, Fill and Pick work with a mouse, finger or stylus. Pinch or use **View** to zoom. **Layers** is there if you want it.
+Pen, Eraser, Fill and Pick work with a mouse, finger or stylus. Pinch or use **View** to zoom. **Layers** is there if you want it. A new drawing has a white Background layer with a clear Drawing layer on top, so erasing never touches the background.
+
+To move part of a drawing, choose **Select** and draw around it with **Lasso** or **Box**, or choose **Whole layer**. Drag it, pull a corner to resize it or use the blue dot to turn it, then choose **Apply**. **Cancel move** puts it back, and **Undo** reverses a move you have applied. Select works on one layer at a time.
 
 - **Save for later** keeps the drawing private. Open it again from any device where you are signed in.
 - **Submit** shows the new image to everyone, including in a game already in progress. Later changes stay private until you submit again.

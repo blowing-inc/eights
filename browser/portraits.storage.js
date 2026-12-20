@@ -158,6 +158,10 @@ test('a drawing moves between devices, and a newer save is never overwritten sil
   await tool(artist, 'Pen').tap()
   await tool(artist, 'Blue').tap()
   await stroke(artist, [[-.3, 0], [.3, 0]])
+  // Saving finishes a move that is still open.
+  await tool(artist, 'Select').tap()
+  await tool(artist, 'Whole layer').tap()
+  await stroke(artist, [[0, -.4], [0, -.1]])
   await finish(artist, 'Save for later', 'Saved for later')
   await button(artist, 'Keep drawing').click()
 
@@ -168,8 +172,8 @@ test('a drawing moves between devices, and a newer save is never overwritten sil
     await openEditor(second, name)
     await isOpen(second)
     await tool(second, 'Layers').tap()
-    await expect(editor(second).locator('#layers').getByText('Drawing')).toBeVisible()
-    await expect(editor(second).locator('#layers').getByText('Layer 0')).toBeVisible()
+    await expect(editor(second).locator('#layers').locator('.kl-layer')).toHaveCount(3)
+    for (const layer of ['Layer 1', 'Drawing', 'Background']) await expect(editor(second).locator('#layers').getByText(layer)).toBeVisible()
     await capture(second, 'Reopened on a tablet')
     await finish(second, 'Submit', 'Portrait submitted')
     await done(second)
