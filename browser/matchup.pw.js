@@ -38,7 +38,7 @@ test('Help keeps the current topic visible when navigating and resizing', async 
   await button(page, /Help/).click()
   const help = page.getByRole('dialog', { name: 'How to play' })
   const current = help.locator('[aria-current="step"]')
-  for (let i = 0; i < 7; i++) await button(help, /Next/).click()
+  for (let i = 0; i < 8; i++) await button(help, /Next/).click()
   await expect(current).toHaveText('Accounts & guests')
   await expect(current).toBeInViewport({ ratio: 1 })
   if (!isMobile) {
@@ -50,7 +50,7 @@ test('Help keeps the current topic visible when navigating and resizing', async 
   await button(help, /Next/).click()
   await expect(current).toHaveText('When the host leaves')
   await expect(current).toBeInViewport({ ratio: 1 })
-  for (let i = 0; i < 8; i++) await button(help, /Prev/).click()
+  for (let i = 0; i < 9; i++) await button(help, /Prev/).click()
   await expect(current).toHaveText('The basics')
   await expect(current).toBeInViewport({ ratio: 1 })
 })
