@@ -203,3 +203,45 @@ button.tree-card:hover { border-color: var(--color-text-secondary); }
 .bk-sheet > header h2 { font-size: var(--text-xl); overflow-wrap: anywhere; min-width: 0; }
 .bk-sheet-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px var(--space-4); margin: 0 -4px; }
 .bk-sheet > footer { flex: none; padding-top: var(--space-3); border-top: 1px solid var(--color-border-tertiary); }
+
+/* Play */
+.bk-center { justify-content: center; }
+.round-actions .bk-panel > h3, .round-actions .bk-panel > p { margin: 0; }
+.bk-ask { align-items: flex-end; }
+.bk-ask .bk-field { flex: 1 1 200px; min-width: 0; }
+.bk-button small { font-weight: 400; color: var(--color-text-secondary); }
+.bk-writing summary { cursor: pointer; padding: 6px 0; font-size: var(--text-sm); color: var(--color-text-secondary); }
+.bk-writing h3 { font-size: var(--text-lg); font-weight: 700; }
+.bk-manage { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border-tertiary); }
+.bk-manage > .bk-button { flex: 1 1 100%; min-height: 40px; padding: 6px 12px; font-size: var(--text-sm); font-weight: 400; }
+.bk-manage > .round-notice { flex: 1 1 100%; }
+
+/* Championship and history */
+.bk-title { margin: 0; font-size: var(--text-lg); font-weight: 700; }
+.bk-list { padding-left: 20px; font-size: var(--text-md); line-height: 1.6; }
+.bk-champions { padding: var(--space-5); background: var(--surface-won); border: 1px solid var(--color-border-success); border-radius: var(--border-radius-xl); }
+.bk-champions ul { list-style: none; display: grid; gap: var(--space-5); padding: 0; }
+.bk-champions li { display: grid; gap: var(--space-4); align-items: center; min-width: 0; }
+.bk-champions :is(h3, p) { margin: 0; overflow-wrap: anywhere; }
+.bk-champions li p { white-space: pre-line; line-height: 1.5; color: var(--color-text-secondary); }
+.bk-champions h3 { margin: 4px 0 var(--space-2); font-size: clamp(28px, 7vw, 44px); line-height: 1.1; letter-spacing: -0.02em; }
+.bk-champions h3 button { font: inherit; letter-spacing: inherit; line-height: inherit; text-align: left; color: inherit; padding: 0; background: none; border: 0; cursor: pointer; overflow-wrap: anywhere; }
+.bk-champions h3 button:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+.bk-champions .round-eyebrow { color: var(--color-text-success); }
+.bk-champion-art { width: min(100%, 260px); aspect-ratio: 1; }
+.bk-champions .bk-runner-up { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--color-border-success); font-size: var(--text-md); color: var(--color-text-secondary); }
+.bk-runner-up strong { color: var(--color-text-primary); }
+@media (min-width: 600px) {
+  .bk-champions ul:not([data-shared=true]) li { grid-template-columns: 260px minmax(0, 1fr); }
+  .bk-champions ul[data-shared=true] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.bk-path { list-style: none; display: grid; gap: var(--space-3); padding: 0; }
+.bk-path li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); padding: var(--space-4); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
+.bk-path :is(p, blockquote) { margin: 0; overflow-wrap: anywhere; }
+.bk-path li > div:last-child { display: grid; gap: 6px; max-width: 72ch; }
+.bk-path-line { font-size: var(--text-lg); line-height: 1.35; }
+.bk-path blockquote { padding-left: var(--space-3); border-left: 2px solid var(--color-text-success); font-size: var(--text-md); line-height: 1.45; white-space: pre-line; }
+.bk-path-art { display: flex; flex-direction: column; gap: 6px; }
+.bk-ballots { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: start; gap: var(--space-3); padding: 0; }
+.bk-ballots h4 { margin: 0; font-size: var(--text-md); }
+@media (max-width: 599px) { .bk-path li { grid-template-columns: minmax(0, 1fr); } .bk-path-art { flex-direction: row; } }
