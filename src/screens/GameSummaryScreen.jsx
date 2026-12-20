@@ -31,12 +31,17 @@ export default function GameSummaryScreen({ room: source, initialRound: startsAt
     if (covers) requestAnimationFrame(() => window.scrollTo(0, returnTo))
   }
 
+  if (isBracket(room)) return <>
+    <PageBack onClick={close} />
+    <BracketHistory view={room} initialRound={startsAt} showSheet={showSheet} sheet={sheet} onCloseSheet={onCloseSheet} />
+  </>
+
   const sidebar = <>
     {players.length > 0 && <section className="round-card">
       <h3>The table</h3>
       <ul className="round-seats">{players.map(p => <li key={p.id}>{p.name}</li>)}</ul>
     </section>}
-    {!isBracket(room) && rounds[index] && <ChatCard round={rounds[index]} />}
+    {rounds[index] && <ChatCard round={rounds[index]} />}
   </>
 
   return <RoundLayout sidebar={sidebar}>
@@ -45,8 +50,7 @@ export default function GameSummaryScreen({ room: source, initialRound: startsAt
       <h2>{room.code}</h2>
       <div className="round-progress">{date && <span>{date}</span>}<span>{room.phase === 'ended' ? 'Ended' : 'In progress'}</span></div>
     </header>
-    {isBracket(room) ? <BracketHistory view={room} initialRound={startsAt} showSheet={showSheet} sheet={sheet} onCloseSheet={onCloseSheet} />
-      : rounds.length ? <RoundHistory room={room} index={index} onIndex={setIndex} showSheet={showSheet} />
+    {rounds.length ? <RoundHistory room={room} index={index} onIndex={setIndex} showSheet={showSheet} />
       : <p className="round-hint">No rounds recorded yet.</p>}
   </RoundLayout>
 }
