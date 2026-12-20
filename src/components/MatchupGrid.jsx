@@ -29,13 +29,15 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
   return <li className="matchup-card" data-open={open} data-picked={picked} data-result={result?.tone}>
     <div className="matchup-head">
       <div className="matchup-head-row">
-        {treatment === 'all' && <div className="matchup-thumb"><Portrait name={c.name} image={image && { src: image.src, label: open ? null : image.label }} size="100%" /></div>}
+        {treatment === 'all' && <div className="matchup-thumb"><Portrait name={c.name} image={image && { src: image.src }} size="100%" /></div>}
         <div className="matchup-title">
           <h3><button type="button" className="matchup-toggle" aria-expanded={open} aria-controls={detailsId} onClick={onToggle}>{c.name}</button></h3>
           {/* Always takes a line, so a first reaction or portrait never moves Vote. */}
           <div className="matchup-marks">
             {result && <strong className="matchup-result">{result.label}</strong>}
             {treatment === 'some' && image && <span className="matchup-drawn"><PictureIcon /><span className="sr-only">Portrait available</span></span>}
+            {/* Too small a picture to label. An open card labels the large one. */}
+            {treatment === 'all' && !open && image?.label && <span className="matchup-when"><PictureIcon /> {image.label}</span>}
             {(!open || !onReact) && REACTIONS.map(([key, icon]) => tally[key] > 0 && <span key={key}>{icon} {tally[key]}</span>)}
             <ChevronIcon />
           </div>

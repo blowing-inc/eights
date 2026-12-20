@@ -1,3 +1,5 @@
+import { createTable } from './matchup-fixtures.js'
+import { buildResolved } from './results-fixtures.js'
 import { test, expect } from '@playwright/test'
 
 const button = (page, name) => page.getByRole('button', { name }).first()
@@ -524,4 +526,18 @@ test('room setup and Join reflow at double size', async ({ page }) => {
     expect(overflow).toEqual([])
     await page.goBack()
   }
+})
+
+test('Home still works after choosing to keep unsaved work', async ({ page }) => {
+  await createTable(buildResolved('winner', { settings: { arenaEvolutionEnabled: true } })).seat(page, 'p0')
+  await button(page, /Evolve arena/).click()
+  const name = page.getByPlaceholder('What is this arena called now?')
+  await name.fill('The Flooded Laundromat')
+  page.once('dialog', dialog => dialog.dismiss())
+  await button(page, /Home/).click()
+  await expect.poll(() => page.evaluate(() => history.state.eights.page)).toBe('game')
+  await expect(name).toHaveValue('The Flooded Laundromat')
+  page.once('dialog', dialog => dialog.accept())
+  await button(page, /Home/).click()
+  await expect(button(page, 'Create a room')).toBeVisible()
 })

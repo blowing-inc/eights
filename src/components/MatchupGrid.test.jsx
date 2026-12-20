@@ -49,7 +49,7 @@ describe('MatchupGrid render paths', () => {
     const image = { src: '/then.png', label: 'Then', otherSrc: '/now.png' }
     images = { c0: image, c1: image }
     const html = render({ round: { combatants, winner: combatants[0] }, openIds: ['c0'] })
-    expect(html.match(/>Then</g)).toHaveLength(1)
+    expect(html.match(/ Then<\/span>/g)).toHaveLength(1)
     expect(html.match(/Show Moss as they look now/g)).toHaveLength(1)
     expect(html).not.toContain('Show Nova')
   })

@@ -123,11 +123,12 @@
 .matchup-toggle:focus-visible::after { outline: 3px solid var(--color-text-primary); outline-offset: 2px; }
 .matchup-card:has(.matchup-toggle:hover)::before { border-color: var(--color-border-primary); }
 .matchup-card[data-picked=true]:has(.matchup-toggle:hover)::before { border-color: var(--color-accent); }
-.matchup-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: 22px; margin-top: 2px; font-size: var(--text-sm); line-height: 22px; color: var(--color-text-secondary); }
+.matchup-marks { position: relative; padding-right: 26px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: 22px; margin-top: 2px; font-size: var(--text-sm); line-height: 22px; color: var(--color-text-secondary); }
 .matchup-marks > span { white-space: nowrap; }
 .matchup-drawn { position: relative; display: inline-flex; }
+.matchup-when { display: inline-flex; align-items: center; gap: 4px; }
 .matchup-title .matchup-toggle { min-height: 36px; }
-.icon-chevron { flex: none; margin-left: auto; color: var(--color-text-tertiary); }
+.icon-chevron { position: absolute; top: 3px; right: 0; color: var(--color-text-tertiary); }
 [data-open=true] .icon-chevron { transform: rotate(180deg); }
 .matchup-thumb { flex: none; align-self: flex-start; width: var(--matchup-thumb); aspect-ratio: 1; }
 /* A narrow card has no room beside the picture for a long word in a name. */
