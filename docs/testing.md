@@ -103,6 +103,8 @@ gh workflow list --all --repo blowing-inc/eights
 gh pr checks <number> --required --repo blowing-inc/eights
 ```
 
+Omit `--required` to see all reported checks, including optional checks from integrations such as Cloudflare.
+
 - **Enabled workflows** own the suites they run. Avoid a duplicate full local run unless you need the result sooner or are diagnosing a failure.
 - **Disabled workflows** report nothing, which is not a pass. Run the relevant local equivalents from `.github/workflows/` for the level and record the gap. Do not run a whole workflow just because it is disabled.
 - **Codex review** is an aid. Its job succeeds without reviewing when no API key is set. It sees only added or modified code under `src/`, up to 10 files, and cuts long diffs short. When it did not review, independent review still applies.
