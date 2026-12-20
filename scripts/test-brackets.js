@@ -271,6 +271,25 @@ await check('two players reaching for one Block slot never both get it', async (
   assert.equal(results.find(r => r.status === 'rejected').reason.code, 'taken')
   await refused(ana.act(id, 'submit_slot', { slotId, work: { name: 'Too late' } }), 'not_allowed')
 })
+await check('claiming an earlier Block slot keeps existing assignment numbers', async () => {
+  const { id, people } = await drafting({ names: ['Mara', 'Ana'], settings: { fieldSize: 8, arenaCount: 4 } })
+  for (const kind of ['combatant', 'arena']) {
+    const [first] = await admin(`SELECT to_jsonb(s) FROM eights_private.bracket_slots s WHERE room_id = ${sql(id)} AND kind = ${sql(kind)} ORDER BY ordinal LIMIT 1;`)
+    const author = people.find(p => p.id === first.assignee)
+    const claimant = people.find(p => p.id !== first.assignee)
+    const before = (await claimant.view(id)).draft.mine.filter(s => s.kind === kind)
+    await claimant.act(id, 'save_work', { slotId: before[0].slotId, work: { name: 'Still writing' } })
+    await author.act(id, 'pass_off', { slotId: first.id })
+    const requestId = randomUUID()
+    await claimant.act(id, 'take_on', { slotId: first.id }, { requestId })
+    const after = (await claimant.act(id, 'take_on', { slotId: first.id }, { requestId })).draft.mine.filter(s => s.kind === kind)
+    assert.deepEqual(after.slice(0, -1).map(s => [s.slotId, s.number]), before.map(s => [s.slotId, s.number]))
+    assert.equal(after.at(-1).slotId, first.id)
+    assert.equal(after.at(-1).number, before.length + 1)
+    assert.equal(after[0].work.name, 'Still writing')
+    assert.ok(!after.at(-1).work)
+  }
+})
 await check('the same favorite cannot enter twice, even at the same moment', async () => {
   await admin(`INSERT INTO public.combatants (id, name, owner_id, status) VALUES ('fav-twice', 'Everyone Loves Me', 'nobody', 'published') RETURNING 'true'::jsonb;`)
   const { id, people: [, ana, ben] } = await drafting({ names: ['Mara', 'Ana', 'Ben'] })

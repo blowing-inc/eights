@@ -51,6 +51,8 @@ create table eights_private.bracket_slots (
   is_drafted boolean not null default true,
   -- Nobody assigned means the slot is on the Block.
   assignee text,
+  -- A Block claim goes after assignments already on the player's sheet.
+  assigned_at timestamptz not null default clock_timestamp(),
   status text not null default 'open' check (status in ('open','submitted','approved','vetoed')),
   entity_id text,
   submitted_by text,
@@ -619,7 +621,7 @@ begin
         'work', w.work, 'vetoNote', s.note, 'entry', case when s.status in ('submitted','approved') then
           case when s.kind = 'arena' then eights_private.show_arena(p_room, s.entity_id) else eights_private.show_combatant(p_room, s.entity_id, true) end end))
         order by s.kind desc, s.n), '[]') into mine
-      from (select *, row_number() over (partition by kind order by ordinal) n from eights_private.bracket_slots
+      from (select *, row_number() over (partition by kind order by assigned_at, ordinal) n from eights_private.bracket_slots
         where room_id = p_room and assignee = p_actor) s
       left join eights_private.bracket_work w on w.slot_id = s.id and w.author = p_actor;
     game := jsonb_set(game, '{draft,mine}', mine);

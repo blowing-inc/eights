@@ -294,7 +294,7 @@ begin
     if s.assignee is not null or s.status not in ('open','vetoed') then
       perform eights_private.fail('taken', 'Someone else took that one first.');
     end if;
-    update eights_private.bracket_slots set assignee = p_actor, status = 'open', note = null where id = s.id;
+    update eights_private.bracket_slots set assignee = p_actor, assigned_at = clock_timestamp(), status = 'open', note = null where id = s.id;
   when 'leave_draft' then
     if (select data->>'host' from public.rooms where id = p_room) = p_actor then
       perform eights_private.fail('not_allowed', 'Pass the host role to someone else before leaving.');
