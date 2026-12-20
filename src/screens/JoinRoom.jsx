@@ -4,8 +4,7 @@ import Screen from '../components/Screen.jsx'
 import { btn, inp, lbl } from '../styles.js'
 import { sget, sset, getPublicLobbies } from '../supabase.js'
 import { playerColor } from '../gameLogic.js'
-import { isBracket } from '../bracketRules.js'
-import { spectateBracket } from '../bracketsApi.js'
+import { isBracket } from '../bracketStory.js'
 
 const SORTS = [
   { key: 'familiar', label: 'Familiar' },
@@ -144,7 +143,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
     const alreadySpectator = (room.spectators || []).find(s => s.id === playerId)
     if (!alreadySpectator && isBracket(room) && room.phase !== 'lobby') {
       let watching
-      try { watching = await spectateBracket(room, name.trim()) }
+      try { watching = await (await import('../bracketsApi.js')).spectateBracket(room, name.trim()) }
       catch (reason) { setLoading(false); setError(reason.message); return }
       sessionStorage.setItem('eights_pname', name.trim()); setPlayerName(name.trim())
       setLoading(false); onSpectated(watching); return

@@ -3,7 +3,7 @@
  * No supabase imports, no side effects — fully unit-testable.
  */
 
-import { isBracket, isPublished } from './bracketRules.js'
+import { isBracket, isPublished } from './bracketStory.js'
 
 // ─── Stats recalculation ──────────────────────────────────────────────────────
 

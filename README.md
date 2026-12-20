@@ -101,6 +101,7 @@ eights/
 │   ├── App.jsx           # Router, session management, top-level state
 │   ├── gameLogic.js      # Core game logic: rounds, draft, bots, series standings
 │   ├── bracketRules.js   # Brackets settings, winning paths and careers
+│   ├── bracketStory.js   # Who won a bracket and its headline, small enough for startup
 │   ├── bracketsApi.js    # Brackets views and actions
 │   ├── brackets/         # Brackets table, opening, tree and championship
 │   ├── lineage.js        # Combatant ancestry, active-form resolution, evolution story

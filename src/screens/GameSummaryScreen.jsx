@@ -2,7 +2,7 @@ import { PageBack } from '../components/PageHeader.jsx'
 import { lazy, useLayoutEffect, useState } from 'react'
 import { ChatCard, RoundLayout } from '../components/RoundLayout.jsx'
 import RoundHistory from '../components/RoundHistory.jsx'
-import { isBracket } from '../bracketRules.js'
+import { isBracket } from '../bracketStory.js'
 import { revealedHistory } from '../revealedHistory.js'
 
 const BracketHistory = lazy(() => import('../brackets/BracketHistory.jsx'))

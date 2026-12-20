@@ -4,7 +4,7 @@
 // Does not resolve game state — reads completed round and room data and formats
 //   it as text strings.
 
-import { bracketHeadline, isBracket, isPublished } from './bracketRules.js'
+import { bracketHeadline, isBracket, isPublished } from './bracketStory.js'
 import { tiedCombatants } from './matchup.js'
 
 // ─── Round outcomes ───────────────────────────────────────────────────────────

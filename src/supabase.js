@@ -1,4 +1,4 @@
-import { bracketHeadline, isBracket, isPublished, playerBracketCareer } from './bracketRules.js'
+import { bracketHeadline, isBracket, isPublished } from './bracketStory.js'
 import { activeSeat, LIVE_PHASES } from './roomNavigation.js'
 import { createClient } from '@supabase/supabase-js'
 import { createSessionFetch } from './sessionFetch.js'
@@ -553,6 +553,7 @@ export async function getPlayerRoomStats(playerId) {
         }
       })
     })
+    const { playerBracketCareer } = await import('./bracketRules.js')
     const brackets = playerBracketCareer(rooms, playerId)
     return {
       games: games + brackets.entered, wins: wins + brackets.wins, losses: losses + brackets.losses, draws: draws + brackets.draws,

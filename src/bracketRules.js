@@ -1,13 +1,12 @@
 // Pure Brackets rules for reading a bracket back: settings, the road to the final,
 // lineage credit and careers. No React and no Supabase.
 // The database alone deals, advances, hides and corrects. See docs/brackets.md.
-import { advancingForm, FIELD_SIZES, isResolved, playerArenaSlots, stageName } from './brackets/bracketLayout.js'
+import { FIELD_SIZES, playerArenaSlots, stageName } from './brackets/bracketLayout.js'
+import { championsOf, finalRound, isPublished, isResolved, runnerUpOf } from './bracketStory.js'
 import { tiedCombatants } from './matchup.js'
 
-export { advancingForm, FIELD_SIZES, isResolved, playerArenaSlots, roundName, stageName } from './brackets/bracketLayout.js'
-
-export const isBracket = room => room?.mode === 'brackets'
-export const isPublished = room => isBracket(room) && room.phase === 'ended' && room.endedReason === 'published'
+export { FIELD_SIZES, playerArenaSlots, roundName, stageName } from './brackets/bracketLayout.js'
+export { advancingForm, bracketHeadline, championsOf, isBracket, isPublished, isResolved, runnerUpOf } from './bracketStory.js'
 
 // ─── Settings ─────────────────────────────────────────────────────────────────
 
@@ -54,28 +53,9 @@ export function playlistProblem(settings, size) {
   return size !== undefined && size < need ? { kind: 'small', have: size, need } : null
 }
 
-/** The settings a fresh bracket starts with when the same table plays again. Nothing else carries over. */
-export const nextBracketSettings = room => normalizeBracketSettings(room.settings)
-
 // ─── Reading a bracket ────────────────────────────────────────────────────────
 
 const roundById = (room, id) => (room.rounds || []).find(round => round.id === id)
-const finalRound = room => (room.rounds || []).find(round => round.stage === Math.log2(room.settings.fieldSize) - 1)
-
-/** Every form that left the final with the title: one champion, or both finalists after a draw. */
-export function championsOf(room) {
-  const final = finalRound(room)
-  if (!final || !isResolved(final)) return []
-  const form = advancingForm(final)
-  if (form) return [form]
-  return tiedCombatants(final).map(({ id, name, bio }) => ({ id, name, bio }))
-}
-
-/** The defeated finalist. A merge or a draw leaves nobody in second place. */
-export function runnerUpOf(room) {
-  const final = finalRound(room)
-  return final?.winner ? final.combatants.find(c => c.id !== final.winner.id) || null : null
-}
 
 /**
  * The rounds and forms behind one form at the end of one round.
@@ -220,21 +200,4 @@ export function playerBracketCareer(rooms, playerId) {
     ...summarize(appearances), entered: played.length,
     appearances: appearances.sort(byNewest), contributions: contributions.sort(byNewest),
   }
-}
-
-// ─── Telling the story ────────────────────────────────────────────────────────
-
-const pair = names => names.join(' and ')
-
-/** One line on how a bracket ended, for lists and shared links. */
-export function bracketHeadline(room) {
-  if (room.phase === 'ended' && room.endedReason !== 'published') return 'Ended early. No champion was crowned.'
-  if (!isPublished(room)) return room.phase === 'review' ? 'The championship is under review.' : 'Still being played.'
-  const champions = championsOf(room)
-  const final = finalRound(room)
-  if (champions.length > 1) return pair(champions.map(c => c.name)) + ' share the championship.'
-  const name = champions[0].name
-  if (final.merge) return pair(final.merge.fromNames || []) + ' merged into ' + name + ' and won it all.'
-  const beaten = runnerUpOf(room)?.name
-  return final.evolution ? `${final.winner.name} beat ${beaten} in the final and became ${name}.` : `${name} beat ${beaten} in the final.`
 }

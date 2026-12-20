@@ -1,7 +1,7 @@
 // File download helpers used by AdminScreen and HistoryRoomDetail.
 import { AWARD_TYPE_LABELS } from './awards.js'
 import { stagesOf } from './brackets/bracketLayout.js'
-import { bracketHeadline, isBracket } from './bracketRules.js'
+import { bracketHeadline, isBracket } from './bracketStory.js'
 import { tallyReactions } from './gameLogic.js'
 import { buildChainEvolutionStory } from './lineage.js'
 import { roundOutcome } from './narrative.js'

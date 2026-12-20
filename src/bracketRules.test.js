@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { bracket, fighter } from './bracketFixture.js'
 import {
   bracketAppearance, bracketCareer, bracketHeadline, championLineage, championPath, championsOf, defaultBracketSettings, finishLabel,
-  isBracket, nextBracketSettings, normalizeBracketSettings, playerBracketCareer, playlistProblem, runnerUpOf, withFieldSize,
+  isBracket, normalizeBracketSettings, playerBracketCareer, playlistProblem, runnerUpOf, withFieldSize,
 } from './bracketRules.js'
 
 const won = { winner: fighter('a2') }
@@ -32,7 +32,7 @@ describe('settings', () => {
     expect(playlistProblem({ ...s, arenaSource: 'mixed', playerArenaCount: 3 }, 5)).toBe(null)
   })
   it('carries only settings into the next game', () => {
-    expect(nextBracketSettings(bracket(won)).fieldSize).toBe(4)
+    expect(normalizeBracketSettings(bracket(won).settings).fieldSize).toBe(4)
     expect(isBracket({ settings: {} })).toBe(false)
   })
 })

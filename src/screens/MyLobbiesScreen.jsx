@@ -2,7 +2,7 @@ import { roomScreen } from '../roomNavigation.js'
 import Screen from '../components/Screen.jsx'
 import { btn } from '../styles.js'
 import { normalizeRoomSettings } from '../gameLogic.js'
-import { isBracket } from '../bracketRules.js'
+import { isBracket } from '../bracketStory.js'
 
 const BRACKET_PHASES = { opening: 'Opening ceremony', play: 'Rounds in progress', review: 'Championship review' }
 

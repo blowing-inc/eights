@@ -23,6 +23,7 @@ export default defineConfig({
         'src/adminLogic.js',
         'src/awards.js',
         'src/bracketRules.js',
+        'src/bracketStory.js',
         'src/brackets/bracketLayout.js',
         'src/gameLogic.js',
         'src/lineage.js',

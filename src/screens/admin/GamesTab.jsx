@@ -1,7 +1,7 @@
 import { RefreshCw } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { btn } from '../../styles.js'
-import { isBracket, isPublished } from '../../bracketRules.js'
+import { isBracket, isPublished } from '../../bracketStory.js'
 import { slist, adminEndGame, adminDeleteGame, adminReopenBracket } from '../../supabase.js'
 
 const ACTIVE_PHASES = ['lobby', 'draft', 'battle', 'vote', 'voting', 'opening', 'play', 'review']

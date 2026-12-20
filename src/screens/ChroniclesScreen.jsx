@@ -12,7 +12,7 @@ import { AWARD_TYPE_LABELS } from '../awards.js'
 import { slist, getAwardsForScope } from '../supabase.js'
 import { downloadFile, formatRoomAsText, formatSeriesAsText } from '../export.js'
 
-import { bracketHeadline, isBracket } from '../bracketRules.js'
+import { bracketHeadline, isBracket } from '../bracketStory.js'
 import { revealedHistory } from '../revealedHistory.js'
 
 // NOTE: The round display logic in ChroniclesRoomDetail is partially duplicated with RoundCard

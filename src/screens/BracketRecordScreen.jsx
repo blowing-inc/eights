@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { PageBack } from '../components/PageHeader.jsx'
 import BracketHistory from '../brackets/BracketHistory.jsx'
-import { bracketHeadline } from '../bracketRules.js'
+import { bracketHeadline } from '../bracketStory.js'
 import { downloadFile, formatRoomAsText } from '../export.js'
 
 // One bracket in The Chronicles. onReturn goes back to the table, where the host can

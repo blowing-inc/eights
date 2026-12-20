@@ -1,6 +1,10 @@
 // Presentation rules for a bracket. No React and no Supabase, so the live table,
 // a replay and The Chronicles all draw the same picture.
 
+import { isResolved } from '../bracketStory.js'
+
+export { advancingForm, isResolved } from '../bracketStory.js'
+
 export const FIELD_SIZES = [4, 8, 16, 32]
 
 // The rounds of a stage, named by how many combatants are still in it.
@@ -44,15 +48,6 @@ export function stagesOf(rounds, fieldSize) {
     index, name: stageName(index, fieldSize),
     rounds: rounds.filter(round => round.stage === index).sort((a, b) => a.slot - b.slot),
   }))
-}
-
-export const isResolved = round => Boolean(round?.winner || round?.draw || round?.merge)
-
-// The form that left this round, which is not always one that entered it.
-export function advancingForm(round) {
-  const change = round.evolution || round.merge
-  if (change?.toName) return { id: change.toId, name: change.toName, bio: change.toBio }
-  return round.winner || null
 }
 
 // How many of each assignment everyone gets. Extras go to different players.

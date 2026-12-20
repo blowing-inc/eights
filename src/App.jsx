@@ -2,7 +2,7 @@ import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
 import { Suspense, lazy, useCallback, useRef, useState, useEffect, useEffectEvent } from 'react'
 import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, useScrollRestore } from './navigation.js'
 import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
-import { isBracket, nextBracketSettings } from './bracketRules.js'
+import { isBracket } from './bracketStory.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
 // Screens
@@ -522,7 +522,7 @@ export default function App({ initialActor, identity }) {
     content = <BracketsScreen key={room.id} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} isGuest={isGuest}
       holding={holding} sheet={sheet} showSheet={showSheet} onCloseSheet={back} manageRef={setManageSlot} onDraw={draw} onLogin={goAuth} onHome={goHome} onBack={leave}
       onViewPlayer={id => open('profile', id)} onChronicles={() => open('history-room', room.id)}
-      onNextGame={() => open('create', undefined, undefined, { bracket: nextBracketSettings(room) })} />
+      onNextGame={() => open('create', undefined, undefined, { bracket: room.settings })} />
   else if (screen === 'spectate')
     content = <SpectateScreen review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} onHome={goHome} />
   else if (screen === 'lobby')
