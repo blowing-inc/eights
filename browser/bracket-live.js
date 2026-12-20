@@ -69,6 +69,8 @@ export function bracketTable(table, code) {
 
   async function enter(page, spectate) {
     await page.goto('/?' + (spectate ? 'spectate' : 'join') + '=' + code)
+    const { name, isGuest } = table.actor(page)
+    if (isGuest) await page.getByPlaceholder('Enter your name').fill(name)
     await button(page, 'Join room').click()
     if (spectate) await button(page, /Watch as spectator/).click()
   }

@@ -23,6 +23,8 @@ test('a table builds a bracket and crowns a champion', async ({ table }) => {
   await bracket.enter(guest)
   await bracket.enter(viewer, true)
   await expect(host.getByRole('heading', { name: 'Players (2)' })).toBeVisible({ timeout: 15_000 })
+  // A draft never starts from a lobby that has changed since the host last saw it.
+  await expect(button(host, '👁 1')).toBeVisible({ timeout: 15_000 })
   await button(host, 'Start Draft').click()
 
   // Everyone gets two combatants and one arena.
@@ -266,7 +268,7 @@ test('a correction repairs only what depended on it', async ({ table }) => {
   await bracket.act(host, 'publish', {}, { requestId })
   expect(await career(played[0].winner.id)).toMatchObject({ wins: 2, losses: 0, draws: 1 })
   expect(await career(played[0].combatants[1].id)).toMatchObject({ wins: 0, losses: 1 })
-  expect(await bracket.refused(host, 'undo_last')).toBe('not_allowed')
+  expect(await bracket.refused(host, 'undo_last')).toBe('stale')
 })
 
 test('a Playlist supplies the pool and an early end can be picked up again', async ({ table }) => {
@@ -276,7 +278,7 @@ test('a Playlist supplies the pool and an early end can be picked up again', asy
   const owner = table.actor(host)
   const signed = request => request.setHeader('x-eights-session', owner.token)
   const playlistId = randomUUID()
-  const arenas = ['Pier', 'Attic', 'Moonbase'].map((name, i) => ({ id: 'deck-arena-' + i, name, owner_id: owner.id, owner_name: owner.name, status: 'published', source: 'created' }))
+  const arenas = ['Pier', 'Attic', 'Moonbase'].map((name, i) => ({ id: 'deck-arena-' + i, name, owner_id: owner.id, owner_name: owner.name, status: 'published' }))
   await ok(signed(api.from('arenas').insert(arenas)))
   await ok(signed(api.from('arena_playlists').insert({ id: playlistId, name: 'Small places', owner_id: owner.id, owner_name: owner.name, status: 'stashed' })))
   await ok(signed(api.from('arena_playlist_slots').insert(arenas.map((a, i) => ({ playlist_id: playlistId, arena_id: a.id, position: i })))))
@@ -306,7 +308,7 @@ test('a Playlist supplies the pool and an early end can be picked up again', asy
   await expect(guest.getByRole('region', { name: 'Ended early' })).toBeVisible({ timeout: 15_000 })
 
   // The host finds it in The Chronicles and goes back to the table.
-  await host.goto('/')
+  await button(host, 'Home').click()
   await button(host, /The Chronicles/).click()
   await button(host, /DECK/).click()
   await button(host, 'Return to the table').click()

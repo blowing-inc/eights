@@ -306,6 +306,13 @@ export default function App({ initialActor, identity }) {
     setAssistance(null)
   }
 
+  // The Chronicles holds only the public record. The table needs this player's own view.
+  async function returnToTable(record) {
+    const latest = await sget('room:' + record.id)
+    if (latest) enterGame(latest, !activeSeat({ ...latest, phase: 'review' }, playerId))
+    else setIdentityError('Could not return to this game. Check your connection and try again.')
+  }
+
   const nav = setScreen
 
   async function startDevMode() {
@@ -493,7 +500,7 @@ export default function App({ initialActor, identity }) {
       if (isBracket(game)) {
         const isSeated = [...(game.players || []), ...(game.spectators || [])].some(p => p.id === playerId && !p.left)
         return <><BracketRecordScreen room={game} sheet={sheet} showSheet={showSheet} onCloseSheet={back} onBack={back}
-          onReturn={isSeated && !game.cancelledAt ? () => enterGame(game, !activeSeat({ ...game, phase: 'review' }, playerId)) : undefined} />{renderSheet(game)}</>
+          onReturn={isSeated && !game.cancelledAt ? () => returnToTable(game) : undefined} />{renderSheet(game)}</>
       }
       const view = c => open('history-fighter', game.id, undefined, { fighterId: c.id })
       if (screen === 'history-room')
