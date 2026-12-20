@@ -1,7 +1,8 @@
 import { RefreshCw } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { btn } from '../../styles.js'
-import { slist, adminEndGame, adminDeleteGame } from '../../supabase.js'
+import { isBracket, isPublished } from '../../bracketRules.js'
+import { slist, adminEndGame, adminDeleteGame, adminReopenBracket } from '../../supabase.js'
 
 const ACTIVE_PHASES = ['lobby', 'draft', 'battle', 'vote', 'voting', 'opening', 'play', 'review']
 const PHASE_LABEL = { lobby: 'Lobby', draft: 'Drafting', battle: 'Rounds', vote: 'Vote', voting: 'Vote', opening: 'Opening', play: 'Rounds', review: 'Championship review', ended: 'Ended' }
@@ -27,6 +28,16 @@ export default function GamesTab() {
       setMsg(`Room ${room.code} ended as no-contest.`)
       setConfirmId(null); load()
     } catch (error) { setMsg(`Could not end game: ${error.message}`) }
+    finally { setWorking(null) }
+  }
+
+  async function reopenBracket(room) {
+    setWorking(room.id)
+    try {
+      await adminReopenBracket(room.id)
+      setMsg(`Bracket ${room.code} is open again. Its host can correct and publish it.`)
+      setConfirmId(null); load()
+    } catch (error) { setMsg(`Could not reopen bracket: ${error.message}`) }
     finally { setWorking(null) }
   }
 
@@ -76,12 +87,18 @@ export default function GamesTab() {
                 <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>{players}{date ? ` · ${date}` : ''}</div>
               </div>
 
-              {confirmId !== r.id && confirmId !== 'delete-' + r.id && (
+              {![r.id, 'delete-' + r.id, 'reopen-' + r.id].includes(confirmId) && (
                 <div style={{ padding: '0 14px 10px', display: 'flex', gap: 8 }}>
                   {isActive && (
                     <button onClick={() => { setConfirmId(r.id); setMsg('') }} disabled={isWorking}
                       style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)', width: 'auto' }}>
                       End game
+                    </button>
+                  )}
+                  {isBracket(r) && r.phase === 'ended' && !r.cancelledAt && (
+                    <button onClick={() => { setConfirmId('reopen-' + r.id); setMsg('') }} disabled={isWorking}
+                      style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12, width: 'auto' }}>
+                      Reopen
                     </button>
                   )}
                   <button onClick={() => { setConfirmId('delete-' + r.id); setMsg('') }} disabled={isWorking}
@@ -96,6 +113,15 @@ export default function GamesTab() {
                   message="End as no-contest? Unpublished combatants stay unpublished."
                   confirmLabel={isWorking ? '…' : 'Yes, end it'}
                   onConfirm={() => endGame(r)}
+                  onCancel={() => setConfirmId(null)}
+                  disabled={isWorking}
+                />
+              )}
+              {confirmId === 'reopen-' + r.id && (
+                <ConfirmPanel
+                  message={isPublished(r) ? 'Reopen this championship? Its titles, awards and statistics are withdrawn until the host publishes again.' : 'Reopen this bracket? The table picks up where it left off.'}
+                  confirmLabel={isWorking ? '…' : 'Yes, reopen'}
+                  onConfirm={() => reopenBracket(r)}
                   onCancel={() => setConfirmId(null)}
                   disabled={isWorking}
                 />

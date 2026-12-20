@@ -161,6 +161,11 @@ export async function adminEndGame(roomId, revision) {
   await callAdminAction('end-game', { roomId: roomId.replace(/^room:/, ''), revision })
 }
 
+// Credit from a published championship is taken back until the host publishes again.
+export async function adminReopenBracket(roomId) {
+  await callAdminAction('reopen-bracket', { roomId })
+}
+
 // Fetch specific rooms by id array (for lobby tracking)
 export async function getRoomsByIds(ids) {
   if (!ids.length) return []

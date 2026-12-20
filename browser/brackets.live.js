@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api, button, capture, findCastForm, ok, pick, test, text } from './live-fixtures.js'
 import { bracketTable, career } from './bracket-live.js'
@@ -260,7 +261,7 @@ test('a correction repairs only what depended on it', async ({ table }) => {
   const final = await bracket.view(host)
   expect(final.championship.champions).toHaveLength(2)
   expect(final.championship.runnerUp).toBeNull()
-  const requestId = crypto.randomUUID()
+  const requestId = randomUUID()
   await bracket.act(host, 'publish', {}, { requestId })
   await bracket.act(host, 'publish', {}, { requestId })
   expect(await career(played[0].winner.id)).toMatchObject({ wins: 2, losses: 0, draws: 1 })
@@ -274,12 +275,13 @@ test('a Playlist supplies the pool and an early end can be picked up again', asy
   const bracket = bracketTable(table, 'DECK')
   const owner = table.actor(host)
   const signed = request => request.setHeader('x-eights-session', owner.token)
+  const playlistId = randomUUID()
   const arenas = ['Pier', 'Attic', 'Moonbase'].map((name, i) => ({ id: 'deck-arena-' + i, name, owner_id: owner.id, owner_name: owner.name, status: 'published', source: 'created' }))
   await ok(signed(api.from('arenas').insert(arenas)))
-  await ok(signed(api.from('arena_playlists').insert({ id: 'deck-list', name: 'Small places', owner_id: owner.id, owner_name: owner.name, status: 'stashed' })))
-  await ok(signed(api.from('arena_playlist_slots').insert(arenas.map((a, i) => ({ playlist_id: 'deck-list', arena_id: a.id, position: i })))))
+  await ok(signed(api.from('arena_playlists').insert({ id: playlistId, name: 'Small places', owner_id: owner.id, owner_name: owner.name, status: 'stashed' })))
+  await ok(signed(api.from('arena_playlist_slots').insert(arenas.map((a, i) => ({ playlist_id: playlistId, arena_id: a.id, position: i })))))
 
-  const pool = { fieldSize: 4, arenaCount: 5, arenaSource: 'playlist', playlistId: 'deck-list', playlistName: 'Small places' }
+  const pool = { fieldSize: 4, arenaCount: 5, arenaSource: 'playlist', playlistId, playlistName: 'Small places' }
   await bracket.create([host, guest], pool)
   await bracket.enter(guest)
   await bracket.enter(host)
