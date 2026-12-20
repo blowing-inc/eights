@@ -883,6 +883,23 @@ await check('a guest keeps everything when they sign in, mid-draft and mid-round
     assert.ok(!JSON.stringify(linked).includes(ana.id))
   }
 })
+await check('a vetoed creation follows its maker to their account and to a merged one', async () => {
+  const table = await drafting({ names: ['Mara', 'Ana'] })
+  const { id, host, people: [, ana], spectator } = table
+  await fill(table)
+  const mine = (await ana.view(id)).draft.mine
+  const vetoed = ['combatant', 'arena'].map(kind => ({ kind, ...mine.find(s => s.kind === kind) }))
+  for (const { slotId } of vetoed) await host.now(id, 'veto_slot', { slotId })
+  const account = await harness.guest()
+  await register(account, `Home ${id}`)
+  await account.call(`public.eights_link_room_identity(${sql(id)}, ${sql(ana.token)}, ${(await account.view(id))._revision})`)
+  const count = async (person, { kind, entry }) => (await person.read(`SELECT id FROM public.${kind}s WHERE id = ${sql(entry.id)}`)).length
+  for (const item of vetoed) assert.deepEqual([await count(account, item), await count(host, item), await count(spectator, item)], [1, 0, 0], `signed in: ${item.kind}`)
+  const kept = await harness.guest()
+  await register(kept, `Merged ${id}`)
+  await admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(account.id)}, ${sql(kept.id)}, '[]');`)
+  for (const item of vetoed) assert.deepEqual([await count(kept, item), await count(host, item), await count(spectator, item)], [1, 0, 0], `merged: ${item.kind}`)
+})
 await check('a recovery link returns a guest to their own private draft', async () => {
   const table = await drafting()
   const { id, host, people: [, ana] } = table

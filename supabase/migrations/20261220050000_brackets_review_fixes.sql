@@ -8,6 +8,8 @@
 create table eights_private.withheld_creations (
   kind text not null check (kind in ('combatant','arena')),
   id text not null,
+  -- The bracket it left, so it can follow a guest of that table to their account.
+  room_id text not null,
   withheld_at timestamptz not null default now(),
   primary key (kind, id)
 );
@@ -30,7 +32,8 @@ $$;
 create function eights_private.withhold_creation() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  insert into eights_private.withheld_creations (kind, id) values (old.kind, old.id) on conflict do nothing;
+  insert into eights_private.withheld_creations (kind, id, room_id) values (old.kind, old.id, old.room_id)
+    on conflict (kind, id) do update set room_id = excluded.room_id;
   return null;
 end;
 $$;
@@ -115,6 +118,73 @@ begin
   perform eights_private.refuse_bracket(p_room_id);
   perform eights_private.classic_publish_arenas(p_room_id, case when p_ids is not null then
     array(select id from unnest(p_ids) id where id is null or id <> all (eights_private.hidden_ids('arena'))) end);
+end;
+$$;
+
+-- Changed: what a bracket sent back follows its maker to another identity.
+create or replace function public.eights_link_room_identity(p_room_id text, p_guest_token text, p_expected_revision bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare actor text := public.eights_current_actor(); guest text := eights_private.session_identity(p_guest_token); room public.rooms%rowtype; account text;
+begin
+  select * into room from public.rooms where id = p_room_id for update;
+  if not exists (select from eights_private.brackets where room_id = p_room_id) then
+    return eights_private.classic_link_room_identity(p_room_id, p_guest_token, p_expected_revision);
+  end if;
+  select username into account from eights_private.identities where id = actor and username is not null;
+  if actor is null or guest is null or account is null or (guest <> actor and not exists (
+    select from eights_private.identities where id = guest and username is null)) then
+    raise exception 'Both the guest and account sessions are required' using errcode = '42501';
+  end if;
+  if room.revision is distinct from p_expected_revision then raise exception 'Room changed since it was loaded' using errcode = '40001'; end if;
+  if not room.data->'players' @> jsonb_build_array(jsonb_build_object('id', guest)) then
+    raise exception 'Guest is not in this game' using errcode = '42501';
+  end if;
+  if guest <> actor and room.data->'players' @> jsonb_build_array(jsonb_build_object('id', actor)) then
+    raise exception 'Both identities participated in this game; their records need separate review' using errcode = '22023';
+  end if;
+  if guest <> actor then
+    update public.combatants c set owner_id = actor, owner_name = account, updated_at = now() from eights_private.bracket_forms f
+      where f.room_id = p_room_id and f.kind = 'combatant' and f.id = c.id and c.owner_id = guest;
+    update public.arenas c set owner_id = actor, owner_name = account, updated_at = now() from eights_private.bracket_forms f
+      where f.room_id = p_room_id and f.kind = 'arena' and f.id = c.id and c.owner_id = guest;
+    update public.combatants c set owner_id = actor, owner_name = account, updated_at = now() from eights_private.withheld_creations w
+      where w.room_id = p_room_id and w.kind = 'combatant' and w.id = c.id and c.owner_id = guest;
+    update public.arenas c set owner_id = actor, owner_name = account, updated_at = now() from eights_private.withheld_creations w
+      where w.room_id = p_room_id and w.kind = 'arena' and w.id = c.id and c.owner_id = guest;
+  end if;
+  perform eights_private.bracket_relink(p_room_id, guest, actor);
+  perform eights_private.bracket_commit(p_room_id, false);
+  return eights_private.bracket_view(p_room_id, actor);
+end;
+$$;
+
+create or replace function public.eights_admin_merge_users(p_drop_id text, p_keep_id text, p_room_updates jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare item jsonb; room public.rooms%rowtype;
+begin
+  if p_drop_id is null or p_keep_id is null or p_drop_id = p_keep_id or jsonb_typeof(p_room_updates) is distinct from 'array'
+     or not exists (select from public.users where id = p_keep_id) then
+    raise exception 'Invalid accounts or room updates' using errcode = '22023';
+  end if;
+  if exists (select from eights_private.brackets b join public.rooms r on r.id = b.room_id where r.data->'players' @> jsonb_build_array(jsonb_build_object('id', p_drop_id))
+      and r.data->'players' @> jsonb_build_array(jsonb_build_object('id', p_keep_id))) then
+    raise exception 'Both accounts played in the same bracket; their records need separate review' using errcode = '22023';
+  end if;
+  for item in select value from jsonb_array_elements(p_room_updates) loop
+    select * into room from public.rooms where id = item->>'id' for update;
+    if room.id is null or exists (select from eights_private.brackets where room_id = room.id) then continue; end if;
+    if item->'data' ? '_revision' and (item#>>'{data,_revision}')::bigint <> room.revision then
+      raise exception 'A room changed; refresh and try again' using errcode = '40001';
+    end if;
+    update public.rooms set data = item->'data', updated_at = now() where id = room.id;
+  end loop;
+  update public.combatants set owner_id = p_keep_id, updated_at = now() where owner_id = p_drop_id;
+  update public.arenas a set owner_id = p_keep_id, updated_at = now() from eights_private.bracket_forms f
+    where f.kind = 'arena' and f.id = a.id and a.owner_id = p_drop_id;
+  update public.arenas a set owner_id = p_keep_id, updated_at = now() from eights_private.withheld_creations w
+    where w.kind = 'arena' and w.id = a.id and a.owner_id = p_drop_id;
+  perform eights_private.relink_all_brackets(p_drop_id, p_keep_id);
+  delete from public.users where id = p_drop_id;
 end;
 $$;
 
@@ -537,12 +607,12 @@ end $$;
 -- Hide creations that were written in a draft and then sent back. The bracket kept no list, but
 -- such a row was created in the same transaction as its author's submission. An older Stash
 -- creation that was entered and vetoed left no trace, so it stays as readable as it was.
-insert into eights_private.withheld_creations (kind, id)
-  select made.kind, made.id from (
+insert into eights_private.withheld_creations (kind, id, room_id)
+  select made.kind, made.id, sent.room_id from (
     select 'combatant' kind, id, owner_id, created_at from public.combatants where status = 'stashed'
     union all select 'arena', id, owner_id, created_at from public.arenas where status = 'stashed') made
-  where exists (select from eights_private.bracket_requests r where r.action = 'submit_slot' and r.actor = made.owner_id and r.created_at = made.created_at)
-    and not exists (select from eights_private.bracket_forms f where f.kind = made.kind and f.id = made.id)
+  join eights_private.bracket_requests sent on sent.action = 'submit_slot' and sent.actor = made.owner_id and sent.created_at = made.created_at
+  where not exists (select from eights_private.bracket_forms f where f.kind = made.kind and f.id = made.id)
     and not eights_private.is_known(made.kind, made.id, made.owner_id)
   on conflict do nothing;
 
