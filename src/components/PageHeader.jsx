@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react'
 import { createContext, useContext, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -22,6 +23,6 @@ export function PageAction({ children }) {
 
 export function PageBack({ onClick, home }) {
   return <PageAction><button type="button" className="page-back" onClick={onClick}>
-    &larr; {home ? 'Home' : 'Back'}
+    <ArrowLeft /> {home ? 'Home' : 'Back'}
   </button></PageAction>
 }

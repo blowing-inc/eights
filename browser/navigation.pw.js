@@ -66,7 +66,7 @@ test('header keeps navigation and account in opposite corners', async ({ page })
     }
     await check(help)
     await button(page, 'Create a room').click()
-    const back = button(page, /\u2190 Back/)
+    const back = button(page, /^Back$/)
     await expect(back).toBeVisible()
     await check(back)
     await back.click()

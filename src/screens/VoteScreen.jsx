@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronUp, FlaskConical, X } from 'lucide-react'
 import { PageBack } from '../components/PageHeader.jsx'
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
@@ -36,11 +37,11 @@ function MergeForm({ parents, primaryOwnerName, hostIsOwner, error, submitting, 
           {parents.map(c => (
             <div key={c.id} style={{ marginBottom: 6, border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
               <button
-                onClick={() => setExpanded(prev => ({ ...prev, [c.id]: !prev[c.id] }))}
+                aria-expanded={!!expanded[c.id]} onClick={() => setExpanded(prev => ({ ...prev, [c.id]: !prev[c.id] }))}
                 style={{ width: '100%', background: 'var(--color-background-tertiary)', border: 'none', padding: '8px 12px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: 'var(--color-text-secondary)' }}
               >
                 <span>{c.name}</span>
-                <span>{expanded[c.id] ? '▲' : '▼'}</span>
+                {expanded[c.id] ? <ChevronUp /> : <ChevronDown />}
               </button>
               {expanded[c.id] && (
                 <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--color-text-secondary)', background: 'var(--color-background-secondary)' }}>
@@ -614,7 +615,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       {room.devMode && <DevBanner />}
       {room.devMode && (
         <button onClick={simulateToEnd} disabled={simulating} style={{ ...btn('ghost'), width: '100%', fontSize: 13, color: 'var(--color-text-warning)' }}>
-          {simulating ? 'Simulating…' : '🧪 Simulate to end of game'}
+          {simulating ? 'Simulating…' : <><FlaskConical /> Simulate to end of game</>}
         </button>
       )}
       <RoundHeading number={round.number} total={totalRoundsFor(room)} voting={voting} spectators={room.spectators} onReview={review} />
@@ -739,7 +740,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
         <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', textAlign: 'center', margin: '6px 0 0' }}>
           Playing as guest — your vote might not follow you if you switch devices.{' '}
           <button onClick={() => { setVoteNudgeDone(true); onLogin?.() }} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-info)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>Log in →</button>
-          {' '}<button onClick={() => setVoteNudgeDone(true)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-tertiary)', fontSize: 12, cursor: 'pointer' }}>✕</button>
+          {' '}<button aria-label="Dismiss voting tip" onClick={() => setVoteNudgeDone(true)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-tertiary)', fontSize: 12, cursor: 'pointer' }}><X /></button>
         </p>
       )}
       {isHost && !myPick && !evolvingCombatant && !evolutionPending && (

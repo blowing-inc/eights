@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { useBrowseState, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
@@ -636,9 +637,9 @@ function SlotList({ slots, onRemove, onMoveUp, onMoveDown }) {
             )}
           </div>
           <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-            <button onClick={() => onMoveUp(i)} disabled={i === 0} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12, opacity: i === 0 ? 0.3 : 1 }}>↑</button>
-            <button onClick={() => onMoveDown(i)} disabled={i === slots.length - 1} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12, opacity: i === slots.length - 1 ? 0.3 : 1 }}>↓</button>
-            <button onClick={() => onRemove(i)} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>×</button>
+            <button aria-label={`Move ${slot.arenaName} up`} onClick={() => onMoveUp(i)} disabled={i === 0} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12, opacity: i === 0 ? 0.3 : 1 }}><ArrowUp /></button>
+            <button aria-label={`Move ${slot.arenaName} down`} onClick={() => onMoveDown(i)} disabled={i === slots.length - 1} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12, opacity: i === slots.length - 1 ? 0.3 : 1 }}><ArrowDown /></button>
+            <button aria-label={`Remove ${slot.arenaName}`} onClick={() => onRemove(i)} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}><X /></button>
           </div>
         </div>
       ))}
@@ -947,7 +948,7 @@ function MemberList({ members, onRemove }) {
               <span style={{ fontSize: 10, marginLeft: 6, padding: '1px 6px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>stashed</span>
             )}
           </div>
-          <button onClick={() => onRemove(m.combatant_id)} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>×</button>
+          <button aria-label={`Remove ${m.combatantName}`} onClick={() => onRemove(m.combatant_id)} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}><X /></button>
         </div>
       ))}
     </div>

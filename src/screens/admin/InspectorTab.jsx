@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react'
 import { useState } from 'react'
 import { btn, inp } from '../../styles.js'
 import { sget, slist, getAllCombatantsForExport, listUsers } from '../../supabase.js'
@@ -66,14 +67,14 @@ export default function InspectorTab() {
               <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>{room.phase} · {(room.players || []).filter(p => !p.isBot).map(p => p.name).join(', ')}</span>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => setExpanded(e => !e)}
+              <button aria-expanded={expanded} onClick={() => setExpanded(e => !e)}
                 style={{ ...btn('ghost'), padding: '3px 10px', fontSize: 12, width: 'auto' }}>
                 {expanded ? 'Collapse' : 'Expand JSON'}
               </button>
               <button
                 onClick={() => downloadFile(`room-${room.code}.json`, JSON.stringify(room, null, 2), 'application/json')}
                 style={{ ...btn('ghost'), padding: '3px 10px', fontSize: 12, width: 'auto' }}>
-                ⬇ Download
+                <Download /> Download
               </button>
             </div>
           </div>
@@ -99,7 +100,7 @@ export default function InspectorTab() {
         )}
         <button onClick={exportAll} disabled={exporting}
           style={{ ...btn('ghost'), padding: '8px 16px', fontSize: 13, width: 'auto' }}>
-          {exporting ? 'Exporting…' : '⬇ Export all data (JSON)'}
+          {exporting ? 'Exporting…' : <><Download /> Export all data (JSON)</>}
         </button>
       </div>
     </>

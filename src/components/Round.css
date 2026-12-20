@@ -128,6 +128,7 @@
 .matchup-drawn { position: relative; display: inline-flex; }
 .matchup-when { display: inline-flex; align-items: center; gap: 4px; }
 .matchup-title .matchup-toggle { min-height: 36px; }
+.matchup-marks .lucide { width: 16px; height: 16px; }
 .icon-chevron { position: absolute; top: 3px; right: 0; color: var(--color-text-tertiary); }
 [data-open=true] .icon-chevron { transform: rotate(180deg); }
 .matchup-thumb { flex: none; align-self: flex-start; width: var(--matchup-thumb); aspect-ratio: 1; }

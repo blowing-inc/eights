@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import AvatarWithHover from './AvatarWithHover.jsx'
 import Pill from './Pill.jsx'
 import Portrait from './Portrait.jsx'
-import { ChevronIcon, PictureIcon } from './icons.jsx'
+import { ChevronDown, Image as PictureIcon } from 'lucide-react'
 import { getEphemeralBadges, tallyReactions } from '../gameLogic.js'
 import { combatantResult, matchupColumns, portraitTreatment } from '../matchup.js'
 import { usePortraits } from '../portraitStore.js'
@@ -39,7 +39,7 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
             {/* Too small a picture to label. An open card labels the large one. */}
             {treatment === 'all' && !open && image?.label && <span className="matchup-when"><PictureIcon /> {image.label}</span>}
             {(!open || !onReact) && REACTIONS.map(([key, icon]) => tally[key] > 0 && <span key={key}>{icon} {tally[key]}</span>)}
-            <ChevronIcon />
+            <ChevronDown className="icon-chevron" />
           </div>
         </div>
       </div>
