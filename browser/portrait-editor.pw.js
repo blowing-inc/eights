@@ -1077,3 +1077,118 @@ test('a drawing saved with one layer can have a frame and lose it again', async 
   await submit(page)
   expect(await changedPixels(page)).toBe(0)
 })
+
+async function selectLayer(page, name) {
+  await tool(page, 'Layers').click()
+  await layerRow(page, name).locator('.kl-layer__label').click()
+  await expect(layerRow(page, name)).toHaveClass(/selected/)
+  await tool(page, 'Layers').click()
+}
+async function addLayer(page) {
+  await tool(page, 'Layers').click()
+  await editor(page).locator('#layers').getByTitle(/New Layer/i).first().click()
+  await tool(page, 'Layers').click()
+}
+// Keeps the pixels of one layer in window[key], with every other layer hidden.
+async function keepAlone(page, name, key) {
+  for (const other of await layers(page)) await setVisible(page, other, other === name)
+  await submit(page)
+  await page.evaluate(async key => { window[key] = (await window.pixels(window.sent.png)).data }, key)
+}
+const differences = (page, a, b) => page.evaluate(([a, b]) => {
+  let count = 0
+  for (let i = 0; i < window[a].length; i += 4) if ([0, 1, 2, 3].some(c => window[a][i + c] !== window[b][i + c])) count++
+  return count
+}, [a, b])
+
+// Fill works as if the selected layer were the only one (#147).
+for (const place of ['below', 'above']) test(`a stroke on a layer ${place} neither stops a fill nor leaves a fringe`, async ({ page }, info) => {
+  test.setTimeout(120_000)
+  await openEditor(page)
+  const box = await canvas(page)
+  const outline = () => circle(page, box, 0, 0, .6)
+  const stroke = async () => {
+    await tool(page, 'Green').click()
+    await drag(page, box, [[-.85, -.8], [.85, .7]])
+    await tool(page, 'Black').click()
+  }
+  await (place === 'below' ? stroke : outline)()
+  await addLayer(page)
+  await (place === 'below' ? outline : stroke)()
+  const [filled, other] = place === 'below' ? ['Layer 1', 'Drawing'] : ['Drawing', 'Layer 1']
+  await submit(page)
+  await page.evaluate(() => { window.start = window.sent })
+  await keepAlone(page, other, 'strokeBefore')
+
+  const beside = [0, -.35], over = [0, -.05]
+  let first = true
+  for (const isVisible of [false, true]) for (const taps of [[beside], [over], [beside, over]]) {
+    const name = `stroke ${isVisible ? 'visible' : 'hidden'}, taps at ${taps.join(' then ')}`
+    await reopen(page, 'start')
+    await setVisible(page, other, isVisible)
+    await selectLayer(page, filled)
+    await tool(page, 'Yellow').click()
+    await tool(page, 'Fill').click()
+    for (const [x, y] of taps) await page.mouse.click(box.cx + box.r * x, box.cy + box.r * y)
+    if (isVisible && taps.length > 1) await page.screenshot({ path: info.outputPath('filled.png') })
+    await keepAlone(page, filled, first ? 'expected' : 'actual')
+    if (first) {
+      // Everything inside the outline is filled, up to the middle of the line, and nothing outside it.
+      expect(await page.evaluate(() => {
+        let empty = 0, outside = 0
+        for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) {
+          const i = (y * 1024 + x) * 4, distance = Math.hypot(x - 512, y - 512)
+          if (distance < 300 && window.expected[i + 3] < 255) empty++
+          if (distance > 330 && window.expected[i + 3]) outside++
+        }
+        return { empty, outside }
+      }), name).toEqual({ empty: 0, outside: 0 })
+    } else expect(await differences(page, 'expected', 'actual'), name).toBe(0)
+    first = false
+    await keepAlone(page, other, 'strokeAfter')
+    expect(await differences(page, 'strokeBefore', 'strokeAfter'), name).toBe(0)
+  }
+})
+
+test('an empty layer under an outline on another layer fills completely', async ({ page }) => {
+  await openEditor(page)
+  const box = await canvas(page)
+  await addLayer(page)
+  await circle(page, box, 0, 0, .6)
+  await keepAlone(page, 'Layer 1', 'outlineBefore')
+  for (const name of await layers(page)) await setVisible(page, name, true)
+  await selectLayer(page, 'Drawing')
+  await tool(page, 'Red').click()
+  await tool(page, 'Fill').click()
+  await page.mouse.click(box.cx, box.cy)
+  expect(await colors(page, [0, 0], [.6, 0], [.9, .9])).toEqual([RED, [0, 0, 0, 255], RED])
+  await keepAlone(page, 'Drawing', 'filled')
+  expect(await page.evaluate(red => window.filled.every((value, i) => value === red[i % 4]), RED)).toBe(true)
+  await keepAlone(page, 'Layer 1', 'outlineAfter')
+  expect(await differences(page, 'outlineBefore', 'outlineAfter')).toBe(0)
+})
+
+test('recoloring a stroke on its own layer keeps its edges smooth', async ({ page }) => {
+  await openEditor(page)
+  const box = await canvas(page)
+  await tool(page, 'Green').click()
+  await drag(page, box, [[-.6, -.5], [.6, .4]])
+  await keepAlone(page, 'Drawing', 'before')
+  await tool(page, 'Red').click()
+  await tool(page, 'Fill').click()
+  await page.mouse.click(box.cx, box.cy - box.r * .05)
+  await keepAlone(page, 'Drawing', 'after')
+  const result = await page.evaluate(red => {
+    let soft = 0, reshaped = 0, oldColor = 0
+    for (let i = 0; i < window.before.length; i += 4) {
+      const alpha = window.before[i + 3]
+      if (alpha > 0 && alpha < 255) soft++
+      // Nearly solid pixels may become solid, which nobody can see.
+      if (Math.abs(window.after[i + 3] - alpha) > 8) reshaped++
+      // How far the pixel is from red, as far as its transparency lets it show.
+      if ([0, 1, 2].some(c => Math.abs(window.after[i + c] - red[c]) * window.after[i + 3] / 255 > 8)) oldColor++
+    }
+    return { isSmooth: soft > 500, reshaped, oldColor }
+  }, RED)
+  expect(result).toEqual({ isSmooth: true, reshaped: 0, oldColor: 0 })
+})

@@ -74,7 +74,7 @@ The background is an ordinary PSD layer, the lowest one, named `Background · Su
 editor knows it again. The separator keeps it apart from a layer that a player called "Background". While it is there:
 
 - It can be hidden but not selected, drawn on, moved, merged, renamed or removed (`countLockedLayers`).
-- Fills look only at the player's own layers, so a shape in the background never stops one.
+- A shape in it never stops a fill, because Fill looks only at the selected layer.
 - Choosing another is one undo step. Clear drawing keeps it.
 - It counts toward the limit of eight layers.
 
@@ -153,6 +153,11 @@ visibly from a perfect fill, at canvas size and card size (Chromium, WebKit was 
 
 No Klecks setting removes the halo on a single layer, and Grow eats the outline. `edge-fill.ts` works out how much of each
 edge pixel is line and replaces only the rest. That makes separate Lines and Colors layers unnecessary, so lines and fills
-share the `Drawing` layer. The fill treats a color that shows through from a lower layer as background, not as part of the line.
+share the `Drawing` layer.
+
+Fill works as if the selected layer were the only one. Its pixels alone decide where the fill starts and stops and how the
+edges are smoothed, so artwork above or below never blocks it or leaves a fringe. The other side of that: on an empty
+layer under an outline drawn on another layer, Fill covers everything. Use Fill on the layer that holds the outline.
+
 Gaps in an outline still leak, as in any flood fill. Parts of a line thinner than the smallest pen can pick up some of the old color
 when recolored from a very dark one.

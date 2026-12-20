@@ -474,7 +474,7 @@ index bea10c1..998445f 100644
          if (window.scrollY > 0) {
              window.scrollTo(0, 0);
 diff --git a/src/app/script/klecks/canvas/kl-canvas.ts b/src/app/script/klecks/canvas/kl-canvas.ts
-index 54fe3dc..bfde6bd 100644
+index 54fe3dc..3f190a6 100644
 --- a/src/app/script/klecks/canvas/kl-canvas.ts
 +++ b/src/app/script/klecks/canvas/kl-canvas.ts
 @@ -2,6 +2,21 @@ import { BB } from '../../bb/bb';
@@ -527,7 +527,7 @@ index 54fe3dc..bfde6bd 100644
          const activeLayerId = this.layers[activeLayerIndex].id;
  
          if (!this.klHistory.isPaused()) {
-@@ -1021,6 +1037,129 @@ export class KlCanvas {
+@@ -1021,6 +1037,108 @@ export class KlCanvas {
          }
      }
  
@@ -540,28 +540,10 @@ index 54fe3dc..bfde6bd 100644
 +        }
 +        const size = [0, 0, this.width, this.height] as const;
 +        const targetLayer = this.layers[layerIndex];
-+        // The background and frame are scenery. Their shapes must not stop a fill.
-+        const project = this.getProject();
-+        const frameIndex = countLayersBelowFrame(this.layers);
-+        project.layers = project.layers.slice(countLockedLayers(this.layers), frameIndex);
-+        const composedCanvas = drawProject(project, 1);
-+        const composed = BB.ctx(composedCanvas).getImageData(...size).data;
-+        BB.freeCanvas(composedCanvas);
-+
-+        let covered: Uint8ClampedArray | undefined;
-+        const above = this.layers
-+            .slice(layerIndex + 1, frameIndex)
-+            .filter((l) => l.isVisible && l.opacity > 0);
-+        if (above.length) {
-+            const canvas = BB.canvas(this.width, this.height);
-+            const ctx = BB.ctx(canvas);
-+            above.forEach((l) => ctx.drawImage(l.canvas, 0, 0));
-+            covered = ctx.getImageData(...size).data;
-+            BB.freeCanvas(canvas);
-+        }
-+
++        // Only this layer counts. What other layers show must not stop a fill or tint its edges.
++        const image = targetLayer.context.getImageData(...size);
 +        const { data: filled } = floodFillBits(
-+            composed,
++            image.data,
 +            undefined,
 +            this.width,
 +            this.height,
@@ -571,12 +553,9 @@ index 54fe3dc..bfde6bd 100644
 +            0,
 +            true,
 +        );
-+        const image = targetLayer.context.getImageData(...size);
 +        fillWithEdges({
-+            composed,
 +            filled,
 +            target: image.data,
-+            covered,
 +            width: this.width,
 +            height: this.height,
 +            start: y * this.width + x,
@@ -657,7 +636,7 @@ index 54fe3dc..bfde6bd 100644
      /**
       * draw geometric shape (circle, line, rect)
       * @param layerIndex
-@@ -1181,17 +1320,19 @@ export class KlCanvas {
+@@ -1181,17 +1299,19 @@ export class KlCanvas {
      }
  
      getProject(): TKlProject {
