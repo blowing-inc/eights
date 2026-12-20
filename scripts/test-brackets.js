@@ -1001,7 +1001,7 @@ async function finish(table, prefer) {
   return host.now(id, 'publish')
 }
 
-await check('a vetoed creation follows its maker whichever room they sign in through', async () => {
+await check('a vetoed creation follows its maker whichever room they sign in through, Classic or bracket', async () => {
   // Sent back in bracket A, which ends early. `again` also sends it back in bracket B.
   const vetoedIn = async again => {
     const table = await entered()
@@ -1035,6 +1035,13 @@ await check('a vetoed creation follows its maker whichever room they sign in thr
     await account.call(`public.eights_link_room_identity(${sql(room)}, ${sql(case_.table.owner.token)}, ${await revision(case_.table, room)})`)
     await followed(case_, account, `signed in through ${through ? 'another bracket' : 'the first bracket after a second veto'}`)
   }
+  // Signing in through a Classic game they played after the veto.
+  const played = await vetoedIn(false)
+  const game = await classic({ people: played.table.people, host: played.table.host })
+  const classicAccount = await harness.guest()
+  await register(classicAccount, `Classic ${game.id}`)
+  await classicAccount.call(`public.eights_link_room_identity(${sql(game.id)}, ${sql(played.table.owner.token)}, ${await revision(played.table, game.id)})`)
+  await followed(played, classicAccount, 'signed in through a Classic game')
   // An admin links the guest's whole history at once, as the admin screen does.
   const linked = await vetoedIn(true)
   const account = await harness.guest()

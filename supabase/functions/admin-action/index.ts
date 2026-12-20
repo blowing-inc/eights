@@ -226,15 +226,16 @@ Deno.serve(async (req: Request) => {
       // ── Combatants ─────────────────────────────────────────────────────────
 
       // The backup must hold every row, including creations a bracket keeps hidden from
-      // players, so it reads past row security and past the API's row cap.
+      // players, so it reads past row security and past the API's row cap. Pages follow the
+      // id, which play never changes, and stop only at an empty page whatever the cap is.
       case 'export-combatants': {
         const combatants: unknown[] = []
-        for (let from = 0; ; from += 1000) {
-          const { data, error } = await db.from('combatants').select('*')
-            .order('updated_at', { ascending: false }).order('id').range(from, from + 999)
+        for (let from = 0; ;) {
+          const { data, error } = await db.from('combatants').select('*').order('id').range(from, from + 999)
           if (error) throw error
+          if (!data.length) break
           combatants.push(...data)
-          if (data.length < 1000) break
+          from += data.length
         }
         return json({ combatants })
       }
