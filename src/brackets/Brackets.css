@@ -191,11 +191,16 @@ button.tree-card:hover { border-color: var(--color-text-secondary); }
 :is(.bk-spotlight-art, .bk-champion-art):not(:has(img)) { display: none; }
 .bk-page .bk-spotlight:not(:has(img)), .bk-sheet .bk-spotlight:not(:has(img)), .bk-champions ul:not([data-shared=true]) li:not(:has(img)) { grid-template-columns: minmax(0, 1fr); }
 .bk-nowrap { white-space: nowrap; }
+.bk-kept-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bk-host { align-items: flex-start; }
+.bk-host > :is(.bk-confirm, .round-manage) { align-self: stretch; }
+.bk-host > .bk-button[data-kind=quiet] { padding-inline: 0; }
 
 /* Sheets over the game */
 .bk-sheet { width: min(100%, 640px); display: flex; flex-direction: column; overflow: hidden; background: var(--color-background-tertiary) !important; }
 .bk-sheet[data-wide=true] { width: min(100%, 1360px); }
 .bk-sheet > header { flex: none; background: none; }
+.bk-sheet > header button { flex-shrink: 0; white-space: nowrap; }
 .bk-sheet > header h2 { font-size: var(--text-xl); overflow-wrap: anywhere; min-width: 0; }
 .bk-sheet-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px var(--space-4); margin: 0 -4px; }
 .bk-sheet > footer { flex: none; padding-top: var(--space-3); border-top: 1px solid var(--color-border-tertiary); }

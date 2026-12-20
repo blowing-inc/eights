@@ -4,8 +4,10 @@ import { bracket, fighter } from '../bracketFixture.js'
 import BracketTree from './BracketTree.jsx'
 import Decision, { Pending } from './Decision.jsx'
 import { Champions } from './Championship.jsx'
+import BracketHistory from './BracketHistory.jsx'
 
 vi.mock('../supabase.js', () => ({ supabase: {}, getPortraits: async () => [] }))
+vi.mock('./Sheets.jsx', () => ({ BracketSheet: () => null, RoundSheet: ({ roundId }) => <div>Round sheet: {roundId}</div> }))
 
 const players = [{ id: 'mike', name: 'Mike' }, { id: 'ana', name: 'Ana' }, { id: 'bot_1', name: 'Bot Alpha', isBot: true }]
 const settings = { fieldSize: 4, allowEvolutions: true, allowMerges: true, blindVoting: false }
@@ -77,5 +79,18 @@ describe('Champions', () => {
     const html = renderToStaticMarkup(<Champions view={bracket({ draw: { combatantIds: ['a2', 'cd'] } })} />)
     expect(html).toContain('Co-champion')
     expect(html).not.toContain('Runner-up')
+  })
+})
+
+describe('Bracket history links', () => {
+  const render = props => renderToStaticMarkup(<BracketHistory view={bracket({ winner: fighter('a2') })} {...props} />)
+  it('opens the linked round number without an app sheet handler', () => {
+    expect(render({ initialRound: 2 })).toContain('Round sheet: r2')
+  })
+  it('opens the initial round even when the app supplies a sheet handler', () => {
+    expect(render({ initialRound: 2, showSheet: () => {} })).toContain('Round sheet: r2')
+  })
+  it('does not open a missing round', () => {
+    expect(render({ initialRound: 20 })).not.toContain('Round sheet:')
   })
 })

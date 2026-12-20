@@ -94,6 +94,15 @@ export default function BracketsDraft({ view, act, api, playerId, presentIds, is
         <p className="bk-note">There are fewer assignments than players. You still vote, write and argue like everyone else, and you can take on anything that lands on the Block.</p></div>}
       {isGuest && isPlayer && <p className="bk-note">Playing as a guest. <button type="button" className="bk-link" onClick={onLogin}>Log in</button> to keep your creations across devices.</p>}
       {mine.map(slot => <Assignment key={slot.slotId} {...{ slot, view, act, api, playerId, holding, onDraw }} stash={stash[slot.kind]} />)}
+      {draft.kept?.length > 0 && <section className="bk-panel bk-stack" aria-label="Your kept drafts">
+        <h3>Your kept drafts</h3>
+        <p className="bk-note">Your words from passed-off assignments stay private. You can copy them for another creation; the person who takes the assignment starts blank.</p>
+        {draft.kept.map(({ slotId, kind, work }, index) => <details key={slotId + ':' + index}>
+          <summary>{kind === 'arena' ? 'Arena' : 'Combatant'}: {work?.name || 'Untitled idea'}</summary>
+          {work?.bio && <p className="bk-kept-text">{work.bio}</p>}
+          {work?.houseRules && <p className="bk-kept-text"><strong>House rules.</strong> {work.houseRules}</p>}
+        </details>)}
+      </section>}
     </div>
     {canReview && <div hidden={shown !== 'review'}><HostReview view={view} act={act} /></div>}
   </RoundLayout>

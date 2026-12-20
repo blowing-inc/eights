@@ -12,13 +12,22 @@ import { useActions } from './useActions.js'
 // A finished or interrupted bracket, as anyone may read it back.
 //   act         only for someone who can reopen an early end
 //   onNextGame  starts a fresh bracket with the same settings
-export default function BracketHistory({ view, act, playerId, sheet, showSheet, onCloseSheet, onNextGame, onHome, children }) {
+export default function BracketHistory({ view, act, playerId, sheet, showSheet, onCloseSheet, initialRound, onNextGame, onHome, children }) {
   const { run, busy, problem, dismiss } = useActions(act)
   const [isReplaying, setIsReplaying] = useState(false)
+  const [localSheet, setLocalSheet] = useState(() => {
+    const round = view.rounds.find(round => round.number === initialRound)
+    return round ? { kind: 'bracket-round', id: round.id } : null
+  })
+  const activeSheet = sheet || localSheet
+  const closeSheet = () => { setLocalSheet(null); if (sheet) onCloseSheet?.() }
   const isPublished = hasChampion(view)
   const decided = view.rounds.filter(isResolved).length
   const when = view.championship?.publishedAt || view.endedAt || view.createdAt
-  const openRound = round => showSheet({ id: round.id }, 'bracket-round')
+  const openRound = round => {
+    setLocalSheet(showSheet ? null : { kind: 'bracket-round', id: round.id })
+    showSheet?.({ id: round.id }, 'bracket-round')
+  }
   const hasOpening = view.opening?.combatants?.length > 0 || view.opening?.arenas?.length > 0
   const canReopen = !isPublished && act && view.you?.isHost
 
@@ -51,7 +60,7 @@ export default function BracketHistory({ view, act, playerId, sheet, showSheet, 
       {view.rounds.length > 0 && <section className="bk-stack" aria-label="Full bracket"><h3 className="bk-title">The bracket</h3><BracketTree rounds={view.rounds} fieldSize={view.settings.fieldSize} onOpen={openRound} /></section>}
     </RoundLayout>
     {isReplaying && <OpeningReplay view={view} onClose={() => setIsReplaying(false)} />}
-    {sheet?.kind === 'bracket' && <BracketSheet view={view} onOpen={openRound} onClose={onCloseSheet} />}
-    {sheet?.kind === 'bracket-round' && <RoundSheet key={sheet.id} view={view} roundId={sheet.id} showSheet={showSheet} onClose={onCloseSheet} />}
+    {activeSheet?.kind === 'bracket' && <BracketSheet view={view} onOpen={openRound} onClose={closeSheet} />}
+    {activeSheet?.kind === 'bracket-round' && <RoundSheet key={activeSheet.id} view={view} roundId={activeSheet.id} showSheet={showSheet} onClose={closeSheet} />}
   </>
 }

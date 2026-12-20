@@ -31,7 +31,7 @@ export default function BracketsRoom({ view, act, api, playerId, isGuest, holdin
   const canCorrect = you.isHost && (phase === 'play' || phase === 'review')
   const common = { view, act, api, playerId, presentIds, isGuest, onLogin }
 
-  if (phase === 'ended') return <BracketHistory {...{ view, act, playerId, sheet, showSheet, onCloseSheet, onHome }} onNextGame={you.role === 'player' ? onNextGame : undefined} />
+  if (phase === 'ended') return <><PageBack onClick={onBack} /><BracketHistory {...{ view, act, playerId, sheet, showSheet, onCloseSheet, onHome }} onNextGame={you.role === 'player' ? onNextGame : undefined} /></>
   return <>
     <PageBack onClick={phase === 'lobby' ? onBack : onHome} home={phase !== 'lobby'} />
     {phase === 'lobby' && <BracketsLobby {...common} onViewPlayer={onViewPlayer} />}
