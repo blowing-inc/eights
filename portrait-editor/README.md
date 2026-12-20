@@ -56,6 +56,8 @@ Needs Node 24, Git and npm. The same commit gives identical files each time.
 - `easel.config.ts`: no double-tap to fit the view. Waiting for a second tap delayed every fill and dot by 300 ms,
   so a fill could land in the next color. The View panel has a Fit button.
 - `layers-ui.ts`: in `portrait` mode the panel has no blending, clipping or advanced merge menu, and the background and frame are locked.
+  Rows take the keyboard focus and keep it when the list is redrawn, and have a grip for dragging.
+- `easel.ts`: `isFitted`, so resizing the page refits the canvas only if the player has not zoomed.
 
 Filters, shapes, text, warping, image import and the other brushes are hidden, not removed, which keeps the patch small.
 
@@ -64,6 +66,18 @@ Filters, shapes, text, warping, image import and the other brushes are hidden, n
 `createBlankLayers` in `portrait.ts` starts a new drawing with a white background layer and a clear `Drawing` layer
 above it. The top layer is active when a drawing opens. Saved drawings open with exactly the layers they have,
 including older ones with a single white `Drawing` layer, where erasing still paints white.
+
+The Layers list stays open until its **Close** or **Layers** button is pressed. It is a row or column of the page grid,
+so it never covers the canvas: above the tools on upright screens, below them in landscape. The canvas fits itself to
+the space left, unless the player has zoomed. On the shortest screens, size and colors share one row while it is open.
+A finger scrolls the list or taps a layer, and drags one by its grip. Layers can be shown, selected, added, removed,
+merged and renamed from the keyboard. Reordering and opacity still need a pointer, as in Klecks.
+
+## Galleries
+
+Background and Frame are choices, not tools, so they sit in a tray of their own (`#scene`). Each button shows its name and
+a small picture of the current choice, drawn by the same code as the drawing itself. They and View open over the canvas
+and close when drawing continues or on Escape.
 
 ## Backgrounds
 

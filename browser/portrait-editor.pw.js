@@ -42,7 +42,9 @@ async function circle(page, box, x, y, radius) {
   for (let i = 1; i <= 49; i++) await page.mouse.move(...at(i))
   await page.mouse.up()
 }
-const tool = (page, name) => editor(page).getByRole('button', { name, exact: true })
+// The gallery buttons also name the current choice, such as "Background Meadow".
+const named = name => ['Background', 'Frame'].includes(name) ? { name: new RegExp(`^${name} `) } : { name, exact: true }
+const tool = (page, name) => editor(page).getByRole('button', named(name))
 
 // Submits, then reads [r, g, b, a] at canvas positions from -1 to 1, as drawn by the helpers above.
 async function submit(page) {
@@ -136,7 +138,7 @@ test('draw, fill and submit, then reopen with the same layers', async ({ page },
   await tool(page, 'Layers').click()
   await editor(page).locator('#layers').getByTitle(/Add New Layer|New Layer/i).first().click()
   await page.screenshot({ path: info.outputPath('layers.png') })
-  await page.mouse.click(box.cx, box.y + 4)
+  await tool(page, 'Layers').click()
   await tool(page, 'Pen').click()
   await circle(page, box, .3, .3, .2)
   await page.evaluate(() => { window.heard.length = 0 })
@@ -613,7 +615,7 @@ test('the editor controls are labeled and large enough at every size', async ({ 
     const panel = await editor(page).locator('#background').boundingBox()
     expect(panel.x).toBeGreaterThanOrEqual(0)
     expect(panel.y).toBeGreaterThanOrEqual(0)
-    for (const name of ['Pen', 'Frame', 'Select']) {
+    for (const name of ['Pen', 'Frame', 'Select', 'Layers']) {
       await tool(page, name).click()
       if (name === 'Frame') {
         const frames = await editor(page).locator('#frame').boundingBox()
@@ -627,7 +629,7 @@ test('the editor controls are labeled and large enough at every size', async ({ 
           .exclude(['iframe', '.top-overlay']) // Klecks' zoom message, caught while it fades
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
         expect(violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([])
-        const small = await editor(page).locator('#controls button:visible, #background button:visible, #frame button:visible').evaluateAll(all => all.filter(el => {
+        const small = await editor(page).locator('#controls button:visible, #background button:visible, #frame button:visible, #layers button:visible').evaluateAll(all => all.filter(el => {
           const { width, height, right } = el.getBoundingClientRect()
           return width < 24 || height < 24 || right > innerWidth || el.scrollWidth > el.clientWidth + 1
         }).map(el => el.textContent || el.ariaLabel))
@@ -635,7 +637,8 @@ test('the editor controls are labeled and large enough at every size', async ({ 
         if (isMoving) await tool(page, 'Cancel move').click()
       }
     }
-    await tool(page, 'Frame').click()
+    await tool(page, 'Layers').click()
+    await tool(page, 'Pen').click()
   }
 })
 
@@ -1191,4 +1194,218 @@ test('recoloring a stroke on its own layer keeps its edges smooth', async ({ pag
     return { isSmooth: soft > 500, reshaped, oldColor }
   }, RED)
   expect(result).toEqual({ isSmooth: true, reshaped: 0, oldColor: 0 })
+})
+
+const part = async (page, selector) => editor(page).locator(selector).evaluate(el => {
+  const { left, top, right, bottom } = el.getBoundingClientRect()
+  return { left, top, right, bottom, width: right - left, height: bottom - top }
+})
+const overlaps = (a, b) => a.left < b.right - .5 && b.left < a.right - .5 && a.top < b.bottom - .5 && b.top < a.bottom - .5
+
+test('Background and Frame are galleries that show the current choice', async ({ page }, info) => {
+  await openEditor(page)
+  const swatch = name => tool(page, name).locator('canvas').evaluate(el => el.toDataURL())
+  // Apart from the tools, with the names in view at every size.
+  await expect(editor(page).getByRole('toolbar').getByRole('button')).toHaveText(['Pen', 'Eraser', 'Fill', 'Pick', 'Undo', 'Redo', 'Select', 'Layers', 'View'])
+  const group = editor(page).getByRole('group', { name: 'Background and frame' })
+  await expect(group.getByRole('button')).toHaveCount(2)
+  for (const name of ['Background', 'Frame']) {
+    await expect(group.locator('b', { hasText: name })).toBeInViewport()
+    await expect(tool(page, name)).toHaveAttribute('aria-expanded', 'false')
+  }
+  await expect(tool(page, 'Background')).toHaveAccessibleName('Background White')
+  await expect(tool(page, 'Frame')).toHaveAccessibleName('Frame None')
+
+  const plain = [await swatch('Background'), await swatch('Frame')]
+  await pickBackground(page, 'Meadow')
+  await pickFrame(page, 'Gold circle frame')
+  await expect(tool(page, 'Background')).toHaveAccessibleName('Background Meadow')
+  await expect(tool(page, 'Frame')).toHaveAccessibleName('Frame Gold circle')
+  const chosen = [await swatch('Background'), await swatch('Frame')]
+  expect(chosen[0]).not.toBe(plain[0])
+  expect(chosen[1]).not.toBe(plain[1])
+  await page.screenshot({ path: info.outputPath('chosen.png') })
+  // They follow Undo and a reopened drawing too.
+  for (let i = 0; i < 2; i++) await tool(page, 'Undo').click()
+  expect([await swatch('Background'), await swatch('Frame')]).toEqual(plain)
+  for (let i = 0; i < 2; i++) await tool(page, 'Redo').click()
+  await submit(page)
+  await reopen(page)
+  expect([await swatch('Background'), await swatch('Frame')]).toEqual(chosen)
+
+  // From the keyboard: open at the current choice, pick another, and Escape returns.
+  await tool(page, 'Background').focus()
+  await page.keyboard.press('Enter')
+  await expect(tool(page, 'Meadow background')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(tool(page, 'Background')).toHaveAccessibleName('Background Night')
+  await page.keyboard.press('Escape')
+  await expect(editor(page).locator('#background')).toBeHidden()
+  await expect(tool(page, 'Background')).toBeFocused()
+})
+
+test('Layers stays open while drawing, filling, moving and choosing, until it is closed', async ({ page }, info) => {
+  await openEditor(page)
+  const panel = editor(page).locator('#layers')
+  const isOpen = async step => {
+    await expect(panel, step).toBeVisible()
+    await expect(tool(page, 'Layers'), step).toHaveAttribute('aria-expanded', 'true')
+    expect(overlaps(await part(page, '#stage'), await part(page, '#layers')), step).toBe(false)
+  }
+  await tool(page, 'Layers').click()
+  await isOpen('opened')
+  await panel.getByTitle(/New Layer/i).first().click()
+  const box = await canvas(page)
+  await circle(page, box, -.4, 0, .2)
+  await isOpen('brushing')
+  await tool(page, 'Red').click()
+  await isOpen('color')
+  await tool(page, 'Fill').click()
+  await page.mouse.click(box.cx - box.r * .4, box.cy)
+  await isOpen('filling')
+  expect(await colors(page, [-.4, 0], [.4, 0])).toEqual([RED, WHITE])
+  await isOpen('submitting')
+  await tool(page, 'Undo').click()
+  await tool(page, 'Redo').click()
+  await isOpen('undo and redo')
+
+  // The layer in use is marked, and a switch in the open list decides what Select moves.
+  await expect(layerRow(page, 'Layer 1').getByRole('button', { name: 'Layer 1' })).toHaveAttribute('aria-pressed', 'true')
+  await layerRow(page, 'Drawing').locator('.kl-layer__label').click()
+  await expect(layerRow(page, 'Drawing').getByRole('button', { name: 'Drawing' })).toHaveAttribute('aria-pressed', 'true')
+  await tool(page, 'Select').click()
+  await drag(page, box, around(-.4, 0, .3))
+  await expect(editor(page).getByText('Nothing there on the “Drawing” layer.')).toBeVisible()
+  await layerRow(page, 'Layer 1').locator('.kl-layer__label').click()
+  await drag(page, box, around(-.4, 0, .3))
+  await drag(page, box, [[-.4, 0], [.4, 0]])
+  await page.screenshot({ path: info.outputPath('moving.png') })
+  await tool(page, 'Apply').click()
+  await isOpen('moving')
+  expect(await colors(page, [-.4, 0], [.4, 0])).toEqual([WHITE, RED])
+
+  // Galleries and View open over it for a moment and leave it as it was.
+  await tool(page, 'Background').click()
+  await tool(page, 'Meadow background').click()
+  await tool(page, 'Frame').click()
+  await expect(editor(page).locator('#background')).toBeHidden()
+  await tool(page, 'Gold square frame').click()
+  await tool(page, 'View').click()
+  await expect(editor(page).locator('#frame')).toBeHidden()
+  await tool(page, 'Pen').click()
+  await drag(page, box, [[-.1, .6], [.1, .6]])
+  await expect(editor(page).locator('#view')).toBeHidden()
+  await isOpen('galleries')
+  await expect(panel.locator('.kl-layer__label')).toHaveCount(4)
+  await page.keyboard.press('Escape')
+  await isOpen('Escape')
+  expect(await colors(page, [-.4, 0], [.4, 0])).toEqual([SKY, RED])
+  expect((await colors(page, [0, .6]))[0]).not.toEqual(SKY)
+
+  // Only its own buttons close it.
+  await tool(page, 'Close layers').click()
+  await expect(panel).toBeHidden()
+  await expect(tool(page, 'Layers')).toBeFocused()
+  await expect(tool(page, 'Layers')).toHaveAttribute('aria-expanded', 'false')
+  await expect(editor(page).locator('#frame')).toBeHidden()
+  await tool(page, 'Background').click()
+  await tool(page, 'Layers').click()
+  await expect(editor(page).locator('#background')).toBeHidden()
+  await isOpen('reopened')
+  await tool(page, 'Layers').click()
+  await expect(panel).toBeHidden()
+})
+
+test('the open Layers list works from the keyboard and keeps the focus', async ({ page }) => {
+  await openEditor(page)
+  await tool(page, 'Layers').click()
+  await editor(page).locator('#layers').getByTitle(/New Layer/i).first().focus()
+  await page.keyboard.press('Enter')
+  await expect(layerRow(page, 'Layer 1')).toHaveClass(/selected/)
+  const drawing = layerRow(page, 'Drawing').getByRole('button', { name: 'Drawing' })
+  await drawing.focus()
+  await page.keyboard.press('Enter')
+  await expect(drawing).toHaveAttribute('aria-pressed', 'true')
+  await expect(drawing).toBeFocused()
+  const shown = layerRow(page, 'Drawing').getByRole('checkbox', { name: 'Show Drawing' })
+  await shown.focus()
+  await page.keyboard.press('Space')
+  await expect(shown).not.toBeChecked()
+  await expect(shown).toBeFocused()
+})
+
+test('Layers leaves a usable canvas and controls at every size', async ({ page }, info) => {
+  test.setTimeout(90_000)
+  await openEditor(page)
+  const sizes = info.project.name === 'phone' ? [[320, 568], [390, 664], [390, 844], [844, 390], [568, 320]] : [[1280, 800], [768, 1024]]
+  await tool(page, 'Layers').click()
+  for (let i = 0; i < 6; i++) await editor(page).locator('#layers').getByTitle(/New Layer/i).first().click()
+  for (const [width, height] of sizes) for (const colorScheme of ['light', 'dark']) {
+    const name = `${width}x${height} ${colorScheme}`
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize({ width, height })
+    const [stage, dock, controls] = [await part(page, '#stage'), await part(page, '#layers'), await part(page, '#controls')]
+    expect(Math.min(stage.width, stage.height), name).toBeGreaterThanOrEqual(200)
+    expect([overlaps(stage, dock), overlaps(stage, controls), overlaps(dock, controls)], name).toEqual([false, false, false])
+    expect(Math.max(dock.bottom, controls.bottom), name).toBeLessThanOrEqual(height)
+    // The layer in use, its list and the next colors are in view.
+    await expect(editor(page).locator('.kl-layer--selected .kl-layer__label')).toBeInViewport()
+    await expect(tool(page, 'Black')).toBeInViewport()
+    for (const tall of ['Pen', 'View', 'Background', 'Frame', 'Close layers']) await expect(tool(page, tall)).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: info.outputPath(`${name}.png`) })
+    const { violations } = await new AxeBuilder({ page }).include(['iframe', 'body']).exclude(['iframe', '.top-overlay'])
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+    expect(violations.map(v => [v.id, v.nodes.map(n => n.target)]), name).toEqual([])
+    const box = await canvas(page)
+    await drag(page, box, [[-.2, 0], [.2, 0]])
+    expect((await colors(page, [0, 0]))[0], name).toEqual([0, 0, 0, 255])
+    await tool(page, 'Undo').click()
+  }
+})
+
+test('opening Layers keeps the zoom a player has chosen', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone')
+  await openEditor(page)
+  await tool(page, 'View').click()
+  await tool(page, 'Zoom in').click()
+  await tool(page, 'View').click()
+  await expect(editor(page).locator('#view')).toBeHidden()
+  await page.waitForTimeout(500) // the zoom glides
+  await tool(page, 'Layers').click()
+  const box = await editor(page).locator('#stage').boundingBox()
+  // A stroke across the whole view covers about two thirds of the zoomed drawing.
+  const y = box.y + box.height / 2
+  await page.mouse.move(box.x + 2, y); await page.mouse.down()
+  await page.mouse.move(box.x + box.width - 2, y, { steps: 12 }); await page.mouse.up()
+  const [left, start, end, right] = await colors(page, [-.85, 0], [-.55, 0], [.55, 0], [.85, 0])
+  expect([left, start, end, right]).toEqual([WHITE, [0, 0, 0, 255], [0, 0, 0, 255], WHITE])
+})
+
+test('a finger scrolls the layer list, taps a layer and drags it by its grip', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone')
+  await openEditor(page)
+  await tool(page, 'Layers').tap()
+  for (let i = 0; i < 6; i++) await editor(page).locator('#layers').getByTitle(/New Layer/i).first().tap()
+  const selected = editor(page).locator('.kl-layer--selected .kl-layer__label')
+  const scrolled = () => editor(page).locator('.kl-layer').first().evaluate(el => el.parentElement.parentElement.scrollTop)
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const swipe = async (x, y, dy) => {
+    await touch('touchStart', { x, y })
+    for (let i = 1; i <= 8; i++) await touch('touchMove', { x, y: y + dy * i / 8 })
+    await touch('touchEnd')
+  }
+  await expect(selected).toHaveText('Layer 6')
+  const row = await layerRow(page, 'Layer 5').locator('.kl-layer__label').boundingBox()
+  await swipe(row.x + 40, row.y + 8, -70)
+  await expect.poll(scrolled).toBeGreaterThan(30)
+  await expect(selected).toHaveText('Layer 6') // scrolling picks nothing
+  await layerRow(page, 'Layer 3').locator('.kl-layer__label').tap()
+  await expect(selected).toHaveText('Layer 3')
+  const grip = await layerRow(page, 'Layer 3').getByTitle('Drag to reorder').boundingBox()
+  await swipe(grip.x + grip.width / 2, grip.y + grip.height / 2, -36)
+  await expect(selected).toHaveText('Layer 3')
+  const order = await layers(page)
+  expect(order.indexOf('Layer 3')).toBeLessThan(order.indexOf('Layer 4'))
 })

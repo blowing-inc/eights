@@ -131,27 +131,71 @@ function start(project: TKlProject): void {
     redoButton.className = 'flip';
     addTool('select', 'Select', 'tool-select');
 
-    // Only one panel is open at a time. They stay out of the way until asked for.
-    const panels = (
-        [
-            ['background', 'Background', 'tool-paint'],
-            ['frame', 'Frame', 'edit-crop'],
-            ['layers', 'Layers', 'tab-layers'],
-            ['view', 'View', 'tool-zoom-in'],
-        ] as ['background' | 'frame' | 'layers' | 'view', string, IconName][]
-    ).map(([id, label, icon]) => ({
-        id,
-        el: byId(id),
-        button: button(toolsEl, label, () => togglePanel(id), icon),
-    }));
-    panels.forEach((panel) => (panel.button.dataset.panel = panel.id));
+    // Layers has a place of its own beside the canvas. Only its two buttons open or close it.
+    const layersEl = byId('layers');
+    const layersButton = button(toolsEl, 'Layers', () => showLayers(layersEl.hidden), 'tab-layers');
+    layersButton.setAttribute('aria-controls', 'layers');
+    const showLayers = (isOpen: boolean) => {
+        togglePanel(); // a gallery left open would cover the list
+        layersEl.hidden = !isOpen;
+        layersButton.setAttribute('aria-expanded', '' + isOpen);
+        document.body.dataset.layers = isOpen ? 'open' : 'closed';
+        api!.showLayers(isOpen);
+    };
+    layersButton.setAttribute('aria-expanded', 'false');
+
+    // These open over the canvas, one at a time, and go away when drawing continues.
+    // Background and Frame are galleries, not tools, so each shows the current choice.
+    const viewButton = button(toolsEl, 'View', () => togglePanel('view'), 'tool-zoom-in');
+    const galleryButton = (id: 'background' | 'frame', label: string) => {
+        const el = button(byId('scene'), '', () => togglePanel(id));
+        const swatch = document.createElement('canvas');
+        swatch.width = swatch.height = 80;
+        const name = document.createElement('b');
+        name.textContent = label;
+        const choice = document.createElement('span');
+        el.append(swatch, name, ' ', choice); // read as "Background Meadow"
+        return { el, swatch: swatch.getContext('2d')!, choice };
+    };
+    const backgroundGallery = galleryButton('background', 'Background');
+    const frameGallery = galleryButton('frame', 'Frame');
+    const panels = [
+        { id: 'background', button: backgroundGallery.el },
+        { id: 'frame', button: frameGallery.el },
+        { id: 'view', button: viewButton },
+    ].map((panel) => ({ ...panel, el: byId(panel.id) }));
     const togglePanel = (id?: string) =>
         panels.forEach((panel) => {
             const isOpen = panel.id === id && panel.el.hidden;
             panel.el.hidden = !isOpen;
             panel.button.setAttribute('aria-expanded', '' + isOpen);
-            panel.id === 'layers' && api?.showLayers(isOpen);
         });
+    panels.forEach((panel) => {
+        panel.button.setAttribute('aria-controls', panel.id);
+        panel.button.setAttribute('aria-expanded', 'false');
+        // Opened from the keyboard, the focus goes to the current choice.
+        panel.button.addEventListener('click', (event) => {
+            if (event.detail === 0 && !panel.el.hidden) {
+                const choices = 'button:enabled';
+                const current = panel.el.querySelector<HTMLElement>('[aria-pressed=true]:enabled');
+                (current ?? panel.el.querySelector<HTMLElement>(choices))?.focus();
+            }
+        });
+    });
+    // Escape closes the gallery first. Only the next one cancels a move.
+    window.addEventListener(
+        'keydown',
+        (event) => {
+            const open = event.key === 'Escape' && panels.find((panel) => !panel.el.hidden);
+            if (open) {
+                event.stopImmediatePropagation();
+                event.preventDefault();
+                togglePanel();
+                open.button.focus();
+            }
+        },
+        true,
+    );
 
     // Selecting has its own controls, in the place of size and color.
     let isMoving = false;
@@ -258,7 +302,15 @@ function start(project: TKlProject): void {
     api = app.portraitApi!;
     stage.append(app.getElement());
 
-    byId('layers').append(api.layersEl);
+    const layersTitle = document.createElement('h2');
+    layersTitle.textContent = 'Layers';
+    const closeLayers = button(layersEl, 'Close', () => {
+        showLayers(false);
+        layersButton.focus();
+    });
+    closeLayers.id = 'close-layers';
+    closeLayers.setAttribute('aria-label', 'Close layers');
+    layersEl.append(layersTitle, api.layersEl);
     const viewEl = byId('view');
     button(viewEl, 'Fit to screen', () => api!.fit());
     button(viewEl, 'Zoom in', () => api!.zoom(1.5));
@@ -291,8 +343,6 @@ function start(project: TKlProject): void {
         byId('clear-note').hidden = current !== 'clear';
         backgroundButtons.forEach((b) => b.el.setAttribute('aria-pressed', '' + (b.id === current)));
     };
-    showBackground();
-    api.onChange(showBackground);
 
     const noFrameButton = button(byId('frame'), 'No frame', () => api!.setFrame(undefined));
     byId('frame').prepend(noFrameButton);
@@ -323,8 +373,37 @@ function start(project: TKlProject): void {
             b.el.disabled = isFull;
         });
     };
-    showFrame();
-    api.onChange(showFrame);
+
+    // The swatches show the drawing's own background and frame.
+    let shownScene = '';
+    const showScene = () => {
+        showBackground();
+        showFrame();
+        const background = BACKGROUNDS.find((b) => b.id === api!.getBackground());
+        const frame = api!.getFrame();
+        const scene = [background?.id, frame?.label, frame?.shape].join();
+        if (scene === shownScene) {
+            return;
+        }
+        shownScene = scene;
+        // A drawing from before backgrounds has its white painted in.
+        backgroundGallery.choice.textContent = background?.label ?? 'Painted in';
+        frameGallery.choice.textContent = frame ? `${frame.label} ${frame.shape}` : 'None';
+        for (const { swatch } of [backgroundGallery, frameGallery]) {
+            swatch.clearRect(0, 0, 80, 80);
+            drawBackground(swatch, background ?? BACKGROUNDS[0]);
+        }
+        frameGallery.el.dataset.empty = '' + !frame;
+        if (frame) {
+            const art = document.createElement('canvas');
+            art.width = art.height = 80;
+            drawFrame(art.getContext('2d')!, frame);
+            frame.shape === 'circle' && cutCircle(frameGallery.swatch, 80, 80);
+            frameGallery.swatch.drawImage(art, 0, 0);
+        }
+    };
+    showScene();
+    api.onChange(showScene);
 
     stage.addEventListener('pointerdown', () => togglePanel(), true);
     // Drawing uses pointer events. Without this, a browser can read a quick stroke as a

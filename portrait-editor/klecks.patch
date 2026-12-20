@@ -112,7 +112,7 @@ index ae0a77c..a61beac 100644
          }
          this.selectTool.reset();
 diff --git a/src/app/script/app/kl-app.ts b/src/app/script/app/kl-app.ts
-index bea10c1..998445f 100644
+index bea10c1..07709e7 100644
 --- a/src/app/script/app/kl-app.ts
 +++ b/src/app/script/app/kl-app.ts
 @@ -76,6 +76,10 @@ import { getSelectionPath2d } from '../bb/multi-polygon/get-selection-path-2d';
@@ -134,16 +134,18 @@ index bea10c1..998445f 100644
  };
  
  type TKlAppToolId =
-@@ -190,6 +195,8 @@ export class KlApp {
+@@ -190,6 +195,10 @@ export class KlApp {
      private readonly unloadWarningTrigger: UnloadWarningTrigger | undefined;
      private lastSavedHistoryIndex: number = 0;
      private readonly klHistory: KlHistory;
 +    private readonly portrait: TPortraitOptions | undefined;
 +    portraitApi: TPortraitApi | undefined;
++    private hasFitted = false; // portrait only
++    private autoFitScale: number | undefined; // portrait only
  
      private updateLastSaved(): void {
          this.lastSavedHistoryIndex = this.klHistory.getTotalIndex();
-@@ -198,6 +205,15 @@ export class KlApp {
+@@ -198,6 +207,21 @@ export class KlApp {
      }
  
      private updateCollapse(): void {
@@ -151,15 +153,21 @@ index bea10c1..998445f 100644
 +            this.mobileUi.setIsVisible(false);
 +            this.toolspace.style.display = 'none';
 +            css(this.easel.getElement(), { left: 0 });
++            // Opening Layers or turning the device keeps the player's own zoom.
++            const isZoomed = this.hasFitted && !this.easel.isFitted();
 +            this.easel.setSize(this.uiWidth, this.uiHeight);
-+            this.easel.fitTransform(true);
++            if (!isZoomed) {
++                this.easel.fitTransform(true);
++                this.autoFitScale = this.easel.getTransform().scale;
++            }
++            this.hasFitted = true;
 +            this.statusOverlay.setWide(true);
 +            return;
 +        }
          this.mobileUi.setOrientation(this.uiLayout);
          if (this.uiWidth < this.collapseThreshold) {
              this.mobileUi.setIsVisible(true);
-@@ -271,6 +287,7 @@ export class KlApp {
+@@ -271,6 +295,7 @@ export class KlApp {
  
      constructor(p: TKlAppParams) {
          setupUnfocusOnClickService();
@@ -167,7 +175,7 @@ index bea10c1..998445f 100644
          this.embed = p.embed;
          this.helpPath = p.helpPath ?? 'help.html';
          // default 2048, unless your screen is bigger than that (that computer then probably has the horsepower for that)
-@@ -298,8 +315,8 @@ export class KlApp {
+@@ -298,8 +323,8 @@ export class KlApp {
              },
          });
  
@@ -178,7 +186,7 @@ index bea10c1..998445f 100644
          let exportType: TExportType = 'png';
  
          const initialWidth = Math.max(
-@@ -378,7 +395,10 @@ export class KlApp {
+@@ -378,7 +403,10 @@ export class KlApp {
          let currentBrushUi: TBrushUiInstance<any>;
          let currentBrushId: TBrushId;
          let lastNonEraserBrushId: TBrushId;
@@ -190,7 +198,7 @@ index bea10c1..998445f 100644
  
          // when cycling through brushes you need to know the next non-eraser brush
          const getNextBrushId = (): TBrushId => {
-@@ -405,6 +425,7 @@ export class KlApp {
+@@ -405,6 +433,7 @@ export class KlApp {
                  currentBrushUi.setColor(color);
                  this.mobileColorUi.setColor(color);
                  currentColor = BB.copyObj(color);
@@ -198,7 +206,7 @@ index bea10c1..998445f 100644
              },
              onSetSize: (size) => {
                  currentBrushUi.setSize(size);
-@@ -512,7 +533,10 @@ export class KlApp {
+@@ -512,7 +541,10 @@ export class KlApp {
  
          const undo = (showMessage?: boolean) => {
              if (!tempHistory.canDecreaseIndex()) {
@@ -210,7 +218,7 @@ index bea10c1..998445f 100644
              }
              const composedBefore = this.klHistory.getComposed();
              const result = klHistoryExecutor.undo();
-@@ -543,7 +567,12 @@ export class KlApp {
+@@ -543,7 +575,12 @@ export class KlApp {
  
          const klAppSelect = new KlAppSelect({
              klCanvas: this.klCanvas,
@@ -224,7 +232,7 @@ index bea10c1..998445f 100644
              getCurrentLayerIndex: () => currentLayerIndex,
              onUpdateProject: () => this.easelProjectUpdater.update(),
              klHistory: this.klHistory,
-@@ -673,10 +702,22 @@ export class KlApp {
+@@ -673,10 +710,22 @@ export class KlApp {
                              this.mobileColorUi.setIsEyedropping(false);
                              this.easel.setTool(this.toolspaceToolRow.getActive());
                          }
@@ -247,7 +255,19 @@ index bea10c1..998445f 100644
                          this.klCanvas.floodFill(
                              currentLayerIndex,
                              p.x,
-@@ -873,6 +914,23 @@ export class KlApp {
+@@ -774,7 +823,10 @@ export class KlApp {
+                 this.toolspaceToolRow.setEnableZoomIn(transform.scale !== EASEL_MAX_SCALE);
+                 this.toolspaceToolRow.setEnableZoomOut(transform.scale !== EASEL_MIN_SCALE);
+ 
+-                if (isScaleOrAngleChanged && !isFirstTransform) {
++                // The zoom message is for the player's own zooming. It covers the buttons on top.
++                const isAutoFit = transform.scale === this.autoFitScale;
++                this.autoFitScale = undefined;
++                if (isScaleOrAngleChanged && !isFirstTransform && !isAutoFit) {
+                     this.statusOverlay.out({
+                         type: 'transform',
+                         scale: transform.scale,
+@@ -873,6 +925,23 @@ export class KlApp {
                      event.preventDefault();
                      redo();
                  }
@@ -271,7 +291,7 @@ index bea10c1..998445f 100644
                  if (!this.embed) {
                      if (['ctrl+s', 'cmd+s'].includes(comboStr) && !isRepeat) {
                          event.preventDefault();
-@@ -1193,6 +1251,9 @@ export class KlApp {
+@@ -1193,6 +1262,9 @@ export class KlApp {
  
          let overlayToolspace;
          setTimeout(() => {
@@ -281,7 +301,7 @@ index bea10c1..998445f 100644
              overlayToolspace = new KL.OverlayToolspace({
                  enabledTest: () => {
                      return KL.DIALOG_COUNTER.get() === 0 && !this.easel.getIsLocked();
-@@ -1426,6 +1487,11 @@ export class KlApp {
+@@ -1426,6 +1498,11 @@ export class KlApp {
          };
  
          const setCurrentLayer = (index: number) => {
@@ -293,7 +313,7 @@ index bea10c1..998445f 100644
              currentLayerIndex = index;
              currentBrushUi.setLayer(this.klCanvas.getLayer(currentLayerIndex));
          };
-@@ -1653,6 +1719,7 @@ export class KlApp {
+@@ -1653,6 +1730,7 @@ export class KlApp {
              klHistory: this.klHistory,
              onUpdateProject: () => this.easelProjectUpdater.update(),
              onClearLayer: () => clearLayer(false, true),
@@ -301,7 +321,7 @@ index bea10c1..998445f 100644
          });
          this.layerPreview = new KL.LayerPreview({
              klRootEl: this.rootEl,
-@@ -1695,6 +1762,7 @@ export class KlApp {
+@@ -1695,6 +1773,7 @@ export class KlApp {
              tempHistory,
              onCanUndoRedoChange: (canUndo, canRedo) => {
                  this.toolspaceToolRow.updateUndoRedo(canUndo, canRedo);
@@ -309,7 +329,7 @@ index bea10c1..998445f 100644
                  this.mobileUi.updateUndoRedo(canUndo, canRedo);
              },
          });
-@@ -2249,10 +2317,12 @@ export class KlApp {
+@@ -2249,10 +2328,12 @@ export class KlApp {
              );
          }
  
@@ -326,7 +346,7 @@ index bea10c1..998445f 100644
  
          {
              window.addEventListener('resize', () => {
-@@ -2327,6 +2397,134 @@ export class KlApp {
+@@ -2327,6 +2408,134 @@ export class KlApp {
              });
          }
          this.saveReminder?.init();
@@ -461,7 +481,7 @@ index bea10c1..998445f 100644
      }
  
      // -------- interface --------
-@@ -2336,6 +2534,11 @@ export class KlApp {
+@@ -2336,6 +2545,11 @@ export class KlApp {
      }
  
      resize(w: number, h: number): void {
@@ -849,8 +869,31 @@ index e2e1fd5..60f5bef 100644
  
  // triggers for switching into temp tool
  export const TEMP_TRIGGERS_KEYS = ['space', 'alt', 'r', 'z'] as const;
+diff --git a/src/app/script/klecks/ui/easel/easel.ts b/src/app/script/klecks/ui/easel/easel.ts
+index 3d569d9..dfba057 100644
+--- a/src/app/script/klecks/ui/easel/easel.ts
++++ b/src/app/script/klecks/ui/easel/easel.ts
+@@ -828,6 +828,18 @@ export class Easel<GToolId extends string> {
+         this.requestRender();
+     }
+ 
++    /** Eights: whether the whole canvas is shown, as fitTransform() leaves it. */
++    isFitted(): boolean {
++        const fit = this.getFitTransform();
++        const now = this.targetTransform;
++        return (
++            Math.abs(fit.x - now.x) < 1 &&
++            Math.abs(fit.y - now.y) < 1 &&
++            Math.abs(fit.scale / now.scale - 1) < 0.005 &&
++            fit.angleDeg === now.angleDeg
++        );
++    }
++
+     fitTransform(isImmediate?: boolean): boolean {
+         const oldTransform = this.viewport.getTransform();
+         const transform = this.getFitTransform();
 diff --git a/src/app/script/klecks/ui/tool-tabs/layers-ui/layers-ui.ts b/src/app/script/klecks/ui/tool-tabs/layers-ui/layers-ui.ts
-index edd5a56..749ac9c 100644
+index edd5a56..716893a 100644
 --- a/src/app/script/klecks/ui/tool-tabs/layers-ui/layers-ui.ts
 +++ b/src/app/script/klecks/ui/tool-tabs/layers-ui/layers-ui.ts
 @@ -1,9 +1,11 @@
@@ -866,7 +909,15 @@ index edd5a56..749ac9c 100644
  import { TMixMode } from '../../../kl-types';
  import { LANG } from '../../../../language/language';
  import { translateBlending } from '../../../canvas/translate-blending';
-@@ -45,6 +47,7 @@ export type TLayersUiParams = {
+@@ -20,6 +22,7 @@ import * as classes from './layers-ui.module.scss';
+ import { BoxToggle } from '../../components/box-toggle';
+ import { FloatingLayerPreview } from '../../components/floating-layer-preview';
+ 
++const PORTRAIT_WIDTH = 292; // Eights: room for a grip to drag rows by
+ const paddingLeft = 25;
+ 
+ type TLayerEl = HTMLElement & {
+@@ -45,6 +48,7 @@ export type TLayersUiParams = {
      klHistory: KlHistory;
      onUpdateProject: () => void; // triggers update of easel
      onClearLayer: () => void;
@@ -874,7 +925,7 @@ index edd5a56..749ac9c 100644
  };
  
  export class LayersUi {
-@@ -57,6 +60,7 @@ export class LayersUi {
+@@ -57,6 +61,7 @@ export class LayersUi {
      private klHistory: KlHistory;
      private readonly onUpdateProject: () => void;
      private readonly onClearLayer: () => void;
@@ -882,7 +933,7 @@ index edd5a56..749ac9c 100644
  
      private readonly rootEl: HTMLElement;
      private isVisible: boolean = true;
-@@ -117,14 +121,25 @@ export class LayersUi {
+@@ -117,14 +122,25 @@ export class LayersUi {
          this.klCanvas.moveLayer(this.selectedSpotIndex, newSpotIndex - oldSpotIndex);
          this.klCanvasLayerArr = this.klCanvas.getLayers();
          this.selectedSpotIndex = newSpotIndex;
@@ -910,7 +961,24 @@ index edd5a56..749ac9c 100644
      }
  
      /**
-@@ -184,6 +199,7 @@ export class LayersUi {
+@@ -164,6 +180,16 @@ export class LayersUi {
+         });
+     }
+ 
++    /** Eights: for a tap or the keyboard. A mouse selects on its way to dragging. */
++    private selectLayer(spot: number): void {
++        if (spot === this.selectedSpotIndex) {
++            return;
++        }
++        this.activateLayer(spot);
++        this.applyUncommitted();
++        this.onSelect(spot, true);
++    }
++
+     private updateHeight(): void {
+         this.layerListEl.style.height = this.layerElArr.length * 35 + 'px';
+     }
+@@ -184,6 +210,7 @@ export class LayersUi {
              const layercanvas = this.klCanvasLayerArr[index].context.canvas;
              const hasClipping = this.klCanvasLayerArr[index].hasClipping;
              const clippingOffset = hasClipping ? 15 : 0;
@@ -918,9 +986,42 @@ index edd5a56..749ac9c 100644
  
              const layer: TLayerEl = BB.el({
                  className: 'kl-layer',
-@@ -319,6 +335,9 @@ export class LayersUi {
+@@ -200,7 +227,7 @@ export class LayersUi {
+ 
+             const container1 = BB.el();
+             css(container1, {
+-                width: 270,
++                width: this.isPortrait ? PORTRAIT_WIDTH : 270,
+                 height: 34,
+             });
+             const container2 = BB.el();
+@@ -240,6 +267,10 @@ export class LayersUi {
+                     },
+                 });
+                 check.checked = isVisible;
++                if (this.isPortrait) {
++                    check.tabIndex = 0;
++                    check.setAttribute('aria-label', 'Show ' + layerName);
++                }
+                 check.onchange = () => {
+                     this.klCanvas.setLayerIsVisible(layer.spot, check.checked);
+                     if (layer.spot === this.selectedSpotIndex) {
+@@ -318,7 +349,22 @@ export class LayersUi {
+                     textOverflow: 'ellipsis',
                  });
  
++                if (this.isPortrait && !isLocked) {
++                    layer.label.tabIndex = 0;
++                    layer.label.setAttribute('role', 'button');
++                    layer.label.onkeydown = (e) => {
++                        if (e.key === 'Enter' || e.key === ' ') {
++                            e.preventDefault();
++                            e.stopPropagation(); // Enter would also apply a move
++                            this.selectLayer(layer.spot);
++                        }
++                    };
++                }
++
                  layer.label.ondblclick = () => {
 +                    if (isLocked) {
 +                        return;
@@ -928,7 +1029,7 @@ index edd5a56..749ac9c 100644
                      this.applyUncommitted();
                      this.renameLayer(layer.spot);
                  };
-@@ -329,7 +348,9 @@ export class LayersUi {
+@@ -329,7 +375,9 @@ export class LayersUi {
                      className: 'kl-layer__opacity-label',
                  });
                  layer.opacity = opacity;
@@ -939,7 +1040,7 @@ index edd5a56..749ac9c 100644
  
                  css(layer.opacityLabel, {
                      position: 'absolute',
-@@ -378,6 +399,9 @@ export class LayersUi {
+@@ -378,6 +426,9 @@ export class LayersUi {
                  top: 17,
              });
              layer.opacitySlider = opacitySlider;
@@ -949,17 +1050,66 @@ index edd5a56..749ac9c 100644
  
              //larger layer preview - hover
              layer.thumb.onpointerover = (e) => {
-@@ -433,6 +457,9 @@ export class LayersUi {
+@@ -427,12 +478,40 @@ export class LayersUi {
+                 container1.append(clippingIcon);
+             }
+             container1.append(layer.label, layer.opacityLabel, opacitySlider.getElement());
++            // Eights: a finger on a row scrolls the list or taps a layer. Only the grip drags it.
++            let isOnGrip = false;
++            if (this.isPortrait && !isLocked) {
++                const grip = BB.el({
++                    parent: container1,
++                    className: 'kl-layer__grip',
++                    title: 'Drag to reorder',
++                });
++                container1.addEventListener(
++                    'pointerdown',
++                    (e) => (isOnGrip = grip.contains(e.target as Node)),
++                    true,
++                );
++                layer.onclick = (e) => {
++                    if (!(e.target as Element).closest('label')) {
++                        this.selectLayer(layer.spot);
++                    }
++                };
++            }
+             let dragstart = false;
+             let freshSelection = false;
+ 
              //events for moving layers up and down
              let isDragging = false;
              const dragEventHandler = (event: TPointerEvent) => {
-+                if (isLocked) {
++                if (
++                    isLocked ||
++                    (this.isPortrait &&
++                        event.pointerType === 'touch' &&
++                        event.type === 'pointerdown' &&
++                        !isOnGrip)
++                ) {
 +                    return;
 +                }
                  if (
                      event.type === 'pointerdown' &&
                      event.button === 'left' &&
-@@ -518,13 +545,13 @@ export class LayersUi {
+@@ -503,6 +582,9 @@ export class LayersUi {
+ 
+             this.layerListEl.append(layer);
+         };
++        // Eights: the list stays open while drawing, so keep the keyboard where it was.
++        const focusedEl = document.activeElement;
++        const focusedIndex = this.layerElArr.findIndex((el) => el.contains(focusedEl));
+         this.layerElArr = [];
+         while (this.layerListEl.firstChild) {
+             const child = this.layerListEl.firstChild as TLayerEl;
+@@ -515,16 +597,21 @@ export class LayersUi {
+         }
+         this.activateLayer(this.selectedSpotIndex);
+         this.updateHeight();
++        if (this.isPortrait && focusedIndex > -1) {
++            const row = this.layerElArr[Math.min(focusedIndex, this.layerElArr.length - 1)];
++            const target = focusedEl instanceof HTMLInputElement ? 'input' : '[role=button]';
++            row.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
++        }
      }
  
      private updateButtons(): void {
@@ -976,7 +1126,7 @@ index edd5a56..749ac9c 100644
          this.moreDropdown.setEnabled('advanced-merge', !oneLayer);
          this.moreDropdown.setEnabled('merge-all', !oneLayer);
      }
-@@ -548,6 +575,7 @@ export class LayersUi {
+@@ -548,16 +635,17 @@ export class LayersUi {
          this.klHistory = p.klHistory;
          this.onUpdateProject = p.onUpdateProject;
          this.onClearLayer = p.onClearLayer;
@@ -984,7 +1134,10 @@ index edd5a56..749ac9c 100644
  
          this.layerElArr = [];
          this.layerHeight = 35;
-@@ -557,7 +585,7 @@ export class LayersUi {
+         this.layerSpacing = 0;
+-        const width = 270;
++        const width = this.isPortrait ? PORTRAIT_WIDTH : 270;
+ 
          this.largeThumbCanvas = BB.canvas();
  
          this.klCanvasLayerArr = this.klCanvas.getLayers();
@@ -993,7 +1146,24 @@ index edd5a56..749ac9c 100644
          this.rootEl = BB.el({
              css: {
                  marginRight: 10,
-@@ -693,9 +721,13 @@ export class LayersUi {
+@@ -655,6 +743,16 @@ export class LayersUi {
+                 this.removeBtn.tabIndex = -1;
+                 renameBtn.tabIndex = -1;
+ 
++                if (p.isPortrait) {
++                    [
++                        this.addBtn,
++                        this.duplicateBtn,
++                        this.mergeBtn,
++                        this.removeBtn,
++                        renameBtn,
++                    ].forEach((el) => (el.tabIndex = 0));
++                }
++
+                 this.addBtn.title = LANG('layers-new');
+                 this.duplicateBtn.title = LANG('layers-duplicate');
+                 this.removeBtn.title = LANG('layers-remove');
+@@ -693,9 +791,13 @@ export class LayersUi {
                          this.duplicateBtn,
                          this.mergeBtn,
                          renameBtn,
@@ -1010,7 +1180,7 @@ index edd5a56..749ac9c 100644
                      ]),
                  );
  
-@@ -730,7 +762,7 @@ export class LayersUi {
+@@ -730,7 +832,7 @@ export class LayersUi {
                      }
  
                      this.klCanvas.removeLayer(this.selectedSpotIndex);
@@ -1019,7 +1189,7 @@ index edd5a56..749ac9c 100644
                          this.selectedSpotIndex--;
                      }
                      this.klCanvasLayerArr = this.klCanvas.getLayers();
-@@ -804,6 +836,10 @@ export class LayersUi {
+@@ -804,6 +906,10 @@ export class LayersUi {
  
          this.rootEl.append(listDiv);
  
@@ -1030,12 +1200,24 @@ index edd5a56..749ac9c 100644
          this.klHistory.addListener(() => {
              if (this.rootEl.style.display !== 'block') {
                  return;
-@@ -850,7 +886,7 @@ export class LayersUi {
+@@ -849,8 +955,19 @@ export class LayersUi {
+             layer.classList.toggle('kl-layer--selected', isSelected);
              layer.opacitySlider.setActive(isSelected);
              layer.isSelected = isSelected;
++            layer.label.getAttribute('role') &&
++                layer.label.setAttribute('aria-pressed', '' + isSelected);
          }
 -        this.mergeBtn.disabled = this.selectedSpotIndex === 0;
++        this.isPortrait && this.showSelectedRow();
 +        this.mergeBtn.disabled = this.selectedSpotIndex <= this.getLowestSpot();
++    }
++
++    /** Eights: scrolls only the list, never the page. */
++    private showSelectedRow(): void {
++        const scroller = this.layerListEl.parentElement!;
++        const top = (this.layerElArr.length - 1 - this.selectedSpotIndex) * this.layerHeight;
++        const bottom = top + this.layerHeight - scroller.clientHeight;
++        scroller.scrollTop = Math.min(top, Math.max(bottom, scroller.scrollTop));
      }
  
      getElement(): HTMLElement {

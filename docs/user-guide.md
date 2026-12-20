@@ -110,7 +110,9 @@ Choose **Draw portrait** while you create or edit a combatant in the Workshop, o
 
 You can also draw saved combatants. Choose **Draw** in the Workshop, on the combatant's page, in its Record or under **Draw your combatants** once your draft is locked.
 
-Pen, Eraser, Fill and Pick work with a mouse, finger or stylus. Pinch or use **View** to zoom. **Layers** is there if you want it. Fill looks only at the layer you have selected, so to color inside an outline, select the layer the outline is on.
+Pen, Eraser, Fill and Pick work with a mouse, finger or stylus. Pinch or use **View** to zoom. **Layers** is there if you want it. It stays open beside the canvas while you draw, until you choose **Close** or **Layers** again. Every tool works on the highlighted layer. Tap another to switch, or drag its dots to reorder. Fill looks only at the layer you have selected, so to color inside an outline, select the layer the outline is on.
+
+**Background** and **Frame** sit apart from the tools. Each shows your current choice and opens a gallery.
 
 **Background** puts a scene behind your drawing. Change it whenever you like. It has a locked layer of its own, so drawing, erasing and **Clear drawing** leave it alone. With a clear background, cards show their own color behind the drawing, so dark lines can be hard to see in dark mode. A portrait started before backgrounds existed keeps its white one until you clear it.
 

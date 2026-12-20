@@ -24,7 +24,10 @@
         </header>
         <main id="stage" aria-label="Drawing canvas"></main>
         <section id="controls" aria-label="Drawing tools">
-            <div id="tools" role="toolbar" aria-label="Tools"></div>
+            <div id="deck">
+                <div id="tools" role="toolbar" aria-label="Tools"></div>
+                <div id="scene" role="group" aria-label="Background and frame"></div>
+            </div>
             <div id="options">
                 <div id="brush-options">
                     <div id="ink">
@@ -46,6 +49,7 @@
                 </div>
             </div>
         </section>
+        <aside id="layers" aria-label="Layers" hidden></aside>
         <aside id="background" aria-label="Background" hidden>
             <div id="backgrounds" role="group" aria-label="Backgrounds"></div>
             <p id="clear-note" hidden>Cards show their own color behind a clear background.</p>
@@ -63,7 +67,6 @@
                 A circle hides the corners. Anything drawn there is kept.
             </p>
         </aside>
-        <aside id="layers" aria-label="Layers" hidden></aside>
         <aside id="view" aria-label="View" hidden></aside>
         <p id="status" role="status">Opening the editor...</p>
         <script type="module" src="app/script/portrait/portrait.ts"></script>

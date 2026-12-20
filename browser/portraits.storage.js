@@ -13,7 +13,7 @@ const ask = (actor, combatantId) => fetch(url + '/functions/v1/portraits', {
 }).then(async r => ({ status: r.status, ...await r.json() }))
 
 const editor = page => page.frameLocator('iframe[title="Eights Portrait Editor"]')
-const tool = (page, name) => editor(page).getByRole('button', { name, exact: true })
+const tool = (page, name) => editor(page).getByRole('button', ['Background', 'Frame'].includes(name) ? { name: new RegExp(`^${name} `) } : { name, exact: true })
 const isOpen = page => expect(page.locator('iframe[title="Eights Portrait Editor"]:not([inert])')).toBeVisible({ timeout: 30_000 })
 async function openEditor(page, name) {
   await openCard(page, name)

@@ -6,6 +6,7 @@
     --on-accent: #fff;
     --active: #e6f1fb;
     --desk: #c9c9c6;
+    --tray: #ecebe4;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -17,6 +18,7 @@
         --on-accent: #0f0f0f;
         --active: #042c53;
         --desk: #111;
+    --tray: #3a3a36;
     }
 }
 
@@ -30,7 +32,7 @@ body {
 /* Portrait screens keep the tools under the thumb, with the canvas as wide as possible. */
 body {
     display: grid;
-    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
     margin: 0;
     background: var(--panel);
     color: var(--text);
@@ -41,6 +43,7 @@ body {
 }
 
 #stage {
+    grid-row: 2;
     position: relative;
     overflow: hidden;
     background: var(--desk);
@@ -73,6 +76,7 @@ body {
 }
 
 #controls {
+    grid-row: 4;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
@@ -83,6 +87,7 @@ body {
 #bar button,
 #tools button,
 #view button,
+#scene button,
 #select-options button {
     min-height: 44px;
     border: 1px solid var(--line);
@@ -121,8 +126,8 @@ button:disabled {
     gap: 4px;
 }
 
-/* The longest label gets the spare place. */
-#tools button[data-panel='background'] {
+/* Select, Layers and View share the second row. */
+#tools button:nth-child(n + 7) {
     grid-column: span 2;
 }
 
@@ -158,6 +163,81 @@ button:disabled {
     #select-options svg {
         filter: invert(1);
     }
+}
+
+/* Galleries rather than tools: a tray of their own, with a picture of the current choice. */
+#deck {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+}
+
+#scene {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--tray);
+}
+
+#scene button {
+    display: grid;
+    grid-template: auto auto / 36px minmax(0, 1fr) auto;
+    align-content: center;
+    align-items: center;
+    column-gap: 8px;
+    padding: 3px 8px 3px 4px;
+    background: var(--panel);
+    text-align: left;
+}
+
+#scene button[aria-expanded='true'] {
+    border-color: var(--accent);
+    background: var(--active);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+
+#scene button::after {
+    content: '';
+    grid-area: 1 / 3 / span 2;
+    width: 7px;
+    height: 7px;
+    margin-bottom: 4px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+#scene canvas {
+    grid-area: 1 / 1 / span 2;
+    width: 36px;
+    height: 36px;
+    border-radius: 5px;
+    background: repeating-conic-gradient(#c8c8c8 0 25%, #fff 0 50%) 0 0 / 12px 12px;
+    box-shadow: 0 0 0 1px var(--line);
+}
+
+#scene span {
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#scene b {
+    align-self: end;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#scene span {
+    align-self: start;
+}
+
+#scene button[data-empty='true'] canvas {
+    outline: 2px dashed #555;
+    outline-offset: -5px;
 }
 
 /* Both sets of options share one space, so changing tools never resizes the canvas. */
@@ -336,7 +416,6 @@ button:disabled {
 
 #background,
 #frame,
-#layers,
 #view {
     position: absolute;
     z-index: 2;
@@ -351,10 +430,112 @@ button:disabled {
 }
 
 #background,
-#frame,
-#layers {
+#frame {
     width: 292px;
     max-width: calc(100vw - 16px);
+}
+
+/* Layers stays open while drawing, so it takes a place of its own and never covers the canvas. */
+#layers {
+    --rows: 3.3; /* part of a row shows there is more to scroll to */
+    z-index: 1;
+    grid-row: 3;
+    display: grid;
+    grid-template-columns: 292px repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 4px 5px;
+    padding: 6px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+    border-top: 1px solid var(--line);
+}
+
+/* Klecks nests the buttons and the list. All of them are placed in the grid above. */
+#layers > div,
+#layers > div > div:first-child,
+#layers > div > div:first-child > div {
+    display: contents !important;
+}
+
+#layers h2 {
+    margin: 0;
+    font-size: 15px;
+}
+
+#layers > div > div:last-child {
+    grid-area: 1 / 1 / span 3;
+    min-height: 0;
+    max-height: calc(var(--rows) * 35px);
+    margin: 0 !important;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+}
+
+#close-layers {
+    grid-area: 1 / 3;
+}
+
+#close-layers,
+#layers .kl-button {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: 34px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+#layers button:disabled {
+    cursor: default;
+}
+
+#layers .kl-layer {
+    width: 292px;
+    border-color: var(--line);
+    background: var(--panel);
+    cursor: pointer;
+}
+
+#layers .kl-layer__label,
+#layers .kl-layer__opacity-label {
+    color: var(--text);
+}
+
+/* The layer that every tool works on. */
+#layers .kl-layer--selected {
+    border-color: var(--accent);
+    background: var(--active);
+    box-shadow: inset 5px 0 var(--accent) !important;
+}
+
+#layers .kl-layer--selected .kl-layer__label {
+    font-weight: 700;
+}
+
+#layers .kl-layer :focus-visible {
+    outline-offset: -2px;
+}
+
+#layers .kl-layer__grip {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 24px;
+    height: 34px;
+    background: radial-gradient(circle, var(--text) 1.3px, transparent 1.8px) 50% / 6px 6px content-box no-repeat;
+    background-repeat: space;
+    box-sizing: border-box;
+    padding: 8px 6px;
+    cursor: grab;
+    touch-action: none;
 }
 
 #view:not([hidden]) {
@@ -428,6 +609,7 @@ button:disabled {
     aspect-ratio: 1;
     border-radius: 5px;
     background: repeating-conic-gradient(#c8c8c8 0 25%, #fff 0 50%) 0 0 / 16px 16px;
+    box-shadow: 0 0 0 1px var(--line);
 }
 
 #view button {
@@ -454,10 +636,38 @@ button:disabled {
     display: none;
 }
 
+/* Too narrow for buttons beside the list. */
+@media (max-width: 375px) {
+    #layers {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    #layers > div > div:last-child {
+        grid-area: 2 / 1 / auto / span 6;
+    }
+
+    #close-layers {
+        grid-area: 1 / 6;
+    }
+}
+
 /* Room for one row. Landscape keeps two, in its side panel. */
 @media (min-width: 600px) and (orientation: portrait) {
     #tools {
-        grid-template-columns: repeat(12, minmax(0, 1fr));
+        grid-template-columns: repeat(9, minmax(0, 1fr));
+    }
+
+    #tools button:nth-child(n + 7) {
+        grid-column: auto;
+    }
+
+    #layers {
+        --rows: 4.3;
+        grid-template-columns: 292px repeat(6, minmax(0, 1fr));
+    }
+
+    #close-layers {
+        grid-area: 1 / 7;
     }
 }
 
@@ -467,25 +677,196 @@ button:disabled {
         grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(312px, 34vw, 340px);
     }
 
+    /* Layers goes below the tools, where the canvas loses nothing. */
+    body[data-layers='open'] {
+        grid-template-rows: auto minmax(0, auto) minmax(112px, 1fr);
+    }
+
     #bar {
         grid-column: 1 / -1;
     }
 
+    #stage {
+        grid-row: 2 / -1;
+        border-right: 1px solid var(--line);
+    }
+
     #controls {
+        grid-area: 2 / 2;
         align-content: start;
         overflow: auto;
         border-top: 0;
-        border-left: 1px solid var(--line);
+    }
+
+    #layers {
+        grid-area: 3 / 2;
+        grid-template: auto auto minmax(0, 1fr) / repeat(5, minmax(0, 1fr));
+    }
+
+    #layers h2 {
+        grid-area: 1 / 1 / auto / span 3;
+        align-self: center;
+    }
+
+    #close-layers {
+        grid-area: 1 / 4 / auto / span 2;
+    }
+
+    #layers > div > div:last-child {
+        grid-area: 3 / 1 / auto / -1;
+        max-height: 100%;
     }
 
     #background,
     #frame,
-    #layers,
     #view {
         right: calc(clamp(312px, 34vw, 340px) + 8px);
         max-width: calc(100vw - clamp(312px, 34vw, 340px) - 16px);
         bottom: 8px;
         max-height: calc(100% - 72px);
+    }
+}
+
+/* The title is only worth its space beside a tall canvas. */
+@media (orientation: portrait), (max-height: 600px) {
+    #layers h2 {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+    #layers {
+        grid-template: auto minmax(0, 1fr) / repeat(6, minmax(0, 1fr));
+    }
+
+    #close-layers {
+        grid-area: 1 / 6;
+    }
+
+    #layers > div > div:last-child {
+        grid-area: 2 / 1 / auto / -1;
+    }
+}
+
+/* Short screens: the galleries sit at the end of the tools, so the canvas keeps its size. */
+@media (max-width: 599px) and (max-height: 740px) and (orientation: portrait),
+    (orientation: landscape) and (max-height: 600px) {
+    #tools button:nth-child(n + 7) {
+        grid-column: auto;
+    }
+
+    #tools,
+    #scene {
+        grid-area: 1 / 1;
+    }
+
+    #scene {
+        z-index: 1;
+        place-self: end;
+        box-sizing: border-box;
+        width: calc(50% - 2px);
+        height: 44px;
+        padding: 2px;
+        border-radius: 8px;
+    }
+
+    #scene button {
+        grid-template: 22px auto / minmax(0, 1fr);
+        justify-items: center;
+        gap: 1px;
+        min-height: 0;
+        padding: 0;
+        border-radius: 7px;
+    }
+
+    #scene canvas {
+        grid-area: 1 / 1;
+        width: 22px;
+        height: 22px;
+        border-radius: 3px;
+    }
+
+    #scene button[data-empty='true'] canvas {
+        outline-width: 1px;
+        outline-offset: -4px;
+    }
+
+    #scene b {
+        font-size: 10.5px;
+        line-height: 12px;
+    }
+
+    #scene span {
+        position: absolute;
+        clip-path: inset(50%);
+    }
+
+    #scene button::after {
+        grid-area: 1 / 1;
+        justify-self: end;
+        width: 5px;
+        height: 5px;
+        margin: 0 8px 4px 0;
+    }
+
+    #layers {
+        --rows: 2.7;
+    }
+
+    #close-layers,
+    #layers .kl-button {
+        min-height: 29px;
+    }
+}
+
+/* The shortest screens: while Layers is open, size and colors share one row that scrolls sideways. */
+@media (max-width: 599px) and (max-height: 620px) and (orientation: portrait),
+    (orientation: landscape) and (max-height: 345px) {
+    body[data-layers='open'] #brush-options {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 -4px;
+        padding: 4px;
+        overflow: auto hidden;
+        overscroll-behavior: contain;
+    }
+
+    body[data-layers='open'] #ink {
+        flex: none;
+        width: 190px;
+    }
+
+    body[data-layers='open'] #palette {
+        display: flex;
+        flex: none;
+    }
+
+    body[data-layers='open'] #palette button {
+        width: 32px;
+    }
+
+    body[data-layers='open'] #select-options {
+        gap: 2px;
+    }
+
+    body[data-layers='open'] #select-hint {
+        overflow: hidden;
+        font-size: 11px;
+        line-height: 13px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    body[data-layers='open'] #select-options button {
+        min-height: 27px;
+        gap: 4px;
+        font-size: 12px;
+        white-space: nowrap;
     }
 }
 
