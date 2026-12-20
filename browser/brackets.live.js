@@ -48,8 +48,12 @@ test('a table builds a bracket and crowns a champion', async ({ table }) => {
   await region(guest, 'Combatant 2').getByRole('button', { name: 'Pass off' }).click()
   await button(guest, 'Put it on the Block').click()
   await button(host, 'Take on a combatant').click({ timeout: 15_000 })
-  await expect(region(host, 'Combatant 3').getByLabel('Combatant 3 name')).toHaveValue('')
-  await write(host, 'Combatant 3', 'Duck')
+  // Claims retain their place in the deal, so existing assignments can be renumbered.
+  const claimed = host.getByRole('region', { name: /^Combatant / }).filter({ has: button(host, 'Pass off') })
+  await expect(claimed.getByRole('textbox', { name: /^Combatant .* name$/ })).toHaveValue('')
+  await claimed.getByRole('textbox', { name: /^Combatant .* name$/ }).fill('Duck')
+  await button(claimed, 'Submit').click()
+  await expect(host.getByRole('region', { name: /^Combatant / }).filter({ hasText: 'Duck' }).getByText('Submitted', { exact: true })).toBeVisible()
   await capture(guest, 'Draft on a phone')
 
   await button(host, /Review the field/).click()
@@ -78,6 +82,7 @@ test('a table builds a bracket and crowns a champion', async ({ table }) => {
   await button(host, 'Start Semifinal 1').click()
 
   // Round one: everyone votes, the guest writes the evolution and the arena changes.
+  await expect(host.getByRole('heading', { name: /^Semifinal 1 ·/ })).toBeVisible()
   const first = (await bracket.row()).rounds[0]
   const [a, b] = first.combatants.map(c => c.name)
   await pick(guest, a).click({ timeout: 15_000 })
@@ -127,7 +132,7 @@ test('a table builds a bracket and crowns a champion', async ({ table }) => {
   expect(await career(champion.id)).toMatchObject({ wins: 0, status: 'stashed' })
   await capture(host, 'Championship review')
   await button(host, 'Publish championship').click({ timeout: 15_000 })
-  await button(host, 'Publish', { exact: true }).last().click()
+  await host.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(host.getByRole('heading', { name: 'Bracket ' + code })).toBeVisible()
   await expect.poll(() => career(champion.id)).toMatchObject({ wins: 1, status: 'published' })
   await capture(guest, 'Champion on a phone')

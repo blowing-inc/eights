@@ -131,6 +131,7 @@ Settled while building the mode. These fill gaps in the sections above.
 
 - **The server keeps Brackets secrets.** Drafts, hidden combatants, pairings, arena deals, open blind votes and hidden creators never reach another player's device, including through the API, Realtime, search, The Archive, profiles or portraits. Classic keeps its looser rules.
 - **Each viewer gets their own view.** The public room record holds only what a spectator may see. Anything more is fetched by the person entitled to it. Only the game host reads the private review.
+- **Saving unfinished words is private.** It returns the author's view without advancing the room revision or broadcasting typing. Passed-off words remain available to their author; taking back the same assignment restores them.
 - **New creations stay undiscoverable until revealed.** Starting the bracket preserves them. A public favorite stays public, and nothing shows that it has entered a bracket before the reveal.
 - **An open blind vote shows a count.** Nobody learns who has picked. Your own pick stays visible to you.
 
@@ -139,6 +140,8 @@ Settled while building the mode. These fill gaps in the sections above.
 - **More players than entries is fine.** Someone with no assignments still votes, chats, writes and takes part in award ballots.
 - **Bots** fill their assignments and vote. They never take work from the Block or write for anyone. Their creations stay in the room.
 - **A Playlist must be big enough.** The host sees the shortfall before the draft starts and can choose fewer arenas, let players fill the gap, pick another Playlist or use player-created arenas.
+- **Approvals cover what the host saw.** Starting the draft requires the exact lobby revision. Later host actions check structural changes, so picks, chat and reactions do not interrupt decisions. A resubmission after the host's view cannot be approved unseen.
+- **Playlist contents are fixed at draft start.** Mixed pools draw from that snapshot when the opening begins, so duplicate checks during drafting cannot expose which arenas will be drawn.
 - **A veto returns the creation to its creator's Stash.** Work the host accepted is kept even if the bracket ends early.
 - **A helper keeps play moving and nothing more.** An acting Super Host can run rounds, settle votes and take back stalled writing. They cannot see the review, veto, run or skip the opening, undo, correct, end early, reopen, publish or transfer the game.
 
@@ -151,6 +154,10 @@ Settled while building the mode. These fill gaps in the sections above.
 
 - **Awards use the existing ballot engine**, with abstentions, a runoff and shared results.
 - **Only publication counts.** Statistics, careers, titles and awards are applied once, when the host publishes. An early end gives no credit and can be reopened from The Chronicles.
+- **A closed ballot is still provisional.** Its result is recorded, but recipients and award credit wait for publication. An obsolete ballot can be discarded while preserving its votes in history.
+- **Corrections keep the original deal.** All arena deals are fixed privately when the opening begins. A round needs repair only while its current inputs differ from those it was played with. Restoring the same advancing form can make later rounds intact again; recording the same evolution of the same parent reuses that form.
+- **Repairs have two paths.** Replays follow play order. The host can revise any affected round whose entrants are known. Corrections may edit or remove an existing arena evolution, but cannot add one retroactively.
+- **Admin reopening reverses published credit exactly.** The host can then correct and republish the record. Account consolidation is atomic and refuses to merge two people who participated in the same bracket.
 - **Next Game** keeps the settings and nothing else. The two brackets are not linked.
 
 ## Verification

@@ -20,6 +20,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:schema": "node scripts/test-schema.js",
+    "test:brackets": "node scripts/test-brackets.js",
     "test:review": "node --check scripts/review.js && node scripts/check-review.js",
     "test:stack": "node scripts/test-stack.js",
     "test:supabase": "node scripts/test-supabase.js",
