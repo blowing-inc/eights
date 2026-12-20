@@ -99,7 +99,7 @@ begin
   select r.revision + 1 into revision from public.rooms r where id = p_room;
   for s in select slots.* from eights_private.bracket_slots slots where room_id = p_room and status in ('open','vetoed')
       and eights_private.is_bot(p_room, assignee) order by ordinal loop
-    new_id := 'bot-' || gen_random_uuid();
+    new_id := gen_random_uuid()::text;
     bot := eights_private.bracket_player_name(p_room, s.assignee);
     names := case when s.kind = 'combatant' then fighters else places end;
     -- Prefer a name nobody in this bracket has yet. A veto never brings the same name back.
@@ -387,6 +387,7 @@ begin
     when p_action = 'end_early' then array['draft','opening','play','review']
     when p_action = 'reopen' then array['ended']
     when p_action = 'spectate' then array['draft','opening','play','review','ended'] end;
+  if b.room_id is null and p_action <> 'start_draft' then perform eights_private.fail('stale', 'The bracket has not started.'); end if;
   if phases is null then perform eights_private.fail('invalid', 'This action could not be read.'); end if;
   if coalesce(b.phase, room.data->>'phase') <> all (phases) then
     perform eights_private.fail(case when p_action in ('pick','react','chat') then 'stale_round' else 'stale' end, 'The bracket has moved on.');
@@ -406,7 +407,7 @@ begin
   elsif phases = array['draft'] then perform eights_private.bracket_draft_action(p_room_id, actor, p_action, p, p_expected_revision);
   elsif p_action in ('advance_opening','skip_opening') then perform eights_private.bracket_advance_opening(p_room_id, p_action, p);
   elsif p_action in ('undo_last','apply_correction','revise_round') then perform eights_private.bracket_correct(p_room_id, actor, p_action, p);
-  elsif p_action in ('open_award','clear_flag','publish') then perform eights_private.bracket_finish_action(p_room_id, p_action, p);
+  elsif p_action in ('open_award','clear_flag','publish') then perform eights_private.bracket_finish_action(p_room_id, actor, p_action, p);
   else perform eights_private.bracket_play_action(p_room_id, actor, can_host, p_action, p);
   end if;
 

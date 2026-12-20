@@ -214,10 +214,6 @@ create trigger eights_sync_round_stats after update of data on public.rooms for 
 drop trigger guard_room_ballots on public.rooms;
 create trigger guard_room_ballots before update on public.rooms for each row
   when (new.data->>'mode' is distinct from 'brackets') execute function eights_private.guard_room_ballots();
-drop trigger link_ballot_voter on public.rooms;
-create trigger link_ballot_voter after update on public.rooms for each row
-  when (old.data->'players' is distinct from new.data->'players' and new.data->>'mode' is distinct from 'brackets')
-  execute function eights_private.link_ballot_voter();
 drop trigger stamp_round_results on public.rooms;
 create trigger stamp_round_results before update of data on public.rooms for each row
   when (old.data->'rounds' is distinct from new.data->'rounds' and new.data->>'mode' is distinct from 'brackets')
@@ -492,7 +488,10 @@ begin
   for rd in select * from eights_private.bracket_rounds where room_id = p_room order by number loop
     select * into t from eights_private.bracket_trace(p_room) trace where trace.number = rd.number;
     -- Opening pairings are known at the bracket reveal. Later ones follow from results.
+    -- Forms that meet in their first round and have been seen have met, even if it was set aside.
     paired := rd.stage > 0 or rd.status <> 'waiting'
+      or (game->'settings'->>'revealField' = 'meet' and not exists (select from unnest(t.want) w(id)
+        join eights_private.bracket_forms f on f.room_id = p_room and f.kind = 'combatant' and f.id = w.id where not f.is_shown))
       or (game->'settings'->>'revealField' = 'announce' and step in ('bracket','done'));
     select array_agg(f.id order by f.slot) into feeders from eights_private.bracket_rounds f
       where f.room_id = p_room and f.stage = rd.stage - 1 and f.slot / 2 = rd.slot;
@@ -560,6 +559,7 @@ begin
   select * into b from eights_private.brackets where room_id = p_room;
   select coalesce((data->'settings'->>'anonymousCombatants')::boolean, false) into anonymous from public.rooms where id = p_room;
   if b.phase in ('play','review') then
+    perform eights_private.refresh_ballot_names(p_room);
     select bool_and(state = 'resolved') into settled from eights_private.bracket_trace(p_room);
     b.phase := case when settled then 'review' else 'play' end;
     update eights_private.brackets set phase = b.phase, repair_path = case when exists (
