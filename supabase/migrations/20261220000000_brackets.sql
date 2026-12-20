@@ -485,8 +485,8 @@ begin
         from jsonb_array_elements(game->'players') with ordinality seats(p, n))));
   end if;
 
-  for rd in select * from eights_private.bracket_rounds where room_id = p_room order by number loop
-    select * into t from eights_private.bracket_trace(p_room) trace where trace.number = rd.number;
+  for t in select * from eights_private.bracket_trace(p_room) loop
+    select * into rd from eights_private.bracket_rounds where id = t.round_id;
     -- Opening pairings are known at the bracket reveal. Later ones follow from results.
     -- Forms that meet in their first round and have been seen have met, even if it was set aside.
     paired := rd.stage > 0 or rd.status <> 'waiting'
@@ -504,8 +504,7 @@ begin
       'entrants', entrants, 'winner', null);
     old_versions := rd.superseded;
     if t.state in ('live','resolved') then
-      item := eights_private.show_version(p_room, to_jsonb(rd)) || item
-        || jsonb_build_object('winner', eights_private.show_version(p_room, to_jsonb(rd))->'winner');
+      item := item || (eights_private.show_version(p_room, to_jsonb(rd)));
     else
       item := item || jsonb_build_object('combatants', case when paired then (
         select coalesce(jsonb_agg(eights_private.show_combatant(p_room, id) order by n), '[]')
