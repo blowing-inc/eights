@@ -25,6 +25,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { emptyTrash } from '../portraits/cleanup.ts'
+import { readExportPages } from './export-pages.js'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -234,20 +235,10 @@ Deno.serve(async (req: Request) => {
         if (typeof pageSize !== 'number' || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 1000) {
           return err('Invalid page size.')
         }
-        const readAll = async (table: string, columns: string) => {
-          const rows: Record<string, unknown>[] = []
-          for (let from = 0; ;) {
-            const { data, error } = await db.from(table).select(columns).order('id').range(from, from + pageSize - 1)
-            if (error) throw error
-            if (!data.length) return rows
-            rows.push(...data as Record<string, unknown>[])
-            from += data.length
-          }
-        }
         const [rooms, combatants, users] = await Promise.all([
-          readAll('rooms', 'id, data, updated_at'),
-          readAll('combatants', '*'),
-          readAll('users', 'id, username, needs_reset, is_super_host, created_at'),
+          readExportPages(db, 'rooms', 'id, data, updated_at', pageSize),
+          readExportPages(db, 'combatants', '*', pageSize),
+          readExportPages(db, 'users', 'id, username, needs_reset, is_super_host, created_at', pageSize),
         ])
         // The same order the export always had: newest first, players by name.
         const newest = (a: Record<string, unknown>, b: Record<string, unknown>) => String(b.updated_at).localeCompare(String(a.updated_at))
