@@ -315,7 +315,7 @@ describe('drawings for a bracket', () => {
   it('does nothing with the public record, which names no slots', async () => {
     const d = desk()
     await d.held.hold('me', draftSlot('ROOM', 'k7x'), art('owl'))
-    await d.held.settleDraft('me', bracket([], { you: undefined }))
+    await d.held.settleDraft('me', bracket([], { you: null }))
     expect(d.states()).toEqual(['draft:ROOM:k7x held'])
   })
 })
