@@ -39,30 +39,41 @@ class Connection {
   constructor(container, database, role) {
     this.child = spawn('docker', ['exec', '-i', container, 'psql', '-U', 'postgres', '-d', database, '-X', '-q', '-At'], { stdio: ['pipe', 'pipe', 'pipe'] })
     this.queue = []
-    this.errors = ''
-    this.child.stderr.on('data', chunk => { this.errors += chunk })
-    this.lines = []
-    createInterface({ input: this.child.stdout }).on('line', line => {
-      if (line !== '--done--') return this.lines.push(line)
-      const { resolve, reject } = this.queue.shift()
-      const [lines, errors] = [this.lines, this.errors]
-      this.lines = []
-      this.errors = ''
-      if (errors.includes('ERROR')) reject(new Error(errors))
-      else resolve(lines)
+    // Output and errors travel separately, so each stream keeps its own place. A call is over
+    // once both have finished with it.
+    const streams = [this.child.stdout, this.child.stderr].map(input => {
+      const stream = { lines: [], finished: [] }
+      createInterface({ input }).on('line', line => {
+        if (line !== '--done--') return stream.lines.push(line)
+        stream.finished.push(stream.lines)
+        stream.lines = []
+        if (!streams.every(s => s.finished.length)) return
+        const [output, errors] = streams.map(s => s.finished.shift())
+        const { resolve, reject } = this.queue.shift()
+        if (errors.some(text => text.includes('ERROR'))) reject(new Error(errors.join('\n')))
+        else resolve(output)
+      })
+      return stream
     })
-    if (role) this.send(`SET ROLE ${role};`)
+    // A lost connection must fail its callers. Waiting for a reply would hang the whole suite.
+    this.child.on('close', () => {
+      this.closed = `The database connection closed. ${streams[1].lines.join('\n')}`
+      for (const { reject } of this.queue.splice(0)) reject(new Error(this.closed))
+    })
+    this.child.stdin.on('error', () => {})
+    // A failed start surfaces on the first real call.
+    this.send(`SET statement_timeout = '20s'; ${role ? `SET ROLE ${role};` : ''}`).catch(() => {})
   }
 
   send(sql) {
     return new Promise((resolve, reject) => {
+      if (this.closed) return reject(new Error(this.closed))
       this.queue.push({ resolve, reject })
-      this.child.stdin.write(`${sql}\n\\echo --done--\n`)
+      this.child.stdin.write(`${sql}\n\\echo --done--\n\\warn --done--\n`)
     })
   }
 
-  // Let stderr arrive before the marker is believed.
-  async rows(sql) { return (await this.send(`\\set ON_ERROR_STOP 0\n${sql}`)).map(line => JSON.parse(line)) }
+  async rows(sql) { return (await this.send(sql)).map(line => JSON.parse(line)) }
   close() { this.child.stdin.end() }
 }
 
@@ -130,10 +141,12 @@ export async function startHarness() {
     throw error
   }
   const admin = open()
+  // Every player holds a connection, so a long suite returns them after each check.
+  const release = () => { for (const connection of connections.splice(1)) connection.close() }
   const guest = async () => {
     const connection = open('anon')
     const visitor = new Player(connection, { token: null })
     return new Player(connection, await visitor.call('public.eights_guest_session()'))
   }
-  return { container, database, psql, stop, guest, admin: sql => admin.rows(sql), open }
+  return { stop, release, guest, admin: sql => admin.rows(sql) }
 }

@@ -162,25 +162,25 @@ $$;
 create function eights_private.bracket_submit(p_room text, s eights_private.bracket_slots, p_actor text, p_work jsonb) returns void
 language plpgsql set search_path = '' as $$
 declare
-  settings jsonb; work jsonb; source text; actor_name text; found_row jsonb; new_id text; created boolean := false; secret boolean;
+  settings jsonb; work jsonb; chosen text; actor_name text; found_row jsonb; new_id text; created boolean := false; secret boolean;
   kept text[]; candidates integer; needed integer; revision bigint;
 begin
   select data->'settings', r.revision + 1 into settings, revision from public.rooms r where id = p_room;
   actor_name := coalesce(eights_private.bracket_player_name(p_room, p_actor), '');
   if p_work is null then select w.work into p_work from eights_private.bracket_work w where slot_id = s.id and author = p_actor; end if;
   work := eights_private.clean_work(p_work);
-  source := work->>'sourceId';
-  if source is not null then
+  chosen := work->>'sourceId';
+  if chosen is not null then
     if s.kind = 'combatant' then
-      select to_jsonb(c) into found_row from public.combatants c where id = source and (owner_id = p_actor
+      select to_jsonb(c) into found_row from public.combatants c where id = chosen and (owner_id = p_actor
         or (status = 'published' and id <> all (eights_private.hidden_ids('combatant'))));
     else
-      select to_jsonb(a) into found_row from public.arenas a where id = source and (owner_id = p_actor
+      select to_jsonb(a) into found_row from public.arenas a where id = chosen and (owner_id = p_actor
         or (status = 'published' and id <> all (eights_private.hidden_ids('arena'))));
     end if;
     if found_row is null then perform eights_private.fail('invalid', 'That creation is not available. Choose another or make a new one.'); end if;
     work := work || jsonb_build_object('name', found_row->'name', 'bio', found_row->'bio', 'houseRules', coalesce(found_row->'rules', '""'));
-    new_id := source;
+    new_id := chosen;
     secret := found_row->>'status' = 'stashed';
   end if;
   if trim(work->>'name') = '' then perform eights_private.fail('invalid', 'Give it a name first.'); end if;
