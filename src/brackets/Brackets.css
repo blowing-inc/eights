@@ -1,0 +1,160 @@
+/* Brackets only. Everything is prefixed bk- or tree-. Tokens are in index.css and
+   a round keeps the shared styles in Round.css. */
+.bk-page { display: grid; gap: var(--space-5); max-width: 720px; margin: 0 auto; padding: var(--space-4); }
+.bk-page[data-wide=true] { max-width: var(--round-width); }
+.bk-page > *, .bk-stack > * { min-width: 0; }
+.bk-stack { display: flex; flex-direction: column; gap: var(--space-4); }
+:is(.bk-page, .bk-stack, .bk-settings, .bk-panel) :is(h2, h3, h4, p) { margin: 0; overflow-wrap: anywhere; }
+.bk-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.bk-head h2 { font-size: var(--text-xl); font-weight: 700; letter-spacing: -0.01em; }
+.bk-head p { flex-basis: 100%; font-size: var(--text-md); color: var(--color-text-secondary); }
+.bk-page h3 { font-size: var(--text-lg); font-weight: 700; }
+.bk-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.bk-note { font-size: var(--text-sm); color: var(--color-text-secondary); line-height: 1.45; }
+.bk-panel { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
+.bk-panel[data-tone=warning] { background: var(--color-background-warning); border-color: var(--color-border-warning); }
+.bk-panel[data-tone=danger] { background: var(--color-background-danger); border-color: var(--color-border-danger); }
+.bk-panel[data-tone=success] { background: var(--surface-won); border-color: var(--color-border-success); }
+
+.bk-button {
+  min-height: var(--control-height);
+  padding: 8px 18px;
+  font-size: var(--text-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  color: var(--color-text-primary);
+  background: var(--surface-card);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--border-radius-md);
+  cursor: pointer;
+}
+.bk-button:hover { border-color: currentColor; }
+.bk-button[data-kind=primary] { color: var(--color-background-primary); background: var(--color-text-primary); border-color: var(--color-text-primary); }
+.bk-button[data-kind=danger] { color: var(--color-text-danger); border-color: var(--color-border-danger); }
+.bk-button[data-kind=quiet] { font-weight: 400; color: var(--color-text-secondary); background: none; border-color: transparent; }
+.bk-button[data-wide=true] { width: 100%; }
+
+.bk-field { display: block; font-size: var(--text-sm); color: var(--color-text-secondary); }
+.bk-field :is(input, textarea, select) { display: block; width: 100%; min-height: var(--control-height); margin-top: 4px; padding: 10px 12px; }
+.bk-field select { color: var(--color-text-primary); background: var(--color-background-secondary); border: 1px solid var(--color-border-secondary); border-radius: var(--border-radius-md); font-size: 16px; }
+.bk-field textarea { resize: vertical; line-height: 1.4; }
+.bk-error { font-size: var(--text-sm); color: var(--color-text-danger); }
+
+/* Settings */
+.bk-settings { display: flex; flex-direction: column; gap: var(--space-5); }
+.bk-settings fieldset { border: 0; min-width: 0; }
+.bk-settings legend { margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: 600; color: var(--color-text-secondary); }
+.bk-sizes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+.bk-sizes legend { grid-column: 1 / -1; }
+.bk-sizes label, .bk-choices label { position: relative; background: var(--surface-card); border: 1px solid var(--color-border-secondary); border-radius: var(--border-radius-md); cursor: pointer; }
+.bk-sizes label { display: flex; flex-direction: column; align-items: center; padding: var(--space-3) var(--space-1); }
+.bk-sizes strong { font-size: var(--text-xl); line-height: 1.2; }
+.bk-settings small { display: block; font-size: var(--text-xs); line-height: 1.4; color: var(--color-text-tertiary); }
+.bk-sizes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.bk-choices { display: flex; flex-direction: column; gap: var(--space-2); }
+.bk-choices label { display: flex; gap: var(--space-3); padding: var(--space-3); }
+.bk-choices input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--color-accent); }
+.bk-choices strong { display: block; font-size: var(--text-md); font-weight: 500; }
+:is(.bk-sizes, .bk-choices) label[data-picked=true] { background: var(--surface-picked); border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+:is(.bk-sizes, .bk-choices) label:has(:focus-visible) { outline: 3px solid var(--color-text-primary); outline-offset: 2px; }
+.bk-settings fieldset:disabled { opacity: .6; }
+.bk-setting { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 56px; padding: 6px 0; border-bottom: 1px solid var(--color-border-tertiary); font-size: var(--text-md); }
+.bk-setting > div:first-child { min-width: 0; }
+.bk-stepper { flex: none; display: flex; align-items: center; gap: var(--space-2); }
+.bk-stepper button { width: 40px; height: 40px; font-size: 18px; color: var(--color-text-primary); background: var(--surface-control); border: 1px solid var(--color-border-secondary); border-radius: 50%; cursor: pointer; }
+.bk-stepper output { min-width: 2ch; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bk-summary { display: grid; gap: var(--space-3); font-size: var(--text-md); }
+.bk-summary dt { font-size: var(--text-xs); font-weight: 600; color: var(--color-text-tertiary); }
+.bk-summary dd { margin: 2px 0 0; overflow-wrap: anywhere; line-height: 1.45; }
+
+/* People */
+.bk-people { list-style: none; display: grid; gap: var(--space-2); padding: 0; }
+.bk-people li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-height: 52px; padding: 8px 12px; background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); }
+.bk-people .bk-person { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.bk-people small { font-size: var(--text-sm); color: var(--color-text-secondary); }
+.bk-people small[data-tone=success] { color: var(--color-text-success); }
+
+/* Tree. The same list is stages in order, or two sides that meet in the middle. */
+.tree-frame { container: tree / inline-size; }
+.tree { display: flex; flex-direction: column; gap: var(--space-5); }
+.tree ol { list-style: none; display: grid; gap: var(--space-2); padding: 0; }
+.tree h3, .tree-mirror { font-size: var(--text-sm); font-weight: 600; color: var(--color-text-secondary); }
+.tree h3 { margin: 0 0 var(--space-2); }
+.tree-mirror { display: none; }
+.tree-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 10px 8px;
+  text-align: left;
+  color: var(--color-text-primary);
+  background: var(--surface-card);
+  border: 1px solid var(--color-border-secondary);
+  border-radius: var(--border-radius-md);
+}
+button.tree-card { cursor: pointer; }
+button.tree-card:hover { border-color: var(--color-text-secondary); }
+.tree-card[data-current=true] { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.tree-card[data-affected=true] { border-color: var(--color-text-warning); border-style: dashed; }
+.tree-round { display: flex; flex-wrap: wrap; gap: 0 8px; font-size: var(--text-xs); line-height: 1.5; color: var(--color-text-tertiary); }
+.tree-round strong { color: var(--color-text-info); }
+.tree-round strong[data-tone=warning] { color: var(--color-text-warning); }
+.tree-entrant { display: flex; align-items: center; gap: 6px; min-height: 28px; font-size: var(--text-sm); line-height: 1.25; }
+.tree-entrant + .tree-entrant { border-top: 1px solid var(--color-border-tertiary); }
+.tree-name { flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tree-entrant[data-state=win] .tree-name { font-weight: 700; }
+.tree-entrant[data-state=win] .tree-mark { color: var(--color-text-success); font-weight: 700; }
+.tree-entrant[data-state=out] { color: var(--color-text-tertiary); }
+.tree-entrant:is([data-state=hidden], [data-state=pending]) { color: var(--color-text-tertiary); font-size: var(--text-xs); }
+.tree-change { margin-top: 2px; font-size: var(--text-xs); line-height: 1.35; color: var(--color-text-success); overflow-wrap: anywhere; }
+@container tree (min-width: 560px) {
+  .tree-stage:not(:last-child) ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Two sides, once there is at least 130px for a name. A container query cannot read
+   the number of columns, so each field size repeats the same placement. */
+.tree-cell { min-width: 0; }
+@container tree (min-width: 480px) {
+  [data-size="4"] > .tree { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--rows), auto); gap: 0; }
+  [data-size="4"] > .tree :is(.tree-stage, ol) { display: contents; }
+  [data-size="4"] > .tree :is(h3, .tree-mirror) { display: block; grid-area: 1 / var(--column); margin: 0 4px var(--space-2); text-align: center; }
+  [data-size="4"] > .tree .tree-cell { --joined: 1; position: relative; display: flex; align-items: center; grid-row: calc(var(--row) + 1) / span var(--span); grid-column: var(--column); padding: 5px 9px; }
+}
+@container tree (min-width: 720px) {
+  [data-size="8"] > .tree { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--rows), auto); gap: 0; }
+  [data-size="8"] > .tree :is(.tree-stage, ol) { display: contents; }
+  [data-size="8"] > .tree :is(h3, .tree-mirror) { display: block; grid-area: 1 / var(--column); margin: 0 4px var(--space-2); text-align: center; }
+  [data-size="8"] > .tree .tree-cell { --joined: 1; position: relative; display: flex; align-items: center; grid-row: calc(var(--row) + 1) / span var(--span); grid-column: var(--column); padding: 5px 9px; }
+}
+@container tree (min-width: 960px) {
+  [data-size="16"] > .tree { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--rows), auto); gap: 0; }
+  [data-size="16"] > .tree :is(.tree-stage, ol) { display: contents; }
+  [data-size="16"] > .tree :is(h3, .tree-mirror) { display: block; grid-area: 1 / var(--column); margin: 0 4px var(--space-2); text-align: center; }
+  [data-size="16"] > .tree .tree-cell { --joined: 1; position: relative; display: flex; align-items: center; grid-row: calc(var(--row) + 1) / span var(--span); grid-column: var(--column); padding: 5px 9px; }
+}
+@container tree (min-width: 1200px) {
+  [data-size="32"] > .tree { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--rows), auto); gap: 0; }
+  [data-size="32"] > .tree :is(.tree-stage, ol) { display: contents; }
+  [data-size="32"] > .tree :is(h3, .tree-mirror) { display: block; grid-area: 1 / var(--column); margin: 0 4px var(--space-2); text-align: center; }
+  [data-size="32"] > .tree .tree-cell { --joined: 1; position: relative; display: flex; align-items: center; grid-row: calc(var(--row) + 1) / span var(--span); grid-column: var(--column); padding: 5px 9px; }
+}
+/* Lines between a round and the two that feed it. Drawn only where --joined is set,
+   since the stacked list has nothing to join. */
+.tree-cell::before, .tree-cell::after { content: none; }
+@container tree (min-width: 480px) {
+  [data-size="4"] > .tree .tree-cell:not([data-side=center])::after { content: ""; position: absolute; top: 50%; width: 9px; border-top: 2px solid var(--color-border-primary); }
+  [data-size="4"] > .tree .tree-cell:not([data-first=true], [data-side=center])::before { content: ""; position: absolute; top: 25%; bottom: calc(25% - 2px); width: 9px; border: 0 solid var(--color-border-primary); border-width: 0 2px; }
+}
+@container tree (min-width: 720px) {
+  [data-size="8"] > .tree .tree-cell:not([data-side=center])::after { content: ""; position: absolute; top: 50%; width: 9px; border-top: 2px solid var(--color-border-primary); }
+  [data-size="8"] > .tree .tree-cell:not([data-first=true], [data-side=center])::before { content: ""; position: absolute; top: 25%; bottom: calc(25% - 2px); width: 9px; border: 0 solid var(--color-border-primary); border-width: 0 2px; }
+}
+@container tree (min-width: 960px) {
+  [data-size="16"] > .tree .tree-cell:not([data-side=center])::after { content: ""; position: absolute; top: 50%; width: 9px; border-top: 2px solid var(--color-border-primary); }
+  [data-size="16"] > .tree .tree-cell:not([data-first=true], [data-side=center])::before { content: ""; position: absolute; top: 25%; bottom: calc(25% - 2px); width: 9px; border: 0 solid var(--color-border-primary); border-width: 0 2px; }
+}
+@container tree (min-width: 1200px) {
+  [data-size="32"] > .tree .tree-cell:not([data-side=center])::after { content: ""; position: absolute; top: 50%; width: 9px; border-top: 2px solid var(--color-border-primary); }
+  [data-size="32"] > .tree .tree-cell:not([data-first=true], [data-side=center])::before { content: ""; position: absolute; top: 25%; bottom: calc(25% - 2px); width: 9px; border: 0 solid var(--color-border-primary); border-width: 0 2px; }
+}
