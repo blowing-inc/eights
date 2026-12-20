@@ -22,9 +22,10 @@ export function useActions(act) {
       requests.current.delete(key)
       return result || true
     } catch (error) {
-      if (error.code) requests.current.delete(key)
+      const isAnswered = error.code && error.code !== 'offline'
+      if (isAnswered) requests.current.delete(key)
       setProblem({ action, code: error.code, payload,
-        text: error.code ? error.message : 'Could not confirm that. Check your connection and try again.' })
+        text: isAnswered ? error.message : 'Could not confirm that. Check your connection and try again.' })
       return null
     } finally {
       running.current = false

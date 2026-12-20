@@ -181,3 +181,25 @@ button.tree-card:hover { border-color: var(--color-text-secondary); }
 .bk-arena p span { font-weight: 600; color: var(--color-text-primary); }
 .bk-field-grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-3); padding: 0; }
 .bk-field-grid > li { justify-content: space-between; }
+
+/* Opening */
+.bk-spotlight { display: grid; gap: var(--space-4); padding: var(--space-5); background: var(--surface-card); border: 1px solid var(--color-border-secondary); border-radius: var(--border-radius-xl); }
+.bk-spotlight :is(h3, p) { margin: 0; overflow-wrap: anywhere; }
+.bk-spotlight h3 { margin: 4px 0 var(--space-2); font-size: clamp(26px, 7vw, 40px); font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; }
+.bk-spotlight p { font-size: var(--text-md); line-height: 1.5; white-space: pre-line; color: var(--color-text-secondary); }
+.bk-spotlight p + p { margin-top: var(--space-2); }
+.bk-spotlight .round-eyebrow { font-size: var(--text-xs); color: var(--color-text-tertiary); }
+.bk-spotlight-art { width: min(100%, 280px); aspect-ratio: 1; }
+.bk-roll { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0; }
+.bk-roll li { display: flex; align-items: center; gap: 8px; min-height: 36px; max-width: 100%; padding: 0 10px 0 0; font-size: var(--text-sm); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); overflow: hidden; }
+.bk-roll li > span:only-child { padding-left: 10px; }
+.bk-roll span { min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 600px) { .bk-spotlight[data-kind=combatants] { grid-template-columns: 280px minmax(0, 1fr); align-items: center; } }
+
+/* Sheets over the game */
+.bk-sheet { width: min(100%, 640px); display: flex; flex-direction: column; overflow: hidden; background: var(--color-background-tertiary) !important; }
+.bk-sheet[data-wide=true] { width: min(100%, 1360px); }
+.bk-sheet > header { flex: none; background: none; }
+.bk-sheet > header h2 { font-size: var(--text-xl); overflow-wrap: anywhere; min-width: 0; }
+.bk-sheet-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px var(--space-4); margin: 0 -4px; }
+.bk-sheet > footer { flex: none; padding-top: var(--space-3); border-top: 1px solid var(--color-border-tertiary); }
