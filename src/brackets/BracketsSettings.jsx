@@ -1,13 +1,6 @@
 import { useEffect, useState } from 'react'
-import { FIELD_SIZES } from './bracketLayout.js'
+import { FIELD_SIZES, MAX_ARENAS, normalizeBracketSettings, playlistProblem, withFieldSize } from '../bracketRules.js'
 import './Brackets.css'
-
-export const defaultBracketSettings = {
-  fieldSize: 16, arenaCount: 8, arenaSource: 'players', playerArenaCount: 4, playlistId: null, playlistName: null,
-  arenaDeal: 'stage', revealField: 'announce', hideArenaPool: false,
-  isPublic: false, spectatorsAllowed: true, anonymousCombatants: false, blindVoting: false, biosRequired: false,
-  allowEvolutions: true, arenaEvolutionEnabled: false, allowMerges: true,
-}
 
 const SOURCES = [
   ['players', 'Player-created', 'Players fill every arena slot. Old favorites are welcome.'],
@@ -55,25 +48,7 @@ export function Stepper({ label, hint, value, min, max, onChange, disabled }) {
   </div>
 }
 
-// A change that keeps the rest of the settings consistent. The default pool is half
-// the field, so it follows the field until the host picks another number.
-export function withFieldSize(settings, fieldSize) {
-  const followed = settings.arenaCount === settings.fieldSize / 2
-  const arenaCount = followed ? fieldSize / 2 : settings.arenaCount
-  return { ...settings, fieldSize, arenaCount, playerArenaCount: mixedCount(settings.playerArenaCount, arenaCount) }
-}
-// A mixed pool needs at least one arena from each source.
-const mixedCount = (count, arenaCount) => Math.max(1, Math.min(count, arenaCount - 1))
-
-// What has to change before this room can start, or null.
-export function playlistProblem(settings, size) {
-  if (settings.arenaSource === 'players') return null
-  if (!settings.playlistId) return { kind: 'missing' }
-  const need = settings.arenaSource === 'mixed' ? settings.arenaCount - settings.playerArenaCount : settings.arenaCount
-  return size !== undefined && size < need ? { kind: 'small', have: size, need } : null
-}
-
-function PlaylistPicker({ settings, api, onChange }) {
+function PlaylistPicker({ settings, api, set }) {
   const [playlists, setPlaylists] = useState(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -89,7 +64,7 @@ function PlaylistPicker({ settings, api, onChange }) {
     <label className="bk-field">Arena Playlist
       <select value={settings.playlistId || ''} onChange={event => {
         const playlist = playlists.find(p => p.id === event.target.value)
-        onChange({ ...settings, playlistId: playlist?.id || null, playlistName: playlist?.name || null })
+        set({ playlistId: playlist?.id || null, playlistName: playlist?.name || null })
       }} disabled={!playlists}>
         <option value="">{playlists ? 'Choose a Playlist' : 'Loading…'}</option>
         {settings.playlistId && !selected && <option value={settings.playlistId}>{settings.playlistName || 'Selected Playlist'}</option>}
@@ -102,12 +77,12 @@ function PlaylistPicker({ settings, api, onChange }) {
       <p><strong>{selected.name}</strong> has {problem.have} {problem.have === 1 ? 'arena' : 'arenas'} and this pool needs {problem.need}.</p>
       <div className="bk-row">
         {problem.have > 0 && settings.arenaSource === 'playlist' && <>
-          <button type="button" className="round-button" onClick={() => onChange({ ...settings, arenaCount: problem.have })}>Use {problem.have === 1 ? 'that arena' : 'all ' + problem.have}</button>
-          <button type="button" className="round-button" onClick={() => onChange({ ...settings, arenaSource: 'mixed', playerArenaCount: settings.arenaCount - problem.have })}>Players add {problem.need - problem.have}</button>
+          <button type="button" className="round-button" onClick={() => set({ arenaCount: problem.have })}>Use {problem.have === 1 ? 'that arena' : 'all ' + problem.have}</button>
+          <button type="button" className="round-button" onClick={() => set({ arenaSource: 'mixed', playerArenaCount: settings.arenaCount - problem.have })}>Players add {problem.need - problem.have}</button>
         </>}
         {problem.have > 0 && settings.arenaSource === 'mixed' && <button type="button" className="round-button"
-          onClick={() => onChange({ ...settings, playerArenaCount: settings.arenaCount - problem.have })}>Players add {settings.arenaCount - problem.have}</button>}
-        <button type="button" className="round-button" onClick={() => onChange({ ...settings, arenaSource: 'players' })}>Players bring them all</button>
+          onClick={() => set({ playerArenaCount: settings.arenaCount - problem.have })}>Players add {settings.arenaCount - problem.have}</button>}
+        <button type="button" className="round-button" onClick={() => set({ arenaSource: 'players' })}>Players bring them all</button>
       </div>
     </div>}
   </div>
@@ -116,8 +91,7 @@ function PlaylistPicker({ settings, api, onChange }) {
 // Settings for a bracket, before the draft starts. Saves nothing itself.
 //   api   { playlists() } resolving to [{ id, name, arenaCount }]
 export default function BracketsSettings({ value: settings, onChange, api, disabled }) {
-  const set = change => onChange({ ...settings, ...change })
-  const maxArenas = 64
+  const set = change => onChange(normalizeBracketSettings({ ...settings, ...change }))
   return <div className="bk-settings">
     <fieldset className="bk-sizes" disabled={disabled}>
       <legend>Field</legend>
@@ -130,12 +104,12 @@ export default function BracketsSettings({ value: settings, onChange, api, disab
     <Choices label="Reveals" name="reveal-field" options={REVEALS} value={settings.revealField} disabled={disabled} onChange={revealField => set({ revealField })} />
 
     <Choices label="Arenas" name="arena-source" options={SOURCES} value={settings.arenaSource} disabled={disabled}
-      onChange={arenaSource => set({ arenaSource, ...(arenaSource === 'mixed' && { arenaCount: Math.max(2, settings.arenaCount), playerArenaCount: mixedCount(settings.playerArenaCount, Math.max(2, settings.arenaCount)) }) })} />
-    {settings.arenaSource !== 'players' && <PlaylistPicker settings={settings} api={api} onChange={onChange} />}
+      onChange={arenaSource => set({ arenaSource })} />
+    {settings.arenaSource !== 'players' && <PlaylistPicker settings={settings} api={api} set={set} />}
     <div>
       <Stepper label="Arenas in the pool" hint={settings.arenaCount === 1 ? 'One arena for the whole bracket' : 'The default is half the field'} value={settings.arenaCount}
-        min={settings.arenaSource === 'mixed' ? 2 : 1} max={maxArenas} disabled={disabled}
-        onChange={arenaCount => set({ arenaCount, playerArenaCount: mixedCount(settings.playerArenaCount, arenaCount) })} />
+        min={settings.arenaSource === 'mixed' ? 2 : 1} max={MAX_ARENAS} disabled={disabled}
+        onChange={arenaCount => set({ arenaCount })} />
       {settings.arenaSource === 'mixed' && <Stepper label="Filled by players" hint={settings.arenaCount - settings.playerArenaCount + ' from the Playlist'} value={settings.playerArenaCount}
         min={1} max={settings.arenaCount - 1} disabled={disabled} onChange={playerArenaCount => set({ playerArenaCount })} />}
       <Toggle label="Hide the arena pool" hint="Keep every arena secret until a matchup starts in it" value={settings.hideArenaPool} disabled={disabled} onChange={hideArenaPool => set({ hideArenaPool })} />

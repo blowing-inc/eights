@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advancingForm, playerArenaSlots, roundCell, roundName, shareLabel, stageName, stagesOf } from './bracketLayout.js'
+import { advancingForm, bracketVoting, leaders, nextReveal, nextRound, openingBracket, openingSteps, playerArenaSlots, revealRest, roundCell, roundName, shareLabel, stageName, stagesOf } from './bracketLayout.js'
 
 const all = size => Array.from({ length: Math.log2(size) }, (_, stage) =>
   Array.from({ length: size / 2 ** (stage + 1) }, (_, slot) => ({ stage, slot }))).flat()
@@ -61,4 +61,48 @@ it('advances the new form, not the one that fought', () => {
   expect(advancingForm({ winner })).toBe(winner)
   expect(advancingForm({ winner, evolution: { toId: 'b', toName: 'Steve with an Eye Patch' } }).id).toBe('b')
   expect(advancingForm({ draw: {} })).toBe(null)
+})
+
+describe('opening ceremony', () => {
+  const settings = { fieldSize: 4, arenaCount: 2, revealField: 'announce', hideArenaPool: false }
+  it('walks every reveal once and ends on the bracket', () => {
+    const seen = []
+    for (let at = { step: 'combatants', index: 1 }; at; at = nextReveal(at, settings)) seen.push(at.step + at.index)
+    expect(seen).toEqual(['combatants1', 'combatants2', 'combatants3', 'combatants4', 'arenas1', 'arenas2', 'bracket1'])
+  })
+  it('leaves out what the table keeps hidden', () => {
+    expect(openingSteps({ ...settings, revealField: 'meet' })).toEqual(['arenas', 'bracket'])
+    expect(openingSteps({ ...settings, revealField: 'meet', hideArenaPool: true })).toEqual(['bracket'])
+  })
+  it('offers the rest only when it saves a step', () => {
+    expect(revealRest({ step: 'combatants', index: 1 }, settings)).toEqual({ step: 'combatants', index: 4 })
+    expect(revealRest({ step: 'combatants', index: 3 }, settings)).toBe(null)
+  })
+  it('replays the draw without its results', () => {
+    const [first, final] = openingBracket([
+      { id: 'a', stage: 0, slot: 0, entrants: [{ combatantId: 'x' }], combatants: [{ id: 'x' }], winner: { id: 'x' } },
+      { id: 'b', stage: 1, slot: 0, entrants: [{ combatantId: 'x' }], combatants: [{ id: 'x' }], winner: { id: 'x' } },
+    ])
+    expect(first.winner).toBeUndefined()
+    expect(final.entrants).toEqual([{ state: 'pending' }])
+    expect(JSON.stringify(final)).not.toContain('x')
+  })
+})
+
+describe('at the table', () => {
+  const players = [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bot', isBot: true }, { id: 'c', name: 'Cy', left: true }]
+  it('counts bots but not a seat that left', () => {
+    expect(bracketVoting({ picks: { b: 'x' } }, players)).toMatchObject({ picked: 1, total: 2, hidden: false, pickers: { x: ['Bot'] }, votes: { x: 1 } })
+  })
+  it('shows only a count while votes are blind', () => {
+    expect(bracketVoting({ pickedCount: 1 }, players)).toEqual({ picked: 1, total: 2, hidden: true, pickers: {}, pickedIds: [], votes: {} })
+  })
+  it('names everyone level at the top', () => {
+    expect(leaders({ x: 2, y: 2 })).toEqual(['x', 'y'])
+    expect(leaders({})).toEqual([])
+  })
+  it('returns to a round under repair before going on', () => {
+    expect(nextRound([{ number: 1, winner: {} }, { number: 2, winner: {}, status: 'affected' }, { number: 3 }]).number).toBe(2)
+    expect(nextRound([{ number: 1, winner: {} }])).toBe(null)
+  })
 })
