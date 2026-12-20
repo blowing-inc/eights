@@ -1,0 +1,321 @@
+import { randomUUID } from 'node:crypto'
+import { expect } from '@playwright/test'
+import { api, button, capture, findCastForm, ok, pick, test, text } from './live-fixtures.js'
+import { bracketTable, career } from './bracket-live.js'
+
+const region = (page, name) => page.getByRole('region', { name })
+const winner = (page, name) => button(page, new RegExp('^' + name + ' wins'))
+
+test('a table builds a bracket and crowns a champion', async ({ table }) => {
+  const host = await table.seat({ username: 'Rowan' })
+  const guest = await table.seat({ guestName: 'Wren', phone: true })
+  const viewer = await table.seat({ guestName: 'Lark' })
+  await host.goto('/')
+  await button(host, /Create a room/).click()
+  await host.getByText('Brackets', { exact: true }).click()
+  await host.getByRole('radio', { name: /^4/ }).check()
+  await host.getByRole('switch', { name: 'Arena evolution' }).click()
+  await capture(host, 'New bracket')
+  await button(host, 'Create room').click()
+  await expect(host.getByRole('heading', { name: /^Room [A-Z0-9]{4}$/ })).toBeVisible()
+  const code = (await host.getByRole('heading', { name: /^Room / }).innerText()).slice(-4)
+  const bracket = bracketTable(table, code)
+  await bracket.enter(guest)
+  await bracket.enter(viewer, true)
+  await expect(host.getByRole('heading', { name: 'Players (2)' })).toBeVisible({ timeout: 15_000 })
+  await button(host, 'Start Draft').click()
+
+  // Everyone gets two combatants and one arena.
+  const names = new Map([[host, ['Teapot', 'Sun', 'Library']], [guest, ['Moon', 'Duck', 'Car Park']]])
+  async function write(page, slot, name) {
+    const form = region(page, slot)
+    await form.getByLabel(slot + ' name').fill(name)
+    await form.getByRole('button', { name: 'Submit', exact: true }).click()
+    await expect(form.getByText('Submitted', { exact: true })).toBeVisible()
+  }
+  await write(host, 'Combatant 1', 'Teapot')
+  await write(host, 'Combatant 2', 'Sun')
+  await write(host, 'Arena 1', 'Library')
+  await expect(text(guest, 'Teapot')).toHaveCount(0)
+  await write(guest, 'Combatant 1', 'Moon')
+  await write(guest, 'Arena 1', 'Car Park')
+
+  // Unfinished words stay with whoever wrote them when an assignment is passed off.
+  await region(guest, 'Combatant 2').getByLabel('Combatant 2 name').fill('Private idea')
+  await expect(region(guest, 'Combatant 2').getByText('Saved privately ✓')).toBeVisible()
+  await region(guest, 'Combatant 2').getByRole('button', { name: 'Pass off' }).click()
+  await button(guest, 'Put it on the Block').click()
+  await button(host, 'Take on a combatant').click({ timeout: 15_000 })
+  await expect(region(host, 'Combatant 3').getByLabel('Combatant 3 name')).toHaveValue('')
+  await write(host, 'Combatant 3', 'Duck')
+  await capture(guest, 'Draft on a phone')
+
+  await button(host, /Review the field/).click()
+  await button(host, 'Veto Moon').click()
+  await host.getByLabel('Reason (optional)').fill('Too close to the Sun')
+  await button(host, 'Ask Wren for another').click()
+  await expect(guest.getByText(/Too close to the Sun/)).toBeVisible({ timeout: 15_000 })
+  await write(guest, 'Combatant 1', 'Goose')
+  await button(host, /Approve all/).click({ timeout: 15_000 })
+  await capture(host, 'Host review')
+  await button(host, 'Shuffle the bracket').click()
+
+  // The ceremony moves together. One person can look away without changing anything.
+  await expect(guest.getByRole('heading', { name: 'Meet the field' })).toBeVisible({ timeout: 15_000 })
+  await button(guest, 'Skip for me').click()
+  await expect(guest.getByText(/sitting out the introductions/)).toBeVisible()
+  await expect(viewer.getByRole('heading', { name: 'Meet the field' })).toBeVisible()
+  await button(host, /Show the other/).click()
+  await button(host, 'On to the arenas').click()
+  await button(host, 'Next arena').click()
+  await button(host, 'Reveal the bracket').click()
+  for (const page of [guest, viewer]) await expect(page.getByRole('heading', { name: 'The bracket' })).toBeVisible({ timeout: 15_000 })
+  await capture(viewer, 'Opening bracket')
+  await button(host, 'Start Semifinal 1').click()
+
+  // Round one: everyone votes, the guest writes the evolution and the arena changes.
+  const first = (await bracket.row()).rounds[0]
+  const [a, b] = first.combatants.map(c => c.name)
+  await pick(guest, a).click({ timeout: 15_000 })
+  await pick(host, a).click()
+  await expect(host.getByText('2 of 2 picked')).toBeVisible({ timeout: 15_000 })
+  await button(guest, 'View Bracket').click()
+  await capture(guest, 'Bracket on a phone')
+  await guest.goBack()
+  await expect(pick(guest, a)).toHaveAccessibleName('Your pick: ' + a)
+  await winner(host, a).click()
+  await button(host, 'Evolve ' + a + '…').click()
+  await host.getByLabel('Or ask').selectOption({ label: await host.getByLabel('Or ask').locator('option').filter({ hasText: 'Wren' }).innerText() })
+  await button(host, 'Ask them').click()
+  await guest.getByLabel('New name').fill(a + ' the Second', { timeout: 15_000 })
+  await guest.reload()
+  await expect(guest.getByLabel('New name')).toHaveValue(a + ' the Second', { timeout: 15_000 })
+  await button(guest, 'Confirm evolution').click()
+  await expect(host.getByText(a + ' beat ' + b + ' and became ' + a + ' the Second.')).toBeVisible({ timeout: 15_000 })
+  await button(host, /^Evolve .*…$/).click()
+  await button(host, 'I’ll write it').click()
+  await host.getByLabel('New name').fill('Flooded ' + first.arena.name)
+  await button(host, 'Confirm arena evolution').click()
+  await expect.poll(async () => (await bracket.row()).rounds[0].arenaEvolution?.toName).toBe('Flooded ' + first.arena.name)
+
+  // Round two is a merge, with nobody out of the running.
+  await button(host, 'Start Semifinal 2').click()
+  await button(host, 'Draw and merge…').click()
+  await region(host, 'Merge them').getByRole('button').first().click()
+  await button(host, 'I’ll write it').click()
+  await host.getByLabel('Name', { exact: true }).fill('The Committee')
+  await button(host, 'Confirm merge').click()
+
+  await button(host, 'Start Final').click()
+  await expect(text(viewer, 'The Committee')).toBeVisible({ timeout: 15_000 })
+  await capture(viewer, 'Final as a spectator')
+  await winner(host, 'The Committee').click()
+  await button(host, 'Keep them as they are').click()
+
+  await expect(host.getByRole('heading', { name: 'Championship review' })).toBeVisible()
+  await button(host, 'Open the vote for Most memorable combatant').click()
+  for (const page of [host, guest]) {
+    const ballot = page.getByRole('group', { name: 'Most memorable combatant ballot' })
+    await ballot.getByRole('button', { name: 'The Committee' }).click({ timeout: 15_000 })
+    await ballot.getByRole('button', { name: 'Lock in' }).click()
+  }
+  const champion = (await bracket.row()).championship.champions[0]
+  expect(await career(champion.id)).toMatchObject({ wins: 0, status: 'stashed' })
+  await capture(host, 'Championship review')
+  await button(host, 'Publish championship').click({ timeout: 15_000 })
+  await button(host, 'Publish', { exact: true }).last().click()
+  await expect(host.getByRole('heading', { name: 'Bracket ' + code })).toBeVisible()
+  await expect.poll(() => career(champion.id)).toMatchObject({ wins: 1, status: 'published' })
+  await capture(guest, 'Champion on a phone')
+
+  // The story is readable by a stranger and its ancestors hold no title.
+  const stranger = await table.seat()
+  await stranger.goto('/?room=' + code)
+  await expect(stranger.getByRole('region', { name: 'Champion', exact: true })).toContainText('The Committee')
+  await stranger.goto('/')
+  await button(stranger, /The Archive/).click()
+  await button(stranger, 'All forms').click()
+  await findCastForm(stranger, 'The Committee')
+  await stranger.getByRole('button').filter({ hasText: 'The Committee' }).first().click()
+  await expect(region(stranger, 'Career')).toContainText('Champion')
+  await capture(stranger, 'Career in The Cast')
+  expect(names.size).toBe(2)
+})
+
+test('nothing hidden can be read by a player, a spectator or an outsider', async ({ table }) => {
+  const host = await table.seat({ username: 'Quinn' })
+  const guest = await table.seat({ guestName: 'Finch' })
+  const viewer = await table.seat({ guestName: 'Swift' })
+  const bracket = bracketTable(table, 'HUSH')
+  await bracket.create([host, guest], { fieldSize: 4, arenaCount: 2, revealField: 'meet', hideArenaPool: true, anonymousCombatants: true, blindVoting: true })
+  await bracket.act(host, 'start_draft')
+  await bracket.act(viewer, 'spectate', { name: 'Swift' })
+  const made = await bracket.fill([host, guest], (kind, i) => 'Hush ' + kind + ' ' + i)
+  await bracket.act(host, 'approve_all')
+  await bracket.act(host, 'begin_opening')
+
+  const fighters = made.filter(m => m.kind === 'combatant')
+  // Everything one person can reach: their view, the public row and every catalog table.
+  async function reach(page) {
+    const token = page && table.actor(page).token
+    const read = async (name, columns = '*') => {
+      const request = api.from(name).select(columns)
+      const { data } = await (token ? request.setHeader('x-eights-session', token) : request)
+      return data || []
+    }
+    return JSON.stringify([await bracket.view(page), await bracket.row(), ...await Promise.all(['combatants', 'arenas', 'combatant_portraits', 'combatant_groups', 'awards', 'votes'].map(n => read(n)))])
+  }
+  for (const [page, who] of [[guest, 'player'], [viewer, 'spectator'], [null, 'outsider']]) {
+    const seen = await reach(page)
+    for (const entry of made) if (entry.page !== page) expect(seen, who + ' before play').not.toContain(entry.name)
+  }
+
+  const live = await bracket.startNext(host)
+  const shown = live.combatants.map(c => c.name)
+  for (const page of [viewer, null]) {
+    const seen = await reach(page)
+    for (const entry of fighters) expect(seen.includes(entry.name)).toBe(shown.includes(entry.name))
+    expect(await bracket.view(page)).toMatchObject({ settings: { anonymousCombatants: true } })
+  }
+  // A fighter on the table has no maker yet, anywhere.
+  const onShow = (await bracket.view(viewer)).rounds.find(r => r.id === live.id)
+  for (const c of onShow.combatants) for (const key of ['ownerId', 'ownerName', 'submittedBy', 'submittedByName', 'isExisting']) expect(c).not.toHaveProperty(key)
+
+  await bracket.act(guest, 'pick', { roundId: live.id, voteNumber: live.voteNumber, combatantId: live.combatants[0].id })
+  const voting = (await bracket.view(viewer)).rounds.find(r => r.id === live.id)
+  expect(voting.pickedCount).toBe(1)
+  expect(JSON.stringify(voting)).not.toContain(table.actor(guest).id)
+  expect((await bracket.view(guest)).you.pick).toBe(live.combatants[0].id)
+
+  // The host's review is for the host alone, and only the host drives the ceremony.
+  expect((await bracket.view(guest)).draft?.review).toBeUndefined()
+  expect(await bracket.refused(guest, 'resolve', { roundId: live.id, winnerId: live.combatants[0].id })).toBe('not_allowed')
+  const { rounds } = await bracket.act(host, 'resolve', { roundId: live.id, winnerId: live.combatants[0].id })
+  const done = rounds.find(r => r.id === live.id)
+  expect(done.combatants[1].ownerName).toBeTruthy()
+  expect(done.combatants[0].ownerName).toBeUndefined()
+
+  // A late joiner restores exactly what the table has seen.
+  await bracket.enter(guest)
+  await expect(guest.getByText(/Semifinal 1/).first()).toBeVisible()
+  await button(guest, 'View Bracket').click()
+  await expect(guest.getByText('Hidden until they meet').first()).toBeVisible()
+  await capture(guest, 'Hidden opponents')
+})
+
+test('a correction repairs only what depended on it', async ({ table }) => {
+  const host = await table.seat({ username: 'Marlow' })
+  const guest = await table.seat({ guestName: 'Pip' })
+  const bracket = bracketTable(table, 'GREG')
+  await bracket.create([host, guest], { fieldSize: 8, arenaCount: 1, arenaEvolutionEnabled: true })
+  await bracket.toPlay(host, [host, guest])
+  const played = []
+  for (let i = 0; i < 4; i++) played.push(await bracket.playNext(host))
+  const q1 = await bracket.playNext(host)
+  expect(q1.combatants[0].id).toBe(played[0].winner.id)
+
+  // The other semifinal waits on a writer when the mistake is noticed.
+  const s2 = await bracket.startNext(host)
+  await bracket.act(guest, 'pick', { roundId: s2.id, voteNumber: s2.voteNumber, combatantId: s2.combatants[0].id })
+  await bracket.act(host, 'request_evolution', { roundId: s2.id, winnerId: s2.combatants[0].id, writerId: table.actor(guest).id })
+  expect((await bracket.view(guest)).you.writing).toHaveLength(1)
+
+  await bracket.enter(host)
+  await button(host, 'Correct an earlier round').click()
+  await button(host, 'Correct Quarterfinal 1').click()
+  await host.getByRole('radio', { name: new RegExp(played[0].combatants[1].name + ' won') }).check()
+  await button(host, 'See what changes').click()
+  await expect(region(host, 'Rounds to repair')).toContainText('Semifinal 1')
+  await capture(host, 'Correction preview')
+  const before = await bracket.row()
+  await button(host, 'Correct and revise').click()
+  await expect.poll(async () => (await bracket.view(host)).repair?.path).toBe('revise')
+  const after = await bracket.view(host)
+  expect(after.rounds.find(r => r.id === s2.id).combatants).toEqual(before.rounds.find(r => r.id === s2.id).combatants)
+  const repaired = after.rounds.find(r => r.id === q1.id)
+  expect(repaired).toMatchObject({ status: 'affected', superseded: [{ winner: { id: q1.winner.id } }] })
+  expect(repaired.picks || {}).toEqual({})
+  expect(repaired.arena.name).toBe(q1.arena.name)
+  expect(await bracket.refused(guest, 'pick', { roundId: q1.id, voteNumber: q1.voteNumber, combatantId: q1.winner.id })).toMatch(/stale/)
+  await bracket.act(host, 'revise_round', { roundId: q1.id, winnerId: repaired.combatants[1].id })
+  expect((await bracket.view(host)).repair).toBeNull()
+
+  // The same mistake again, replayed by the table this time.
+  const change = { winnerId: played[0].winner.id }
+  const look = await ok(api.rpc('eights_bracket_preview', { p_room_id: 'GREG', p_payload: { roundId: played[0].id, change } }).setHeader('x-eights-session', table.actor(host).token))
+  await bracket.act(host, 'apply_correction', { roundId: played[0].id, change, previewToken: look.previewToken, path: 'replay' })
+  expect(await bracket.refused(host, 'apply_correction', { roundId: played[0].id, change, previewToken: look.previewToken, path: 'replay' })).toBe('stale')
+  const again = await bracket.startNext(host)
+  expect(again.id).toBe(q1.id)
+  expect(again.voteNumber).toBeGreaterThan(q1.voteNumber)
+  await bracket.act(host, 'resolve', { roundId: again.id, winnerId: again.combatants[0].id })
+
+  // The request outlived both corrections, and can still be taken back.
+  const open = (await bracket.view(host)).rounds.find(r => r.id === s2.id)
+  if (open.evolutionPending) await bracket.act(host, 'take_back', { roundId: s2.id, kind: 'evolution' })
+  await bracket.startNext(host).catch(() => {})
+  await bracket.act(host, 'resolve', { roundId: s2.id, winnerId: s2.combatants[0].id })
+
+  // Publishing credits the story as corrected, once, even when asked twice.
+  await bracket.playNext(host, () => ({ draw: true }))
+  const final = await bracket.view(host)
+  expect(final.championship.champions).toHaveLength(2)
+  expect(final.championship.runnerUp).toBeNull()
+  const requestId = randomUUID()
+  await bracket.act(host, 'publish', {}, { requestId })
+  await bracket.act(host, 'publish', {}, { requestId })
+  expect(await career(played[0].winner.id)).toMatchObject({ wins: 2, losses: 0, draws: 1 })
+  expect(await career(played[0].combatants[1].id)).toMatchObject({ wins: 0, losses: 1 })
+  expect(await bracket.refused(host, 'undo_last')).toBe('not_allowed')
+})
+
+test('a Playlist supplies the pool and an early end can be picked up again', async ({ table }) => {
+  const host = await table.seat({ username: 'Sable' })
+  const guest = await table.seat({ guestName: 'Jay', phone: true })
+  const bracket = bracketTable(table, 'DECK')
+  const owner = table.actor(host)
+  const signed = request => request.setHeader('x-eights-session', owner.token)
+  const playlistId = randomUUID()
+  const arenas = ['Pier', 'Attic', 'Moonbase'].map((name, i) => ({ id: 'deck-arena-' + i, name, owner_id: owner.id, owner_name: owner.name, status: 'published', source: 'created' }))
+  await ok(signed(api.from('arenas').insert(arenas)))
+  await ok(signed(api.from('arena_playlists').insert({ id: playlistId, name: 'Small places', owner_id: owner.id, owner_name: owner.name, status: 'stashed' })))
+  await ok(signed(api.from('arena_playlist_slots').insert(arenas.map((a, i) => ({ playlist_id: playlistId, arena_id: a.id, position: i })))))
+
+  const pool = { fieldSize: 4, arenaCount: 5, arenaSource: 'playlist', playlistId, playlistName: 'Small places' }
+  await bracket.create([host, guest], pool)
+  await bracket.enter(guest)
+  await bracket.enter(host)
+  await button(host, 'Start Draft').click()
+  await expect(host.getByRole('alert')).toContainText('Choose Change in Settings')
+  expect((await bracket.row()).phase).toBe('lobby')
+  await button(host, 'Change', { exact: true }).click()
+  await button(host, 'Players add 2').click()
+  await button(host, 'Save settings').click()
+  await button(host, 'Start Draft').click()
+  await expect(host.getByRole('heading', { name: 'The Fight Card' })).toBeVisible()
+  const mine = [...(await bracket.view(host)).draft.mine, ...(await bracket.view(guest)).draft.mine]
+  expect(mine.filter(s => s.kind === 'arena')).toHaveLength(2)
+
+  await bracket.fill([host, guest])
+  await bracket.act(host, 'approve_all')
+  await bracket.act(host, 'begin_opening')
+  await bracket.act(host, 'skip_opening')
+  const first = await bracket.playNext(host)
+  await bracket.act(host, 'end_early')
+  expect(await career(first.winner.id)).toMatchObject({ wins: 0 })
+  await expect(guest.getByRole('region', { name: 'Ended early' })).toBeVisible({ timeout: 15_000 })
+
+  // The host finds it in The Chronicles and goes back to the table.
+  await host.goto('/')
+  await button(host, /The Chronicles/).click()
+  await button(host, /DECK/).click()
+  await button(host, 'Return to the table').click()
+  await button(host, 'Reopen this bracket').click()
+  await button(host, 'Reopen it').click()
+  await expect(button(host, 'Start Semifinal 2')).toBeVisible()
+  const reopened = await bracket.row()
+  expect(reopened.rounds[0].winner.id).toBe(first.winner.id)
+  expect(reopened.rounds[0].arena.name).toBe(first.arena.name)
+  await host.reload()
+  await expect(button(host, 'Start Semifinal 2')).toBeVisible()
+})

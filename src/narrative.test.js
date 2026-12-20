@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { bracket, fighter } from './bracketFixture.js'
 import { buildTickerMessages, roundOutcome } from './narrative.js'
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -209,6 +210,18 @@ describe('buildTickerMessages', () => {
     }
     const msgs = buildTickerMessages([room])
     expect(Array.isArray(msgs)).toBe(true)
+  })
+})
+
+describe('brackets in the ticker', () => {
+  const won = { winner: fighter('a2') }
+  const all = room => buildTickerMessages([room]).join(' ')
+  it('announces a published champion and never calls a merge a draw', () => {
+    expect(all(bracket(won))).toContain('A2 beat CD in the final.')
+    expect(all(bracket(won))).not.toMatch(/C and D fought to a draw|C vs D/)
+  })
+  it('stays quiet while the result can still change', () => {
+    expect(all(bracket(won, { phase: 'review', endedReason: undefined }))).not.toContain('A2')
   })
 })
 

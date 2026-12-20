@@ -284,4 +284,9 @@ export const AWARD_TYPE_LABELS = {
   most_creative_combatant:'Most Creative',
   best_evolution:         'Best Evolution',
   best_combatant:         'Best Combatant',
+  champion:               'Champion',
+  runner_up:              'Runner-up',
+  memorable_combatant:    'Most Memorable Combatant',
+  memorable_round:        'Most Memorable Round',
+  favorite_arena:         'Favorite Arena',
 }

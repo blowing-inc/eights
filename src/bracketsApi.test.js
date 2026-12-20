@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { rpc, from } = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }))
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ rpc, from }) }))
 
-import { bracketError, lobbyView, portraitsIn, spectateBracket } from './bracketsApi.js'
+import { bracketError, isCurrent, lobbyView, portraitsIn, spectateBracket } from './bracketsApi.js'
 import { getPlaylistSizes, sget } from './supabase.js'
 
 const stored = data => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { data }, error: null }) }) }) })
@@ -66,4 +66,13 @@ it('counts different arenas, not repeated places', async () => {
   from.mockReturnValue({ select: () => ({ in: async () => ({ data: [{ playlist_id: 'p', arena_id: 'a' }, { playlist_id: 'p', arena_id: 'a' }, { playlist_id: 'p', arena_id: 'b' }], error: null }) }) })
   expect(await getPlaylistSizes(['p'])).toEqual({ p: 2 })
   expect(await getPlaylistSizes([])).toEqual({})
+})
+
+describe('replies out of order', () => {
+  it('keeps the newest view on screen', () => {
+    expect(isCurrent({ _revision: 4 }, { _revision: 5 })).toBe(false)
+    // Private autosaves answer without a new revision.
+    expect(isCurrent({ _revision: 5 }, { _revision: 5 })).toBe(true)
+    expect(isCurrent(null, { _revision: 5 })).toBe(false)
+  })
 })

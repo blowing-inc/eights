@@ -75,6 +75,9 @@ export function lobbyView(room, playerId) {
     you: { id: playerId, role: seat ? 'player' : room.spectators?.some(s => s.id === playerId) ? 'spectator' : null, isHost, canHost: isHost } }
 }
 
+/** A slow reply must never replace something newer that is already on screen. */
+export const isCurrent = (next, shown) => Boolean(next) && (next._revision ?? 0) >= (shown?._revision ?? 0)
+
 /**
  * Keeps one bracket current and sends this player's actions.
  * The public room row says that something changed. Each device then asks for its own
@@ -96,7 +99,7 @@ export function useBracket(room, playerId, setRoom) {
     // Join the read already on its way. Anything that changes after it starts sends its own signal.
     reading.current ??= sget('room:' + latest.current.id).then(next => {
       reading.current = null
-      if (next && next._revision >= latest.current._revision) show(next)
+      if (isCurrent(next, latest.current)) show(next)
       return next
     })
     return reading.current
@@ -113,7 +116,7 @@ export function useBracket(room, playerId, setRoom) {
   const act = useCallback(async (action, payload = {}) => {
     try {
       const result = await send(latest.current, action, payload)
-      if (action !== 'preview_correction' && result) show(result)
+      if (action !== 'preview_correction' && isCurrent(result, latest.current)) show(result)
       return result
     } catch (reason) {
       // Someone else got there first. Show what they did along with the reason.

@@ -3,6 +3,7 @@ import { useBrowseState } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
 import PlayerStatsBlurb from '../components/PlayerStatsBlurb.jsx'
+import { Career } from '../components/Career.jsx'
 import { btn, inp, tab } from '../styles.js'
 import { getUserProfile, getPlayerRoomStats, getPlayerCombatants, getPlayerRooms, setFavoriteCombatant, getAwardsForPlayer } from '../supabase.js'
 import { AWARD_TYPE_LABELS } from '../awards.js'
@@ -69,6 +70,8 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
         <PlayerStatsBlurb stats={stats} favoriteName={profile?.favorite_combatant_name} />
       </div>
 
+      {stats?.brackets.entered > 0 && <Career overall={stats} classic={stats.classic} brackets={stats.brackets} onViewRoom={onViewRoom} />}
+
       {awards.length > 0 && (
         <>
           <h3 style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', margin: '0 0 10px' }}>
@@ -103,7 +106,7 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
           <div style={{ marginBottom: '1.5rem' }}>
             {games.map(g => {
               const dateStr = new Date(g.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-              const opponents = g.otherPlayers.length > 0 ? `vs ${g.otherPlayers.join(', ')}` : 'solo'
+              const opponents = g.otherPlayers.length > 0 ? `${g.headline ? 'with' : 'vs'} ${g.otherPlayers.join(', ')}` : 'solo'
               const clickable = !!onViewRoom
               return (
                 <div key={g.id}
@@ -112,13 +115,15 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
                       <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', letterSpacing: '0.04em' }}>{g.code}</span>
+                      {g.headline && <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Brackets</span>}
                       {g.seriesId && <span style={{ fontSize: 11, padding: '1px 5px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '0.5px solid var(--color-border-info)', borderRadius: 99 }}>Series</span>}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>{dateStr} · {opponents}</div>
+                    {g.headline && <div style={{ fontSize: 13, color: 'var(--color-text-primary)', marginTop: 2 }}>{g.headline}</div>}
                   </div>
-                  <span style={{ fontSize: 12, color: 'var(--color-text-secondary)', flexShrink: 0, marginLeft: 8 }}>
+                  {!g.headline && <span style={{ fontSize: 12, color: 'var(--color-text-secondary)', flexShrink: 0, marginLeft: 8 }}>
                     {g.roundWins}W – {g.roundLosses}L
-                  </span>
+                  </span>}
                 </div>
               )
             })}
