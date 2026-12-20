@@ -17,7 +17,8 @@ for (let sample = 1; sample <= 3; sample++) test('return to a 32-entry bracket, 
     if (!url.pathname.includes('/rest/v1/')) return
     const endpoint = url.pathname.split('/').pop()
     calls[endpoint] = (calls[endpoint] || 0) + 1
-    if (endpoint === 'rooms' && !url.searchParams.has('id')) unfilteredRooms++
+    // Opening the app also looks up this player's own active games, as Classic does.
+    if (endpoint === 'rooms' && !url.searchParams.has('id') && !url.searchParams.has('data->>phase')) unfilteredRooms++
   })
   const timings = {}
   const view = buildBracket({ decided: 20, live: true, as: 'p1', settings: { fieldSize: 32 } })
