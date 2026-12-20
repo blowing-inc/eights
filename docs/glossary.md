@@ -210,7 +210,8 @@ Status
 
   stashed
     Shown in the owner’s Workshop and draft autocomplete. The owner can
-    edit or delete it. The underlying row remains readable.
+    edit or delete it. The underlying row remains readable, unless Brackets
+    is keeping it secret.
 
   published
     Part of the permanent record. Visible in The Cast to all players. Deletion
@@ -227,7 +228,8 @@ Publish-on-game-completion
 
 The Stash
   The owner's working collection. The UI filters stashed items out of
-  public listings. The API allows reading them. Editing and deletion
+  public listings. The API allows reading them, except creations that are
+  in a bracket unseen or left one that way. Editing and deletion
   still require authority over the creation.
 
 Portrait

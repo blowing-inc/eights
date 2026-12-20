@@ -182,7 +182,8 @@ Pick **Brackets** when you create a room. Choose a field of 4, 8, 16 or 32 and h
 **Start Draft** deals the assignments. Everyone gets a fair share, and the extras go to random players. Write something new or bring back a favorite.
 
 - **Pass off** puts an assignment on **The Block**. Anyone can **Take on** it and starts from a blank page. Your unfinished text stays with you.
-- Only the host sees the field early. They approve each entry or send one back. A creation that is sent back returns to your Stash.
+- Only the host sees the field early. They approve each entry or send one back. They can also put any slot on the Block.
+- A creation that is sent back returns to your Stash. Other players cannot see it, even after the bracket ends. It becomes visible when you publish it from The Workshop or play it in another game. Another bracket keeps it secret until it is revealed there.
 
 Other players cannot see your work, even through the data service.
 
@@ -275,7 +276,7 @@ The series owner can end the series from a continuation draft. Completed games s
 
 ## The Cast
 
-The Cast shows published combatants. The Workshop also lets registered players prepare creations in the Stash. Stashing keeps a creation out of the usual public lists. Its data remains readable through the API.
+The Cast shows published combatants. The Workshop also lets registered players prepare creations in the Stash. Stashing keeps a creation out of the usual public lists. Its data remains readable through the API, except for creations Brackets is keeping secret.
 
 Each entry shows:
 - Name and bio
