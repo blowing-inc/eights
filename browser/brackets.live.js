@@ -141,7 +141,7 @@ test('a table builds a bracket and crowns a champion', async ({ table }) => {
   const stranger = await table.seat()
   await stranger.goto('/?room=' + code)
   await expect(stranger.getByRole('region', { name: 'Champion', exact: true })).toContainText('The Committee')
-  await stranger.goto('/')
+  await stranger.getByRole('button', { name: 'Back', exact: true }).click()
   await button(stranger, /The Archive/).click()
   await button(stranger, 'All forms').click()
   await findCastForm(stranger, 'The Committee')
