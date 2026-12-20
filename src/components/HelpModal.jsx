@@ -1,3 +1,4 @@
+import { ArrowLeft, ArrowRight, X } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 import { useBrowseState } from '../navigation.js'
 import Modal from './Modal.jsx'
@@ -99,7 +100,7 @@ export default function HelpModal({ onClose }) {
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px 12px', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
           <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--color-text-primary)' }}>How to play</span>
-          <button aria-label="Close help" onClick={onClose} style={{ background: 'transparent', border: 'none', fontSize: 20, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '0 4px', lineHeight: 1 }}>×</button>
+          <button aria-label="Close help" onClick={onClose} style={{ background: 'transparent', border: 'none', fontSize: 20, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '0 4px', lineHeight: 1 }}><X /></button>
         </div>
 
         {/* Section tabs */}
@@ -136,11 +137,11 @@ export default function HelpModal({ onClose }) {
             onClick={() => setSection(i => i - 1)}
             disabled={section === 0}
             style={{ ...btn('ghost'), flex: 1, fontSize: 13, padding: '8px' }}
-          >← Prev</button>
+          ><ArrowLeft /> Prev</button>
           <button
             onClick={() => section === SECTIONS.length - 1 ? onClose() : setSection(i => i + 1)}
             style={{ ...btn('primary'), flex: 2, fontSize: 13, padding: '8px' }}
-          >{section === SECTIONS.length - 1 ? 'Got it' : 'Next →'}</button>
+          >{section === SECTIONS.length - 1 ? 'Got it' : <>Next <ArrowRight /></>}</button>
         </div>
       </div>
     </div>

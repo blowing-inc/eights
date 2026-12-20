@@ -1,3 +1,4 @@
+import { X } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
 import AvatarWithHover from '../components/AvatarWithHover.jsx'
@@ -313,7 +314,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
                   onClick={() => setConfirmKick(p.id)}
                   style={{ marginLeft: p.id === room.host ? 0 : 'auto', background: 'transparent', border: 'none', fontSize: 12, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '4px 6px' }}
                   title="Remove player"
-                >✕</button>
+                ><X /></button>
               )}
               {isHost && confirmKick === p.id && (
                 <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--color-text-danger)' }}>Remove?</span>
@@ -340,7 +341,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
                   onClick={() => setCancelInviteId(inv.id)}
                   style={{ marginLeft: 'auto', background: 'transparent', border: 'none', fontSize: 12, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '4px 6px' }}
                   title="Cancel invitation"
-                >✕</button>
+                ><X /></button>
               )}
               {cancelInviteId === inv.id && (
                 <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--color-text-danger)' }}>Cancel?</span>

@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronUp, Download } from 'lucide-react'
 import { PageBack } from '../components/PageHeader.jsx'
 import { useBrowseState } from '../navigation.js'
 import { useState, useEffect } from 'react'
@@ -116,8 +117,8 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
     </header>
 
     <div className="round-tools">
-      <button type="button" className="round-button" onClick={() => downloadFile(`eights-${room.code}-${new Date(room.createdAt).toISOString().slice(0,10)}.json`, JSON.stringify(room, null, 2), 'application/json')}>⬇ JSON</button>
-      <button type="button" className="round-button" onClick={() => downloadFile(`eights-${room.code}-${new Date(room.createdAt).toISOString().slice(0,10)}.txt`, formatRoomAsText(room))}>⬇ Plain text</button>
+      <button type="button" className="round-button" onClick={() => downloadFile(`eights-${room.code}-${new Date(room.createdAt).toISOString().slice(0,10)}.json`, JSON.stringify(room, null, 2), 'application/json')}><Download /> JSON</button>
+      <button type="button" className="round-button" onClick={() => downloadFile(`eights-${room.code}-${new Date(room.createdAt).toISOString().slice(0,10)}.txt`, formatRoomAsText(room))}><Download /> Plain text</button>
       <button type="button" className="round-button" onClick={copyShareLink}>{linkCopied ? '✓ Copied' : '🔗 Share'}</button>
     </div>
 
@@ -251,9 +252,9 @@ function SeriesRow({ item, onSelect, playerId }) {
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>{totalRounds} rounds total</span>
           <div style={{ flex: 1 }} />
-          <button onClick={exportSeries} style={{ ...btn('ghost'), padding: '3px 10px', fontSize: 11 }}>⬇ Export series</button>
-          <button onClick={() => setExpanded(e => !e)} style={{ ...btn('ghost'), padding: '3px 10px', fontSize: 11 }}>
-            {expanded ? 'Collapse ▲' : 'Expand ▼'}
+          <button onClick={exportSeries} style={{ ...btn('ghost'), padding: '3px 10px', fontSize: 11 }}><Download /> Export series</button>
+          <button aria-expanded={expanded} onClick={() => setExpanded(e => !e)} style={{ ...btn('ghost'), padding: '3px 10px', fontSize: 11 }}>
+            {expanded ? <>Collapse <ChevronUp /></> : <>Expand <ChevronDown /></>}
           </button>
         </div>
       </div>

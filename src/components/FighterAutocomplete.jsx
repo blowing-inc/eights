@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { inp } from '../styles.js'
 import { searchCombatants, getPlayerRecentCombatants } from '../supabase.js'
@@ -106,11 +107,11 @@ export default function FighterAutocomplete({ value, onChange, onSelect, placeho
           {resolvedPinned.length > 0 && (
             <>
               <button
-                onMouseDown={e => { e.preventDefault(); setChampionsOpen(v => !v) }}
+                aria-expanded={championsOpen} onMouseDown={e => { e.preventDefault(); setChampionsOpen(v => !v) }}
                 style={sectionHeader({ color: 'var(--color-text-success)' })}
               >
                 <span>🏆 Champions from last game</span>
-                <span>{championsOpen ? '▾' : '▸'}</span>
+                {championsOpen ? <ChevronDown /> : <ChevronRight />}
               </button>
               {championsOpen && resolvedPinned.map(f => renderItem(f, { isPinned: true }))}
             </>
@@ -120,14 +121,14 @@ export default function FighterAutocomplete({ value, onChange, onSelect, placeho
           {resolvedStashed.length > 0 && (
             <>
               <button
-                onMouseDown={e => { e.preventDefault(); setStashOpen(v => !v) }}
+                aria-expanded={stashOpen} onMouseDown={e => { e.preventDefault(); setStashOpen(v => !v) }}
                 style={sectionHeader({
                   color: 'var(--color-text-tertiary)',
                   borderTop: resolvedPinned.length > 0 ? '0.5px solid var(--color-border-tertiary)' : 'none',
                 })}
               >
                 <span>🔒 Your stash ({resolvedStashed.length})</span>
-                <span>{stashOpen ? '▾' : '▸'}</span>
+                {stashOpen ? <ChevronDown /> : <ChevronRight />}
               </button>
               {stashOpen && resolvedStashed.map(f => renderItem(f, { isStashed: true }))}
             </>
