@@ -222,16 +222,18 @@ Reuse the shared round presentation. Implement TV mode in a separate pass. See t
 
 ### Acceptance criteria
 
-- [ ] Verify light and dark themes at 320, 390, 768, 1280, 1440 and 1920px widths.
-- [ ] Exercise two through six combatants, emphasizing three and four. Check larger games for overflow.
-- [ ] Test missing, partial, complete and newly submitted portraits, including the transition to all thumbnails and removal of a portrait.
-- [ ] Verify long names, multiline bios, lengthy house rules and rounds without arenas. Check that absent supplemental information leaves no empty panels.
-- [ ] Confirm expanding a card never casts a vote and voting never unintentionally expands a card. Check keyboard operation, visible focus and reduced motion.
-- [ ] Verify multiple expanded cards, incoming updates and expansion reset on a new round.
-- [ ] Verify anonymous combatants and blind voting across player, host, assisting host and spectator views.
-- [ ] Exercise host assistance, draws, merges, combatant and arena evolutions, MVP voting and completed games.
-- [ ] Verify historical portrait switching and arena snapshots in resolved rounds.
-- [ ] Add unit tests for shared helpers and smoke tests for conditional rendering paths. Run existing unit, accessibility, browser and visual regression checks.
+- [x] Verify light and dark themes at 320, 390, 768, 1280, 1440 and 1920px widths.
+- [x] Exercise two through six combatants, emphasizing three and four. Check larger games for overflow.
+- [x] Test missing, partial, complete and newly submitted portraits, including the transition to all thumbnails and removal of a portrait.
+- [x] Verify long names, multiline bios, lengthy house rules and rounds without arenas. Check that absent supplemental information leaves no empty panels.
+- [x] Confirm expanding a card never casts a vote and voting never unintentionally expands a card. Check keyboard operation, visible focus and reduced motion.
+- [x] Verify multiple expanded cards, incoming updates and expansion reset on a new round.
+- [x] Verify anonymous combatants and blind voting across player, host, assisting host and spectator views.
+- [x] Exercise host assistance, draws, merges, combatant and arena evolutions, MVP voting and completed games.
+- [x] Verify historical portrait switching and arena snapshots in resolved rounds.
+- [x] Add unit tests for shared helpers and smoke tests for conditional rendering paths. Run existing unit, accessibility, browser and visual regression checks.
+
+The round styles have no animations or transitions, so there is no motion to reduce. Checks ran in Chromium. Real phones and screen readers were not tried.
 
 The first pass is complete when typical three- and four-player rounds are easy to understand at a glance, player-created content remains the focal point and desktop gameplay makes productive use of the available space.
 
