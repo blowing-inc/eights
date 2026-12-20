@@ -62,10 +62,10 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
                 const owner = (room.players || []).find(p => p.id === c.ownerId)
                 return (
                   <div key={c.id} style={{ display: 'flex', alignItems: 'stretch', gap: 0 }}>
-                    <button onClick={() => setViewCombatant(c)} style={{ flex: 1, textAlign: 'left', padding: '12px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md) 0 0 var(--border-radius-md)', cursor: 'pointer' }}>
+                    <button onClick={() => setViewCombatant(c)} style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', textAlign: 'left', padding: '12px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md) 0 0 var(--border-radius-md)', cursor: 'pointer' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{c.name}</span>
-                        <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>{c.wins}W – {c.losses}L{c.draws > 0 ? ` – ${c.draws}D` : ''}</span>
+                        <span style={{ fontSize: 12, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap', marginLeft: 8 }}>{c.wins}W – {c.losses}L{c.draws > 0 ? ` – ${c.draws}D` : ''}</span>
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 2 }}>by {owner?.name || c.ownerName}</div>
                     </button>
@@ -85,7 +85,7 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
                 const border   = `0.5px solid ${played ? (isWin ? 'var(--color-border-success)' : isLoss ? 'var(--color-border-danger)' : 'var(--color-border-tertiary)') : 'var(--color-border-tertiary)'}`
                 return (
                   <div key={c.id} style={{ display: 'flex', alignItems: 'stretch', gap: 0 }}>
-                    <button onClick={() => setViewCombatant(c)} style={{ flex: 1, textAlign: 'left', padding: '12px 14px', background: bg, border, borderRadius: 'var(--border-radius-md) 0 0 var(--border-radius-md)', cursor: 'pointer' }}>
+                    <button onClick={() => setViewCombatant(c)} style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', textAlign: 'left', padding: '12px 14px', background: bg, border, borderRadius: 'var(--border-radius-md) 0 0 var(--border-radius-md)', cursor: 'pointer' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)', minWidth: 52 }}>Round {roundNum}</span>
