@@ -26,5 +26,11 @@ export function Confirm({ label, question, yes, no = 'Never mind', kind = 'dange
   </div>
 }
 
+// The host can stop at any point before publishing and pick it up again later.
+export function EndEarly({ run, busy, kind, children }) {
+  return <Confirm kind={kind} label="End early" question="End this bracket early?" yes="End it here" disabled={Boolean(busy)} onConfirm={() => run('end_early')}>
+    <p className="bk-note">{children} You can reopen it later. To pause for the night, just leave.</p></Confirm>
+}
+
 export const nameOf = (view, id) => view.players.find(p => p.id === id)?.name || 'A player'
 export const count = (n, noun) => n + ' ' + noun + (n === 1 ? '' : 's')

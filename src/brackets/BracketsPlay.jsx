@@ -7,7 +7,7 @@ import { RoundResult } from '../components/RoundRecord.jsx'
 import SpectatorList from '../components/SpectatorList.jsx'
 import { civilWars } from '../matchup.js'
 import { deleteArenaReaction, getArenaReaction, getGroupsForCombatants, upsertArenaReaction } from '../supabase.js'
-import { Button, Confirm, Problem } from './Bits.jsx'
+import { Button, Confirm, EndEarly, Problem } from './Bits.jsx'
 import { bracketVoting, isResolved, nextRound, roundName, stageName } from './bracketLayout.js'
 import Decision, { ChooseWriter, Pending, hasPendingResult } from './Decision.jsx'
 import { useActions } from './useActions.js'
@@ -78,10 +78,15 @@ function Next({ view, next, send, busy, problem }) {
 // Play, one round at a time. The same screen serves players, the host and spectators.
 export default function BracketsPlay({ view, act, playerId, presentIds, manageRef, showSheet, onViewBracket, onCorrect }) {
   const { run, busy, problem, dismiss } = useActions(act)
+  // A slow reaction must not swallow a vote, so each waits only for itself.
+  const votes = useActions(act)
+  const faces = useActions(act)
   const { you, rounds, settings } = view
   const round = rounds.find(r => r.number === view.currentRound)
   const isLive = round?.status === 'live'
-  const isDone = isResolved(round)
+  // A correction can make the round on the table one that needs playing or recording again.
+  const isToRepair = round?.status === 'affected'
+  const isDone = isResolved(round) && !isToRepair
   const isPlayer = you.role === 'player'
   const voting = round && bracketVoting(round, view.players)
   const next = nextRound(rounds.filter(r => r.id !== round?.id || r.status === 'affected'))
@@ -96,7 +101,7 @@ export default function BracketsPlay({ view, act, playerId, presentIds, manageRe
   const arenaLike = useArenaLike(round?.arena?.id, playerId)
   const send = (action, payload) => run(action, payload)
   // Votes and reactions name the matchup they are for, so a late one is refused.
-  const pick = combatantId => run('pick', { roundId: round.id, voteNumber: round.voteNumber, combatantId: you.pick === combatantId ? null : combatantId })
+  const pick = combatantId => votes.run('pick', { roundId: round.id, voteNumber: round.voteNumber, combatantId: you.pick === combatantId ? null : combatantId })
   const about = kind => problem && kind.includes(problem.action) ? problem : null
   const isArenaProblem = ['request_arena_evolution', 'write_arena_evolution'].includes(problem?.action)
   const decided = rounds.filter(isResolved).length
@@ -109,8 +114,7 @@ export default function BracketsPlay({ view, act, playerId, presentIds, manageRe
         {decided > 0 && <Confirm label="Undo the latest result" question="Undo the latest result?" yes="Undo it" disabled={Boolean(busy)} onConfirm={() => run('undo_last')}>
           <p className="bk-note">The round opens again with the same matchup and arena. Nothing is reshuffled.</p></Confirm>}
         {decided > 0 && <Button onClick={onCorrect}>Correct an earlier round</Button>}
-        <Confirm label="End early" question="End this bracket early?" yes="End it here" disabled={Boolean(busy)} onConfirm={() => run('end_early')}>
-          <p className="bk-note">The rounds so far are kept, without a champion. You can reopen it later. To pause for the night, just leave.</p></Confirm>
+        <EndEarly busy={busy} run={run}>The rounds so far are kept, without a champion.</EndEarly>
         <Problem problem={about(['undo_last', 'end_early'])} onDismiss={dismiss} />
       </div>}
       <div className="round-manage" ref={manageRef} />
@@ -133,12 +137,13 @@ export default function BracketsPlay({ view, act, playerId, presentIds, manageRe
 
     {isDone ? <RoundRecord key={round.id} view={view} round={round} showSheet={showSheet} /> : <>
       <RoundEvents wars={civilWars(round.combatants, groups)} />
-      {isPlayer ? <p className="round-hint">Vote for the outcome you believe in, whoever made them.</p> : <p className="round-hint">Deliberation in progress. Open a combatant to react while you wait.</p>}
+      {isToRepair ? <p className="round-hint">A correction changed what led here, so this round is open again. The old result is kept apart.</p> : isPlayer ? <p className="round-hint">Vote for the outcome you believe in, whoever made them.</p> : <p className="round-hint">Deliberation in progress. Open a combatant to react while you wait.</p>}
       <MatchupGrid key={round.id + round.voteNumber} combatants={round.combatants} players={view.players} playerId={playerId} reactions={round.playerReactions}
         voting={voting} groups={groups} myPick={you.pick} onRecord={showSheet}
         onVote={isPlayer && isLive ? pick : undefined}
-        onReact={isLive && you.role ? (combatantId, emoji) => run('react', { roundId: round.id, combatantId, emoji }) : undefined} />
-      <Problem problem={about(['pick', 'react'])} onDismiss={dismiss} />
+        onReact={isLive && you.role ? (combatantId, emoji) => faces.run('react', { roundId: round.id, combatantId, emoji }) : undefined} />
+      <Problem problem={votes.problem} onDismiss={votes.dismiss} />
+      <Problem problem={faces.problem} onDismiss={faces.dismiss} />
       <ArenaPanel arena={round.arena} evolution={round.arenaEvolution} {...(isPlayer && arenaLike)} />
     </>}
 
@@ -147,8 +152,8 @@ export default function BracketsPlay({ view, act, playerId, presentIds, manageRe
       {isLive && you.canHost && !hasPendingResult(round) && <Decision key={round.id + round.voteNumber} {...{ view, round, send, busy }}
         problem={about(['resolve', 'request_evolution', 'request_merge', 'call_vote'])} />}
       {isLive && !you.canHost && !hasPendingResult(round) && isPlayer && <p>{you.pick ? 'Your pick is in. Make your case, then the host decides.' : 'The table votes and the host decides.'}</p>}
-      {you.canHost && <ArenaChange key={round.id} {...{ view, round, send, busy }} problem={isArenaProblem ? problem : null} />}
-      {isDone && next && <Next key={next.id + next.status} {...{ view, next, send, busy }} problem={about(['start_round', 'revise_round'])} />}
+      {you.canHost && !isToRepair && <ArenaChange key={round.id} {...{ view, round, send, busy }} problem={isArenaProblem ? problem : null} />}
+      {(isDone || isToRepair) && next && <Next key={next.id + next.status} {...{ view, next, send, busy }} problem={about(['start_round', 'revise_round'])} />}
     </section>
   </RoundLayout>
 }
