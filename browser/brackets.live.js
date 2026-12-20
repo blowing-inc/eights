@@ -48,7 +48,7 @@ test('a table builds a bracket and crowns a champion', async ({ table }) => {
   await region(guest, 'Combatant 2').getByRole('button', { name: 'Pass off' }).click()
   await button(guest, 'Put it on the Block').click()
   await button(host, 'Take on a combatant').click({ timeout: 15_000 })
-  // Claims retain their place in the deal, so existing assignments can be renumbered.
+  // Find the new assignment by its editable form rather than its display number.
   const claimed = host.getByRole('region', { name: /^Combatant / }).filter({ has: button(host, 'Pass off') })
   await expect(claimed.getByRole('textbox', { name: /^Combatant .* name$/ })).toHaveValue('')
   await claimed.getByRole('textbox', { name: /^Combatant .* name$/ }).fill('Duck')
@@ -148,6 +148,9 @@ test('a table builds a bracket and crowns a champion', async ({ table }) => {
   await stranger.getByRole('button').filter({ hasText: 'The Committee' }).first().click()
   await expect(region(stranger, 'Career')).toContainText('Champion')
   await capture(stranger, 'Career in The Cast')
+  await button(host, 'Next Game').click()
+  await expect(host.getByRole('radio', { name: /^4/ })).toBeChecked()
+  await expect(host.getByRole('switch', { name: 'Arena evolution' })).toBeChecked()
   expect(names.size).toBe(2)
 })
 

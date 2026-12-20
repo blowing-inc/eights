@@ -133,6 +133,8 @@ Game logic is split across pure modules with no Supabase imports, no React, no s
 
 Run `npm run test:coverage`, `npm run test:review`, `npm run lint`, `npm audit` and `npm run deploy:check`. With Docker running, use `npm run test:schema` and `npm run test:stack` for the [isolated database and service checks](supabase/README.md#verification).
 
+`npm run test:brackets` checks Brackets rules, secrecy, concurrent claims, corrections and publication in disposable PostgreSQL. The real API, Realtime and admin checks also run as part of `test:stack`; `test:playthrough -- brackets.live.js` exercises the multiplayer stories.
+
 ### Reproducible game simulations
 
 Run `npm test -- simulation` for 500 seeded two-game series. They also run under `npm test` and coverage. To replay a failure, use the seed printed in the test name, for example `npm test -- simulation -t "series seed 42$"`. The final dollar sign matches the end of the seed.
