@@ -6,10 +6,14 @@ import SpectatorList from '../components/SpectatorList.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import TagInput from '../components/TagInput.jsx'
 import { btn, inp } from '../styles.js'
-import { sset, subscribeToRoom, trackRoomPresence, searchUsers, createRoomInvitation, deleteRoomInvitation, getRoomInvitations, getSeason } from '../supabase.js'
+import { sset, leaveLobby, subscribeToRoom, trackRoomPresence, searchUsers, createRoomInvitation, deleteRoomInvitation, getRoomInvitations, getSeason } from '../supabase.js'
 import { normalizeRoomSettings, resolveTone, kickPlayerFromRoom } from '../gameLogic.js'
 
 function ToneSection({ isHost, toneEnabled, toneTags, tonePremise, seasonTone, onToggle, onTagsChange, onPremiseChange }) {
+  if (!isHost) {
+    const tone = toneEnabled ? { tags: toneTags, premise: tonePremise } : seasonTone
+    if (!tone?.tags?.some(tag => tag.trim()) && !tone?.premise?.trim()) return null
+  }
   const inheritedLabel = seasonTone && !toneEnabled
     ? <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginLeft: 8 }}>inherited from season</span>
     : null
@@ -134,8 +138,11 @@ function ArenaModeDisplay({ settings }) {
   )
 }
 
-export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssistant, onLogin, onStart, onBack, onViewPlayer }) {
+export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssistant, onLogin, onStart, onBack, onHome, onViewPlayer }) {
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const [leaveState, setLeaveState] = useState('idle')
+  const leaving = useRef(false)
+  useEffect(() => () => { leaving.current = false }, [room.id])
   const [presentIds, setPresentIds] = useState([])
   // 'idle' | 'confirming' — guest-host gate before starting the game
   const [guestStartPrompt, setGuestStartPrompt] = useState('idle')
@@ -165,6 +172,8 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   useEffect(() => {
     return subscribeToRoom(room, r => {
       if (!(r.players || []).some(p => p.id === playerId)) {
+        // Our own seat removal can arrive before the leave request returns.
+        if (leaving.current) return
         localStorage.setItem('eights_kicked', JSON.stringify({ code: r.code, at: Date.now() }))
         onBack(); return
       }
@@ -230,6 +239,19 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
       setGuestStartPrompt('confirming')
     } else {
       startGame()
+    }
+  }
+
+  async function handleLeave() {
+    if (leaving.current) return
+    leaving.current = true
+    setLeaveState('saving')
+    try {
+      await leaveLobby(room.id)
+      if (leaving.current) onHome()
+    } catch {
+      leaving.current = false
+      setLeaveState('error')
     }
   }
 
@@ -439,8 +461,16 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
               </div>
           }
         </>
-      ) : isAssistant ? <button style={btn('primary')} onClick={startGame} disabled={room.players.length < 2}>Start game →</button>
-        : <p style={{ textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: 14 }}>Waiting for host to start…</p>}
+      ) : (
+        <>
+          {isAssistant ? <button style={btn('primary')} onClick={startGame} disabled={room.players.length < 2 || leaveState === 'saving'}>Start game →</button>
+            : <p style={{ textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: 14 }}>Waiting for host to start…</p>}
+          {leaveState === 'error' && <p role="alert">Couldn’t leave the room. Check your connection and try again.</p>}
+          <button style={{ ...btn('ghost'), width: '100%', marginTop: 10 }} disabled={leaveState === 'saving'} onClick={handleLeave}>
+            {leaveState === 'saving' ? 'Leaving…' : 'Leave room'}
+          </button>
+        </>
+      )}
     </Screen>
   )
 }

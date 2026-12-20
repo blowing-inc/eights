@@ -501,7 +501,7 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'spectate')
     content = <SpectateScreen review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} onHome={goHome} />
   else if (screen === 'lobby')
-    content = <LobbyScreen room={room} playerId={playerId} setRoom={setRoom} isGuest={isGuest} isAssistant={isAssistant} onLogin={goAuth} onStart={() => nav('draft')} onBack={back} onViewPlayer={id => open('profile', id)} />
+    content = <LobbyScreen room={room} playerId={playerId} setRoom={setRoom} isGuest={isGuest} isAssistant={isAssistant} onLogin={goAuth} onStart={() => nav('draft')} onBack={back} onHome={goHome} onViewPlayer={id => open('profile', id)} />
   else if (screen === 'draft')
     content = <DraftScreen holding={holding} onDraw={draw} room={room} playerId={playerId} setRoom={setRoom} onDone={() => nav('round')} isGuest={isGuest} onLogin={goAuth} onBack={leave} onHome={goHome} onEndSeries={handleEndSeries} />
   else if (screen === 'round')

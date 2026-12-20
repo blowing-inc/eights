@@ -314,6 +314,32 @@ test('Season edits are guarded and a later standalone room has no season', async
   expect(await page.evaluate(() => history.state.eights.id)).toBeUndefined()
 })
 
+test('a waiting player can leave an unstarted room and empty Tone stays hidden', async ({ page }) => {
+  const game = { id: 'NEST', code: 'NEST', phase: 'lobby', host: 'host', _revision: 1,
+    players: [{ id: 'host', name: 'Jay' }, { id: 'guest', name: 'Finch' }],
+    combatants: {}, settings: {}, rounds: [], createdAt: 12345678 }
+  await page.routeWebSocket('**/realtime/**', () => {})
+  await page.route('**/rest/v1/rooms?**', route => route.fulfill({ json: [{ data: game }] }))
+  let attempts = 0
+  await page.route('**/rpc/eights_leave_lobby', route => {
+    expect(route.request().postDataJSON()).toEqual({ p_room_id: 'NEST' })
+    if (++attempts === 1) return route.fulfill({ status: 503, json: { message: 'Unavailable' } })
+    game.players.pop()
+    return route.fulfill({ status: 204 })
+  })
+  await page.reload()
+  await button(page, /My open lobbies/).click()
+  await button(page, /Rejoin/).click()
+  await expect(heading(page, 'Room NEST')).toBeVisible()
+  await expect(heading(page, 'Tone')).toHaveCount(0)
+  await button(page, 'Leave room').click()
+  await expect(page.getByRole('alert')).toContainText('Couldn’t leave')
+  await button(page, 'Leave room').click()
+  await expect(button(page, 'Create a room')).toBeVisible()
+  await expect(button(page, /My open lobbies/)).toHaveCount(0)
+  await expect(page.getByText(/You were removed/)).toHaveCount(0)
+})
+
 test('Forward cannot recover a removed seat or resubmit a join', async ({ page }) => {
   const game = { id: 'NEST', code: 'NEST', phase: 'lobby', host: 'host', _revision: 1,
     players: [{ id: 'host', name: 'Jay' }, { id: 'guest', name: 'Finch' }],

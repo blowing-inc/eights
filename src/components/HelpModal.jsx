@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { useBrowseState } from '../navigation.js'
 import Modal from './Modal.jsx'
 import { btn } from '../styles.js'
@@ -74,16 +75,26 @@ For a lasting handoff, the host can choose Transfer game host and confirm anothe
 export default function HelpModal({ onClose }) {
   const [section, setSection] = useBrowseState('section', 0)
   const s = SECTIONS[section]
+  const activeTopic = useRef(null)
+
+  useLayoutEffect(() => {
+    function revealTopic() {
+      activeTopic.current?.scrollIntoView({ block: 'nearest', inline: 'center' })
+    }
+    revealTopic()
+    window.addEventListener('resize', revealTopic)
+    return () => window.removeEventListener('resize', revealTopic)
+  }, [section])
 
   return (
     <Modal label="How to play" onDismiss={onClose}>
     <div
       onClick={onClose}
-      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 1000, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', padding: '0 0 env(safe-area-inset-bottom)' }}
+      className="sheet-backdrop help-backdrop"
     >
       <div
         onClick={e => e.stopPropagation()}
-        style={{ background: 'var(--color-background-primary)', borderRadius: 'var(--border-radius-lg) var(--border-radius-lg) 0 0', width: '100%', maxWidth: 500, maxHeight: '85dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+        style={{ background: 'var(--color-background-primary)', width: '100%', maxHeight: '85dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
       >
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px 12px', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
@@ -92,10 +103,12 @@ export default function HelpModal({ onClose }) {
         </div>
 
         {/* Section tabs */}
-        <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '10px 16px', borderBottom: '0.5px solid var(--color-border-tertiary)', flexShrink: 0 }}>
+        <div className="help-tabs" style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '10px 16px', borderBottom: '0.5px solid var(--color-border-tertiary)', flexShrink: 0 }}>
           {SECTIONS.map((sec, i) => (
             <button
               key={i}
+              ref={i === section ? activeTopic : null}
+              aria-current={i === section ? 'step' : undefined}
               onClick={() => setSection(i)}
               style={{
                 whiteSpace: 'nowrap', fontSize: 12, padding: '4px 10px', borderRadius: 99, border: '0.5px solid', cursor: 'pointer', flexShrink: 0,
@@ -110,7 +123,7 @@ export default function HelpModal({ onClose }) {
         </div>
 
         {/* Content */}
-        <div style={{ overflowY: 'auto', padding: '16px', flex: 1 }}>
+        <div key={section} style={{ overflowY: 'auto', padding: '16px', flex: 1 }}>
           <h3 style={{ fontSize: 17, fontWeight: 500, color: 'var(--color-text-primary)', margin: '0 0 12px' }}>{s.title}</h3>
           {s.content.split('\n\n').map((para, i) => (
             <p key={i} style={{ fontSize: 14, color: 'var(--color-text-secondary)', lineHeight: 1.6, margin: '0 0 12px', whiteSpace: 'pre-line' }}>{para}</p>

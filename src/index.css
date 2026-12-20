@@ -310,6 +310,31 @@ input:focus, textarea:focus {
   background: transparent;
   color: inherit;
 }
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: #0008;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: end center;
+}
+.sheet-backdrop > * {
+  border-radius: var(--sheet-radius, var(--border-radius-lg)) var(--sheet-radius, var(--border-radius-lg)) 0 0;
+}
+.record-backdrop { background: rgb(0 0 0 / 50%); }
+.help-backdrop { background: rgb(0 0 0 / 55%); padding-bottom: env(safe-area-inset-bottom); }
+.help-backdrop > * { max-width: 500px; }
+
+@media (min-width: 768px), (pointer: fine) {
+  .sheet-backdrop { place-items: center; }
+  .sheet-backdrop > * { border-radius: var(--sheet-radius, var(--border-radius-lg)); }
+  .help-backdrop { padding: 0 16px; }
+}
+@media (min-width: 768px) {
+  .help-backdrop > * { max-width: 680px; }
+  .help-tabs { flex-wrap: wrap; }
+}
+
 .sheet-dialog::backdrop { background: transparent; }
 html:has(.sheet-dialog[open]) { overflow: hidden; }
 

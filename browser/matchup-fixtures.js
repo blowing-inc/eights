@@ -101,7 +101,11 @@ export function createTable(room, { portraits = [], actingHost = null, season = 
         // The real function refuses a spectator too.
         if (!table.room.players.some(p => p.id === actor)) return route.fulfill({ status: 403, json: { message: 'Not a player' } })
         if (body.p_round_id !== table.round().id) return conflict()
-        return route.fulfill({ json: table.update(round => { round.picks = { ...round.picks, [actor]: body.p_fighter_id } }) })
+        return route.fulfill({ json: table.update(round => {
+          round.picks ??= {}
+          if (body.p_fighter_id === null) delete round.picks[actor]
+          else round.picks[actor] = body.p_fighter_id
+        }) })
       }
       if (endpoint === 'eights_save_room_authorized') {
         if (body.p_expected_revision !== table.room._revision) return conflict()

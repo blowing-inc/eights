@@ -269,6 +269,11 @@ const forgedPick = { ...latestPick, rounds: [{ ...statsRound, picks: { [host.id]
 assert.ok((await hostClient.rpc('eights_save_room_authorized', { p_id: pickId, p_data: forgedPick, p_expected_revision: 2 })).error)
 assert.ok((await guestClient.rpc('eights_save_room_authorized', { p_id: pickId, p_data: pickRoom, p_expected_revision: 2 })).error)
 assert.ifError((await pick(guestClient, fighterId)).error)
+assert.ok((await pick(client, null)).error)
+assert.ok((await pick(guestClient, null, 'old-round')).error)
+const withdrawn = await pick(guestClient, null)
+assert.ifError(withdrawn.error)
+assert.deepEqual(withdrawn.data.rounds[0].picks, { [host.id]: fighterId })
 const pendingStats = await client.from('combatants').select('losses,reactions_heart').eq('id', guestFighterId).single()
 assert.deepEqual(pendingStats.data, { losses: 0, reactions_heart: 0 })
 const resolvedStatsRoom = { ...statsRoom, phase: 'battle', rounds: [{ ...statsRound, winner: { id: guestFighterId } }] }
@@ -496,6 +501,19 @@ const forgedHost = await guestClient.rpc('eights_save_room_authorized', { p_id: 
 assert.ok(forgedHost.error)
 const noSession = await client.rpc('eights_save_room_authorized', { p_id: authRoomId, p_data: joinedRoom, p_expected_revision: 1 })
 assert.ok(noSession.error)
+
+const leaveId = `LEAVE${suffix}`
+const leaveRoom = { ...authRoom, id: leaveId, code: leaveId, players: joinedRoom.players }
+assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: leaveId, p_data: leaveRoom, p_expected_revision: null })).error)
+const leaveLobby = (db, id) => db.rpc('eights_leave_lobby', { p_room_id: id })
+assert.ok((await leaveLobby(hostClient, leaveId)).error)
+assert.ok((await leaveLobby(client, leaveId)).error)
+assert.ok((await leaveLobby(guestClient, pickId)).error)
+assert.ifError((await leaveLobby(guestClient, leaveId)).error)
+const afterLeave = await client.from('rooms').select('data').eq('id', leaveId).single()
+assert.ifError(afterLeave.error)
+assert.deepEqual(afterLeave.data.data.players, authRoom.players)
+assert.equal(afterLeave.data.data.phase, 'lobby')
 
 const evolveArenaRoomId = `ARENAGAME${suffix}`
 const evolvedArenaId = `EVOLVED${suffix}`

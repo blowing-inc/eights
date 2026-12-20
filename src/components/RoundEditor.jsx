@@ -75,7 +75,7 @@ export default function RoundEditor({ room, sheet, setRoom, onClose }) {
   }
 
   return <Modal label="Edit combatant" onDismiss={onClose}>
-    <div className="review-backdrop">
+    <div className="sheet-backdrop">
       <section className="review-panel">
         <header><h2>Edit combatant</h2><button style={btn('ghost')} onClick={onClose}>Cancel</button></header>
         {!current ? <p role="alert">The round changed. Copy any unsaved text before closing.</p>

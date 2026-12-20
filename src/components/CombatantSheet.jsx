@@ -35,11 +35,11 @@ export default function CombatantSheet({ combatantId, combatant: inRoom, playerI
     <Modal label="Combatant record" onDismiss={onBack}>
     <div
       onClick={onClose}
-      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 500, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
+      className="sheet-backdrop record-backdrop"
     >
       <div
         onClick={e => e.stopPropagation()}
-        style={{ background: 'var(--color-background-primary)', borderRadius: 'var(--border-radius-lg) var(--border-radius-lg) 0 0', width: '100%', maxWidth: 500, maxHeight: '88dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+        style={{ background: 'var(--color-background-primary)', width: '100%', maxWidth: 500, maxHeight: '88dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
       >
         {/* Sheet header */}
         <div style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', borderBottom: '0.5px solid var(--color-border-tertiary)', flexShrink: 0, gap: 8 }}>

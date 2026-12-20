@@ -7,7 +7,7 @@ const room = { id: 'MOON', code: 'MOON', _revision: 1, host: 'p0', phase: 'votin
   combatants: { p0: [fighters[0]], p1: [fighters[1]] },
   rounds: [{ id: 'r1', number: 1, createdAt: 1, combatants: fighters, picks: {} }] }
 
-test('closing the bio editor during a slow hold leaves no hold behind', async ({ page }) => {
+test('closing the bio editor during a slow hold leaves no hold behind', async ({ page, isMobile }) => {
   // Holds take effect only when the slow request reaches the server.
   const holds = new Set(), arrived = Promise.withResolvers()
   let asked = 0, released = 0
@@ -38,6 +38,10 @@ test('closing the bio editor during a slow hold leaves no hold behind', async ({
   const editor = page.getByRole('dialog', { name: 'Edit combatant' })
   await expect(editor).toBeVisible()
   await expect.poll(() => asked).toBeGreaterThan(0)
+  const panel = await editor.locator('section').boundingBox()
+  const { height } = page.viewportSize()
+  if (isMobile) expect(panel.y + panel.height).toBeCloseTo(height, 0)
+  else expect(panel.y + panel.height / 2).toBeCloseTo(height / 2, 0)
   await page.goBack()
   await expect(editor).toHaveCount(0)
   arrived.resolve()

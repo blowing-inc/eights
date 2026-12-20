@@ -1,17 +1,10 @@
-.review-backdrop {
-  position: fixed;
-  inset: 0;
-  background: #0008;
-  display: grid;
-  place-items: end center;
-}
 .review-panel {
   width: min(100%, 500px);
   max-height: 92dvh;
   overflow-anchor: none;
   scroll-padding-top: 78px;
   overflow-y: auto;
-  border-radius: 18px 18px 0 0;
+  --sheet-radius: 18px;
   padding: 0 16px calc(18px + env(safe-area-inset-bottom));
   background: var(--color-background-primary);
   overflow-wrap: anywhere;

@@ -124,7 +124,6 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
   const actionsRef = useRef(null)
   const [evolveError,      setEvolveError]      = useState(null)   // novel-name validation message
   const [evolveSubmitting, setEvolveSubmitting] = useState(false)  // true while name-check is in flight
-  const [confirmLeave,     setConfirmLeave]     = useState(false)  // host leaving mid-round
   const [hostOnline,       setHostOnline]       = useState(null)   // null = not yet synced; false = host absent
   const [presentIds,       setPresentIds]       = useState([])
   const [voteNudgeDone,    setVoteNudgeDone]    = useState(false)  // one-time guest nudge after first pick
@@ -222,7 +221,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     setPicking(true)
     setPickError('')
     try {
-      const updated = await pickRound(room.id, round.id, combatantId)
+      const updated = await pickRound(room.id, round.id, myPick === combatantId ? null : combatantId)
       setRoom(current => current?._revision > updated._revision ? current : updated)
     } catch (error) {
       setPickError(error.message || 'Could not confirm your pick. Please retry.')
@@ -611,7 +610,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
   return (
     <RoundLayout sidebar={sidebar}>
-      <PageBack onClick={isHost ? () => setConfirmLeave(true) : onHome} home />
+      <PageBack onClick={onHome} home />
       {room.devMode && <DevBanner />}
       {room.devMode && (
         <button onClick={simulateToEnd} disabled={simulating} style={{ ...btn('ghost'), width: '100%', fontSize: 13, color: 'var(--color-text-warning)' }}>
@@ -620,16 +619,6 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       )}
       <RoundHeading number={round.number} total={totalRoundsFor(room)} voting={voting} spectators={room.spectators} onReview={review} />
 
-      {confirmLeave && (
-        <div className="round-notice" data-tone="warning">
-          <p style={{ margin: '0 0 10px', fontWeight: 500 }}>Players are waiting — leave anyway?</p>
-          <p style={{ fontSize: 12, margin: '0 0 10px' }}>The round will stay open. Players won't be able to advance until you return and confirm a result.</p>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={onHome} style={{ ...btn('ghost'), flex: 2, fontSize: 13, padding: '8px', color: 'var(--color-text-warning)', borderColor: 'var(--color-border-warning)' }}>Leave anyway</button>
-            <button onClick={() => setConfirmLeave(false)} style={{ ...btn('ghost'), flex: 1, fontSize: 13, padding: '8px' }}>Stay</button>
-          </div>
-        </div>
-      )}
       {!isHost && hostOnline === false && <div className="round-notice">Host is out of the room</div>}
       {/* The form itself is below the arena, so point to it from the top. */}
       {(ownerPromptWinner || (mergeOwnerPrompt && !isHost)) && (

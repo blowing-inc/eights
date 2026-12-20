@@ -15,6 +15,65 @@ const box = locator => locator.evaluate(el => {
   return { x: Math.round(x), y: Math.round(y + scrollY), width: Math.round(width), height: Math.round(height) }
 })
 
+test('a host can go straight Home during voting and open Help', async ({ page, isMobile }) => {
+  await createTable(buildRoom()).seat(page, 'p0')
+  await expect(cards(page)).toHaveCount(3)
+  await button(page, /Home/).click()
+  await button(page, /Help/).click()
+  const help = page.getByRole('dialog', { name: 'How to play' })
+  await expect(help).toBeVisible()
+  const panel = await help.locator('.sheet-backdrop > div').boundingBox()
+  const { width, height } = page.viewportSize()
+  expect(panel.x + panel.width / 2).toBeCloseTo(width / 2, 0)
+  if (isMobile) expect(panel.y + panel.height).toBeCloseTo(height, 0)
+  else {
+    expect(panel.y + panel.height / 2).toBeCloseTo(height / 2, 0)
+    await expect(button(help, 'When the host leaves')).toBeInViewport({ ratio: 1 })
+  }
+})
+
+test('Help keeps the current topic visible when navigating and resizing', async ({ page, isMobile }) => {
+  await createTable(buildRoom()).seat(page, 'p0')
+  await button(page, /Home/).click()
+  await button(page, /Help/).click()
+  const help = page.getByRole('dialog', { name: 'How to play' })
+  const current = help.locator('[aria-current="step"]')
+  for (let i = 0; i < 7; i++) await button(help, /Next/).click()
+  await expect(current).toHaveText('Accounts & guests')
+  await expect(current).toBeInViewport({ ratio: 1 })
+  if (!isMobile) {
+    await page.setViewportSize({ width: 526, height: 890 })
+    await expect(current).toBeInViewport({ ratio: 1 })
+    const panel = await help.locator('.help-backdrop > div').boundingBox()
+    expect(panel.y + panel.height / 2).toBeCloseTo(445, 0)
+  }
+  await button(help, /Next/).click()
+  await expect(current).toHaveText('When the host leaves')
+  await expect(current).toBeInViewport({ ratio: 1 })
+  for (let i = 0; i < 8; i++) await button(help, /Prev/).click()
+  await expect(current).toHaveText('The basics')
+  await expect(current).toBeInViewport({ ratio: 1 })
+})
+
+test('the caret row toggles details and a second tap withdraws only my pick', async ({ page }) => {
+  const table = createTable(buildRoom({ round: { picks: { p1: 'f1' } } }))
+  await table.seat(page, 'p0')
+  const moss = card(page, 'Moss')
+  for (const target of ['.icon-chevron', '.matchup-marks']) {
+    const { x, y, width, height } = await moss.locator(target).boundingBox()
+    await page.mouse.click(x + width / 2, y + height / 2)
+    await expect(disclosure(moss)).toHaveAttribute('aria-expanded', String(target === '.icon-chevron'))
+  }
+  expect(table.picks).toEqual([])
+  await vote(moss).click()
+  await expect(vote(moss)).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, /Confirm Moss as winner/)).toBeVisible()
+  await vote(moss).click()
+  await expect(vote(moss)).toHaveAttribute('aria-pressed', 'false')
+  await expect(button(page, /Confirm Moss as winner/)).toHaveCount(0)
+  expect(table.round().picks).toEqual({ p1: 'f1' })
+})
+
 test('a player compares cards, votes and reacts independently', async ({ page }) => {
   const table = createTable(buildRoom())
   await table.seat(page, 'p1')

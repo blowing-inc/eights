@@ -184,6 +184,11 @@ export async function getActiveRoomsForPlayer(playerId) {
   return data.map(row => row.data).filter(r => !r.devMode && activeSeat(r, playerId))
 }
 
+export async function leaveLobby(roomId) {
+  const { error } = await supabase.rpc('eights_leave_lobby', { p_room_id: roomId })
+  if (error) throw error
+}
+
 // Public lobbies for the join screen browser.
 // Only return playable public lobbies. Fetch familiar host IDs separately so
 // a returning player never needs to download old rosters, votes and chat here.

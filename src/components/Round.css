@@ -117,8 +117,8 @@
   border: 0;
   cursor: pointer;
 }
-/* Opens from anywhere on the card body, with one control for assistive technology. */
-.matchup-toggle::after { content: ""; position: absolute; inset: 0; border-radius: var(--border-radius-lg); }
+/* Keep the single header button's hit area above the positioned marks and caret. */
+.matchup-toggle::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: var(--border-radius-lg); }
 .matchup-toggle:focus-visible { outline: none !important; }
 .matchup-toggle:focus-visible::after { outline: 3px solid var(--color-text-primary); outline-offset: 2px; }
 .matchup-card:has(.matchup-toggle:hover)::before { border-color: var(--color-border-primary); }

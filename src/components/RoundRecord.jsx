@@ -41,7 +41,7 @@ export function RoundReview({ room, showSheet, onClose }) {
   const rounds = room.rounds.slice(0, room.currentRound).reverse()
   const [selected, setSelected] = useState(rounds[0]?.id)
   return <Modal label="Battle review" onDismiss={onClose}>
-    <div className="review-backdrop" onClick={onClose}>
+    <div className="sheet-backdrop" onClick={onClose}>
       <section className="review-panel battle-review" onClick={event => event.stopPropagation()}>
         <header><h2>Battle review</h2><button className="round-button" onClick={onClose}>Close</button></header>
         <div className="review-list">
