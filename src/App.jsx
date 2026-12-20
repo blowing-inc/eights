@@ -2,6 +2,7 @@ import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
 import { Suspense, lazy, useCallback, useRef, useState, useEffect, useEffectEvent } from 'react'
 import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, useScrollRestore } from './navigation.js'
 import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
+import { isBracket, nextBracketSettings } from './bracketRules.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
 // Screens
@@ -21,6 +22,7 @@ import { revealedHistory, transformationRecord } from './revealedHistory.js'
 import { heldPortraits } from './heldPortraits.js'
 import { useRosterPortraits } from './portraitStore.js'
 
+const BracketsScreen = lazy(() => import('./screens/BracketsScreen.jsx'))
 const MyLobbiesScreen = lazy(() => import('./screens/MyLobbiesScreen.jsx'))
 const CreateRoom = lazy(() => import('./screens/CreateRoom.jsx'))
 const DraftScreen = lazy(() => import('./screens/DraftScreen.jsx'))
@@ -125,14 +127,17 @@ const readRoom = id => sget('room:' + id)
 
 function RestoreRoom({ entry, playerId, onReady, onHome }) {
   const game = useRecord(entry, readRoom)
+  // A finished bracket stays open for its champion, or for the host to pick it up again.
+  const finished = isBracket(game) && game.phase === 'ended' && !game.cancelledAt
   const seat = entry.page === 'spectate'
     ? game?.spectators?.find(s => s.id === playerId)
-    : activeSeat(game, playerId)
+    : activeSeat(finished ? { ...game, phase: 'review' } : game, playerId)
+  const canOpen = seat && (finished || roomScreen(game.phase))
   const ready = useEffectEvent(onReady)
   useEffect(() => {
-    if (seat && roomScreen(game.phase)) ready(game, seat)
-  }, [game, seat])
-  if (game === undefined || (seat && roomScreen(game.phase))) return <p>Reopening game...</p>
+    if (canOpen) ready(game, seat)
+  }, [game, seat, canOpen])
+  if (game === undefined || canOpen) return <p>Reopening game...</p>
   return <div role="alert">This seat is unavailable or the game has ended.
     <button onClick={() => window.location.reload()}>Try again</button>
     <button onClick={onHome}>Home</button>
@@ -253,7 +258,8 @@ export default function App({ initialActor, identity }) {
       // On a retry the account may already have the seat, because only the reply was lost.
       const isLinked = !activeSeat(latest, guestId) && activeSeat(latest, accountId)
       if (!isLinked && !activeSeat(latest, guestId)) throw new Error('Could not find your active guest seat.')
-      const linked = isLinked ? latest : await identity.linkRoom(latest.id, latest._revision)
+      const stored = isLinked ? latest : await identity.linkRoom(latest.id, latest._revision)
+      const linked = isBracket(stored) ? await sget('room:' + stored.id, { throwOnError: true }) : stored
       // Before the game is shown, which would settle or discard the account's drawings for it.
       await heldPortraits.transfer(guestId, accountId, linked)
       setRetryRoom(null)
@@ -411,7 +417,7 @@ export default function App({ initialActor, identity }) {
   function createRoom(season) {
     return <CreateRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName}
       lockedName={!isGuest} isGuest={isGuest} onLogin={goAuth} onBack={back}
-      onCreated={r => handleSeasonRoomCreated(r, season)} seasonId={season?.id} />
+      onCreated={r => handleSeasonRoomCreated(r, season)} seasonId={season?.id} bracketSettings={entry.filters?.bracket} />
   }
 
   function review() { showSheet(null, 'review') }
@@ -423,13 +429,14 @@ export default function App({ initialActor, identity }) {
   const canHold = screen === 'workshop-form' || (screen === 'draft' && !room?.combatants?.[playerId]?.length)
 
   function renderSheet(game) {
-    if (!sheet || !game || sheet.kind === 'draw' || sheet.kind === 'hold') return null
+    if (!sheet || !game || sheet.kind === 'draw' || sheet.kind === 'hold' || sheet.kind.startsWith('bracket')) return null
     if (sheet.kind === 'edit')
       return <RoundEditor room={game} sheet={sheet} setRoom={setRoom} onClose={back} />
     const rounds = game.rounds || []
-    const current = rounds.at(-1)?.combatants.find(c => c.id === sheet.id)
+    const bracket = isBracket(game)
+    const current = !bracket && rounds.at(-1)?.combatants.find(c => c.id === sheet.id)
     const fallback = current || transformationRecord(game, sheet.id) || sheet.combatant ||
-      rounds.flatMap(r => r.combatants).find(c => c.id === sheet.id)
+      [...rounds.flatMap(r => r.combatants || []), ...(game.opening?.combatants || [])].find(c => c.id === sheet.id)
     const editable = entry.page === 'game' && current && (game.host === playerId || current.ownerId === playerId)
     const depth = sheet.depth - (sheet.review ? 1 : 0)
     return <>
@@ -498,6 +505,11 @@ export default function App({ initialActor, identity }) {
     content = createRoom()
   else if (screen === 'join')
     content = <JoinRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} initialCode={entry.id || ''} spectateMode={!!entry.watching} onJoined={r => enterGame(r)} onSpectated={r => enterGame(r, true)} onBack={back} onLogin={goAuth} openLobbies={openLobbies} onLobbies={() => open('lobbies')} />
+  else if (inRoom && isBracket(room))
+    content = <BracketsScreen key={room.id} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} isGuest={isGuest}
+      holding={holding} sheet={sheet} showSheet={showSheet} onCloseSheet={back} manageRef={setManageSlot} onDraw={draw} onLogin={goAuth} onHome={goHome} onBack={leave}
+      onViewPlayer={id => open('profile', id)} onChronicles={() => open('history-room', room.id)}
+      onNextGame={view => open('create', undefined, undefined, { bracket: nextBracketSettings(view) })} />
   else if (screen === 'spectate')
     content = <SpectateScreen review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} onHome={goHome} />
   else if (screen === 'lobby')
@@ -509,7 +521,7 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'vote')
     content = <VoteScreen manageRef={setManageSlot} onDraw={draw} review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={id => open('profile', id)} onHome={goHome} isGuest={isGuest} onLogin={goAuth} />
 
-  return <PageHeader account={userPill}>{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} inRound={['vote', 'round'].includes(roomScreen(room.phase))} manageSlot={manageSlot} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={updateAssistance} />}<Suspense fallback={<p className="page-status" role="status">Loading...</p>}>{content}</Suspense>{inRoom && renderSheet(room)}
+  return <PageHeader account={userPill}>{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'bracket', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} inRound={['vote', 'round', 'bracket'].includes(roomScreen(room.phase))} manageSlot={manageSlot} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={updateAssistance} />}<Suspense fallback={<p className="page-status" role="status">Loading...</p>}>{content}</Suspense>{inRoom && renderSheet(room)}
     <PortraitQueue playerId={playerId} room={room} />
     {sheet?.kind === 'draw' && <PortraitEditor key={sheet.id + sheet.depth} combatantId={sheet.id} name={sheet.combatant?.name} playerId={playerId} onClose={back} />}
     {sheet?.kind === 'hold' && !canHold && <CloseSheet onClose={back} />}</PageHeader>

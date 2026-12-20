@@ -118,6 +118,9 @@ const imageUrl = row => row && supabase.storage.from('portraits').getPublicUrl(r
 // The player who submitted sees the new image without waiting for Realtime.
 export const addPortrait = row => add([row])
 
+// A bracket sends the images of combatants that nobody can look up yet.
+export const addPortraits = add
+
 // Reads a whole roster at once, so later rounds need no further requests.
 export function useRosterPortraits(room) {
   const ids = Object.values(room?.combatants || {}).flat().map(c => c.id).join()

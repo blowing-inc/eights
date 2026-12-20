@@ -1,4 +1,4 @@
-import { activeSeat } from './roomNavigation.js'
+import { activeSeat, LIVE_PHASES } from './roomNavigation.js'
 import { createClient } from '@supabase/supabase-js'
 import { createSessionFetch } from './sessionFetch.js'
 
@@ -49,7 +49,12 @@ export async function sget(key, { throwOnError = false } = {}) {
     const id = key.replace(/^room:/, '')
     const { data, error } = await supabase.from('rooms').select('data').eq('id', id).maybeSingle()
     if (error) throw error
-    return data?.data ?? null
+    const room = data?.data ?? null
+    // The stored row is what a stranger may know. Players get their own view of a bracket.
+    if (room?.mode !== 'brackets' || room.phase === 'lobby' || room.cancelledAt) return room
+    const own = await supabase.rpc('eights_bracket_view', { p_room_id: id })
+    if (own.error) throw own.error
+    return own.data
   } catch (e) {
     if (throwOnError) throw e
     console.error('sget exception', e)
@@ -178,7 +183,7 @@ export async function slist() {
 export async function getActiveRoomsForPlayer(playerId) {
   if (!playerId) return []
   const { data, error } = await supabase.from('rooms').select('data')
-    .in('data->>phase', ['lobby', 'draft', 'battle', 'vote', 'voting'])
+    .in('data->>phase', LIVE_PHASES)
     .contains('data', { players: [{ id: playerId }] }).order('updated_at', { ascending: false })
   if (error) throw error
   return data.map(row => row.data).filter(r => !r.devMode && activeSeat(r, playerId))
@@ -212,6 +217,8 @@ export async function getPublicLobbies(playerId = null) {
           playerCount: (r.players || []).filter(p => !p.isBot).length,
           createdAt:   r.createdAt,
           arenaMode:   r.settings?.arenaMode || 'none',
+          mode:        r.mode || 'classic',
+          fieldSize:   r.settings?.fieldSize,
         })
       }
     }
@@ -1573,6 +1580,16 @@ export async function getPlaylistPickerOptions(ownerId) {
     const seen = new Set()
     return (data || []).filter(p => { if (seen.has(p.id)) return false; seen.add(p.id); return true })
   } catch (e) { console.error('getPlaylistPickerOptions exception', e); return [] }
+}
+
+// How many different arenas each playlist holds. A repeated arena fills one place.
+export async function getPlaylistSizes(ids) {
+  if (!ids.length) return {}
+  const { data, error } = await supabase.from('arena_playlist_slots').select('playlist_id, arena_id').in('playlist_id', ids)
+  if (error) throw error
+  const arenas = {}
+  for (const slot of data) (arenas[slot.playlist_id] ||= new Set()).add(slot.arena_id)
+  return Object.fromEntries(Object.entries(arenas).map(([id, found]) => [id, found.size]))
 }
 
 // Returns ordered arena snapshots for playlist delivery at round-open time.

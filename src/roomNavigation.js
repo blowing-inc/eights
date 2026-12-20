@@ -7,6 +7,9 @@ export function gameScreen(requested, room) {
     : requested
 }
 
+// Every phase someone can return to. Brackets has its own phases after the draft.
+export const LIVE_PHASES = ['lobby', 'draft', 'battle', 'vote', 'voting', 'opening', 'play', 'review']
+
 export function roomScreen(phase) {
   switch (phase) {
     case 'lobby': return 'lobby'
@@ -14,11 +17,15 @@ export function roomScreen(phase) {
     case 'battle': return 'round'
     case 'vote':
     case 'voting': return 'vote'
+    case 'opening':
+    case 'play':
+    case 'review': return 'bracket'
     default: return null
   }
 }
 
 export function activeSeat(game, playerId) {
   if (!game || game.nextRoomId || !roomScreen(game.phase)) return null
-  return game.players?.find(p => !p.isBot && p.id === playerId) ?? null
+  // A player who left a bracket keeps their place in its story, but not at the table.
+  return game.players?.find(p => !p.isBot && !p.left && p.id === playerId) ?? null
 }

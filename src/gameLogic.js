@@ -779,6 +779,7 @@ export function prepareNextGame(completedRoom, { newRoomCode, hostId, now = Date
 export function combatantIdsInGame(room, playerId) {
   return new Set([
     ...(room.combatants?.[playerId] || []).map(c => c.id),
+    ...(room.you?.id === playerId ? room.you.combatantIds || [] : []),
     ...(room.rounds || []).flatMap(({ evolution, merge }) => [
       evolution?.ownerId === playerId && evolution.toId,
       merge?.primaryOwnerId === playerId && merge.toId,
