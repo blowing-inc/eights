@@ -30,7 +30,7 @@ const testSchema = `
 export class BracketError extends Error {
   constructor({ message, code, hint, state }) {
     super(message)
-    Object.assign(this, { code, hint: hint ? JSON.parse(hint) : null, state })
+    Object.assign(this, { code, hint: hint?.startsWith('{') ? JSON.parse(hint) : hint, state })
   }
 }
 
