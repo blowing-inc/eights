@@ -67,7 +67,7 @@ test('a table builds a bracket and crowns a champion', async ({ table }) => {
   await button(host, 'Veto Goose').click()
   await button(host, 'Put the slot on the Block').click()
   await button(guest, 'Take on a combatant').click({ timeout: 15_000 })
-  await button(host, 'Put Wren’s combatant on the Block').click({ timeout: 15_000 })
+  await button(host, 'Put on the Block: Wren’s combatant').click({ timeout: 15_000 })
   await expect(region(guest, 'Combatant 1')).toHaveCount(0, { timeout: 15_000 })
   await button(guest, 'Take on a combatant').click({ timeout: 15_000 })
   await write(guest, 'Combatant 1', 'Heron')

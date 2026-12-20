@@ -39,7 +39,7 @@ function NotInYet({ items, view, run, busy }) {
     <h3>Not in yet ({items.length})</h3>
     <ul className="bk-people">{items.map(({ slotId, kind, status, assignee }) => <li key={slotId}>
       <span className="bk-person">{nameOf(view, assignee)} <small>{kind === 'arena' ? 'Arena' : 'Combatant'}{status === 'vetoed' && ' · Sent back'}</small></span>
-      <button type="button" className="round-button" disabled={busy} aria-label={'Put ' + nameOf(view, assignee) + '’s ' + kind + ' on the Block'}
+      <button type="button" className="round-button" disabled={busy} aria-label={'Put on the Block: ' + nameOf(view, assignee) + '’s ' + kind}
         onClick={() => run('block_slot', { slotId })}>Put on the Block</button>
     </li>)}</ul>
   </section>
