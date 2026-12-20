@@ -112,7 +112,7 @@ index ae0a77c..a61beac 100644
          }
          this.selectTool.reset();
 diff --git a/src/app/script/app/kl-app.ts b/src/app/script/app/kl-app.ts
-index bea10c1..46e4249 100644
+index bea10c1..998445f 100644
 --- a/src/app/script/app/kl-app.ts
 +++ b/src/app/script/app/kl-app.ts
 @@ -76,6 +76,10 @@ import { getSelectionPath2d } from '../bb/multi-polygon/get-selection-path-2d';
@@ -326,7 +326,7 @@ index bea10c1..46e4249 100644
  
          {
              window.addEventListener('resize', () => {
-@@ -2327,6 +2397,132 @@ export class KlApp {
+@@ -2327,6 +2397,134 @@ export class KlApp {
              });
          }
          this.saveReminder?.init();
@@ -424,6 +424,8 @@ index bea10c1..46e4249 100644
 +                    const layers = this.klCanvas.getLayers();
 +                    return layers[layers.length - 1].isVisible ? getFrame(layers) : undefined;
 +                },
++                canHaveFrame: () =>
++                    !!getFrame(this.klCanvas.getLayers()) || !this.klCanvas.isLayerLimitReached(),
 +                setFrame: (frame) => {
 +                    applyUncommitted();
 +                    this.klCanvas.setPortraitFrame(frame);
@@ -459,7 +461,7 @@ index bea10c1..46e4249 100644
      }
  
      // -------- interface --------
-@@ -2336,6 +2532,11 @@ export class KlApp {
+@@ -2336,6 +2534,11 @@ export class KlApp {
      }
  
      resize(w: number, h: number): void {
@@ -472,7 +474,7 @@ index bea10c1..46e4249 100644
          if (window.scrollY > 0) {
              window.scrollTo(0, 0);
 diff --git a/src/app/script/klecks/canvas/kl-canvas.ts b/src/app/script/klecks/canvas/kl-canvas.ts
-index 54fe3dc..6f67de8 100644
+index 54fe3dc..bfde6bd 100644
 --- a/src/app/script/klecks/canvas/kl-canvas.ts
 +++ b/src/app/script/klecks/canvas/kl-canvas.ts
 @@ -2,6 +2,21 @@ import { BB } from '../../bb/bb';
@@ -515,15 +517,6 @@ index 54fe3dc..6f67de8 100644
                  layerMap: createLayerMap(this.layers, {
                      attributes: 'all',
                  }) as Record<TLayerId, THistoryEntryLayerComposed>,
-@@ -205,7 +220,7 @@ export class KlCanvas {
-     }
- 
-     isLayerLimitReached(): boolean {
--        return this.layers.length >= MAX_LAYERS;
-+        return countLayersBelowFrame(this.layers) >= MAX_LAYERS;
-     }
- 
-     getWidth(): number {
 @@ -509,7 +524,8 @@ export class KlCanvas {
          BB.freeCanvas(toDeleteLayer.canvas);
          this.layers.splice(index, 1);
@@ -534,7 +527,7 @@ index 54fe3dc..6f67de8 100644
          const activeLayerId = this.layers[activeLayerIndex].id;
  
          if (!this.klHistory.isPaused()) {
-@@ -1021,6 +1037,123 @@ export class KlCanvas {
+@@ -1021,6 +1037,129 @@ export class KlCanvas {
          }
      }
  
@@ -616,11 +609,17 @@ index 54fe3dc..6f67de8 100644
 +        });
 +    }
 +
-+    /** Eights: adds, replaces or removes the locked frame layer, as one undo step. */
++    /**
++     * Eights: adds, replaces or removes the locked frame layer, as one undo step.
++     * A new frame needs a free layer. Without one, nothing changes.
++     */
 +    setPortraitFrame(frame: TFrame | undefined): void {
 +        const current = getFrame(this.layers);
 +        let layer = this.layers[this.layers.length - 1];
 +        if (frame === current && (!frame || layer.isVisible)) {
++            return;
++        }
++        if (frame && !current && this.isLayerLimitReached()) {
 +            return;
 +        }
 +        if (!frame) {
@@ -658,7 +657,7 @@ index 54fe3dc..6f67de8 100644
      /**
       * draw geometric shape (circle, line, rect)
       * @param layerIndex
-@@ -1181,17 +1314,19 @@ export class KlCanvas {
+@@ -1181,17 +1320,19 @@ export class KlCanvas {
      }
  
      getProject(): TKlProject {
@@ -805,29 +804,6 @@ index 140c844..340604c 100644
                  blendMode: blendKlToPsd(item.mixModeStr),
                  clipping: item.hasClipping,
                  left: 0,
-diff --git a/src/app/script/klecks/storage/psd.ts b/src/app/script/klecks/storage/psd.ts
-index b2ff756..0ce9a29 100644
---- a/src/app/script/klecks/storage/psd.ts
-+++ b/src/app/script/klecks/storage/psd.ts
-@@ -3,6 +3,7 @@ import { BlendMode, Layer, Psd } from 'ag-psd/dist/psd';
- import { TKlProject, TKlPsd, TKlPsdError, TKlPsdLayer, TMixMode } from '../kl-types';
- import { LANG } from '../../language/language';
- import { MAX_LAYERS } from '../canvas/kl-canvas';
-+import { getFrame } from '../../portrait/frame';
- import { BB } from '../../bb/bb';
- import { randomUuid, throwIfUndefined } from '../../bb/base/base';
- 
-@@ -91,7 +92,9 @@ export function psdToKlPsd(psdObj: Psd): TKlPsd {
-     }
- 
-     // count resulting layers
--    const maxLayers = MAX_LAYERS;
-+    // Eights: a frame does not use up a layer
-+    const names = psdObj.children.map((item) => ({ name: item.name ?? '' }));
-+    const maxLayers = MAX_LAYERS + (getFrame(names) ? 1 : 0);
-     let layerCount = 0;
-     function countWithinGroup(groupObj: Layer): number {
-         let result = 0;
 diff --git a/src/app/script/klecks/ui/components/free-transform.ts b/src/app/script/klecks/ui/components/free-transform.ts
 index 535c164..44f0744 100644
 --- a/src/app/script/klecks/ui/components/free-transform.ts

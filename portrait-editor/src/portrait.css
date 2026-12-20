@@ -370,8 +370,13 @@ button:disabled {
     font-size: 13px;
 }
 
-#background #no-background {
+#background #no-background,
+#frame #full-note {
     padding-top: 12px;
+}
+
+#frame #full-note {
+    padding-bottom: 0;
 }
 
 #backgrounds:not([hidden]),

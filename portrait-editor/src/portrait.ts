@@ -315,8 +315,13 @@ function start(project: TKlProject): void {
     const showFrame = () => {
         const current = api!.getFrame();
         noFrameButton.setAttribute('aria-pressed', '' + !current);
+        const isFull = !api!.canHaveFrame();
         byId('corner-note').hidden = current?.shape !== 'circle';
-        frameButtons.forEach((b) => b.el.setAttribute('aria-pressed', '' + (b.frame === current)));
+        byId('full-note').hidden = !isFull;
+        frameButtons.forEach((b) => {
+            b.el.setAttribute('aria-pressed', '' + (b.frame === current));
+            b.el.disabled = isFull;
+        });
     };
     showFrame();
     api.onChange(showFrame);

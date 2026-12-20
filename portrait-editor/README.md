@@ -39,7 +39,7 @@ Needs Node 24, Git and npm. The same commit gives identical files each time.
 
 ## Changes to Klecks
 
-- `kl-canvas.ts`: 8 layers instead of 16, not counting a frame. New `portraitFill`, which fills line edges without a
+- `kl-canvas.ts`: 8 layers instead of 16, with the background and frame included. New `portraitFill`, which fills line edges without a
   halo, `setPortraitBackground` and `setPortraitFrame`.
 - `layer-compositor.ts`: cuts the corners for a round frame. The view, the PNG and the PSD preview all use it.
 - `project-to-composed.ts`, `kl-canvas.ts`: the active layer in the history is never the background or the frame. Klecks
@@ -86,9 +86,11 @@ A clear background gives a transparent PNG. Cards then show their own color behi
 `frame.ts` draws each frame in code, as square and as circle. To add one, add it to `STYLES`. Keep existing names here too.
 
 A frame is the top PSD layer, named `Frame · Gold circle` and so on. It is locked like the background, can be added to any
-drawing, including older ones, and is added, replaced or removed in one undo step. Clear drawing keeps it. It does not count
-toward the eight layers, so a full drawing can still get one. Such a file has nine layers, which an editor from
-before frames refuses to open.
+drawing, including older ones, and is added, replaced or removed in one undo step. Clear drawing keeps it.
+
+It counts toward the eight layers, so no file ever has more. When all eight are in use and none is a frame, the Frame
+panel says how to make room and its choices are off. The editor never merges or drops a layer by itself. A frame that is
+already there can always be replaced or removed.
 
 A circle makes everything outside it transparent, but only when the layers are combined. The layers themselves stay whole in
 the PSD and in recovery copies, so removing the frame brings the corners back exactly. Other PSD programs show the layers

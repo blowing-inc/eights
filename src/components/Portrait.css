@@ -2,7 +2,7 @@
   position: relative;
   flex: none;
   overflow: hidden;
-  border-radius: var(--border-radius-md);
+  border-radius: 2px; /* more would cut the corners off a square frame */
   border: 1px solid var(--color-border-tertiary);
   background: var(--color-background-tertiary);
 }

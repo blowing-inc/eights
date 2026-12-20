@@ -142,7 +142,7 @@ export function getFrame(layers: { name: string }[]): TFrame | undefined {
     return FRAMES.find((frame) => frameLayerName(frame) === name);
 }
 
-/** How many layers belong to the player or the background. A frame does not use one up. */
+/** How many layers belong to the player or the background. */
 export const countLayersBelowFrame = (layers: { name: string }[]) =>
     layers.length - (getFrame(layers) ? 1 : 0);
 

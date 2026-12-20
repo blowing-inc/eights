@@ -37,6 +37,7 @@ export type TPortraitApi = {
     getBackground: () => TBackgroundId | undefined; // none in drawings from before backgrounds
     setBackground: (background: TBackground) => void;
     getFrame: () => TFrame | undefined; // the visible one
+    canHaveFrame: () => boolean; // false when every layer is in use and none is a frame
     setFrame: (frame: TFrame | undefined) => void;
     layersEl: HTMLElement;
     showLayers: (isVisible: boolean) => void;
