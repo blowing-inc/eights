@@ -2,13 +2,16 @@
   position: relative;
   flex: none;
   overflow: hidden;
-  border-radius: var(--border-radius-md);
+}
+.portrait[data-filled="false"] {
+  border-radius: 2px;
   border: 1px solid var(--color-border-tertiary);
   background: var(--color-background-tertiary);
 }
 .portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
 .portrait img[data-loaded="true"] { opacity: 1; }
 .portrait-empty { display: block; width: 100%; height: 100%; padding: 14%; fill: var(--color-border-secondary); }
+.portrait[data-filled="true"] .portrait-empty { visibility: hidden; }
 .portrait-time { position: absolute; top: 0; right: 0; border: 0; background: none; }
 /* The label stays small on the image. The area that responds to touch is larger. */
 button.portrait-time { min-width: 48px; min-height: 40px; padding: 0; cursor: pointer; display: flex; align-items: flex-start; justify-content: flex-end; }

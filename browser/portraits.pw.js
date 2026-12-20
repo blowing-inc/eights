@@ -165,6 +165,35 @@ test('a reconnect finds a missed portrait, and the old image stays until the new
   expect(await card.boundingBox()).toEqual(box)
 })
 
+test('a see-through portrait hides the placeholder only once it is there', async ({ page }) => {
+  const release = Promise.withResolvers()
+  const round = color => ({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><circle cx="256" cy="256" r="252" fill="${color}"/></svg>` })
+  const server = await start(page, { images: [portrait('a', 1)], prepare: () => {} })
+  await page.route('**/portraits/a.png', async route => { await release.promise; await route.fulfill(round('#e0262b')) })
+  await openCard(page)
+  const box = page.locator('.matchup-card').first().locator('.matchup-art .portrait')
+  await expect(box.locator('.portrait-empty')).toBeVisible()
+  const size = await box.boundingBox()
+  release.resolve()
+  await expect(box.locator('img[data-loaded=true]')).toHaveAttribute('src', /a\.png/)
+  await expect(box.locator('.portrait-empty')).toBeHidden()
+  await expect(box).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(box).toHaveCSS('border-width', '0px')
+  expect(await box.boundingBox()).toEqual(size)
+
+  // A newer one that cannot load leaves the old one, still without the placeholder.
+  await page.route('**/portraits/c.png', route => route.abort())
+  server.push(portrait('c', 3))
+  await expect.poll(() => server.requests.some(path => path.endsWith('c.png'))).toBe(true)
+  await expect(box.locator('.portrait-empty')).toBeHidden()
+  // The next that loads replaces it, so two shapes are never stacked.
+  await page.route('**/portraits/d.png', route => route.fulfill(round('#2158d6')))
+  server.push(portrait('d', 4))
+  await expect(box.locator('img[data-loaded=true]')).toHaveAttribute('src', /d\.png/)
+  await expect(box.locator('img')).toHaveCount(1)
+  await expect(box.locator('.portrait-empty')).toBeHidden()
+})
+
 test('a failed read recovers while Realtime stays connected, and live updates continue', async ({ page }) => {
   const server = await start(page, { images: [portrait('a', 1)], prepare: server => { server.failing = true } })
   await openCard(page)

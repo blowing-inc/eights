@@ -24,20 +24,49 @@
         </header>
         <main id="stage" aria-label="Drawing canvas"></main>
         <section id="controls" aria-label="Drawing tools">
-            <div id="tools" role="toolbar" aria-label="Tools"></div>
-            <div id="ink">
-                <label id="size-label">
-                    <span>Size</span>
-                    <input id="size" type="range" min="0" max="100" aria-label="Brush size" />
-                    <span id="dot" aria-hidden="true"><i></i></span>
-                </label>
-                <label id="custom" title="Any color">
-                    <input id="color" type="color" aria-label="Any color" />
-                </label>
+            <div id="deck">
+                <div id="tools" role="toolbar" aria-label="Tools"></div>
+                <div id="scene" role="group" aria-label="Background and frame"></div>
             </div>
-            <div id="palette" role="group" aria-label="Colors"></div>
+            <div id="options">
+                <div id="brush-options">
+                    <div id="ink">
+                        <label id="size-label">
+                            <span>Size</span>
+                            <input id="size" type="range" min="0" max="100" aria-label="Brush size" />
+                            <span id="dot" aria-hidden="true"><i></i></span>
+                        </label>
+                        <label id="custom" title="Any color">
+                            <input id="color" type="color" aria-label="Any color" />
+                        </label>
+                    </div>
+                    <div id="palette" role="group" aria-label="Colors"></div>
+                </div>
+                <div id="select-options" class="off" role="group" aria-label="Selection">
+                    <p id="select-hint" role="status"></p>
+                    <div id="select-shapes"></div>
+                    <div id="select-moving" hidden></div>
+                </div>
+            </div>
         </section>
         <aside id="layers" aria-label="Layers" hidden></aside>
+        <aside id="background" aria-label="Background" hidden>
+            <div id="backgrounds" role="group" aria-label="Backgrounds"></div>
+            <p id="clear-note" hidden>Cards show their own color behind a clear background.</p>
+            <p id="no-background" hidden>
+                This drawing was started before backgrounds had their own layer. To get one, choose Clear drawing in View
+                and start again.
+            </p>
+        </aside>
+        <aside id="frame" aria-label="Frame" hidden>
+            <p id="full-note" role="status" hidden>
+                All 8 layers are in use, and a frame needs one. To make room, open Layers and merge or remove one.
+            </p>
+            <div id="frames" role="group" aria-label="Frames"></div>
+            <p id="corner-note" hidden>
+                A circle hides the corners. Anything drawn there is kept.
+            </p>
+        </aside>
         <aside id="view" aria-label="View" hidden></aside>
         <p id="status" role="status">Opening the editor...</p>
         <script type="module" src="app/script/portrait/portrait.ts"></script>

@@ -13,7 +13,7 @@ const ask = (actor, combatantId) => fetch(url + '/functions/v1/portraits', {
 }).then(async r => ({ status: r.status, ...await r.json() }))
 
 const editor = page => page.frameLocator('iframe[title="Eights Portrait Editor"]')
-const tool = (page, name) => editor(page).getByRole('button', { name, exact: true })
+const tool = (page, name) => editor(page).getByRole('button', ['Background', 'Frame'].includes(name) ? { name: new RegExp(`^${name} `) } : { name, exact: true })
 const isOpen = page => expect(page.locator('iframe[title="Eights Portrait Editor"]:not([inert])')).toBeVisible({ timeout: 30_000 })
 async function openEditor(page, name) {
   await openCard(page, name)
@@ -158,6 +158,14 @@ test('a drawing moves between devices, and a newer save is never overwritten sil
   await tool(artist, 'Pen').tap()
   await tool(artist, 'Blue').tap()
   await stroke(artist, [[-.3, 0], [.3, 0]])
+  await tool(artist, 'Background').tap()
+  await tool(artist, 'Night background').tap()
+  await tool(artist, 'Frame').tap()
+  await tool(artist, 'Gold circle frame').tap()
+  // Saving finishes a move that is still open.
+  await tool(artist, 'Select').tap()
+  await tool(artist, 'Whole layer').tap()
+  await stroke(artist, [[0, -.4], [0, -.1]])
   await finish(artist, 'Save for later', 'Saved for later')
   await button(artist, 'Keep drawing').click()
 
@@ -168,8 +176,10 @@ test('a drawing moves between devices, and a newer save is never overwritten sil
     await openEditor(second, name)
     await isOpen(second)
     await tool(second, 'Layers').tap()
-    await expect(editor(second).locator('#layers').getByText('Drawing')).toBeVisible()
-    await expect(editor(second).locator('#layers').getByText('Layer 0')).toBeVisible()
+    await expect(editor(second).locator('#layers').locator('.kl-layer')).toHaveCount(4)
+    for (const layer of ['Frame · Gold circle', 'Layer 1', 'Drawing', 'Background']) await expect(editor(second).locator('#layers').getByText(layer)).toBeVisible()
+    await tool(second, 'Background').tap()
+    await expect(tool(second, 'Night background')).toHaveAttribute('aria-pressed', 'true')
     await capture(second, 'Reopened on a tablet')
     await finish(second, 'Submit', 'Portrait submitted')
     await done(second)
@@ -187,6 +197,8 @@ test('a drawing moves between devices, and a newer save is never overwritten sil
     const [a, b] = await submitted(id)
     const [x, y] = await Promise.all([a, b].map(p => pixels(second, '/storage/v1/object/public/portraits/' + p.image_path)))
     expect(x.data).toEqual(y.data)
+    // The stored card image is see-through outside the circle, and only there.
+    expect([x.data[3], x.data[x.data.length - 1], x.data[(256 * 512 + 256) * 4 + 3]]).toEqual([0, 0, 255])
 
     // Reloading the newer one discards the local changes.
     await button(second, '✏️ Draw portrait').click()

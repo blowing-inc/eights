@@ -15,7 +15,9 @@ export default function Portrait({ name, image, size = 88, alt = '' }) {
 
   // The next image loads above the current one, then becomes the current one.
   const layers = src ? [...new Set([shown, src])].filter(layer => layer && layer !== failed) : []
-  return <div className="portrait" style={{ width: size, height: size }}>
+  // A portrait can be see-through. The placeholder would show behind it.
+  const hasArt = layers.includes(shown)
+  return <div className="portrait" data-filled={hasArt} style={{ width: size, height: size }}>
     <svg viewBox="0 0 64 64" aria-hidden="true" className="portrait-empty">
       <circle cx="32" cy="23" r="11" /><path d="M10 58c2-15 11-21 22-21s20 6 22 21z" />
     </svg>

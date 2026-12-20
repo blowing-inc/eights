@@ -39,16 +39,82 @@ Needs Node 24, Git and npm. The same commit gives identical files each time.
 
 ## Changes to Klecks
 
-- `kl-canvas.ts`: 8 layers instead of 16. New `portraitFill`, which fills line edges without a halo.
+- `kl-canvas.ts`: 8 layers instead of 16, with the background and frame included. New `portraitFill`, which fills line edges without a
+  halo, `setPortraitBackground` and `setPortraitFrame`.
+- `layer-compositor.ts`: cuts the corners for a round frame. The view, the PNG and the PSD preview all use it.
+- `project-to-composed.ts`, `kl-canvas.ts`: the active layer in the history is never the background or the frame. Klecks
+  records each stroke on that layer, so Undo would otherwise miss it.
 - `kl-app.ts`: an optional `portrait` mode. It hides Klecks' own toolbars, sizes the canvas to its parent
   element, limits shortcuts to the offered tools, and leaves unsaved-work warnings to Eights.
 - `line-smoothing.ts`: a stroke ends where the pointer was lifted. Klecks stops short when a quick stroke ends,
   which left outlines open and let fills leak.
+- `kl-app-select.ts`: in `portrait` mode a selection can be moved as soon as it is drawn and is gone when the move
+  ends. It never becomes an undo step, so one Undo reverts one move. Klecks keeps selections as masks for painting,
+  which would leave a player wondering why the pen stopped working.
+- `kl-canvas-to-psd-blob.ts`: a copy made during a move shows the moved pixels where the player sees them.
+- `free-transform.ts`: a class on the handles, so `portrait.css` can give fingers a larger target.
 - `easel.config.ts`: no double-tap to fit the view. Waiting for a second tap delayed every fill and dot by 300 ms,
   so a fill could land in the next color. The View panel has a Fit button.
-- `layers-ui.ts`: in `portrait` mode the panel has no blending, clipping or advanced merge menu.
+- `layers-ui.ts`: in `portrait` mode the panel has no blending, clipping or advanced merge menu, and the background and frame are locked.
+  Rows take the keyboard focus and keep it when the list is redrawn, and have a grip for dragging.
+- `easel.ts`: `isFitted`, so resizing the page refits the canvas only if the player has not zoomed.
 
-Filters, shapes, text, transforms, image import and the other brushes are hidden, not removed, which keeps the patch small.
+Filters, shapes, text, warping, image import and the other brushes are hidden, not removed, which keeps the patch small.
+
+## Layers
+
+`createBlankLayers` in `portrait.ts` starts a new drawing with a white background layer and a clear `Drawing` layer
+above it. The top layer is active when a drawing opens. Saved drawings open with exactly the layers they have,
+including older ones with a single white `Drawing` layer, where erasing still paints white.
+
+The Layers list stays open until its **Close** or **Layers** button is pressed. It is a row or column of the page grid,
+so it never covers the canvas: above the tools on upright screens, below them in landscape. The canvas fits itself to
+the space left, unless the player has zoomed. On the shortest screens, size and colors share one row while it is open.
+A finger scrolls the list or taps a layer, and drags one by its grip. Layers can be shown, selected, added, removed,
+merged and renamed from the keyboard. Reordering and opacity still need a pointer, as in Klecks.
+
+## Galleries
+
+Background and Frame are choices, not tools, so they sit in a tray of their own (`#scene`). Each button shows its name and
+a small picture of the current choice, drawn by the same code as the drawing itself. They and View open over the canvas
+and close when drawing continues or on Escape.
+
+## Backgrounds
+
+`background.ts` draws each background in code from flat colors, so there are no image files and a saved drawing grows by
+at most about 0.2 MB. To add one, add it to `BACKGROUNDS`. Keep the names of existing ones, because saved drawings rely on them.
+
+The background is an ordinary PSD layer, the lowest one, named `Background · Sunburst` and so on. The name is how the
+editor knows it again. The separator keeps it apart from a layer that a player called "Background". While it is there:
+
+- It can be hidden but not selected, drawn on, moved, merged, renamed or removed (`countLockedLayers`).
+- A shape in it never stops a fill, because Fill looks only at the selected layer.
+- Choosing another is one undo step. Clear drawing keeps it.
+- It counts toward the limit of eight layers.
+
+Older drawings have no such layer and are never given one. Their white is part of the drawing and would cover it.
+A clear background gives a transparent PNG. Cards then show their own color behind it, which is dark in the dark theme.
+
+## Frames
+
+`frame.ts` draws each frame in code, as square and as circle. To add one, add it to `STYLES`. Keep existing names here too.
+
+A frame is the top PSD layer, named `Frame · Gold circle` and so on. It is locked like the background, can be added to any
+drawing, including older ones, and is added, replaced or removed in one undo step. Clear drawing keeps it.
+
+It counts toward the eight layers, so no file ever has more. When all eight are in use and none is a frame, the Frame
+panel says how to make room and its choices are off. The editor never merges or drops a layer by itself. A frame that is
+already there can always be replaced or removed.
+
+A circle makes everything outside it transparent, but only when the layers are combined. The layers themselves stay whole in
+the PSD and in recovery copies, so removing the frame brings the corners back exactly. Other PSD programs show the layers
+without the cut.
+
+## Select and move
+
+**Select** is Klecks' own lasso, box and transform tool. Drawing around something on the active layer opens the box to
+drag, resize or turn it. **Apply**, Enter, another tool, another layer, saving and submitting all finish the move.
+**Cancel move**, Escape and Undo put it back. An open move is part of the local recovery copy.
 
 ## Messages
 
@@ -100,6 +166,12 @@ visibly from a perfect fill, at canvas size and card size (Chromium, WebKit was 
 | Separate Lines and Colors layers, Grow 2 | 0 | 0 |
 
 No Klecks setting removes the halo on a single layer, and Grow eats the outline. `edge-fill.ts` works out how much of each
-edge pixel is line and replaces only the rest. That makes separate Lines and Colors layers unnecessary, so a drawing starts with one layer.
+edge pixel is line and replaces only the rest. That makes separate Lines and Colors layers unnecessary, so lines and fills
+share the `Drawing` layer.
+
+Fill works as if the selected layer were the only one. Its pixels alone decide where the fill starts and stops and how the
+edges are smoothed, so artwork above or below never blocks it or leaves a fringe. The other side of that: on an empty
+layer under an outline drawn on another layer, Fill covers everything. Use Fill on the layer that holds the outline.
+
 Gaps in an outline still leak, as in any flood fill. Parts of a line thinner than the smallest pen can pick up some of the old color
 when recolored from a very dark one.

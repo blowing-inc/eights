@@ -24,17 +24,17 @@ function draw(line: (x: number, y: number) => number, color: (x: number, y: numb
 }
 
 // The same steps as the editor: Klecks finds the area, then the edges are filled.
-function fill(target: Uint8ClampedArray, x: number, y: number, rgb: Color, composed = target, covered?: Uint8ClampedArray) {
-  const shown = composed.slice(), filled = new Uint8Array(SIZE * SIZE), start = y * SIZE + x, queue = [start]
+function fill(target: Uint8ClampedArray, x: number, y: number, rgb: Color) {
+  const filled = new Uint8Array(SIZE * SIZE), start = y * SIZE + x, queue = [start]
   filled[start] = 255
   for (let i = queue.pop(); i !== undefined; i = queue.pop()) {
     const px = i % SIZE
     for (const n of [px > 0 ? i - 1 : -1, px < SIZE - 1 ? i + 1 : -1, i - SIZE, i + SIZE]) {
       if (n < 0 || n >= SIZE * SIZE || filled[n]) continue
-      if ([0, 1, 2, 3].every(c => Math.abs(shown[n * 4 + c] - shown[start * 4 + c]) <= 24)) { filled[n] = 255; queue.push(n) }
+      if ([0, 1, 2, 3].every(c => Math.abs(target[n * 4 + c] - target[start * 4 + c]) <= 24)) { filled[n] = 255; queue.push(n) }
     }
   }
-  fillWithEdges({ composed: shown, filled, target, covered, width: SIZE, height: SIZE, start, rgb: { r: rgb[0], g: rgb[1], b: rgb[2] } })
+  fillWithEdges({ filled, target, width: SIZE, height: SIZE, start, rgb: { r: rgb[0], g: rgb[1], b: rgb[2] } })
   return filled
 }
 
@@ -84,14 +84,53 @@ describe('fillWithEdges', () => {
     expect(worst(pixels, draw(line, () => RED))).toBeLessThan(VISIBLE)
   })
 
-  it('paints underneath a line on a layer above', () => {
-    const line = ring(15, 0.6), composed = draw(line, () => WHITE)
-    const above = new Uint8ClampedArray(SIZE * SIZE * 4), target = new Uint8ClampedArray(SIZE * SIZE * 4)
-    for (let i = 0; i < SIZE * SIZE; i++) above[i * 4 + 3] = line(i % SIZE, Math.floor(i / SIZE)) * 255
-    fill(target, 24, 24, RED, composed, above)
-    const under = (24 * SIZE + 39) * 4
-    expect([...target.slice(under, under + 4)]).toEqual([...RED, 255])
-    expect(target[3]).toBe(0)
+  // New drawings put the line on a transparent layer. Other layers only matter for how it looks.
+  for (const [name, line] of Object.entries({ thin: ring(15, 1.5), medium: ring(15, 2.5), thick: ring(15, 5) }))
+    it(`leaves no halo along a ${name} line drawn above an opaque background`, () => {
+      const target = new Uint8ClampedArray(SIZE * SIZE * 4), blue = [33, 88, 214]
+      for (let i = 0; i < SIZE * SIZE; i++) target[i * 4 + 3] = line(i % SIZE, Math.floor(i / SIZE)) * 255
+      // What the player sees, with white underneath. The fill never does.
+      const shown = () => target.map((value, i) => {
+        const alpha = target[i - i % 4 + 3] / 255
+        return i % 4 === 3 ? 255 : value * alpha + 255 * (1 - alpha)
+      })
+      fill(target, 24, 24, RED)
+      expect(worst(shown(), draw(line, (x, y) => inRing(x, y) ? RED : WHITE))).toBeLessThan(VISIBLE)
+      fill(target, 0, 0, RED)
+      fill(target, 24, 24, blue)
+      expect(worst(shown(), draw(line, (x, y) => inRing(x, y) ? blue : RED))).toBeLessThan(VISIBLE)
+      // The filled layer covers the background completely, so nothing shows through later.
+      expect(target.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true)
+    })
+
+  for (const [name, line] of Object.entries({ thin: ring(15, 1.5), medium: ring(15, 2.5), thick: ring(15, 5), diagonal }))
+    it(`recolors a ${name} stroke on a transparent layer and keeps its shape`, () => {
+      const green = [31, 143, 67], blue = [33, 88, 214]
+      const stroke = (color: Color) => Uint8ClampedArray.from({ length: SIZE * SIZE * 4 }, (_, i) => {
+        const pixel = i >> 2, alpha = Math.round(line(pixel % SIZE, Math.floor(pixel / SIZE)) * 255)
+        return i % 4 === 3 ? alpha : alpha && color[i % 4]
+      })
+      const pixels = stroke(green)
+      const start = pixels.findIndex((value, i) => i % 4 === 3 && value === 255) >> 2
+      for (const color of [RED, blue]) {
+        fill(pixels, start % SIZE, Math.floor(start / SIZE), color)
+        const ideal = stroke(color)
+        expect(worst(pixels.filter((_, i) => i % 4 === 3), ideal.filter((_, i) => i % 4 === 3))).toBeLessThan(3)
+        expect(worst(pixels.map((v, i) => v * pixels[i | 3] / 255), ideal.map((v, i) => v * ideal[i | 3] / 255))).toBeLessThan(VISIBLE)
+      }
+    })
+
+  it('recolors edge pixels whose color the canvas has rounded', () => {
+    // Read from a stroke drawn in the editor, from its solid middle out to the clear layer.
+    const columns = [[31, 143, 67, 255], [30, 142, 66, 251], [30, 141, 65, 67], [21, 149, 64, 12], [0, 0, 0, 0]]
+    const pixels = Uint8ClampedArray.from({ length: SIZE * SIZE * 4 }, (_, i) => columns[Math.min(4, Math.max(0, (i >> 2) % SIZE - 20))][i % 4])
+    fill(pixels, 5, 24, RED)
+    const row = columns.map((_, i) => [...pixels.slice((24 * SIZE + 20 + i) * 4, (24 * SIZE + 21 + i) * 4)])
+    row.slice(0, 4).forEach(([r, g, b, alpha], i) => {
+      expect(Math.abs(alpha - columns[i][3])).toBeLessThan(6)
+      expect(Math.max(...[r, g, b].map((value, c) => Math.abs(value - RED[c]) * alpha / 255))).toBeLessThan(VISIBLE / 2)
+    })
+    expect(row[4]).toEqual([0, 0, 0, 0])
   })
 
   it('does nothing beyond a closed line', () => {

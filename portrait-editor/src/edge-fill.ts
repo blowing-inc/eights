@@ -5,13 +5,12 @@
 const REACH = 3; // px an anti-aliased edge can span
 const LINE_SEARCH = 3; // px around an edge pixel in which to look for the solid line
 const NOISE = 1.5; // color distance that still counts as the tapped color
+const FAINT = 8; // color distance below which rounding hides the direction of a blend
 const SAME_BLEND = 0.97; // cosine. Edge pixels mix the tapped color with one line color.
 
 type TEdgeFillParams = {
-    composed: Uint8ClampedArray; // what the player sees, rgba
     filled: Uint8Array; // 255 where the flood fill reached
     target: Uint8ClampedArray; // rgba of the layer to paint, changed in place
-    covered?: Uint8ClampedArray; // rgba of everything above the target layer
     width: number;
     height: number;
     start: number; // index of the tapped pixel
@@ -19,14 +18,15 @@ type TEdgeFillParams = {
 };
 
 export function fillWithEdges(p: TEdgeFillParams): void {
-    const { composed, filled, target, covered, width, height } = p;
+    const { filled, target, width, height } = p;
     const total = width * height;
+    const before = target.slice(); // edges are worked out from the layer as it was
     const fill = [p.rgb.r, p.rgb.g, p.rgb.b, 255];
 
     // premultiplied, so transparent pixels compare correctly
     const channel = (i: number, c: number): number => {
-        const a = composed[i * 4 + 3];
-        return c === 3 ? a : (composed[i * 4 + c] * a) / 255;
+        const a = before[i * 4 + 3];
+        return c === 3 ? a : (before[i * 4 + c] * a) / 255;
     };
     const from = [0, 1, 2, 3].map((c) => channel(p.start, c));
     const distance = (i: number): number => {
@@ -39,15 +39,15 @@ export function fillWithEdges(p: TEdgeFillParams): void {
 
     // Beyond a thin line lies another color. Its pixels are not part of this line's edge.
     const isSameBlend = (a: number, b: number): boolean => {
-        const lengths = distance(a) * distance(b);
-        if (lengths < 36) {
-            return true; // too close to the tapped color for rounding to give a direction
+        const [toA, toB] = [distance(a), distance(b)];
+        if (Math.min(toA, toB) < FAINT) {
+            return true;
         }
         let dot = 0;
         for (let c = 0; c < 4; c++) {
             dot += (channel(a, c) - from[c]) * (channel(b, c) - from[c]);
         }
-        return dot / lengths > SAME_BLEND;
+        return dot / (toA * toB) > SAME_BLEND;
     };
 
     let ring: number[] = [];
@@ -125,11 +125,6 @@ export function fillWithEdges(p: TEdgeFillParams): void {
     }
 
     for (const i of edge) {
-        if (covered && covered[i * 4 + 3] > 0) {
-            // The line is on a layer above. Paint underneath it.
-            target.set(fill, i * 4);
-            continue;
-        }
         const x = i % width;
         const y = (i - x) / width;
         let line = -1;
@@ -156,13 +151,9 @@ export function fillWithEdges(p: TEdgeFillParams): void {
             continue;
         }
 
-        const targetAlpha = target[i * 4 + 3];
-        // The line is on a layer below when the target is empty here.
-        const base = targetAlpha === 0 ? [0, 0, 0, 0] : from;
-        const alpha = targetAlpha + background * (255 - base[3]);
+        const alpha = channel(i, 3) + background * (255 - from[3]);
         for (let c = 0; c < 3; c++) {
-            const premultiplied =
-                (target[i * 4 + c] * targetAlpha) / 255 + background * (fill[c] - base[c]);
+            const premultiplied = channel(i, c) + background * (fill[c] - from[c]);
             target[i * 4 + c] = alpha > 0 ? (premultiplied * 255) / alpha : 0;
         }
         target[i * 4 + 3] = alpha;
