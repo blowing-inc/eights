@@ -259,7 +259,34 @@ test('the last round leads to the MVP ballot, then completion', async ({ page })
   await expect(last.getByText('Wet Sock', { exact: true })).toBeVisible()
   await complete.click()
   await expect.poll(() => table.room.phase).toBe('ended')
+  await expect(button(page, 'Create a room')).toBeVisible()
 })
+
+// The saved game and its live update both send the host Home. A browser moves through
+// history a little later, so hold each move long enough for the second to arrive.
+for (const [name, roster, buttons] of [['completing', 1, [/Complete game/]], ['ending', 2, ['End game early', /^Yes/]]]) {
+  test(`${name} a game takes the host and players Home once`, async ({ page, browser }, info) => {
+    const table = createTable(buildResolved('winner', { roster }))
+    const player = await another(browser, info), seats = [[page, 'p0'], [player, 'p1']]
+    await Promise.all(seats.map(async ([seat, actor]) => {
+      await seat.addInitScript(() => {
+        const go = history.go.bind(history)
+        history.go = distance => setTimeout(go, 250, distance)
+      })
+      await table.seat(seat, actor)
+      await table.live(seat)
+    }))
+    for (const step of buttons) await button(page, step).click()
+    await Promise.all(seats.map(async ([seat]) => {
+      await expect(button(seat, 'Create a room')).toBeVisible()
+      // A second move would leave Eights, or fail here on its way out.
+      await seat.evaluate(() => new Promise(resolve => setTimeout(resolve, 300)))
+      await expect(button(seat, 'Create a room')).toBeVisible()
+    }))
+    expect(table.room.phase).toBe('ended')
+    await player.context().close()
+  })
+}
 
 test('a result without an arena, chat, picks, reactions or bios leaves nothing empty', async ({ page }) => {
   const room = buildResolved('winner', { round: { arena: null, chat: [], picks: {}, playerReactions: undefined } })
