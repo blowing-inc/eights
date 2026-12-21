@@ -74,8 +74,11 @@ begin
         where item->>'id' = room.id and (item#>>'{data,_revision}')::bigint <> room.revision) then
       raise exception 'A room changed; refresh and try again' using errcode = '40001';
     end if;
+    -- A lobby cancelled before its draft has no bracket to relink and is closed to other changes.
+    perform set_config('eights.bracket_write', 'on', true);
     update public.rooms set data = eights_private.replace_room_identity(room.data, p_drop_id, p_keep_id), updated_at = now()
       where id = room.id and position(to_jsonb(p_drop_id)::text in room.data::text) > 0;
+    perform set_config('eights.bracket_write', 'off', true);
   end loop;
   update public.combatants set owner_id = p_keep_id, owner_name = kept_name, updated_at = now() where owner_id = p_drop_id;
   update public.arenas set owner_id = p_keep_id, owner_name = kept_name, updated_at = now() where owner_id = p_drop_id;

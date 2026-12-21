@@ -230,6 +230,34 @@ await check('a merge that waits for a change to a room judges the room as it is 
   assert.deepEqual([room.players.map(p => p.id), room.settings.rosterSize], [[host.id, kept.id], 3], 'the change made meanwhile is kept')
 })
 
+await check('merging an account reaches bracket lobbies that never drafted, open or cancelled', async () => {
+  const [host, kept, dropped] = await table(['Lobby Keeper', 'Stays', 'Retires']), seat = p => ({ id: p.id, name: p.name })
+  const lobby = async (role, cancelled) => {
+    const id = newId('IN')
+    await save(host, { id, code: id, mode: 'brackets', phase: 'lobby', host: host.id, createdAt: 1, spectators: [], rounds: [], combatants: {}, currentRound: 0, players: [seat(host)], settings: { fieldSize: 4, arenaCount: 1 } })
+    const room = await load(id)
+    await save(dropped, { ...room, [role]: [...room[role], seat(dropped)] })
+    if (cancelled) await save(host, { ...await load(id), phase: 'ended', cancelledAt: 2 })
+    return { id, role, before: await load(id) }
+  }
+  const lobbies = []
+  for (const role of ['spectators', 'players']) for (const cancelled of [true, false]) lobbies.push(await lobby(role, cancelled))
+  // The browser sends only the rooms where the retired account was a player.
+  const payload = lobbies.filter(l => l.role === 'players').map(({ id, before }) => ({ id, data: before }))
+  await admin('BEGIN;')
+  await admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(dropped.id)}, ${sql(kept.id)}, ${json(payload)});`)
+  await admin('SAVEPOINT merged;')
+  await assert.rejects(admin(`UPDATE public.rooms SET data = data || '{"spectators": []}' WHERE id = ${sql(lobbies[0].id)} RETURNING 'true'::jsonb;`), /not available in a bracket/, 'the merge closes the lobby again behind itself')
+  await admin('ROLLBACK TO merged;')
+  await admin('COMMIT;')
+  for (const { id, role, before } of lobbies) {
+    const after = await load(id)
+    assert.equal(after[role].at(-1).id, kept.id, `${role} of a lobby that is ${before.phase}`)
+    assert.deepEqual([after.phase, after.cancelledAt, after.players.length, after.spectators.length], [before.phase, before.cancelledAt, before.players.length, before.spectators.length])
+  }
+  assert.deepEqual(await everywhere(dropped.id), [])
+})
+
 await check('an open season ballot keeps one place and one vote for a merged player', async () => {
   const [host, kept, dropped, rival] = await table(['Season Host', 'Voter', 'Voter Two', 'Season Rival'])
   const merge = (from, to) => admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(from.id)}, ${sql(to.id)}, '[]');`)
