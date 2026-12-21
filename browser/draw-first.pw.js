@@ -231,7 +231,7 @@ for (const isGuest of [true, false]) test(`draft drawings stay with their slot a
   // Clearing one slot leaves the others. A reload brings text and drawings back.
   await page.getByTitle('Clear this entry').nth(1).click()
   await expect(page.getByText('Clear this slot and its drawing?')).toBeVisible()
-  await button(page, 'Clear').last().click()
+  await page.getByRole('button', { name: 'Clear', exact: true }).click()
   await expect(drawing(page)).toHaveCount(2)
   await expect.poll(() => copies(page)).toEqual(['draft:MOON:0', 'draft:MOON:2'])
   await fighter(page, 2).fill('Replacement')
