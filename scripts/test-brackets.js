@@ -2,7 +2,7 @@
 // Runs the real migrations in a disposable PostgreSQL. Docker must be running.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { BracketError, json, startHarness } from './bracket-harness.js'
+import { BracketError, Player, json, startHarness } from './bracket-harness.js'
 
 let harness = await startHarness()
 const admin = query => harness.admin(query)
@@ -1449,6 +1449,35 @@ async function finalWithStory(options) {
   const grown = first.evolution.toId, steady = second.winner.id
   return { ...table, first, second, final, grown, steady, grower: await owner(grown), keeper: await owner(steady) }
 }
+await check('two devices race a bio edit after guest registration', async () => {
+  const table = await finalWithStory()
+  const { id, host, keeper, steady, second, final, spectator } = table
+  const old = bioIn(final, steady)
+  const before = await keeper.view(id)
+  const otherConnection = await harness.guest()
+  const secondDevice = new Player(otherConnection.connection, { id: keeper.id, token: keeper.token })
+  const opened = before.you.bios[steady]
+  await register(keeper, `Racer ${id}`)
+  const choices = ['First device words', 'Second device words']
+  const attempts = await Promise.allSettled([keeper, secondDevice].map((person, i) =>
+    editBio(person, table, final, steady, choices[i], old, { seen: opened })))
+  assert.equal(attempts.filter(result => result.status === 'fulfilled').length, 1)
+  const failed = attempts.find(result => result.status === 'rejected')
+  assert.equal(failed.reason.code, 'stale')
+  const chosen = choices[attempts.findIndex(result => result.status === 'fulfilled')]
+  const original = await stats(steady)
+  assert.deepEqual([original.owner_id, original.bio], [keeper.id, chosen])
+  assert.equal(bioIn(byNumber(await host.view(id), second.number), steady), old)
+  assert.equal(bioIn(byNumber(await spectator.view(id), final.number), steady), chosen)
+  await host.now(id, 'resolve', { roundId: final.id, winnerId: steady })
+  assert.equal((await stats(steady)).wins, 0)
+  const published = await host.now(id, 'publish')
+  assert.equal(published.championship.champions[0].id, steady)
+  assert.equal(bioIn(byNumber(published, second.number), steady), old)
+  assert.equal(bioIn(byNumber(published, final.number), steady), chosen)
+  assert.deepEqual([(await stats(steady)).wins, (await stats(steady)).losses, (await stats(steady)).owner_id], [2, 0, keeper.id])
+})
+
 await check('a bio changed in the final leaves the rounds before it as they were', async () => {
   const table = await finalWithStory()
   const { id, host, first, second, final, grown, steady, grower, keeper, spectator } = table

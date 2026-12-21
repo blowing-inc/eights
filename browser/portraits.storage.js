@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { api, button, capture, ok, openCard, pick, seed, test, text } from './live-fixtures.js'
+import { bracketTable, career } from './bracket-live.js'
 
 // Runs against the isolated stack with Storage and the real portraits function.
 const url = 'http://supabase_kong_' + process.env.EIGHTS_STACK + ':8000'
@@ -446,6 +447,53 @@ test('draft drawings reach the stash and the revealed round', async ({ table }) 
   expect((await ask(table.actor(host), drafted.id)).error).toBe('not_owner')
   expect((await submitted(stashed.id))).toHaveLength(1)
   expect(await mine()).toHaveLength(2)
+})
+
+test('a bracket portrait upload can fail and retry without revealing its maker', async ({ table }) => {
+  const host = await table.seat({ username: 'PortraitHost' })
+  const artist = await table.seat({ username: 'PortraitMaker', phone: true })
+  const bracket = bracketTable(table, 'INKP')
+  await bracket.create([host, artist], { fieldSize: 4, arenaCount: 2, revealField: 'meet' })
+  await bracket.act(host, 'start_draft')
+  await bracket.enter(artist)
+  const form = artist.getByRole('region', { name: 'Combatant 1' })
+  await form.getByLabel('Combatant 1 name').fill('Hidden Portrait')
+  await button(artist, 'Draw portrait for combatant 1').click()
+  await isOpen(artist)
+  await drawFace(artist)
+  await tool(artist, 'Done').tap()
+  await expect(held(artist)).toBeVisible()
+  await artist.route('**/storage/v1/object/upload/**', route => route.abort('internetdisconnected'))
+  await form.getByRole('button', { name: 'Submit', exact: true }).click()
+  await expect(artist.getByRole('alert').filter({ hasText: 'portrait is not' })).toBeVisible({ timeout: 30_000 })
+  const entry = (await bracket.view(artist)).draft.mine.find(s => s.entry?.name === 'Hidden Portrait').entry
+  expect(await submitted(entry.id)).toEqual([])
+  await artist.unrouteAll({ behavior: 'wait' })
+  await button(artist, 'Try again').click()
+  const ownPortraits = () => ok(as(table.actor(artist)).from('combatant_portraits').select('id,submitted_by').eq('combatant_id', entry.id))
+  await expect.poll(async () => (await ownPortraits()).length, { timeout: 30_000 }).toBe(1)
+  expect((await ownPortraits())[0].submitted_by).toBe(table.actor(artist).id)
+  expect(await submitted(entry.id)).toEqual([])
+  expect(JSON.stringify(await bracket.view(null))).not.toContain('Hidden Portrait')
+  await artist.reload()
+  expect((await bracket.view(artist)).draft.mine.some(s => s.entry?.id === entry.id)).toBe(true)
+  expect((await ownPortraits()).length).toBe(1)
+  await bracket.fill([host, artist])
+  await bracket.act(host, 'approve_all')
+  await bracket.act(host, 'begin_opening')
+  await bracket.act(host, 'skip_opening')
+  for (let i = 0; i < 3; i++) await bracket.playNext(host, round => ({ winnerId: (round.combatants.find(c => c.id === entry.id) || round.combatants[0]).id }))
+  const review = await bracket.view(host)
+  expect(review.championship.champions[0].id).toBe(entry.id)
+  expect(await career(entry.id)).toMatchObject({ wins: 0, losses: 0, status: 'stashed' })
+  await bracket.act(host, 'publish')
+  const history = await bracket.view(null)
+  expect(history.championship.champions[0].id).toBe(entry.id)
+  expect(history.rounds.filter(r => r.winner?.id === entry.id)).toHaveLength(2)
+  expect(await career(entry.id)).toMatchObject({ wins: 2, losses: 0, status: 'published' })
+  const original = await ok(api.from('combatants').select('owner_id').eq('id', entry.id).single())
+  expect(original.owner_id).toBe(table.actor(artist).id)
+  expect(await submitted(entry.id)).toHaveLength(1)
 })
 
 test('a guest keeps a draft drawing after signing in to an account', async ({ table }) => {
