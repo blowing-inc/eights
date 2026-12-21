@@ -165,7 +165,7 @@ test('a table builds a bracket and crowns a champion', async ({ table }) => {
 
 test('Submit all recovers after an accepted reply is lost during disconnect', async ({ table }) => {
   const host = await table.seat({ username: 'Raven' })
-  const maker = await table.seat({ username: 'Robin', phone: true })
+  const maker = await table.seat({ username: 'Osprey', phone: true })
   const bracket = bracketTable(table, 'DROP')
   await bracket.create([host, maker], { fieldSize: 4, arenaCount: 2 })
   await bracket.act(host, 'start_draft')
