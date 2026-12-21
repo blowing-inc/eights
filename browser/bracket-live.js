@@ -67,6 +67,44 @@ export function bracketTable(table, code) {
     return (await act(host, 'resolve', { roundId: round.id, ...decide(round) })).rounds.find(r => r.id === round.id)
   }
 
+  // Play every round that is left. Returns who was meant to win each one.
+  async function playOut(host) {
+    const results = []
+    while ((await view(host)).phase === 'play') {
+      const { id, combatants: [winner, loser], arena } = await playNext(host)
+      results.push({ id, winner: winner.id, loser: loser.id, arena: arena.id })
+    }
+    return results
+  }
+
+  // The published record against what the story did, not against the app's own totals.
+  // `results` holds { id, winner, loser, arena } or { id, merged: [ids], arena } per round.
+  // `made` holds { name, page }, with the page whose account should own that combatant.
+  async function expectPublished(results, made, champion) {
+    const published = await view(null)
+    expect(published).toMatchObject({ phase: 'ended', endedReason: 'published' })
+    expect(published.championship.champions.map(c => c.id)).toEqual([champion])
+    expect(results).toHaveLength(published.rounds.length)
+    const totals = new Map()
+    const add = (id, key) => totals.set(id, { wins: 0, losses: 0, draws: 0, ...totals.get(id), [key]: (totals.get(id)?.[key] || 0) + 1 })
+    for (const { id, winner, loser, merged, arena } of results) {
+      const round = published.rounds.find(r => r.id === id)
+      expect(round.arena.id).toBe(arena)
+      expect(round.combatants.map(c => c.id).sort()).toEqual((merged || [winner, loser]).toSorted())
+      if (merged) merged.forEach(parent => add(parent, 'wins')) // Both parents get the round.
+      else {
+        expect(round.winner.id).toBe(winner)
+        add(winner, 'wins')
+        add(loser, 'losses')
+      }
+    }
+    for (const [id, record] of totals) expect(await career(id), id).toMatchObject({ ...record, status: 'published' })
+    for (const { name, page } of made) {
+      const rows = await ok(api.from('combatants').select('owner_id,status').eq('name', name))
+      expect(rows, name).toEqual([{ owner_id: table.actor(page).id, status: 'published' }])
+    }
+  }
+
   async function enter(page, spectate) {
     await page.goto('/?' + (spectate ? 'spectate' : 'join') + '=' + code)
     const { name, isGuest } = table.actor(page)
@@ -74,7 +112,7 @@ export function bracketTable(table, code) {
     await button(page, 'Join room').click()
     if (spectate) await button(page, /Watch as spectator/).click()
   }
-  return { view, row, send, act, refused, create, fill, toPlay, startNext, playNext, enter }
+  return { view, row, send, act, refused, create, fill, toPlay, startNext, playNext, playOut, expectPublished, enter }
 }
 
 export const career = async id => (await ok(api.from('combatants').select('wins,losses,draws,status').eq('id', id).maybeSingle()))

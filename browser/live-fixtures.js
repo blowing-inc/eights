@@ -31,8 +31,11 @@ export const test = base.extend({
   table: async ({ browser, baseURL }, provide) => {
     const actors = new WeakMap()
     const pages = []
-    async function seat({ username, guestName, phone, superHost } = {}) {
-      let actor
+    const trouble = []
+    const waiting = new Map()
+    // `as` opens another device for someone already seated.
+    async function seat({ username, guestName, phone, superHost, as } = {}) {
+      let actor = actors.get(as)
       const storageState = { cookies: [], origins: [] }
       if (username || guestName) {
         const { token, id } = await ok(api.rpc('eights_guest_session'))
@@ -42,19 +45,33 @@ export const test = base.extend({
           await ok(api.functions.invoke('admin-action', { body: { token: admin, action: 'set-super-host', params: { userId: id, isSuperHost: true } } }))
         }
         actor = { id, token, name: username || guestName, isGuest: !username }
-        storageState.origins.push({ origin: baseURL, localStorage: [{ name: 'eights_session_token', value: token }] })
       }
+      if (actor) storageState.origins.push({ origin: baseURL, localStorage: [{ name: 'eights_session_token', value: actor.token }] })
       const page = await browser.newPage({ baseURL, storageState, ...(phone && {
         viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark',
       }) })
       actors.set(page, actor)
       pages.push(page)
       page.setDefaultTimeout(12_000)
+      // Paths only, so a report never holds a credential.
+      const note = (what, url) => trouble.push(new Date().toISOString() + ' page ' + pages.indexOf(page) + ' ' + what + (url ? ' ' + new URL(url).pathname : ''))
+      page.on('request', request => waiting.set(request, { page, since: Date.now() }))
+      page.on('requestfinished', request => waiting.delete(request))
+      page.on('requestfailed', request => {
+        waiting.delete(request)
+        note(request.failure()?.errorText, request.url())
+      })
+      page.on('pageerror', error => note('page error: ' + error.message))
       return page
     }
     try {
       await provide({ seat, actor: page => actors.get(page) })
     } finally {
+      if (test.info().errors.length) {
+        for (const [request, { page, since }] of waiting) if (!page.isClosed())
+          trouble.push('page ' + pages.indexOf(page) + ' still waiting after ' + (Date.now() - since) + ' ms ' + new URL(request.url()).pathname)
+        await test.info().attach('Failed and unfinished requests', { body: trouble.join('\n') || 'None', contentType: 'text/plain' })
+      }
       for (const page of pages) {
         if (!page.isClosed() && test.info().errors.length) await capture(page, 'Last screen ' + pages.indexOf(page))
         await page.close()

@@ -2,7 +2,7 @@
 // Runs the real migrations in a disposable PostgreSQL. Docker must be running.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { BracketError, json, startHarness } from './bracket-harness.js'
+import { BracketError, Player, json, startHarness } from './bracket-harness.js'
 
 let harness = await startHarness()
 const admin = query => harness.admin(query)
@@ -549,6 +549,56 @@ await check('a Super Host can keep play moving and nothing more', async () => {
   await refused(ana.now(id, 'advance'), 'not_allowed')
 })
 
+await check('host absence and return preserve each bracket phase', async () => {
+  for (const phase of ['lobby', 'draft', 'opening', 'play', 'review']) {
+    const table = await lobby({ names: ['Mara', 'Ana'] })
+    const { id, host, people: [, helper] } = table
+    if (phase !== 'lobby') await host.now(id, 'start_draft')
+    if (!['lobby', 'draft'].includes(phase)) {
+      await fill(table)
+      await host.now(id, 'approve_all')
+      await host.now(id, 'begin_opening')
+    }
+    if (['play', 'review'].includes(phase)) await host.now(id, 'skip_opening')
+    if (phase === 'play') await next(table)
+    if (phase === 'review') {
+      for (let i = 0; i < 3; i++) await win(table)
+    }
+    const before = await host.view(id)
+    assert.equal(before.phase, phase)
+    await host.call(`public.eights_room_heartbeat(${sql(id)})`)
+    await assist(table, helper)
+    const assisted = await helper.view(id)
+    assert.equal(assisted.actingHost, helper.id, phase)
+    assert.equal(assisted.you.isHost, false, phase)
+    if (phase === 'draft') await refused(helper.now(id, 'approve_all'), 'not_allowed')
+    if (phase === 'opening') await refused(helper.now(id, 'skip_opening'), 'not_allowed')
+    if (phase === 'review') await refused(helper.now(id, 'publish'), 'not_allowed')
+    await host.call(`public.eights_room_heartbeat(${sql(id)})`)
+    const returned = await host.view(id)
+    assert.equal(returned.actingHost, null, phase)
+    for (const key of ['phase', 'draft', 'opening', 'rounds', 'championship']) assert.deepEqual(returned[key], before[key], `${phase}: ${key}`)
+    assert.equal((await helper.view(id)).you.canHost, false, phase)
+  }
+})
+
+await check('host transfer preserves a pending writing decision and changes authority', async () => {
+  const table = await playing({ names: ['Mara', 'Ana', 'Ben'] })
+  const { id, host, people: [, nextHost, writer] } = table
+  const round = await next(table)
+  await host.now(id, 'request_evolution', { roundId: round.id, winnerId: round.combatants[0].id, writerId: writer.id })
+  const pending = live(await host.view(id)).evolutionPending
+  const revision = (await host.view(id))._revision
+  assert.ok((await nextHost.call(`public.eights_transfer_game_host(${sql(id)}, ${sql(nextHost.id)}, ${revision})`)).error)
+  assert.deepEqual(await host.call(`public.eights_transfer_game_host(${sql(id)}, ${sql(nextHost.id)}, ${revision})`), { ok: true })
+  assert.deepEqual(live(await nextHost.view(id)).evolutionPending, pending)
+  await refused(host.now(id, 'take_back', { roundId: round.id, kind: 'evolution' }), 'not_allowed')
+  await nextHost.now(id, 'take_back', { roundId: round.id, kind: 'evolution' })
+  await refused(writer.now(id, 'write_evolution', { roundId: round.id, name: 'Too late' }), 'not_allowed')
+  const resolved = await nextHost.now(id, 'resolve', { roundId: round.id, winnerId: round.combatants[0].id })
+  assert.equal(byNumber(resolved, round.number).winner.id, round.combatants[0].id)
+})
+
 // ── Corrections ─────────────────────────────────────────────────────────────
 await check('undo plays the same matchup again without a reshuffle', async () => {
   const table = await playing({ settings: { arenaCount: 2, arenaEvolutionEnabled: true } })
@@ -669,6 +719,20 @@ await check('a nested merge, a returning arena and a waiting writer all come thr
   assert.equal(view.phase, 'review')
   assert.equal((await stats(knot.toId)).lineage.generation, 1)
   assert.equal((await stats(knot.toId)).lineage.coParentIds.length, 1)
+  const outcome = final.combatants[0].id
+  const undone = await host.now(id, 'undo_last')
+  assert.equal(byNumber(undone, final.number).status, 'live')
+  assert.equal(byNumber(undone, final.number).superseded.at(-1).winner.id, outcome)
+  view = await host.now(id, 'resolve', { roundId: final.id, winnerId: outcome })
+  assert.equal(byNumber(view, 6).evolution.authorId, ana.id)
+  assert.equal(byNumber(view, 5).merge.toId, knot.toId)
+  await host.now(id, 'publish')
+  assert.equal((await host.view(id)).championship.champions[0].id, outcome)
+  assert.equal((await stats(outcome)).wins, 1)
+  await admin(`SELECT to_jsonb(1) FROM public.eights_admin_reopen_bracket(${sql(id)});`)
+  assert.equal((await stats(outcome)).wins, 0)
+  await host.now(id, 'publish')
+  assert.equal((await stats(outcome)).wins, 1)
 })
 await check('a repair that ends with the same form leaves later rounds alone', async () => {
   const table = await playing({ settings: { fieldSize: 8, arenaCount: 2 } })
@@ -803,6 +867,22 @@ await check('an admin can end and reopen a bracket', async () => {
 const ballot = (person, awardId, phase, nominee = null, close = false) =>
   person.call(`public.eights_submit_ballot(${sql(awardId)}, ${sql(phase)}, ${nominee === null ? 'NULL' : sql(nominee)}, ${close})`)
 const awardOf = (view, type) => view.championship.awards.find(a => a.type === type)?.awardId
+await check('host absence during an award leaves the decision and ballots intact', async () => {
+  const table = await reviewing({ names: ['Mara', 'Ana', 'Ben'] })
+  const { id, host, people: [, helper, voter], spectator } = table
+  const opened = await host.now(id, 'open_award', { type: 'memorable_round' })
+  const awardId = awardOf(opened, 'memorable_round')
+  const [award] = await spectator.read(`SELECT * FROM public.awards WHERE id = ${sql(awardId)}`)
+  await ballot(voter, awardId, 'nomination', award.ballot_state.nominees[0].id)
+  const [before] = await spectator.read(`SELECT ballot_state FROM public.awards WHERE id = ${sql(awardId)}`)
+  await assist(table, helper)
+  await refused(helper.now(id, 'publish'), 'not_allowed')
+  await host.call(`public.eights_room_heartbeat(${sql(id)})`)
+  const [after] = await spectator.read(`SELECT ballot_state FROM public.awards WHERE id = ${sql(awardId)}`)
+  assert.deepEqual(after, before)
+  await ballot(host, awardId, 'nomination', null, true)
+  assert.equal((await host.now(id, 'publish')).endedReason, 'published')
+})
 await check('awards use the existing ballot: abstaining, a runoff and a shared result', async () => {
   const table = await reviewing({ names: ['Mara', 'Ana', 'Ben', 'Cat'], bots: 1 })
   const { id, host, people, spectator } = table
@@ -1399,6 +1479,35 @@ async function finalWithStory(options) {
   const grown = first.evolution.toId, steady = second.winner.id
   return { ...table, first, second, final, grown, steady, grower: await owner(grown), keeper: await owner(steady) }
 }
+await check('two devices race a bio edit after guest registration', async () => {
+  const table = await finalWithStory()
+  const { id, host, keeper, steady, second, final, spectator } = table
+  const old = bioIn(final, steady)
+  const before = await keeper.view(id)
+  const otherConnection = await harness.guest()
+  const secondDevice = new Player(otherConnection.connection, { id: keeper.id, token: keeper.token })
+  const opened = before.you.bios[steady]
+  await register(keeper, `Racer ${id}`)
+  const choices = ['First device words', 'Second device words']
+  const attempts = await Promise.allSettled([keeper, secondDevice].map((person, i) =>
+    editBio(person, table, final, steady, choices[i], old, { seen: opened })))
+  assert.equal(attempts.filter(result => result.status === 'fulfilled').length, 1)
+  const failed = attempts.find(result => result.status === 'rejected')
+  assert.equal(failed.reason.code, 'stale')
+  const chosen = choices[attempts.findIndex(result => result.status === 'fulfilled')]
+  const original = await stats(steady)
+  assert.deepEqual([original.owner_id, original.bio], [keeper.id, chosen])
+  assert.equal(bioIn(byNumber(await host.view(id), second.number), steady), old)
+  assert.equal(bioIn(byNumber(await spectator.view(id), final.number), steady), chosen)
+  await host.now(id, 'resolve', { roundId: final.id, winnerId: steady })
+  assert.equal((await stats(steady)).wins, 0)
+  const published = await host.now(id, 'publish')
+  assert.equal(published.championship.champions[0].id, steady)
+  assert.equal(bioIn(byNumber(published, second.number), steady), old)
+  assert.equal(bioIn(byNumber(published, final.number), steady), chosen)
+  assert.deepEqual([(await stats(steady)).wins, (await stats(steady)).losses, (await stats(steady)).owner_id], [2, 0, keeper.id])
+})
+
 await check('a bio changed in the final leaves the rounds before it as they were', async () => {
   const table = await finalWithStory()
   const { id, host, first, second, final, grown, steady, grower, keeper, spectator } = table

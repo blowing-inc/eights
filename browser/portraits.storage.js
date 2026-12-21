@@ -1,6 +1,10 @@
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { expect } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { api, button, capture, ok, openCard, pick, seed, test, text } from './live-fixtures.js'
+import { bracketTable, career } from './bracket-live.js'
 
 // Runs against the isolated stack with Storage and the real portraits function.
 const url = 'http://supabase_kong_' + process.env.EIGHTS_STACK + ':8000'
@@ -446,6 +450,156 @@ test('draft drawings reach the stash and the revealed round', async ({ table }) 
   expect((await ask(table.actor(host), drafted.id)).error).toBe('not_owner')
   expect((await submitted(stashed.id))).toHaveLength(1)
   expect(await mine()).toHaveLength(2)
+})
+
+test('a bracket portrait upload can fail and retry without revealing its maker', async ({ table }) => {
+  const host = await table.seat({ username: 'PortraitHost' })
+  const artist = await table.seat({ username: 'PortraitMaker', phone: true })
+  const bracket = bracketTable(table, 'INKP')
+  await bracket.create([host, artist], { fieldSize: 4, arenaCount: 2, revealField: 'meet' })
+  await bracket.act(host, 'start_draft')
+  await bracket.enter(artist)
+  const form = artist.getByRole('region', { name: 'Combatant 1' })
+  await form.getByLabel('Combatant 1 name').fill('Hidden Portrait')
+  await button(artist, 'Draw portrait for combatant 1').click()
+  await isOpen(artist)
+  await drawFace(artist)
+  await tool(artist, 'Done').tap()
+  await expect(held(artist)).toBeVisible()
+  await artist.route('**/storage/v1/object/upload/**', route => route.abort('internetdisconnected'))
+  await form.getByRole('button', { name: 'Submit', exact: true }).click()
+  await expect(artist.getByRole('alert').filter({ hasText: 'portrait is not' })).toBeVisible({ timeout: 30_000 })
+  const entry = (await bracket.view(artist)).draft.mine.find(s => s.entry?.name === 'Hidden Portrait').entry
+  expect(await submitted(entry.id)).toEqual([])
+  await artist.unrouteAll({ behavior: 'wait' })
+  await button(artist, 'Try again').click()
+  const ownPortraits = () => ok(as(table.actor(artist)).from('combatant_portraits').select('id,submitted_by').eq('combatant_id', entry.id))
+  await expect.poll(async () => (await ownPortraits()).length, { timeout: 30_000 }).toBe(1)
+  expect((await ownPortraits())[0].submitted_by).toBe(table.actor(artist).id)
+  expect(await submitted(entry.id)).toEqual([])
+  expect(JSON.stringify(await bracket.view(null))).not.toContain('Hidden Portrait')
+  await artist.reload()
+  expect((await bracket.view(artist)).draft.mine.some(s => s.entry?.id === entry.id)).toBe(true)
+  expect((await ownPortraits()).length).toBe(1)
+  await bracket.fill([host, artist])
+  await bracket.act(host, 'approve_all')
+  await bracket.act(host, 'begin_opening')
+  await bracket.act(host, 'skip_opening')
+  for (let i = 0; i < 3; i++) await bracket.playNext(host, round => ({ winnerId: (round.combatants.find(c => c.id === entry.id) || round.combatants[0]).id }))
+  const review = await bracket.view(host)
+  expect(review.championship.champions[0].id).toBe(entry.id)
+  expect(await career(entry.id)).toMatchObject({ wins: 0, losses: 0, status: 'stashed' })
+  await bracket.act(host, 'publish')
+  const history = await bracket.view(null)
+  expect(history.championship.champions[0].id).toBe(entry.id)
+  expect(history.rounds.filter(r => r.winner?.id === entry.id)).toHaveLength(2)
+  expect(await career(entry.id)).toMatchObject({ wins: 2, losses: 0, status: 'published' })
+  const original = await ok(api.from('combatants').select('owner_id').eq('id', entry.id).single())
+  expect(original.owner_id).toBe(table.actor(artist).id)
+  expect(await submitted(entry.id)).toHaveLength(1)
+})
+
+test('large brackets retain long entries and artwork across abandoned sessions', async ({ table }) => {
+  for (const size of [16, 32]) {
+    const host = await table.seat({ username: 'LargeHost' + size })
+    const artist = await table.seat({ username: 'LargeArtist' + size, phone: true })
+    const bracket = bracketTable(table, size === 16 ? 'SIXT' : 'THIR')
+    await bracket.create([host, artist], { fieldSize: size, arenaCount: 2, revealField: 'meet' })
+    await bracket.act(host, 'start_draft')
+    await bracket.enter(artist)
+    const form = artist.getByRole('region', { name: 'Combatant 1', exact: true })
+    const name = 'Painted contender ' + size
+    const bio = ('A long story of rain, wagers, and unlikely victories. ').repeat(35).trim()
+    await form.getByLabel('Combatant 1 name').fill(name)
+    await form.getByLabel('Bio (optional)').fill(bio)
+    await form.getByRole('button', { name: 'Draw portrait for combatant 1', exact: true }).click()
+    await isOpen(artist)
+    await drawFace(artist)
+    await tool(artist, 'Done').tap()
+    await expect(held(artist)).toBeVisible()
+    await form.getByRole('button', { name: 'Submit', exact: true }).click()
+    await expect(form.getByText('Submitted', { exact: true })).toBeVisible()
+    const entry = (await bracket.view(artist)).draft.mine.find(s => s.entry?.name === name).entry
+    const own = () => ok(as(table.actor(artist)).from('combatant_portraits').select('id').eq('combatant_id', entry.id))
+    await expect.poll(async () => (await own()).length, { timeout: 30_000 }).toBe(1)
+    expect(await submitted(entry.id)).toEqual([])
+    await artist.goto('about:blank')
+    await bracket.enter(artist)
+    expect((await bracket.view(artist)).draft.mine.find(s => s.entry?.id === entry.id).entry.bio).toBe(bio)
+    expect(JSON.stringify(await bracket.view(null))).not.toContain(name)
+    // Populate every assignment with distinct table stories. Submit real, distinct
+    // canvas portraits through the same signed upload API as the editor.
+    const names = ['Clockwork Badger', 'Captain Thistle', 'Moth Librarian', 'Copper Ghost', 'Pancake Oracle', 'Rooftop Whale', 'Velvet Cyclone', 'Marble Fox']
+    const entries = [{ id: entry.id, name, bio, owner: table.actor(artist).id }]
+    const psd = gunzipSync(readFileSync('/app/browser/portrait-one-layer.psd.gz'))
+    let sequence = 0
+    for (const page of [host, artist]) {
+      const actor = table.actor(page)
+      let painted = page === artist ? 1 : 0
+      for (const slot of (await bracket.view(page)).draft.mine.filter(s => s.status === 'open')) {
+        const n = sequence++
+        const title = `${names[n % names.length]} of ${size}-${n}`
+        const story = (`${title} remembers the old arena, its noisy crowd, and the promise made after round ${n + 1}. `).repeat(9).trim()
+        const view = await bracket.act(page, 'submit_slot', { slotId: slot.slotId, work: { name: title, bio: story, houseRules: '', sourceId: null } })
+        const saved = view.draft.mine.find(s => s.slotId === slot.slotId).entry
+        if (slot.kind !== 'combatant') continue
+        entries.push({ id: saved.id, name: title, bio: story, owner: actor.id })
+        if (painted >= size / 4) continue
+        const png = Buffer.from(await page.evaluate(async index => {
+          const canvas = document.createElement('canvas'); canvas.width = canvas.height = 512
+          const c = canvas.getContext('2d')
+          c.fillStyle = `hsl(${index * 43 % 360} 65% 45%)`; c.fillRect(0, 0, 512, 512)
+          c.fillStyle = '#f5d879'; c.beginPath(); c.arc(256, 250, 130 + index % 45, 0, Math.PI * 2); c.fill()
+          c.fillStyle = '#20243d'; c.font = 'bold 100px sans-serif'; c.fillText(String(index + 1), 195, 285)
+          return Array.from(new Uint8Array(await (await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))).arrayBuffer()))
+        }, n))
+        const request = { token: actor.token, combatantId: saved.id, requestId: randomUUID(), submit: true, expectedVersion: 0 }
+        const call = action => fetch(url + '/functions/v1/portraits', { method: 'POST', headers: { 'content-type': 'application/json', apikey: process.env.SUPABASE_ANON_KEY, authorization: 'Bearer ' + process.env.SUPABASE_ANON_KEY }, body: JSON.stringify({ ...request, action }) }).then(r => r.json())
+        const begun = await call('begin')
+        expect(begun.uploads).toBeTruthy()
+        for (const [link, bytes, type] of [[begun.uploads.psd, psd, 'image/vnd.adobe.photoshop'], [begun.uploads.png, png, 'image/png']]) {
+          await ok(api.storage.from('portrait-drawings').uploadToSignedUrl(link.path, link.token, new Blob([bytes], { type }), { contentType: type }))
+        }
+        expect((await call('finish')).version).toBe(1)
+        painted++
+      }
+    }
+    expect(entries).toHaveLength(size)
+    expect(await submitted(entry.id)).toEqual([])
+    await bracket.act(host, 'approve_all')
+    await bracket.act(host, 'begin_opening')
+    await bracket.act(host, 'skip_opening')
+    const expected = []
+    const totals = new Map(entries.map(e => [e.id, { wins: 0, losses: 0 }]))
+    for (let i = 0; i < size - 1; i++) {
+      const round = await bracket.startNext(host)
+      const winner = round.combatants.find(c => c.id === entry.id) || round.combatants[0]
+      const loser = round.combatants.find(c => c.id !== winner.id)
+      totals.get(winner.id).wins++
+      totals.get(loser.id).losses++
+      expected.push({ id: round.id, winner: winner.id, arena: round.arena.id })
+      await bracket.act(host, 'resolve', { roundId: round.id, winnerId: winner.id })
+    }
+    const review = await bracket.view(host)
+    expect(review.championship.champions[0].id).toBe(entry.id)
+    expect(await career(entry.id)).toMatchObject({ wins: 0, losses: 0, status: 'stashed' })
+    await bracket.act(host, 'publish')
+    const record = await bracket.view(null)
+    expect(record.rounds).toHaveLength(size - 1)
+    expect(record.championship.champions[0].id).toBe(entry.id)
+    for (const item of expected) {
+      const round = record.rounds.find(r => r.id === item.id)
+      expect([round.winner.id, round.arena.id]).toEqual([item.winner, item.arena])
+    }
+    expect(await career(entry.id)).toMatchObject({ wins: Math.log2(size), losses: 0, status: 'published' })
+    const portraits = await ok(api.from('combatant_portraits').select('combatant_id,image_path').in('combatant_id', entries.map(e => e.id)))
+    expect(portraits.length).toBeGreaterThanOrEqual(size / 2)
+    expect(new Set(portraits.map(p => p.image_path)).size).toBe(portraits.length)
+    for (const item of entries) {
+      const row = await ok(api.from('combatants').select('name,bio,owner_id,wins,losses,status').eq('id', item.id).single())
+      expect(row).toMatchObject({ name: item.name, bio: item.bio, owner_id: item.owner, ...totals.get(item.id), status: 'published' })
+    }
+  }
 })
 
 test('a guest keeps a draft drawing after signing in to an account', async ({ table }) => {
