@@ -1,0 +1,227 @@
+// Plays Classic games through the real save path and compares what the database kept with a
+// separate tally of what the table called. The tally never uses the app's scoring.
+// Runs every migration in a disposable PostgreSQL. Docker must be running.
+import assert from 'node:assert/strict'
+import { applyDraw, applyMerge, applyWinner, computeSeriesStandings, getCombatantsToPublish, undoRound } from '../src/gameLogic.js'
+import { json, startHarness } from './bracket-harness.js'
+
+const harness = await startHarness()
+const sql = value => `'${String(value).replaceAll("'", "''")}'`
+const admin = query => harness.admin(query)
+const rows = query => admin(`SELECT to_jsonb(q) FROM (${query}) q;`)
+const failures = []
+let passed = 0
+const check = async (name, body) => {
+  try { await body(); passed++; process.stdout.write(`  ok  ${name}\n`) } catch (error) { failures.push(name); process.stdout.write(`FAIL  ${name}\n${error.stack}\n`) }
+  harness.release()
+}
+
+// The same table and the same results every run.
+let seed = 7
+const random = n => { seed = (seed * 48271) % 2147483647; return seed % n }
+let made = 0
+const newId = prefix => `${prefix}${++made}`
+
+const register = async (person, name) => { await person.call(`public.eights_register(${sql(person.token)}, ${sql(name)}, '12345')`); person.name = name }
+async function table(names, registered = true) {
+  const people = []
+  for (const name of names) { const person = await harness.guest(); person.name = name; if (registered) await register(person, name); people.push(person) }
+  return people
+}
+const load = async id => (await rows(`SELECT data FROM public.rooms WHERE id = ${sql(id)}`))[0].data
+const save = (person, room, revision = room._revision) => person.call(`public.eights_save_room_authorized(${sql(room.id)}, ${json(room)}, ${revision ?? 'NULL'})`)
+const saveVariant = (person, room, variant) => person.call(`public.eights_save_room_variant(${sql(room.id)}, ${room._revision}, ${json(room)}, ${json(variant)})`)
+
+// A locked draft. `tally` is what the table would write on paper.
+async function classic(people, size, returning = []) {
+  const [host] = people, id = newId('IN'), combatants = {}
+  for (const person of people) {
+    combatants[person.id] = Array.from({ length: size }, (_, i) => {
+      const old = person === host ? returning[i] : null
+      return { id: old?.id ?? newId('fighter'), name: old?.name ?? newId('Fighter '), bio: 'A bio', ownerId: person.id, ownerName: person.name, wins: 0, losses: 0, draws: 0, battles: [] }
+    })
+    for (const c of combatants[person.id]) await person.call(`public.eights_upsert_own_draft_combatant(${[c.id, c.name, c.bio, person.id, person.name].map(sql).join()})`)
+  }
+  const players = people.map(p => ({ id: p.id, name: p.name }))
+  await save(host, { id, code: id, host: host.id, seriesOwnerId: host.id, phase: 'lobby', players, combatants: {}, rounds: [], currentRound: 0, createdAt: 1, settings: { rosterSize: size } })
+  await save(host, { ...await load(id), phase: 'battle', combatants })
+  return { id, host, people, size, tally: [] }
+}
+async function start({ id, host, people }) {
+  const room = await load(id), n = room.currentRound + 1
+  await save(host, { ...room, phase: 'voting', currentRound: n, rounds: [...room.rounds, { id: newId('round'), number: n, combatants: people.map(p => room.combatants[p.id][n - 1]), picks: {}, winner: null }] })
+}
+// outcome: { win, evolve } | { draw: [...] } | { advance: [...] } | { merge: [...] }, by seat.
+async function settle(game, outcome) {
+  const { id, host, people } = game, room = await load(id), rounds = [...room.rounds], round = { ...rounds.at(-1), resolvedAt: 1 }, seats = round.combatants
+  const chosen = outcome.draw ?? outcome.advance ?? outcome.merge
+  let combatants, variant
+  if ('win' in outcome) {
+    const winner = seats[outcome.win]
+    round.winner = winner
+    combatants = applyWinner(room, round, winner.id)
+    if (outcome.evolve) {
+      variant = { id: newId('form'), name: newId('Form '), parent: winner, generation: 1 }
+      round.evolution = { fromId: winner.id, fromName: winner.name, toId: variant.id, toName: variant.name, toBio: '', ownerId: winner.ownerId, ownerName: winner.ownerName, authorId: host.id }
+    }
+  } else {
+    round.draw = { combatantIds: chosen.map(i => seats[i].id) }
+    if (!outcome.draw) round.drawOutcome = 'all_advance'
+    if (outcome.merge) {
+      const [primary, ...others] = chosen.map(i => seats[i])
+      variant = { id: newId('form'), name: newId('Form '), parent: primary, generation: 1 }
+      round.merge = { fromIds: round.draw.combatantIds, fromNames: chosen.map(i => seats[i].name), toId: variant.id, toName: variant.name, toBio: '', primaryOwnerId: primary.ownerId, primaryOwnerName: primary.ownerName,
+        coOwnerIds: others.map(c => c.ownerId), coOwnerNames: others.map(c => c.ownerName), authorId: host.id }
+      combatants = applyMerge(room, round)
+    } else combatants = applyDraw(room, round)
+  }
+  rounds[rounds.length - 1] = round
+  const next = { ...room, rounds, combatants, phase: 'battle' }
+  if (variant) await saveVariant(host, next, { id: variant.id, name: variant.name, bio: '', ownerId: variant.parent.ownerId, ownerName: variant.parent.ownerName,
+    lineage: { rootId: variant.parent.id, parentId: variant.parent.id, generation: 1, bornFrom: { opponentName: 'Someone', gameCode: id, roundNumber: round.number, parentName: variant.parent.name } } })
+  else await save(host, next)
+  game.tally.push(seats.map((c, i) => ({ id: c.id, player: people[i].name,
+    result: 'win' in outcome ? (i === outcome.win ? 'W' : 'L') : chosen.includes(i) ? (outcome.draw ? 'D' : 'W') : outcome.merge ? '-' : 'L' })))
+  return variant
+}
+async function undo(game) {
+  const room = await load(game.id)
+  await save(game.host, { ...room, rounds: room.rounds.slice(0, -1), combatants: undoRound(room, room.rounds.at(-1)), currentRound: room.currentRound - 1, phase: 'battle' })
+  game.tally.pop()
+}
+// What the host's browser sends after the final result. Its connection can drop before this.
+async function publish({ id, host, size }) {
+  const room = await load(id)
+  await host.call(`public.eights_publish_game_combatants(${sql(id)}, ARRAY[${getCombatantsToPublish(room.combatants, room.rounds, size).map(sql)}])`)
+}
+const complete = async game => save(game.host, { ...await load(game.id), phase: 'ended' })
+const awards = async (type, id) => (await rows(`SELECT type FROM public.awards WHERE recipient_type = ${sql(type)} AND recipient_id = ${sql(id)} ORDER BY type`)).map(a => a.type)
+const statusOf = async id => (await rows(`SELECT status FROM public.combatants WHERE id = ${sql(id)}`))[0].status
+
+await check('a season of games: records, standings and awards all match what the table called', async () => {
+  const people = await table(['Mara', 'Ana', 'Ben']), games = []
+  let favorites = []
+  for (let i = 0; i < 14; i++) {
+    const game = await classic(people.slice(0, 2 + (i % 2)), 3, favorites), seats = game.people.length
+    for (let n = 0; n < 3; n++) {
+      const a = random(seats), b = (a + 1) % seats
+      const play = () => { const o = [{ win: a }, { win: b }, { win: a, evolve: true }, { draw: [a, b] }, { advance: [a, b] }, { merge: [a, b] }]; return o[random(o.length)] }
+      await start(game)
+      await settle(game, play())
+      if (random(4) === 0) { await undo(game); await start(game); await settle(game, play()) }
+    }
+    await complete(game)
+    games.push(game)
+    favorites = (await load(game.id)).combatants[people[0].id].slice(0, 2)
+  }
+  const expected = {}
+  for (const { id, result } of games.flatMap(g => g.tally.flat())) { expected[id] ??= { W: 0, L: 0, D: 0, '-': 0 }; expected[id][result]++ }
+  for (const { id, wins, losses, draws } of await rows('SELECT id, wins, losses, draws FROM public.combatants')) {
+    const { W, L, D } = expected[id] ?? { W: 0, L: 0, D: 0 }
+    assert.deepEqual([wins, losses, draws], [W, L, D], id)
+  }
+  for (const game of games) {
+    const score = Object.fromEntries(game.people.map(p => [p.name, { W: 0, L: 0, D: 0, '-': 0 }]))
+    for (const { player, result } of game.tally.flat()) score[player][result]++
+    const shown = Object.fromEntries(computeSeriesStandings([await load(game.id)]).map(s => [s.playerName, [s.wins, s.losses, s.draws]]))
+    assert.deepEqual(shown, Object.fromEntries(Object.entries(score).map(([name, s]) => [name, [s.W, s.L, s.D]])))
+    const holders = async type => (await rows(`SELECT recipient_name name FROM public.awards WHERE scope_id = ${sql(game.id)} AND type = ${sql(type)}`)).map(a => a.name).sort()
+    const names = test => Object.keys(score).filter(name => test(score[name])).sort(), best = Math.max(...Object.values(score).map(s => s.W))
+    assert.deepEqual(await holders('most_wins'), names(s => s.W > 0 && s.W === best), `${game.id} most wins ${JSON.stringify(score)}`)
+    assert.deepEqual(await holders('undefeated'), names(s => s.W > 0 && !s.L), `${game.id} undefeated ${JSON.stringify(score)}`)
+    assert.deepEqual(await holders('shutout'), names(s => !s.W && s.L > 0), `${game.id} shutout ${JSON.stringify(score)}`)
+  }
+})
+
+await check('a finished game reaches The Cast even when the last call from the host is lost', async () => {
+  const people = await table(['Lost', 'Reply'])
+  const game = await classic(people, 1)
+  await start(game)
+  const form = await settle(game, { win: 0, evolve: true })
+  const everyone = [...game.tally.flat().map(f => f.id), form.id]
+  assert.deepEqual(new Set(await Promise.all(everyone.map(statusOf))), new Set(['stashed']))
+  await complete(game)
+  assert.deepEqual(new Set(await Promise.all(everyone.map(statusOf))), new Set(['published']))
+  const early = await classic(people, 1)
+  await start(early); await settle(early, { win: 0 })
+  await save(early.host, { ...await load(early.id), phase: 'ended', endedEarly: true })
+  assert.equal(await statusOf(early.tally[0][0].id), 'stashed', 'an abandoned game leaves the Stash alone')
+})
+
+await check('undoing the final round takes its new form out of The Cast and keeps it in the Stash', async () => {
+  const game = await classic(await table(['Second', 'Thoughts']), 1)
+  await start(game)
+  const form = await settle(game, { win: 0, evolve: true })
+  await publish(game)
+  assert.equal(await statusOf(form.id), 'published')
+  await undo(game)
+  assert.equal(await statusOf(form.id), 'stashed')
+  await start(game); await settle(game, { win: 1 }); await complete(game)
+  assert.equal(await statusOf(form.id), 'stashed')
+})
+
+const everywhere = async id => {
+  const tables = await admin(`SELECT to_jsonb(tablename) FROM pg_tables WHERE schemaname = 'public' ORDER BY 1;`), found = []
+  for (const name of tables) if ((await rows(`SELECT 1 hit FROM public.${name} t WHERE position(${sql(id)} IN to_jsonb(t)::text) > 0`)).length) found.push(name)
+  return found
+}
+const winAs = async (person, other) => {
+  const game = await classic([other, person], 2)
+  await start(game)
+  await person.call(`public.eights_pick_round(${sql(game.id)}, ${sql((await load(game.id)).rounds[0].id)}, ${sql((await load(game.id)).rounds[0].combatants[1].id)})`)
+  await settle(game, { win: 1, evolve: true }); await start(game); await settle(game, { merge: [1, 0] }); await complete(game)
+  return game
+}
+await check('merging two accounts moves every record and closes the retired one', async () => {
+  const [kept, dropped, rival] = await table(['Kept', 'Dropped', 'Rival'])
+  const game = await winAs(dropped, rival), open = await classic([dropped, rival], 1)
+  await start(open)
+  const own = [['arenas', `(id, name, owner_id, owner_name) VALUES ('merge-arena', 'Pier', `], ['groups', `(id, name, owner_id, owner_name) VALUES ('merge-group', 'Crew', `], ['leagues', `(id, name, season_count, owner_id, owner_name) VALUES ('merge-league', 'League', 1, `],
+    ['arena_playlists', `(name, owner_id, owner_name) VALUES ('List', `], ['seasons', `(id, name, series_count, owner_id, owner_name) VALUES ('merge-season', 'Season', 1, `]]
+  for (const [name, start] of own) await admin(`INSERT INTO public.${name} ${start}${sql(dropped.id)}, 'Dropped') RETURNING 'true'::jsonb;`)
+  const before = await rows(`SELECT id, wins, losses, draws FROM public.combatants WHERE owner_id = ${sql(dropped.id)} ORDER BY id`)
+  // An older client sends only the part of each room it knows how to change, and only some rooms.
+  await admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(dropped.id)}, ${sql(kept.id)}, ${json([{ id: game.id, data: { ...await load(game.id), host: 'nonsense' } }])});`)
+  assert.deepEqual(await everywhere(dropped.id), [])
+  const room = await load(game.id)
+  assert.equal(room.host, rival.id)
+  assert.deepEqual([room.rounds[0].winner.ownerId, room.rounds[0].evolution.ownerId, room.rounds[0].picks[kept.id]], [kept.id, kept.id, room.rounds[0].winner.id])
+  assert.deepEqual(computeSeriesStandings([room]).find(s => s.playerId === kept.id).wins, 2)
+  assert.deepEqual(await awards('player', kept.id), ['most_wins', 'undefeated'])
+  assert.deepEqual(await rows(`SELECT id, wins, losses, draws FROM public.combatants WHERE owner_id = ${sql(kept.id)} AND owner_name = 'Kept' ORDER BY id`), before)
+  for (const [name] of own) assert.equal((await rows(`SELECT owner_name FROM public.${name} WHERE owner_id = ${sql(kept.id)}`))[0].owner_name, 'Kept', name)
+  assert.ok((await kept.call(`public.eights_login('Dropped', '12345')`)).error)
+  assert.equal(await kept.call(`public.eights_session(${sql(dropped.token)})`), null)
+  await assert.rejects(admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(rival.id)}, ${sql(kept.id)}, '[]');`), /separate review/)
+  await assert.rejects(admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql((await table(['Late']))[0].id)}, ${sql(kept.id)}, ${json([{ id: game.id, data: { ...room, _revision: 1 } }])});`), /refresh/)
+})
+
+await check('awards follow a guest to an account, by admin link and by signing in', async () => {
+  const [account, second, rival] = await table(['Home', 'Home Two', 'Host'])
+  const [guest, visitor] = await table(['Guest', 'Visitor'], false)
+  const game = await winAs(guest, rival), room = await load(game.id)
+  await admin(`SELECT to_jsonb(1) FROM public.eights_admin_link_guest(${sql(guest.id)}, ${sql(account.id)}, 'Home', ${json([{ id: game.id, data: { id: game.id, _revision: room._revision } }])});`)
+  assert.deepEqual([await awards('player', account.id), await everywhere(guest.id)], [['most_wins', 'undefeated'], []])
+  const [first, other] = [await winAs(visitor, rival), await winAs(visitor, rival)]
+  await second.call(`public.eights_link_room_identity(${sql(first.id)}, ${sql(visitor.token)}, ${(await load(first.id))._revision})`)
+  assert.deepEqual(await awards('player', second.id), ['most_wins', 'undefeated'])
+  assert.deepEqual((await rows(`SELECT DISTINCT scope_id FROM public.awards WHERE recipient_id = ${sql(visitor.id)}`)).map(a => a.scope_id), [other.id], 'one game was linked, so one game moved')
+})
+
+await check('reopening a championship leaves a fighter another finished game also played in The Cast', async () => {
+  const [host, ana] = await table(['Reopen', 'Twice']), id = newId('IN')
+  await save(host, { id, code: id, mode: 'brackets', phase: 'lobby', host: host.id, createdAt: 1, spectators: [], rounds: [], combatants: {}, currentRound: 0, players: [host, ana].map(p => ({ id: p.id, name: p.name })), settings: { fieldSize: 4, arenaCount: 2 } })
+  await host.now(id, 'start_draft')
+  for (const person of [host, ana]) for (const slot of (await person.view(id)).draft.mine) await person.act(id, 'submit_slot', { slotId: slot.slotId, work: { name: newId('Entry '), bio: 'b' } })
+  for (const action of ['approve_all', 'begin_opening', 'skip_opening']) await host.now(id, action)
+  for (let i = 0; i < 3; i++) { const round = (await host.now(id, 'advance')).rounds.find(r => r.status === 'live'); await host.now(id, 'resolve', { roundId: round.id, winnerId: round.combatants[0].id }) }
+  const entries = (await host.now(id, 'publish')).rounds.flatMap(r => r.combatants), mine = entries.find(c => c.ownerId === host.id), theirs = entries.find(c => c.ownerId === ana.id)
+  const game = await classic([host, ana], 1, [mine])
+  await start(game); await settle(game, { win: 0 }); await complete(game)
+  await admin(`SELECT to_jsonb(1) FROM public.eights_admin_reopen_bracket(${sql(id)});`)
+  assert.deepEqual([await statusOf(mine.id), await statusOf(theirs.id)], ['published', 'stashed'])
+})
+
+harness.stop()
+process.stdout.write(failures.length ? `\n${failures.length} failed: ${failures.join('; ')}\n` : `\n${passed} integrity checks passed\n`)
+process.exit(failures.length ? 1 : 0)

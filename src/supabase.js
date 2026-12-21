@@ -541,7 +541,8 @@ export async function getPlayerRoomStats(playerId) {
       if (!r || r.devMode || isBracket(r)) return
       const participated = (r.players || []).some(p => p.id === playerId && !p.isBot)
       if (!participated) return
-      games++
+      // A cancelled lobby or an empty draft is not a game anyone played.
+      if ((r.rounds || []).some(rd => rd.winner || rd.draw)) games++
       const myCombatants = (r.combatants?.[playerId] || [])
       myCombatants.forEach(c => {
         wins   += c.wins   || 0
@@ -913,7 +914,8 @@ export async function adminSetCombatantStats({ id, diffs }) {
 
 // Transfer all room references from dropId → keepId, then delete the drop user.
 // Relies on applyMergeToRoom (pure) from adminLogic.js for the room transforms.
-// Client computes the room transforms; Edge Function applies all writes via service role.
+// The database rebuilds each room from its own locked row and only checks these copies are
+// current. They stay complete because a database without that migration still saves them.
 export async function adminMergeUsers(keepId, dropId, rooms, applyMergeToRoomFn) {
   const affected = rooms.filter(r => (r.players || []).some(p => p.id === dropId))
   const roomUpdates = affected.map(room => ({

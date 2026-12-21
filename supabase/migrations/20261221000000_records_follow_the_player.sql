@@ -1,0 +1,260 @@
+-- Fixes from an audit that played seven months of games and compared what was saved with an
+-- independent record. Nothing already stored is rewritten here. Later saves follow these rules.
+
+-- ── One person, one record ──────────────────────────────────────────────────
+-- What names a player outside a room: awards, votes, arena reactions and invitations. With a
+-- room, only that game's records move. Where both identities already hold the same award or
+-- cast the same vote, both entries stay as they were.
+create function eights_private.move_player_records(p_old text, p_new text, p_room text default null) returns void
+language plpgsql set search_path = '' as $$
+begin
+  if p_old is null or p_new is null or p_old = p_new then return; end if;
+  update public.awards a set recipient_id = p_new, updated_at = now()
+    where a.recipient_type = 'player' and a.recipient_id = p_old and (p_room is null or (a.scope_type = 'game' and a.scope_id = p_room))
+      and not exists (select from public.awards b where b.recipient_type = 'player' and b.recipient_id = p_new
+        and b.layer = a.layer and b.scope_id = a.scope_id and b.type = a.type);
+  if p_room is not null then return; end if;
+  update public.votes v set voter_id = p_new where v.voter_id = p_old
+    and not exists (select from public.votes w where w.voter_id = p_new and w.award_id = v.award_id and w.phase = v.phase);
+  update public.arena_reactions r set user_id = p_new where r.user_id = p_old
+    and not exists (select from public.arena_reactions s where s.user_id = p_new and s.arena_id = r.arena_id);
+  update public.room_invitations set invitee_id = p_new where invitee_id = p_old;
+  update public.room_invitations set invited_by = p_new where invited_by = p_old;
+end;
+$$;
+
+-- Changed: awards follow a guest's history.
+create or replace function public.eights_admin_link_guest(p_guest_id text, p_user_id text, p_owner_name text, p_room_updates jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform set_config('eights.bracket_write', 'on', true);
+  perform eights_private.classic_admin_link_guest(p_guest_id, p_user_id, p_owner_name, p_room_updates);
+  perform set_config('eights.bracket_write', 'off', true);
+  perform eights_private.relink_all_brackets(p_guest_id, p_user_id);
+  perform eights_private.move_player_records(p_guest_id, p_user_id);
+end;
+$$;
+
+-- Changed: the server rebuilds every Classic room from its locked row, as guest linking does.
+-- The browser's copy only covered the top of each room and only the rooms it had loaded, so
+-- round winners, picks, reactions and standings stayed with the deleted account. The payload is
+-- still accepted, and still refused when it is stale, so an older client keeps working.
+create or replace function public.eights_admin_merge_users(p_drop_id text, p_keep_id text, p_room_updates jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare item jsonb; room public.rooms%rowtype; kept_name text;
+begin
+  select username into kept_name from public.users where id = p_keep_id;
+  if p_drop_id is null or p_keep_id is null or p_drop_id = p_keep_id or jsonb_typeof(p_room_updates) is distinct from 'array' or kept_name is null then
+    raise exception 'Invalid accounts or room updates' using errcode = '22023';
+  end if;
+  if exists (select from public.rooms r where r.data->'players' @> jsonb_build_array(jsonb_build_object('id', p_drop_id))
+      and r.data->'players' @> jsonb_build_array(jsonb_build_object('id', p_keep_id))) then
+    raise exception 'Both accounts played in the same game; their records need separate review' using errcode = '22023';
+  end if;
+  for item in select value from jsonb_array_elements(p_room_updates) loop
+    if item->'data' ? '_revision' and exists (select from public.rooms r where r.id = item->>'id'
+        and r.revision <> (item#>>'{data,_revision}')::bigint and r.data->>'mode' is distinct from 'brackets') then
+      raise exception 'A room changed; refresh and try again' using errcode = '40001';
+    end if;
+  end loop;
+  for room in select * from public.rooms r where position(to_jsonb(p_drop_id)::text in r.data::text) > 0
+      and not exists (select from eights_private.brackets b where b.room_id = r.id) order by r.id for update loop
+    update public.rooms set data = eights_private.replace_room_identity(room.data, p_drop_id, p_keep_id), updated_at = now() where id = room.id;
+  end loop;
+  update public.combatants set owner_id = p_keep_id, owner_name = kept_name, updated_at = now() where owner_id = p_drop_id;
+  update public.arenas set owner_id = p_keep_id, owner_name = kept_name, updated_at = now() where owner_id = p_drop_id;
+  update public.groups set owner_id = p_keep_id, owner_name = kept_name, updated_at = now() where owner_id = p_drop_id;
+  update public.arena_playlists set owner_id = p_keep_id, owner_name = kept_name, updated_at = now() where owner_id = p_drop_id;
+  update public.seasons set owner_id = p_keep_id, owner_name = kept_name, updated_at = now() where owner_id = p_drop_id;
+  update public.leagues set owner_id = p_keep_id, owner_name = kept_name, updated_at = now() where owner_id = p_drop_id;
+  perform eights_private.relink_all_brackets(p_drop_id, p_keep_id);
+  perform eights_private.move_player_records(p_drop_id, p_keep_id);
+  delete from public.users where id = p_drop_id;
+  -- Its PIN and open sessions go too. Otherwise the person could sign in to an empty account.
+  delete from eights_private.identities where id = p_drop_id;
+end;
+$$;
+
+-- Changed: a finished game's awards follow a guest who signs in from it.
+create or replace function public.eights_link_room_identity(p_room_id text, p_guest_token text, p_expected_revision bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare actor text := public.eights_current_actor(); guest text := eights_private.session_identity(p_guest_token); room public.rooms%rowtype; account text; result jsonb;
+begin
+  select * into room from public.rooms where id = p_room_id for update;
+  if not exists (select from eights_private.brackets where room_id = p_room_id) then
+    -- The Classic link checks both sessions first; only then do the guest's other records move.
+    result := eights_private.classic_link_room_identity(p_room_id, p_guest_token, p_expected_revision);
+    perform eights_private.move_withheld(guest, actor);
+    perform eights_private.move_player_records(guest, actor, p_room_id);
+    return result;
+  end if;
+  select username into account from eights_private.identities where id = actor and username is not null;
+  if actor is null or guest is null or account is null or (guest <> actor and not exists (
+    select from eights_private.identities where id = guest and username is null)) then
+    raise exception 'Both the guest and account sessions are required' using errcode = '42501';
+  end if;
+  if room.revision is distinct from p_expected_revision then raise exception 'Room changed since it was loaded' using errcode = '40001'; end if;
+  if not room.data->'players' @> jsonb_build_array(jsonb_build_object('id', guest)) then
+    raise exception 'Guest is not in this game' using errcode = '42501';
+  end if;
+  if guest <> actor and room.data->'players' @> jsonb_build_array(jsonb_build_object('id', actor)) then
+    raise exception 'Both identities participated in this game; their records need separate review' using errcode = '22023';
+  end if;
+  if guest <> actor then
+    update public.combatants c set owner_id = actor, owner_name = account, updated_at = now() from eights_private.bracket_forms f
+      where f.room_id = p_room_id and f.kind = 'combatant' and f.id = c.id and c.owner_id = guest;
+    update public.arenas c set owner_id = actor, owner_name = account, updated_at = now() from eights_private.bracket_forms f
+      where f.room_id = p_room_id and f.kind = 'arena' and f.id = c.id and c.owner_id = guest;
+    perform eights_private.move_withheld(guest, actor);
+  end if;
+  perform eights_private.bracket_relink(p_room_id, guest, actor);
+  perform eights_private.bracket_commit(p_room_id, false);
+  return eights_private.bracket_view(p_room_id, actor);
+end;
+$$;
+
+-- ── Automatic awards agree with the record ──────────────────────────────────
+-- Changed: a round win is what docs/glossary.md says it is. Combatants who all advance and the
+-- parents of a merge win. Whoever is left out of a partial draw loses. Counting only sole
+-- winners called a player with three wins shut out, and one with a loss undefeated.
+create or replace function eights_private.automatic_awards(target_layer text, scope text, games jsonb) returns void
+language sql set search_path = '' as $$
+  with valid as (
+    select g from jsonb_array_elements(games) g where g->>'phase' = 'ended'
+      and not coalesce((g->>'devMode')::boolean,false) and not coalesce((g->>'endedEarly')::boolean,false)
+  ), players as (
+    select p->>'id' id, max(p->>'name') name from valid,jsonb_array_elements(g->'players') p
+    where not coalesce((p->>'isBot')::boolean,false) and p->>'id' is not null group by 1
+  ), rounds as (
+    select rd from valid,jsonb_array_elements(g->'rounds') rd
+    where rd->>'winner' is not null or rd->>'draw' is not null
+  ), results as (
+    -- The same outcomes as eights_private.apply_round_stats.
+    select c->>'ownerId' owner, case
+      when rd#>>'{winner,id}' is not null then case when c->>'id' = rd#>>'{winner,id}' then 'win' else 'loss' end
+      when jsonb_typeof(rd->'draw') <> 'object' then 'draw'
+      when rd->'draw'->'combatantIds' ? (c->>'id') then case when rd->>'drawOutcome' = 'all_advance' then 'win' else 'draw' end
+      when jsonb_typeof(rd->'merge') = 'object' then null
+      else 'loss' end result
+    from rounds,jsonb_array_elements(rd->'combatants') c
+  ), scores as (
+    select id,name,
+      (select count(*) from results where owner = id and result = 'win') wins,
+      (select count(*) from rounds where rd#>>'{winner,ownerId}' = id and rd->>'evolution' is not null) evolutions,
+      exists (select from results where owner = id and result = 'loss') lost
+    from players
+  ), reactions as (
+    select reaction.key id,count(*) n from rounds,jsonb_each(rd->'playerReactions') pr,
+      jsonb_each_text(pr.value) reaction
+    where target_layer = 'game' and reaction.value in ('heart','angry','cry') group by 1
+  ), fighters as (
+    select c->>'id' id,max(c->>'name') name from valid,jsonb_each(g->'combatants') roster,
+      jsonb_array_elements(roster.value) c
+    where target_layer = 'game' and not coalesce((c->>'isBot')::boolean,false) group by 1
+  ), ranked as (
+    select 'most_wins' kind,id,name,wins points from scores where wins > 0
+    union all select 'most_evolutions',id,name,evolutions from scores where target_layer <> 'game' and evolutions > 0
+    union all select 'most_reactions',id,name,n from reactions join fighters using(id) where exists (select from players)
+  ), leaders as (
+    select *,max(points) over (partition by kind) best from ranked
+  ), awarded as (
+    select kind,id,name,points,count(*) over (partition by kind) > 1 shared from leaders where points = best
+    union all select 'undefeated',id,name,null,false from scores where target_layer = 'game' and wins > 0 and not lost
+    union all select 'shutout',id,name,null,false from scores where target_layer = 'game' and wins = 0 and lost
+  )
+  insert into public.awards(id,type,layer,scope_id,scope_type,recipient_type,recipient_id,recipient_name,value,co_award,awarded_at)
+    select gen_random_uuid()::text,kind,target_layer,scope,target_layer,
+      case when kind = 'most_reactions' then 'combatant' else 'player' end,id,name,points,shared,now()
+    from awarded on conflict do nothing
+$$;
+
+-- ── The Cast holds what was played ──────────────────────────────────────────
+-- Whether a finished game other than this one is a record of this combatant or arena.
+create function eights_private.in_finished_game(p_kind text, p_id text, p_except text) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (select from public.rooms r where r.id <> p_except and r.data->>'phase' = 'ended'
+    and not coalesce((r.data->>'devMode')::boolean, false) and not coalesce((r.data->>'endedEarly')::boolean, false)
+    and (r.data->>'mode' is distinct from 'brackets' or r.data->>'endedReason' = 'published')
+    and case when p_kind = 'arena' then r.data->'rounds' @> jsonb_build_array(jsonb_build_object('arena', jsonb_build_object('id', p_id)))
+      else r.data->'rounds' @> jsonb_build_array(jsonb_build_object('combatants', jsonb_build_array(jsonb_build_object('id', p_id))))
+        or r.data->'rounds' @> jsonb_build_array(jsonb_build_object('evolution', jsonb_build_object('toId', p_id)))
+        or r.data->'rounds' @> jsonb_build_array(jsonb_build_object('merge', jsonb_build_object('toId', p_id)))
+        or exists (select from jsonb_each(coalesce(nullif(r.data->'combatants', 'null'), '{}')) roster where roster.value @> jsonb_build_array(jsonb_build_object('id', p_id))) end)
+$$;
+
+-- Publish-on-game-completion no longer rests on one last call from the host's browser. The game
+-- can be over while that call is lost, which left everyone who fought out of The Cast for good.
+create function eights_private.publish_completed_game() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare size integer := coalesce((new.data#>>'{settings,rosterSize}')::integer, 8);
+begin
+  update public.combatants c set status = 'published', updated_at = now() where c.status = 'stashed' and c.id in (
+      select f->>'id' from jsonb_each(new.data->'combatants') roster, lateral (select case when jsonb_typeof(roster.value) = 'array' then roster.value else '[]' end list) r,
+        jsonb_array_elements(r.list) f where jsonb_array_length(r.list) = size
+      union select rd#>>'{evolution,toId}' from jsonb_array_elements(new.data->'rounds') rd
+      union select rd#>>'{merge,toId}' from jsonb_array_elements(new.data->'rounds') rd)
+    -- A bracket may still be keeping one of these secret.
+    and not exists (select from eights_private.bracket_forms f where f.kind = 'combatant' and f.id = c.id and f.is_secret)
+    and not exists (select from eights_private.withheld_creations w where w.kind = 'combatant' and w.id = c.id);
+  update public.arenas a set status = 'published', updated_at = now() where a.status = 'stashed'
+    and a.id in (select rd#>>'{arena,id}' from jsonb_array_elements(new.data->'rounds') rd)
+    and not exists (select from eights_private.bracket_forms f where f.kind = 'arena' and f.id = a.id and f.is_secret)
+    and not exists (select from eights_private.withheld_creations w where w.kind = 'arena' and w.id = a.id);
+  if new.data#>>'{settings,arenaMode}' = 'playlist' then
+    update public.arena_playlists set status = 'published', updated_at = now() where status = 'stashed'
+      and id::text = new.data#>>'{settings,arenaConfig,playlistId}' and owner_id = new.data->>'host';
+  end if;
+  return new;
+end;
+$$;
+create trigger publish_completed_game after update of data on public.rooms for each row
+  when (new.data->>'mode' is distinct from 'brackets' and new.data->>'phase' = 'ended' and old.data->>'phase' is distinct from 'ended'
+    and coalesce(new.data->>'devMode', 'false') <> 'true' and coalesce(new.data->>'endedEarly', 'false') <> 'true' and new.data->>'cancelledAt' is null
+    and jsonb_typeof(new.data->'rounds') = 'array' and new.data->'rounds' <> '[]' and jsonb_typeof(new.data->'combatants') = 'object')
+  execute function eights_private.publish_completed_game();
+
+-- Taking back the final round takes its new form out of The Cast. The form stays in its owner's
+-- Stash, because nothing anyone wrote is thrown away.
+create function eights_private.stash_undone_forms() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.combatants c set status = 'stashed', updated_at = now() where c.status = 'published' and c.id in (
+      select form from jsonb_array_elements(old.data->'rounds') rd, unnest(array[rd#>>'{evolution,toId}', rd#>>'{merge,toId}']) form
+      except select form from jsonb_array_elements(new.data->'rounds') rd, unnest(array[rd#>>'{evolution,toId}', rd#>>'{merge,toId}']) form)
+    and c.wins + c.losses + c.draws = 0 and not eights_private.in_finished_game('combatant', c.id, new.id);
+  return new;
+end;
+$$;
+create trigger stash_undone_forms after update of data on public.rooms for each row
+  when (new.data->>'mode' is distinct from 'brackets' and jsonb_typeof(old.data->'rounds') = 'array' and jsonb_typeof(new.data->'rounds') = 'array'
+    and jsonb_array_length(new.data->'rounds') < jsonb_array_length(old.data->'rounds'))
+  execute function eights_private.stash_undone_forms();
+
+-- Changed: reopening a championship leaves in The Cast whatever another finished game also played.
+create or replace function public.eights_admin_reopen_bracket(p_room_id text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare b eights_private.brackets%rowtype; round jsonb;
+begin
+  perform 1 from public.rooms where id = p_room_id for update;
+  select * into b from eights_private.brackets where room_id = p_room_id;
+  if b.phase is distinct from 'ended' then raise exception 'This bracket is not ended' using errcode = '22023'; end if;
+  if b.ended_reason = 'early' then perform eights_private.bracket_end_action(p_room_id, 'reopen');
+  else
+    for round in select value from jsonb_array_elements(b.publication->'stats') loop perform eights_private.apply_round_stats(round, -1); end loop;
+    update public.combatants set status = 'stashed', updated_at = now() where b.publication->'combatants' ? id and status = 'published'
+      and not eights_private.in_finished_game('combatant', id, p_room_id);
+    update public.arenas set status = 'stashed', updated_at = now() where b.publication->'arenas' ? id and status = 'published'
+      and not eights_private.in_finished_game('arena', id, p_room_id);
+    update public.arena_playlists set status = 'stashed', updated_at = now() where b.publication->'playlists' ? id::text and status = 'published';
+    delete from public.awards where b.publication->'awards' ? id;
+    update public.awards set recipient_id = null, recipient_name = null, awarded_at = null, updated_at = now()
+      where id in (select value->>'awardId' from jsonb_each(b.awards));
+    update eights_private.brackets set phase = 'review', ended_reason = null, ended_at = null, publication = null,
+      award_history = award_history || jsonb_build_array(jsonb_build_object('publication', b.publication, 'reopenedAt', now())) where room_id = p_room_id;
+  end if;
+  perform eights_private.bracket_commit(p_room_id);
+end;
+$$;
+
+revoke all on all functions in schema eights_private from public, anon, authenticated;
+grant execute on function eights_private.hidden_ids(text) to anon, authenticated;

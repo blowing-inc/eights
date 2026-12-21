@@ -79,6 +79,8 @@ Draw and merge
   result is a merge. A completed merge scores only its parents. A merge
   creates a new form from advancing parents. The chosen primary owner
   controls it. The writer may be the host or the delegated owner.
+  Automatic awards count these same wins and losses, so they agree with the
+  standings.
 
 Series
   A chain of connected games where champions from each game are enforced entries
@@ -230,6 +232,7 @@ Publish-on-game-completion
   is part of the story. Keeping it stashed after the fact would create a gap
   in The Cast. If the game is abandoned before completion, the combatant
   reverts to stash. No auto-deletion. Stash is the safe holding state.
+  Undoing a round returns the form it created to its owner's stash.
 
 The Stash
   The owner's working collection. The UI filters stashed items out of

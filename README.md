@@ -135,7 +135,7 @@ Game logic is split across pure modules with no Supabase imports, no React, no s
 
 Run `npm run test:coverage`, `npm run test:review`, `npm run lint`, `npm audit` and `npm run deploy:check`. With Docker running, use `npm run test:schema` and `npm run test:stack` for the [isolated database and service checks](supabase/README.md#verification).
 
-`npm run test:brackets` checks Brackets rules, secrecy, concurrent claims, corrections and publication in disposable PostgreSQL. The real API, Realtime and admin checks also run as part of `test:stack`; `test:playthrough -- brackets.live.js` exercises the multiplayer stories. `bracket-recovery.live.js` covers host loss in each phase, host transfer, competing devices, signing in, corrections across generations and resuming on another device.
+`npm run test:integrity` plays seeded Classic games and compares saved records, awards and account consolidation with a separate tally. `npm run test:brackets` checks Brackets rules, secrecy, concurrent claims, corrections and publication in disposable PostgreSQL. The real API, Realtime and admin checks also run as part of `test:stack`; `test:playthrough -- brackets.live.js` exercises the multiplayer stories. `bracket-recovery.live.js` covers host loss in each phase, host transfer, competing devices, signing in, corrections across generations and resuming on another device.
 
 ### Reproducible game simulations
 
