@@ -33,7 +33,7 @@ const save = (person, room, revision = room._revision) => person.call(`public.ei
 const saveVariant = (person, room, variant) => person.call(`public.eights_save_room_variant(${sql(room.id)}, ${room._revision}, ${json(room)}, ${json(variant)})`)
 
 // A locked draft. `tally` is what the table would write on paper.
-async function classic(people, size, returning = []) {
+async function classic(people, size, returning = [], extra = {}) {
   const [host] = people, id = newId('IN'), combatants = {}
   for (const person of people) {
     combatants[person.id] = Array.from({ length: size }, (_, i) => {
@@ -43,7 +43,7 @@ async function classic(people, size, returning = []) {
     for (const c of combatants[person.id]) await person.call(`public.eights_upsert_own_draft_combatant(${[c.id, c.name, c.bio, person.id, person.name].map(sql).join()})`)
   }
   const players = people.map(p => ({ id: p.id, name: p.name }))
-  await save(host, { id, code: id, host: host.id, seriesOwnerId: host.id, phase: 'lobby', players, combatants: {}, rounds: [], currentRound: 0, createdAt: 1, settings: { rosterSize: size } })
+  await save(host, { id, code: id, host: host.id, seriesOwnerId: host.id, phase: 'lobby', players, combatants: {}, rounds: [], currentRound: 0, createdAt: 1, settings: { rosterSize: size }, ...extra })
   await save(host, { ...await load(id), phase: 'battle', combatants })
   return { id, host, people, size, tally: [] }
 }
@@ -194,6 +194,39 @@ await check('merging two accounts moves every record and closes the retired one'
   assert.equal(await kept.call(`public.eights_session(${sql(dropped.token)})`), null)
   await assert.rejects(admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(rival.id)}, ${sql(kept.id)}, '[]');`), /separate review/)
   await assert.rejects(admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql((await table(['Late']))[0].id)}, ${sql(kept.id)}, ${json([{ id: game.id, data: { ...room, _revision: 1 } }])});`), /refresh/)
+})
+
+await check('an open season ballot keeps one place and one vote for a merged player', async () => {
+  const [host, kept, dropped, rival] = await table(['Season Host', 'Voter', 'Voter Two', 'Season Rival'])
+  const merge = (from, to) => admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(from.id)}, ${sql(to.id)}, '[]');`)
+  const vote = (person, award, close = false) => person.call(`public.eights_submit_ballot(${sql(award.id)}, 'nomination', ${close ? 'NULL' : sql(award.ballot_state.nominees[0].id)}, ${close})`)
+  const ballots = async (seasonId, tables) => {
+    await admin(`INSERT INTO public.seasons (id, name, series_count, owner_id, owner_name) VALUES (${sql(seasonId)}, 'Season', 1, ${sql(host.id)}, 'Season Host') RETURNING 'true'::jsonb;`)
+    for (const people of tables) { const game = await classic(people, 1, [], { seasonId }); await start(game); await settle(game, { win: 0 }); await complete(game) }
+    await admin(`UPDATE public.seasons SET status = 'ended' WHERE id = ${sql(seasonId)} RETURNING 'true'::jsonb;`)
+    return rows(`SELECT id, ballot_state FROM public.awards WHERE scope_id = ${sql(seasonId)} AND ballot_state IS NOT NULL ORDER BY type`)
+  }
+  const read = async award => (await rows(`SELECT ballot_state, recipient_id FROM public.awards WHERE id = ${sql(award.id)}`))[0]
+  const votesFor = async award => (await rows(`SELECT voter_id FROM public.votes WHERE award_id = ${sql(award.id)}`)).map(v => v.voter_id)
+
+  // Different games of one season put both accounts on its ballots. Only the retired one voted.
+  const shared = await ballots('shared-season', [[host, kept], [rival, dropped]])
+  await vote(dropped, shared[0])
+  const before = await read(shared[0])
+  await assert.rejects(merge(dropped, kept), /Finish voting/)
+  assert.deepEqual([await read(shared[0]), await votesFor(shared[0])], [before, [dropped.id]], 'a refused merge changes nothing')
+  assert.ok(await dropped.call(`public.eights_session(${sql(dropped.token)})`))
+  for (const award of shared) await vote(host, award, true)
+
+  // Only the retired account is on this one: it voted in the first ballot and not in the second.
+  const [voted, waiting] = await ballots('single-season', [[host, dropped]])
+  await vote(dropped, voted)
+  await merge(dropped, kept)
+  const { ballot_state: state } = await read(voted)
+  assert.deepEqual([Object.keys(state.voters).sort(), state.lockedVoterIds, await votesFor(voted)], [[host.id, kept.id].sort(), [kept.id], [kept.id]])
+  await assert.rejects(vote(kept, voted), /already locked in/)
+  await vote(kept, waiting)
+  for (const award of [voted, waiting]) { await vote(host, award); assert.deepEqual([(await read(award)).ballot_state, (await votesFor(award)).length], [null, 2]) }
 })
 
 await check('awards follow a guest to an account, by admin link and by signing in', async () => {

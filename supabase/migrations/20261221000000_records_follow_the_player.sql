@@ -7,6 +7,7 @@
 -- cast the same vote, both entries stay as they were.
 create function eights_private.move_player_records(p_old text, p_new text, p_room text default null) returns void
 language plpgsql set search_path = '' as $$
+declare ballot record; state jsonb;
 begin
   if p_old is null or p_new is null or p_old = p_new then return; end if;
   update public.awards a set recipient_id = p_new, updated_at = now()
@@ -14,6 +15,19 @@ begin
       and not exists (select from public.awards b where b.recipient_type = 'player' and b.recipient_id = p_new
         and b.layer = a.layer and b.scope_id = a.scope_id and b.type = a.type);
   if p_room is not null then return; end if;
+  -- An open ballot keeps its own list of voters and of who has voted. Both move with the vote,
+  -- as eights_private.link_ballot_voter does. One person cannot hold two places on a ballot.
+  for ballot in select id, ballot_state from public.awards where ballot_state->'voters' ? p_old order by id for update loop
+    state := ballot.ballot_state;
+    if state->'voters' ? p_new then
+      raise exception 'Finish voting before combining two ballot participants' using errcode = '22023';
+    end if;
+    state := jsonb_set(state, '{voters}', ((state->'voters') - p_old) || jsonb_build_object(p_new, state->'voters'->>p_old));
+    if state->'lockedVoterIds' ? p_old then
+      state := jsonb_set(state, '{lockedVoterIds}', ((state->'lockedVoterIds') - p_old) || to_jsonb(p_new));
+    end if;
+    update public.awards set ballot_state = state, updated_at = now() where id = ballot.id;
+  end loop;
   update public.votes v set voter_id = p_new where v.voter_id = p_old
     and not exists (select from public.votes w where w.voter_id = p_new and w.award_id = v.award_id and w.phase = v.phase);
   update public.arena_reactions r set user_id = p_new where r.user_id = p_old
