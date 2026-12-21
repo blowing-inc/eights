@@ -26,6 +26,9 @@ const VoteScreen = deferred(loadTable, { pick: m => m.VoteScreen })
 const RoundReview = deferred(() => import('./components/RoundRecord.jsx'), { pick: m => m.RoundReview, isSheet: true })
 const RoundEditor = deferred(() => import('./components/RoundEditor.jsx'), { isSheet: true })
 const CombatantSheet = deferred(() => import('./components/CombatantSheet.jsx'), { isSheet: true })
+const warmTable = () => Promise.all([LobbyScreen, BattleScreen, VoteScreen].map(part => part.preload()))
+// Reopening a game needs the table at once, so fetch it alongside the session check.
+if (window.history.state?.eights?.page === 'game') warmTable()
 const BracketsScreen = lazy(() => import('./screens/BracketsScreen.jsx'))
 const MyLobbiesScreen = lazy(() => import('./screens/MyLobbiesScreen.jsx'))
 const CreateRoom = lazy(() => import('./screens/CreateRoom.jsx'))
@@ -228,8 +231,7 @@ export default function App({ initialActor, identity }) {
   useEffect(() => {
     if (!nearRoom) return
     // The table comes first. Its records would otherwise compete with it for the connection.
-    const table = nearTable ? [LobbyScreen, BattleScreen, VoteScreen].map(part => part.preload()) : []
-    Promise.all(table).then(() => [CombatantSheet, RoundReview].forEach(part => part.preload()))
+    Promise.resolve(nearTable && warmTable()).then(() => [CombatantSheet, RoundReview].forEach(part => part.preload()))
   }, [nearRoom, nearTable])
   const screen = entry.page === 'game' ? gameScreen(requestedScreen, room) : entry.page
   // A result or the next matchup starts at the top, wherever the last one was left.
