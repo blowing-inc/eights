@@ -196,6 +196,40 @@ await check('merging two accounts moves every record and closes the retired one'
   await assert.rejects(admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql((await table(['Late']))[0].id)}, ${sql(kept.id)}, ${json([{ id: game.id, data: { ...room, _revision: 1 } }])});`), /refresh/)
 })
 
+await check('a merge that waits for a change to a room judges the room as it is afterwards', async () => {
+  const [host, kept, dropped, watcher] = await table(['Lobby Host', 'Joining', 'Seated', 'Watcher'])
+  const seat = p => ({ id: p.id, name: p.name }), id = newId('IN')
+  await save(host, { id, code: id, host: host.id, seriesOwnerId: host.id, phase: 'lobby', players: [seat(host), seat(dropped)], combatants: {}, rounds: [], currentRound: 0, createdAt: 1, settings: { rosterSize: 1 } })
+  // Saves a change, lets the merge reach the locked room, then commits the change.
+  const mergeDuring = async (person, change, payload) => {
+    const room = await load(id)
+    await person.connection.send('BEGIN;')
+    await save(person, { ...room, ...change(room) })
+    const merge = admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(dropped.id)}, ${sql(kept.id)}, ${json(payload(room))});`).then(() => 'merged', error => error.message)
+    let waiting = false
+    for (let i = 0; i < 100 && !waiting; i++) {
+      [waiting] = await watcher.connection.rows('SELECT to_jsonb(EXISTS (SELECT FROM pg_locks WHERE NOT granted));')
+      if (!waiting) await new Promise(resolve => setTimeout(resolve, 50))
+    }
+    await person.connection.send('COMMIT;')
+    const result = await merge
+    assert.ok(waiting, 'the merge waited for the change')
+    return result
+  }
+  const current = room => [{ id, data: { ...room, host: 'nonsense' } }]
+  assert.match(await mergeDuring(host, () => ({ settings: { rosterSize: 2 } }), current), /refresh/, 'the preview is out of date')
+  for (const payload of [() => [], current]) {
+    assert.match(await mergeDuring(kept, room => ({ players: [...room.players, seat(kept)] }), payload), /separate review/)
+    const room = await load(id)
+    assert.deepEqual(room.players.map(p => p.id), [host.id, dropped.id, kept.id], 'both keep their own seat')
+    assert.ok(await dropped.call(`public.eights_session(${sql(dropped.token)})`), 'a refused merge retires nobody')
+    await save(host, { ...room, players: room.players.slice(0, 2) })
+  }
+  assert.equal(await mergeDuring(host, () => ({ settings: { rosterSize: 3 } }), () => []), 'merged')
+  const room = await load(id)
+  assert.deepEqual([room.players.map(p => p.id), room.settings.rosterSize], [[host.id, kept.id], 3], 'the change made meanwhile is kept')
+})
+
 await check('an open season ballot keeps one place and one vote for a merged player', async () => {
   const [host, kept, dropped, rival] = await table(['Season Host', 'Voter', 'Voter Two', 'Season Rival'])
   const merge = (from, to) => admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(from.id)}, ${sql(to.id)}, '[]');`)

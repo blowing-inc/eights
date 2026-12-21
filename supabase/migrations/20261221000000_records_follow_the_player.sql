@@ -55,25 +55,27 @@ $$;
 -- still accepted, and still refused when it is stale, so an older client keeps working.
 create or replace function public.eights_admin_merge_users(p_drop_id text, p_keep_id text, p_room_updates jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
-declare item jsonb; room public.rooms%rowtype; kept_name text;
+declare room public.rooms%rowtype; kept_name text;
 begin
   select username into kept_name from public.users where id = p_keep_id;
   if p_drop_id is null or p_keep_id is null or p_drop_id = p_keep_id or jsonb_typeof(p_room_updates) is distinct from 'array' or kept_name is null then
     raise exception 'Invalid accounts or room updates' using errcode = '22023';
   end if;
-  if exists (select from public.rooms r where r.data->'players' @> jsonb_build_array(jsonb_build_object('id', p_drop_id))
-      and r.data->'players' @> jsonb_build_array(jsonb_build_object('id', p_keep_id))) then
-    raise exception 'Both accounts played in the same game; their records need separate review' using errcode = '22023';
-  end if;
-  for item in select value from jsonb_array_elements(p_room_updates) loop
-    if item->'data' ? '_revision' and exists (select from public.rooms r where r.id = item->>'id'
-        and r.revision <> (item#>>'{data,_revision}')::bigint and r.data->>'mode' is distinct from 'brackets') then
+  -- Someone can join or change a room while this waits for its lock, so every check reads the
+  -- locked row. Rooms the browser left out are checked too, and brackets before they relink.
+  for room in select * from public.rooms r where position(to_jsonb(p_drop_id)::text in r.data::text) > 0
+      or r.id in (select value->>'id' from jsonb_array_elements(p_room_updates)) order by r.id for update loop
+    if room.data->'players' @> jsonb_build_array(jsonb_build_object('id', p_drop_id))
+        and room.data->'players' @> jsonb_build_array(jsonb_build_object('id', p_keep_id)) then
+      raise exception 'Both accounts played in the same game; their records need separate review' using errcode = '22023';
+    end if;
+    continue when exists (select from eights_private.brackets where room_id = room.id);
+    if room.data->>'mode' is distinct from 'brackets' and exists (select from jsonb_array_elements(p_room_updates) item
+        where item->>'id' = room.id and (item#>>'{data,_revision}')::bigint <> room.revision) then
       raise exception 'A room changed; refresh and try again' using errcode = '40001';
     end if;
-  end loop;
-  for room in select * from public.rooms r where position(to_jsonb(p_drop_id)::text in r.data::text) > 0
-      and not exists (select from eights_private.brackets b where b.room_id = r.id) order by r.id for update loop
-    update public.rooms set data = eights_private.replace_room_identity(room.data, p_drop_id, p_keep_id), updated_at = now() where id = room.id;
+    update public.rooms set data = eights_private.replace_room_identity(room.data, p_drop_id, p_keep_id), updated_at = now()
+      where id = room.id and position(to_jsonb(p_drop_id)::text in room.data::text) > 0;
   end loop;
   update public.combatants set owner_id = p_keep_id, owner_name = kept_name, updated_at = now() where owner_id = p_drop_id;
   update public.arenas set owner_id = p_keep_id, owner_name = kept_name, updated_at = now() where owner_id = p_drop_id;
