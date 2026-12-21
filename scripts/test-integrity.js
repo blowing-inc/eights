@@ -13,7 +13,8 @@ const failures = []
 let passed = 0
 // ONLY=<part of a name> runs just the matching checks while working on them.
 const check = async (name, body) => {
-  if (process.env.ONLY && !name.includes(process.env.ONLY)) return
+  // ONLY='one|other' runs the checks whose names include any of the parts.
+  if (process.env.ONLY && !process.env.ONLY.split('|').some(part => name.includes(part))) return
   try { await body(); passed++; process.stdout.write(`  ok  ${name}\n`) } catch (error) { failures.push(name); process.stdout.write(`FAIL  ${name}\n${error.stack}\n`) }
   harness.release()
 }
@@ -851,6 +852,194 @@ await check('upgrading a database played on the previous schema', async () => {
   } finally {
     harness.stop()
     harness = current
+  }
+})
+
+// ── The last inspected-only cases, exercised ─────────────────────────────────
+// A bracket in its draft, with one person drafting beside the host.
+const draftingBracket = async (host, person) => {
+  const id = newId('IN')
+  await save(host, { ...lobby(id, host, [host, person]), mode: 'brackets', settings: { fieldSize: 4, arenaCount: 1 } })
+  await host.now(id, 'start_draft')
+  const slotId = (await person.view(id)).draft.mine[0].slotId
+  return { id, slotId, entry: { slotId, work: { name: newId('Entry '), bio: 'A bio' } } }
+}
+const copiesOf = (id, name) => rows(`SELECT submitted_by AS by, count(*)::int AS copies FROM eights_private.bracket_forms
+  WHERE room_id = ${sql(id)} AND snapshot->>'name' = ${sql(name)} GROUP BY 1`)
+const linkFromGame = async (account, id, guest) =>
+  account.call(`public.eights_link_room_identity(${sql(id)}, ${sql(guest.token)}, ${(await load(id))._revision})`)
+const adminLink = async (guest, account) => {
+  const known = await rows(`SELECT id, revision FROM public.rooms WHERE data->'players' @> ${json([{ id: guest.id }])}`)
+  await admin(`SELECT to_jsonb(1) FROM public.eights_admin_link_guest(${sql(guest.id)}, ${sql(account.id)}, '', ${json(known.map(r => ({ id: r.id, data: { id: r.id, _revision: r.revision } })))});`)
+}
+const becomeAccount = {
+  'signing in from the game': { registered: false, run: (guest, account, id) => linkFromGame(account, id, guest) },
+  'an admin guest link': { registered: false, run: (guest, account) => adminLink(guest, account) },
+  'an account merge': { registered: true, run: (guest, account) => admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(guest.id)}, ${sql(account.id)}, '[]');`) },
+}
+const refusal = promise => promise.then(() => 'done', error => error.message)
+
+await check('a bracket entry whose reply was lost is saved once when retried after the player becomes an account', async () => {
+  for (const [way, { registered, run }] of Object.entries(becomeAccount)) {
+    const [host, account] = await table([newId('Host '), newId('Account ')]), [person] = await table([newId('Drafter ')], registered)
+    const { id, entry } = await draftingBracket(host, person), requestId = crypto.randomUUID()
+    await person.act(id, 'submit_slot', entry, { requestId })
+    await run(person, account, id)
+    const answer = await account.act(id, 'submit_slot', entry, { requestId })
+    assert.ok(answer.draft, `${way}: the retry answers with the bracket`)
+    assert.deepEqual(await copiesOf(id, entry.work.name), [{ by: account.id, copies: 1 }], `${way}: one entry, now the account's`)
+    // The old session either ended or no longer speaks for this request.
+    assert.match(await refusal(person.act(id, 'submit_slot', entry, { requestId })), registered || way === 'an admin guest link' ? /session has ended/ : /could not be read/, way)
+    assert.equal((await account.view(id)).draft.mine.find(s => s.slotId === entry.slotId)?.status, 'submitted', `${way}: the account sees its entry`)
+    if (way !== 'signing in from the game') assert.deepEqual(await traces(person.id), [], way)
+  }
+})
+
+await check('signing in from a bracket while the guest submits at the same moment saves the entry once', async () => {
+  const [watcher] = await table(['Watcher'])
+  for (const first of ['submission', 'sign-in']) {
+    const [host, account] = await table([newId('Host '), newId('Account ')]), [guest] = await table([newId('Guest ')], false)
+    const { id, entry } = await draftingBracket(host, guest), requestId = crypto.randomUUID(), revision = (await load(id))._revision
+    const signIn = () => account.call(`public.eights_link_room_identity(${sql(id)}, ${sql(guest.token)}, ${revision})`)
+    const holder = first === 'submission' ? guest : account
+    await holder.connection.send('BEGIN;')
+    await (first === 'submission' ? guest.act(id, 'submit_slot', entry, { requestId }) : signIn())
+    const second = refusal(first === 'submission' ? signIn() : guest.act(id, 'submit_slot', entry, { requestId }))
+    assert.ok(await queued(watcher, 1), `${first} first: the other waits for the room`)
+    await holder.connection.send('COMMIT;')
+    const result = await second
+    if (first === 'submission') {
+      assert.match(result, /changed since it was loaded/, 'the sign-in sees a newer bracket and asks to reload')
+      await linkFromGame(account, id, guest)
+    } else assert.match(result, /Only players/, 'the guest seat has moved, so the late submission is refused')
+    // The account's screen resends what it had in flight.
+    await account.act(id, 'submit_slot', entry, { requestId })
+    assert.deepEqual(await copiesOf(id, entry.work.name), [{ by: account.id, copies: 1 }], `${first} first`)
+    assert.ok(!(await load(id)).players.some(p => p.id === guest.id), `${first} first: the seat is the account's`)
+  }
+})
+
+await check('signing in from a Classic game while the guest edits a fighter loses no edit silently', async () => {
+  const [watcher] = await table(['Watcher'])
+  for (const write of ['an edit to a fighter in the game', 'a new fighter elsewhere']) for (const first of ['write', 'sign-in']) {
+    const label = `${write}, ${first} first`
+    const [host, account] = await table([newId('Host '), newId('Account ')]), [guest] = await table([newId('Guest ')], false)
+    const game = await classic([host, guest], 1), fighter = (await load(game.id)).combatants[guest.id][0].id, elsewhere = newId('elsewhere-')
+    const [{ v }] = await rows(`SELECT text_version v FROM public.combatants WHERE id = ${sql(fighter)}`)
+    const statement = write.startsWith('an edit')
+      ? `WITH w AS (UPDATE public.combatants SET bio = 'Edited', updated_at = now() WHERE id = ${sql(fighter)} AND text_version = ${v} RETURNING id) SELECT to_jsonb(count(*)) FROM w;`
+      : `WITH w AS (INSERT INTO public.combatants (id, name, owner_id, owner_name) VALUES (${sql(elsewhere)}, 'Elsewhere', ${sql(guest.id)}, 'x') RETURNING id) SELECT to_jsonb(count(*)) FROM w;`
+    const asGuest = `SET LOCAL ROLE anon; SELECT set_config('request.headers', ${sql(JSON.stringify({ 'x-eights-session': guest.token }))}, true);`
+    const revision = (await load(game.id))._revision
+    const signIn = () => account.call(`public.eights_link_room_identity(${sql(game.id)}, ${sql(guest.token)}, ${revision})`)
+    let saved
+    if (first === 'write') {
+      await guest.connection.send(`BEGIN; ${asGuest}`)
+      ;[saved] = await guest.connection.rows(statement)
+      const linking = refusal(signIn())
+      const waited = await queued(watcher, 1)
+      await guest.connection.send('COMMIT;')
+      assert.equal(await linking, 'done', label)
+      if (write.startsWith('an edit')) assert.ok(waited, `${label}: the sign-in waits for the edit`)
+    } else {
+      await account.connection.send('BEGIN;')
+      await signIn()
+      await guest.connection.send(`BEGIN; ${asGuest}`)
+      const writing = guest.connection.rows(statement)
+      if (write.startsWith('an edit')) assert.ok(await queued(watcher, 1), `${label}: the edit waits for the sign-in`)
+      await account.connection.send('COMMIT;')
+      ;[saved] = await writing
+      await guest.connection.send('COMMIT;')
+    }
+    const [now] = await rows(`SELECT owner_id, bio FROM public.combatants WHERE id = ${sql(fighter)}`)
+    assert.equal(now.owner_id, account.id, `${label}: the fighter from the game is the account's`)
+    if (write.startsWith('an edit')) {
+      // A refused edit returns no row, which the browser reports as not saved (updateGlobalCombatant).
+      assert.deepEqual([saved, now.bio], first === 'write' ? [1, 'Edited'] : [0, 'A bio'], label)
+    } else {
+      assert.equal(saved, 1, label)
+      assert.deepEqual(await rows(`SELECT owner_id FROM public.combatants WHERE id = ${sql(elsewhere)}`), [{ owner_id: guest.id }], `${label}: a fighter from no game stays the guest's`)
+    }
+  }
+})
+
+await check('a player removed from a bracket stays removed through a merge, a guest link or signing in', async () => {
+  for (const [way, { registered, run }] of Object.entries(becomeAccount)) {
+    const [host, account] = await table([newId('Host '), newId('Account ')]), [person] = await table([newId('Removed ')], registered)
+    const { id, entry } = await draftingBracket(host, person)
+    await person.act(id, 'save_work', { slotId: entry.slotId, work: entry.work })
+    await host.now(id, 'remove_player', { playerId: person.id })
+    await run(person, account, id)
+    const room = await load(id)
+    assert.deepEqual(room.players.filter(p => [person.id, account.id].includes(p.id)).map(p => [p.id, p.left]), [[account.id, true]], `${way}: one seat, still removed`)
+    assert.match(await refusal(account.act(id, 'submit_slot', entry)), /Only players/, `${way}: a removed seat cannot draft`)
+    assert.deepEqual((await account.view(id)).draft?.mine ?? [], [], `${way}: no slot is held for them`)
+    if (way !== 'signing in from the game') assert.deepEqual(await traces(person.id), [], way)
+  }
+})
+
+await check('two games that resolve rounds with the same fighters at the same moment both count', async () => {
+  const [a, b, watcher] = await table(['Ann', 'Ben', 'Watcher'])
+  const f = newId('shared-f'), g = newId('shared-g')
+  await asPerson(a, `INSERT INTO public.combatants (id, name, owner_id, owner_name) VALUES (${sql(f)}, 'Shared F', ${sql(a.id)}, 'Ann')`)
+  await asPerson(b, `INSERT INTO public.combatants (id, name, owner_id, owner_name) VALUES (${sql(g)}, 'Shared G', ${sql(b.id)}, 'Ben')`)
+  // Each game seats both shared fighters, in opposite orders, so a lock taken per seat would deadlock.
+  const game = async (host, people) => {
+    const made = await classic(people, 1), room = await load(made.id)
+    room.combatants[a.id][0] = { ...room.combatants[a.id][0], id: f, name: 'Shared F' }
+    room.combatants[b.id][0] = { ...room.combatants[b.id][0], id: g, name: 'Shared G' }
+    await save(host, room)
+    await start(made)
+    return made
+  }
+  const first = await game(a, [a, b]), second = await game(b, [b, a])
+  const record = async () => (await rows(`SELECT id, wins, losses, status FROM public.combatants WHERE id IN (${sql(f)}, ${sql(g)}) ORDER BY id`))
+    .map(({ wins, losses, status }) => [wins, losses, status])
+  // First game: F beats G. Second game, at the same moment: G beats F.
+  await a.connection.send('BEGIN;')
+  await settle(first, { win: 0 })
+  const racing = settle(second, { win: 0 })
+  assert.ok(await queued(watcher, 1), 'the second result waits for the first')
+  await a.connection.send('COMMIT;')
+  await racing
+  assert.deepEqual(await record(), [[1, 1, 'stashed'], [1, 1, 'stashed']], 'each fighter has one win and one loss')
+  // Undo one while the other game ends and publishes both.
+  await a.connection.send('BEGIN;')
+  await undo(first)
+  const ending = (async () => { await complete(second); await publish(second) })()
+  assert.ok(await queued(watcher, 1), 'the ending waits for the undo')
+  await a.connection.send('COMMIT;')
+  await ending
+  assert.deepEqual(await record(), [[0, 1, 'published'], [1, 0, 'published']], 'only the second game counts, and both are in The Cast')
+  await publish(second)
+  assert.deepEqual(await record(), [[0, 1, 'published'], [1, 0, 'published']], 'publishing again changes nothing')
+})
+
+await check('a delegated writer holds the reveal until it expires or is released, and follows the player', async () => {
+  for (const [way, { registered, run }] of Object.entries(becomeAccount)) {
+    const [host, kept] = await table([newId('Reveal Host '), newId('Writer Account ')]), [player] = await table([newId('Writer ')], registered)
+    const game = await classic([host, player], 2)
+    await start(game)
+    await settle(game, { win: 1 })
+    const round = (await load(game.id)).rounds.at(-1), mine = round.combatants[1].id
+    const writers = (person, editor, fighter) => person.call(`public.eights_round_writers(${sql(game.id)}, ${sql(round.id)}, ${editor ? `${sql(editor)}::uuid` : 'NULL'}, ${fighter ? sql(fighter) : 'NULL'})`)
+    const editor = crypto.randomUUID()
+    assert.deepEqual(await writers(player, editor, mine), [player.id], `${way}: the owner is writing`)
+    assert.equal(await refusal(writers(host, crypto.randomUUID(), mine)), 'done', `${way}: the host may write too`)
+    assert.match(await refusal(start(game)), /still editing/, `${way}: the next round waits for the writers`)
+    // The player becomes an account while they still hold the writer.
+    await run(player, kept, game.id)
+    game.people = [host, kept]
+    if (way !== 'signing in from the game') assert.deepEqual(await traces(player.id), [], `${way}: nothing keeps the retired writer`)
+    assert.deepEqual((await writers(kept)).sort(), [host.id, kept.id].sort(), `${way}: the writer follows the account`)
+    // Releasing from the same screen frees it, and the host's own hold runs out.
+    await writers(kept, editor)
+    assert.deepEqual(await writers(kept), [host.id], `${way}: the released writer is gone`)
+    await admin(`UPDATE eights_private.round_writers SET expires_at = now() - interval '1 second' WHERE room_id = ${sql(game.id)} RETURNING 'true'::jsonb;`)
+    assert.deepEqual(await writers(kept), [], `${way}: an expired writer no longer counts`)
+    await start(game)
+    assert.deepEqual(await rows(`SELECT actor FROM eights_private.round_writers WHERE room_id = ${sql(game.id)}`), [], `${way}: the reveal clears every writer`)
+    assert.match(await refusal(writers(kept, editor, mine)), /no longer editable/, `${way}: a screen left on the old round cannot hold the new one`)
   }
 })
 

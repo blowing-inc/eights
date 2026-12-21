@@ -190,6 +190,11 @@ begin
     where a.recipient_type = 'player' and a.recipient_id = p_old and (p_room is null or (a.scope_type = 'game' and a.scope_id = p_room))
       and not exists (select from public.awards b where b.recipient_type = 'player' and b.recipient_id = p_new
         and b.layer = a.layer and b.scope_id = a.scope_id and b.type = a.type);
+  -- A writer still holding a round follows the player, so the same screen can release it.
+  delete from eights_private.round_writers w where w.actor = p_old and (p_room is null or w.room_id = p_room)
+    and exists (select from eights_private.round_writers v where v.actor = p_new and v.room_id = w.room_id
+      and v.round_id = w.round_id and v.editor = w.editor);
+  update eights_private.round_writers set actor = p_new where actor = p_old and (p_room is null or room_id = p_room);
   if p_room is not null then return; end if;
   -- An open ballot keeps its own list of voters and of who has voted. Both move with the vote,
   -- as eights_private.link_ballot_voter does. One person cannot hold two places on a ballot.
