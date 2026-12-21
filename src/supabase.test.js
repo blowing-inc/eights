@@ -1,16 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }))
+const { rpc, invoke } = vi.hoisted(() => ({ rpc: vi.fn(), invoke: vi.fn() }))
 vi.mock('@supabase/supabase-js', () => ({
-  createClient: () => ({ rpc }),
+  createClient: () => ({ rpc, functions: { invoke } }),
 }))
 
-import { sset } from './supabase.js'
+import { adminExportData, sset } from './supabase.js'
 
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   rpc.mockReset()
+  invoke.mockReset()
 })
 
 describe('room saving', () => {
@@ -30,5 +31,32 @@ describe('room saving', () => {
     rpc.mockResolvedValue({ error: failure })
     await expect(sset('room:ABC', { id: 'ABC' })).rejects.toBe(failure)
     expect(dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'eights:room-save-failed' }))
+  })
+})
+
+describe('admin backup', () => {
+  const adminSession = token => vi.stubGlobal('sessionStorage', { getItem: () => token })
+  const backup = { rooms: [{ id: 'R' }], combatants: [{ id: 'hidden' }], users: [{ id: 'u', username: 'ana' }] }
+
+  it('asks the verified admin path for every room, combatant and player', async () => {
+    adminSession('signed')
+    invoke.mockResolvedValue({ data: backup, error: null })
+    await expect(adminExportData()).resolves.toEqual(backup)
+    expect(invoke).toHaveBeenCalledWith('admin-action', { body: { action: 'export', token: 'signed', params: {} } })
+  })
+
+  it('fails loudly rather than handing back a partial backup', async () => {
+    adminSession('signed')
+    invoke.mockResolvedValue({ data: null, error: new Error('Invalid or expired admin session.') })
+    await expect(adminExportData()).rejects.toThrow('Invalid or expired admin session.')
+    for (const missing of ['rooms', 'combatants', 'users']) {
+      const { [missing]: _gone, ...rest } = backup
+      invoke.mockResolvedValue({ data: rest, error: null })
+      await expect(adminExportData()).rejects.toThrow('incomplete backup')
+    }
+    invoke.mockResolvedValue({ data: null, error: null })
+    await expect(adminExportData()).rejects.toThrow('incomplete backup')
+    adminSession(null)
+    await expect(adminExportData()).rejects.toThrow('No admin session.')
   })
 })

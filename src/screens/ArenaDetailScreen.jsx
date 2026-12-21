@@ -3,7 +3,8 @@ import Screen from '../components/Screen.jsx'
 import TagChips from '../components/TagChips.jsx'
 import TagInput from '../components/TagInput.jsx'
 import { btn } from '../styles.js'
-import { getArena, getArenaLineageTree, getArenaReaction, upsertArenaReaction, deleteArenaReaction, getArenaAppearances, hasPlayerEncounteredArena, ARENA_DISLIKE_RATIO, superHostSetEntityTags, superHostSetArenaPools } from '../supabase.js'
+import { getArena, getArenaLineageTree, getArenaReaction, upsertArenaReaction, deleteArenaReaction, getArenaAppearances, hasPlayerEncounteredArena, getAwardsForArena, ARENA_DISLIKE_RATIO, superHostSetEntityTags, superHostSetArenaPools } from '../supabase.js'
+import { AWARD_TYPE_LABELS } from '../awards.js'
 import GameSummaryScreen from './GameSummaryScreen.jsx'
 
 const POOL_LABELS = { standard: 'Standard', wacky: 'Wacky', league: 'League', 'weighted-liked': 'Popular' }
@@ -130,6 +131,9 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
     }
   }, [init.id, playerId])
 
+  const [awards, setAwards] = useState([])
+  useEffect(() => { getAwardsForArena(init.id).then(setAwards) }, [init.id])
+
   // Lazy-load appearances when section is opened
   useEffect(() => {
     if (!appearancesOpen || appearances !== null) return
@@ -208,6 +212,10 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
           ))}
         </div>
       )}
+
+      {awards.length > 0 && <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 1rem' }}>
+        {awards.map(a => `${AWARD_TYPE_LABELS[a.type] || a.type} in ${a.scope_id}${a.co_award ? ' (shared)' : ''}`).join(' · ')}
+      </p>}
 
       {/* ── Description ──────────────────────────────────────────────────── */}
       {arena.bio ? (

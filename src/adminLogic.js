@@ -3,6 +3,8 @@
  * No supabase imports, no side effects — fully unit-testable.
  */
 
+import { isBracket, isPublished } from './bracketStory.js'
+
 // ─── Stats recalculation ──────────────────────────────────────────────────────
 
 // Mirror eights_private.apply_round_stats. A merge only credits its parents.
@@ -11,7 +13,8 @@ const emptyStats = () => ({ wins: 0, losses: 0, draws: 0, heart: 0, angry: 0, cr
 export function recalcStatsFromRooms(rooms) {
   const stats = Object.create(null)
   for (const room of rooms) {
-    if (!room || room.devMode) continue
+    // A bracket earns nothing until its championship is published.
+    if (!room || room.devMode || (isBracket(room) && !isPublished(room))) continue
     for (const round of room.rounds || []) {
       const winner = round.winner?.id
       const drawn = round.draw?.combatantIds

@@ -12,7 +12,7 @@ export default function RoomAuthority({ room, playerId, setRoom, spectating, onN
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState(null)
   const [sessionEnded, setSessionEnded] = useState(false)
-  const isPlayer = (room.players || []).some(player => player.id === playerId && !player.isBot)
+  const isPlayer = (room.players || []).some(player => player.id === playerId && !player.isBot && !player.left)
   const ended = room.phase === 'ended'
   const isHost = room.host === playerId
 
@@ -42,7 +42,7 @@ export default function RoomAuthority({ room, playerId, setRoom, spectating, onN
           const latest = await sget('room:' + room.id)
           if (!current()) return
           if (!latest) throw new Error('Game unavailable')
-          if (!latest.players.some(p => p.id === playerId) || !roomScreen(latest.phase)) {
+          if (!latest.players.some(p => p.id === playerId && !p.left) || !roomScreen(latest.phase)) {
             leave()
             return
           }
@@ -83,7 +83,7 @@ export default function RoomAuthority({ room, playerId, setRoom, spectating, onN
     }
   }, [room.id, room.host, ended, isPlayer, playerId, spectating, onAuthorityChange, setRoom, onNavigate])
 
-  const candidates = (room.players || []).filter(player => player.id !== playerId && !player.isBot)
+  const candidates = (room.players || []).filter(player => player.id !== playerId && !player.isBot && !player.left)
 
   async function claim() {
     setBusy(true); setError('')

@@ -1,11 +1,14 @@
 import { ArrowLeft, X } from 'lucide-react'
 import Modal from './Modal.jsx'
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
-import { useState, useEffect } from 'react'
+import { Suspense, lazy, useState, useEffect } from 'react'
 import LivePortrait from './LivePortrait.jsx'
 import { btn, inp, lbl } from '../styles.js'
 import { getCombatant, updateGlobalCombatant, getLineageTree, getCombatantRoundHistory, getGroupsForCombatants } from '../supabase.js'
 import { buildStoryFromLineageTree } from '../lineage.js'
+
+// This sheet is part of startup and most combatants have no bracket record, so the record waits.
+const CombatantCareer = lazy(() => import('./Career.jsx').then(m => ({ default: m.CombatantCareer })).catch(() => ({ default: () => null })))
 
 /**
  * Slide-up sheet showing a combatant's global Cast record.
@@ -281,6 +284,8 @@ function GlobalView({ combatant: init, playerId, playerName, onDraw, onViewComba
           </div>
         ))}
       </div>
+
+      <Suspense fallback={null}><CombatantCareer combatant={c} /></Suspense>
 
       {/* Reactions */}
       {(c.reactions_heart > 0 || c.reactions_angry > 0 || c.reactions_cry > 0) && (

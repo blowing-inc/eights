@@ -9,7 +9,43 @@ Use these terms for the friends-only game. The layer model describes the intende
 - **Recovery link** — A host-issued, one-use link for a connected guest who has gone offline. It expires after an hour and restores the entire guest identity. The issuing host can revoke pending links and sessions recovered through that game. Registration closes other guest sessions.
 - **Spectator** — A viewer who can react during deliberation. Watching gives no draft, vote or host rights. A spectator link does not restore a guest.
 - **Admin** — A separate verified administrative session. Admins grant or revoke Super Host status, correct records, set replacement PINs and consolidate guest histories into a registered account.
-- **Draft** — Each player's roster in progress. The UI conceals other drafts and can hide ordinary picks. Room data is readable through the API. Individual award votes have separate database access rules.
+- **Draft** — Each player's roster in progress. In Classic the UI conceals other drafts and can hide ordinary picks, but room data is readable through the API. In Brackets the server withholds them. Individual award votes have separate database access rules.
+
+---
+
+## Game modes
+
+Mode
+  Chosen when the room is created and never changed.
+
+Classic
+  The original game. Everyone drafts a roster and each round matches one
+  combatant per player. A room without a mode is Classic.
+
+Brackets
+  A standalone, cooperative single-elimination game. The table creates one
+  field together. See docs/brackets.md. A bracket belongs to no series,
+  season or league.
+
+  Field         — the combatants who enter: 4, 8, 16 or 32.
+  Stage         — one column of matchups: Opening stage, Last 16,
+                  Quarterfinals, Semifinals, Final.
+  Round         — one matchup, as in Classic. Numbered in play order.
+  Assignment    — a combatant or arena slot someone has to fill.
+  The Block     — unfinished assignments the table has offered up. Pass off
+                  puts one there. Take on claims it. Only its type shows.
+  Submitter     — who filled the slot. Not always the creator.
+  Arena pool    — every arena in this bracket. The arena selection rule says
+                  how they are dealt.
+  Opening       — the announcements before the first round.
+  Host review   — the host's private look at the field before the opening.
+  Championship review — the finished bracket, still open to correction.
+  Publish championship — makes the record, titles and statistics permanent.
+  Champion, Co-champion, Runner-up — the only automatic distinctions.
+  Part of the champion's lineage — an earlier form on the winning path. It
+                  holds no title.
+  Revise results, Replay rounds — the two ways to repair rounds after a
+                  correction. A revised round is marked Host revision.
 
 ---
 
@@ -129,6 +165,7 @@ league stays with the existing owners.
   Layer     | Authority
   ----------|------------------------
   Round     | Game host or acting Super Host for progress and resolution
+  Bracket   | Current game host for the review, opening, corrections and publishing
   Game      | Current game host for recovery, transfer and ending the game
   Series    | Series owner (usually host of first game)
   Season    | Season owner
@@ -137,6 +174,8 @@ league stays with the existing owners.
 ---
 
 ## Room settings
+
+Classic settings. Brackets adds its own in normalizeBracketSettings, in bracketRules.js.
 
 Settings stored on a room at creation. All are booleans unless noted.
 Defaults enforced by normalizeRoomSettings in gameLogic.js.
@@ -171,7 +210,8 @@ Status
 
   stashed
     Shown in the owner’s Workshop and draft autocomplete. The owner can
-    edit or delete it. The underlying row remains readable.
+    edit or delete it. The underlying row remains readable, unless Brackets
+    is keeping it secret.
 
   published
     Part of the permanent record. Visible in The Cast to all players. Deletion
@@ -188,7 +228,8 @@ Publish-on-game-completion
 
 The Stash
   The owner's working collection. The UI filters stashed items out of
-  public listings. The API allows reading them. Editing and deletion
+  public listings. The API allows reading them, except creations that are
+  in a bracket unseen or left one that way. Editing and deletion
   still require authority over the creation.
 
 Portrait
@@ -475,6 +516,12 @@ MVP
   mvp_record with game code, vote share percentage, and co-MVP flag. Displayed
   on combatant detail page in The Cast. Undoing the last round also removes
   that game's MVP ballot and credit.
+
+Bracket awards
+  Optional ballots after the final, before publication: Most Memorable
+  Combatant, Most Memorable Round and Favorite Arena. Champion and Runner-up
+  are automatic. All of them stay provisional until the championship is
+  published.
 
 Hall of Fame
   A permanent distinction available to any published combatant, independent of

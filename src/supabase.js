@@ -1,4 +1,5 @@
-import { activeSeat } from './roomNavigation.js'
+import { bracketHeadline, isBracket, isPublished } from './bracketStory.js'
+import { activeSeat, LIVE_PHASES } from './roomNavigation.js'
 import { createClient } from '@supabase/supabase-js'
 import { createSessionFetch } from './sessionFetch.js'
 
@@ -49,7 +50,12 @@ export async function sget(key, { throwOnError = false } = {}) {
     const id = key.replace(/^room:/, '')
     const { data, error } = await supabase.from('rooms').select('data').eq('id', id).maybeSingle()
     if (error) throw error
-    return data?.data ?? null
+    const room = data?.data ?? null
+    // The stored row is what a stranger may know. Players get their own view of a bracket.
+    if (room?.mode !== 'brackets' || room.phase === 'lobby' || room.cancelledAt) return room
+    const own = await supabase.rpc('eights_bracket_view', { p_room_id: id })
+    if (own.error) throw own.error
+    return own.data
   } catch (e) {
     if (throwOnError) throw e
     console.error('sget exception', e)
@@ -155,6 +161,11 @@ export async function adminEndGame(roomId, revision) {
   await callAdminAction('end-game', { roomId: roomId.replace(/^room:/, ''), revision })
 }
 
+// Credit from a published championship is taken back until the host publishes again.
+export async function adminReopenBracket(roomId) {
+  await callAdminAction('reopen-bracket', { roomId })
+}
+
 // Fetch specific rooms by id array (for lobby tracking)
 export async function getRoomsByIds(ids) {
   if (!ids.length) return []
@@ -178,7 +189,7 @@ export async function slist() {
 export async function getActiveRoomsForPlayer(playerId) {
   if (!playerId) return []
   const { data, error } = await supabase.from('rooms').select('data')
-    .in('data->>phase', ['lobby', 'draft', 'battle', 'vote', 'voting'])
+    .in('data->>phase', LIVE_PHASES)
     .contains('data', { players: [{ id: playerId }] }).order('updated_at', { ascending: false })
   if (error) throw error
   return data.map(row => row.data).filter(r => !r.devMode && activeSeat(r, playerId))
@@ -212,6 +223,8 @@ export async function getPublicLobbies(playerId = null) {
           playerCount: (r.players || []).filter(p => !p.isBot).length,
           createdAt:   r.createdAt,
           arenaMode:   r.settings?.arenaMode || 'none',
+          mode:        r.mode || 'classic',
+          fieldSize:   r.settings?.fieldSize,
         })
       }
     }
@@ -477,6 +490,14 @@ export async function getPlayerCombatants({ ownerId, query = '', sort = 'wins', 
   } catch (e) { console.error('getPlayerCombatants exception', e); return { items: [], total: 0 } }
 }
 
+// Every bracket with a published championship. Anything else gives no credit yet.
+export async function getPublishedBrackets() {
+  const { data, error } = await supabase.from('rooms').select('data')
+    .eq('data->>mode', 'brackets').eq('data->>phase', 'ended').eq('data->>endedReason', 'published')
+  if (error) { console.error('getPublishedBrackets error', error); return [] }
+  return data.map(row => row.data).filter(room => !room.devMode)
+}
+
 // Aggregate head-to-head records for a global combatant across all rooms.
 // Full table scan — acceptable for current scale (see getPlayerRoomStats note below).
 // Returns rows sorted by total matchups descending.
@@ -487,7 +508,7 @@ export async function getCombatantRoundHistory(combatantId) {
     const record = {}  // { [opponentId]: { opponentName, wins, losses, draws } }
     ;(data || []).forEach(row => {
       const r = row.data
-      if (!r || r.devMode) return
+      if (!r || r.devMode || (isBracket(r) && !isPublished(r))) return
       ;(r.rounds || []).forEach(round => {
         const mine = (round.combatants || []).find(c => c.id === combatantId)
         if (!mine) return
@@ -514,10 +535,10 @@ export async function getPlayerRoomStats(playerId) {
   try {
     const { data, error } = await supabase.from('rooms').select('data')
     if (error) { console.error('getPlayerRoomStats error', error); return null }
-    let games = 0, wins = 0, losses = 0, trapsSet = 0, trapsTriggered = 0
-    ;(data || []).forEach(row => {
-      const r = row.data
-      if (!r || r.devMode) return
+    let games = 0, wins = 0, losses = 0, draws = 0, trapsSet = 0, trapsTriggered = 0
+    const rooms = (data || []).map(row => row.data)
+    rooms.forEach(r => {
+      if (!r || r.devMode || isBracket(r)) return
       const participated = (r.players || []).some(p => p.id === playerId && !p.isBot)
       if (!participated) return
       games++
@@ -525,13 +546,19 @@ export async function getPlayerRoomStats(playerId) {
       myCombatants.forEach(c => {
         wins   += c.wins   || 0
         losses += c.losses || 0
+        draws  += c.draws  || 0
         if (c.trapTarget) {
           trapsSet++
           if (c.trapTriggered) trapsTriggered++
         }
       })
     })
-    return { games, wins, losses, trapsSet, trapsTriggered }
+    const { playerBracketCareer } = await import('./bracketRules.js')
+    const brackets = playerBracketCareer(rooms, playerId)
+    return {
+      games: games + brackets.entered, wins: wins + brackets.wins, losses: losses + brackets.losses, draws: draws + brackets.draws,
+      classic: { games, wins, losses, draws }, brackets, trapsSet, trapsTriggered,
+    }
   } catch (e) { console.error('getPlayerRoomStats exception', e); return null }
 }
 
@@ -914,14 +941,13 @@ export async function adminLinkGuestToUser(guestId, userId, ownerName, rooms) {
   await callAdminAction('link-guest', { roomUpdates, guestId, userId, ownerName })
 }
 
-// Full combatant table dump for admin export (includes unpublished)
-export async function getAllCombatantsForExport() {
-  try {
-    const { data, error } = await supabase
-      .from('combatants').select('*').order('updated_at', { ascending: false })
-    if (error) { console.error('getAllCombatantsForExport error', error); return [] }
-    return data || []
-  } catch (e) { console.error('getAllCombatantsForExport exception', e); return [] }
+// The admin backup: every room, combatant and player. The server reads every row, including
+// creations a bracket keeps hidden from players, past the API's row cap. A failure throws: a
+// partial backup must never look complete.
+export async function adminExportData() {
+  const { rooms, combatants, users } = await callAdminAction('export', {}) ?? {}
+  if (![rooms, combatants, users].every(Array.isArray)) throw new Error('The server sent an incomplete backup.')
+  return { rooms, combatants, users }
 }
 
 // Paginated Cast list — published only.
@@ -1001,6 +1027,7 @@ export async function getPlayerRooms(playerId) {
       .filter(r =>
         r && !r.devMode &&
         (r.rounds || []).some(rd => rd.winner || rd.draw) &&
+        (!isBracket(r) || r.phase === 'ended') &&
         (r.players || []).some(p => p.id === playerId && !p.isBot)
       )
       .map(r => {
@@ -1008,6 +1035,8 @@ export async function getPlayerRooms(playerId) {
         const roundWins     = myCombatants.reduce((n, c) => n + (c.wins   || 0), 0)
         const roundLosses   = myCombatants.reduce((n, c) => n + (c.losses || 0), 0)
         const otherPlayers  = (r.players || []).filter(p => p.id !== playerId && !p.isBot).map(p => p.name)
+        // The table made a bracket together, so it reads as a story instead of a score.
+        if (isBracket(r)) return { id: r.id, code: r.code, createdAt: r.createdAt, otherPlayers, headline: bracketHeadline(r) }
         return {
           id: r.id, code: r.code, createdAt: r.createdAt,
           seriesId: r.seriesId || null, seriesIndex: r.seriesIndex || null,
@@ -1575,6 +1604,16 @@ export async function getPlaylistPickerOptions(ownerId) {
   } catch (e) { console.error('getPlaylistPickerOptions exception', e); return [] }
 }
 
+// How many different arenas each playlist holds. A repeated arena fills one place.
+export async function getPlaylistSizes(ids) {
+  if (!ids.length) return {}
+  const { data, error } = await supabase.from('arena_playlist_slots').select('playlist_id, arena_id').in('playlist_id', ids)
+  if (error) throw error
+  const arenas = {}
+  for (const slot of data) (arenas[slot.playlist_id] ||= new Set()).add(slot.arena_id)
+  return Object.fromEntries(Object.entries(arenas).map(([id, found]) => [id, found.size]))
+}
+
 // Returns ordered arena snapshots for playlist delivery at round-open time.
 // Shape matches round.arena: { id, name, description, houseRules, tags }.
 export async function getPlaylistForDelivery(playlistId) {
@@ -1887,16 +1926,19 @@ export async function getAwardsForScope(scopeId, layer) {
   return data || []
 }
 
-// Fetch all resolved awards received by a combatant, newest-last.
-export async function getAwardsForCombatant(combatantId) {
+// All resolved awards received by a combatant or an arena, newest-last.
+export const getAwardsForCombatant = id => getAwardsForRecipient(id, 'combatant')
+export const getAwardsForArena = id => getAwardsForRecipient(id, 'arena')
+
+async function getAwardsForRecipient(recipientId, type) {
   const { data, error } = await supabase
     .from('awards')
     .select('*')
-    .eq('recipient_id', combatantId)
-    .eq('recipient_type', 'combatant')
+    .eq('recipient_id', recipientId)
+    .eq('recipient_type', type)
     .not('awarded_at', 'is', null)
     .order('awarded_at', { ascending: true })
-  if (error) { console.error('getAwardsForCombatant error', error); return [] }
+  if (error) { console.error('getAwardsForRecipient error', error); return [] }
   return data || []
 }
 

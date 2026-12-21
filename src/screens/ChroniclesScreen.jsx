@@ -12,6 +12,7 @@ import { AWARD_TYPE_LABELS } from '../awards.js'
 import { slist, getAwardsForScope } from '../supabase.js'
 import { downloadFile, formatRoomAsText, formatSeriesAsText } from '../export.js'
 
+import { bracketHeadline, isBracket } from '../bracketStory.js'
 import { revealedHistory } from '../revealedHistory.js'
 
 // NOTE: The round display logic in ChroniclesRoomDetail is partially duplicated with RoundCard
@@ -164,7 +165,9 @@ function RoomRow({ room, onSelect, playerId }) {
       <div style={{ fontSize: 13, color: 'var(--color-text-secondary)', marginBottom: 4 }}>
         {players.join(', ') || 'Unknown players'}
       </div>
+      {isBracket(room) && <div style={{ fontSize: 14, color: 'var(--color-text-primary)', marginBottom: 4 }}>{bracketHeadline(room)}</div>}
       <div style={{ display: 'flex', gap: 8 }}>
+        {isBracket(room) && <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Brackets, field of {room.settings.fieldSize}</span>}
         <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>{completedRounds.length} round{completedRounds.length !== 1 ? 's' : ''} played</span>
         {room.seriesIndex && <span style={{ fontSize: 12, color: 'var(--color-text-info)' }}>Game {room.seriesIndex}</span>}
         {room.devMode && <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', borderRadius: 99, border: '0.5px solid var(--color-border-warning)' }}>dev</span>}

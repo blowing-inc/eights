@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import Screen from '../components/Screen.jsx'
 import TagChips from '../components/TagChips.jsx'
 import TagInput from '../components/TagInput.jsx'
+import { CombatantCareer } from '../components/Career.jsx'
 import { btn, inp, lbl } from '../styles.js'
 import LivePortrait from '../components/LivePortrait.jsx'
 import { updateGlobalCombatant, getLineageTree, getCombatantRoundHistory, sget, superHostSetEntityTags, superHostInductHoF, superHostRemoveHoF, superHostEditHofNote, setCombatantGroups, getCombatantGroupIds, listPublishedGroups, getAwardsForCombatant } from '../supabase.js'
@@ -442,6 +443,11 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
           </div>
         ))}
       </div>
+
+      <CombatantCareer combatant={c} onViewRoom={async id => {
+        const room = await sget('room:' + id)
+        if (room) setRoomOverlay({ room, returnTo: window.scrollY })
+      }} />
 
       {/* ── Superlatives ─────────────────────────────────────────────────── */}
       {(() => {

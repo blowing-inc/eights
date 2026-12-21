@@ -1059,6 +1059,25 @@ try {
       INSERT INTO public.combatants(id, name, owner_id, lineage)
         VALUES ('restore-fox', 'Lantern Fox', guest->>'id', '{"rootId":"restore-fox"}');
     END $$;
+    -- A bracket lives mostly outside the rooms table, so restore one that is mid-draft.
+    DO $$ DECLARE host jsonb := public.eights_guest_session(); slot jsonb; view jsonb;
+    BEGIN
+      PERFORM public.eights_register(host->>'token', 'Restore Keeper', '24680');
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', host->>'token')::text, true);
+      PERFORM public.eights_save_room_authorized('RESTOREBRACKET', jsonb_build_object('id', 'RESTOREBRACKET', 'code', 'RESTOREBRACKET', 'mode', 'brackets',
+        'phase', 'lobby', 'host', host->'id', 'rounds', '[]'::jsonb, 'combatants', '{}'::jsonb, 'settings', '{"fieldSize":4,"arenaCount":2}'::jsonb,
+        'players', jsonb_build_array(jsonb_build_object('id', host->'id', 'name', 'Keeper'))), NULL);
+      view := public.eights_bracket_act('RESTOREBRACKET', 'start_draft', '{}', gen_random_uuid(), 0);
+      FOR slot IN SELECT value FROM jsonb_array_elements(view#>'{draft,mine}') LOOP
+        PERFORM public.eights_bracket_act('RESTOREBRACKET', 'submit_slot',
+          jsonb_build_object('slotId', slot->'slotId', 'work', jsonb_build_object('name', 'Kept ' || (slot->>'kind') || (slot->>'number'))), gen_random_uuid(), NULL);
+      END LOOP;
+      IF (SELECT count(*) FROM eights_private.bracket_slots WHERE status = 'submitted') <> 6 THEN RAISE EXCEPTION 'The bracket to restore is incomplete'; END IF;
+      PERFORM public.eights_bracket_act('RESTOREBRACKET', 'reopen_slot', jsonb_build_object('slotId', slot->'slotId'), gen_random_uuid(), NULL);
+      PERFORM public.eights_bracket_act('RESTOREBRACKET', 'save_work', jsonb_build_object('slotId', slot->'slotId', 'work', '{"name":"Unfinished private idea","bio":"Keep this draft"}'::jsonb), gen_random_uuid(), NULL);
+      PERFORM public.eights_bracket_act('RESTOREBRACKET', 'pass_off', jsonb_build_object('slotId', slot->'slotId'), gen_random_uuid(), NULL);
+
+    END $$;
     CREATE DATABASE rehearsal;
   ` })
   const target = [...psql, '-d', 'rehearsal']
@@ -1093,6 +1112,23 @@ try {
         SELECT FROM public.combatants WHERE id = 'restore-fox'
           AND owner_id = actor->>'id' AND lineage->>'rootId' = 'restore-fox'
       ) THEN RAISE EXCEPTION 'Restored sign-in, ownership or lineage failed'; END IF;
+    END $$;
+  ` })
+  run(target, { input: `
+    SET ROLE anon;
+    DO $$ DECLARE actor jsonb := public.eights_login('Restore Keeper', '24680'); view jsonb; kept jsonb;
+    BEGIN
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', actor->>'token')::text, true);
+      view := public.eights_bracket_view('RESTOREBRACKET');
+      kept := view#>'{draft,kept,0}';
+      IF kept#>>'{work,name}' IS DISTINCT FROM 'Unfinished private idea' THEN RAISE EXCEPTION 'Restored private work missing'; END IF;
+      PERFORM set_config('request.headers', '{}', true);
+      IF public.eights_bracket_view('RESTOREBRACKET')::text LIKE '%Unfinished private idea%' THEN RAISE EXCEPTION 'Restored work leaked'; END IF;
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', actor->>'token')::text, true);
+      view := public.eights_bracket_act('RESTOREBRACKET', 'take_on', jsonb_build_object('slotId', kept->'slotId'), gen_random_uuid(), NULL);
+      IF NOT EXISTS (SELECT FROM jsonb_array_elements(view#>'{draft,mine}') s WHERE s->>'slotId' = kept->>'slotId' AND s#>>'{work,bio}' = 'Keep this draft') THEN
+        RAISE EXCEPTION 'Restored Block work could not be reclaimed';
+      END IF;
     END $$;
   ` })
   process.stdout.write('Isolated restore, data comparison and fresh sign-in passed.\n')

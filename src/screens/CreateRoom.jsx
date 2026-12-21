@@ -1,9 +1,12 @@
 import { useUnsavedWork } from '../navigation.js'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import Screen from '../components/Screen.jsx'
 import { btn, inp, lbl, tab } from '../styles.js'
 import { sset, getArenaPickerOptions, getPlaylistPickerOptions } from '../supabase.js'
 import { playerColor, buildArenaSnapshot } from '../gameLogic.js'
+import BracketsSettings, { Choices } from '../brackets/BracketsSettings.jsx'
+import { bracketLibrary } from '../bracketsApi.js'
+import { defaultBracketSettings, normalizeBracketSettings } from '../bracketRules.js'
 
 function SettingRow({ label, description, value, onToggle, indented }) {
   return (
@@ -45,6 +48,11 @@ const SETTINGS = [
   ['allowDraws',             'Allow draws',             'Host can declare a round a draw instead of picking a winner.'],
 ]
 
+const MODES = [
+  ['classic', 'Classic', 'Everyone drafts a roster, then one combatant each meets every round.'],
+  ['brackets', 'Brackets', 'The table creates one field together. The combatants fight for the championship.'],
+]
+
 const ARENA_MODES = [
   { value: 'none',        label: 'None' },
   { value: 'single',      label: 'Single' },
@@ -61,11 +69,16 @@ const POOL_OPTIONS = [
 
 const defaults = { rosterSize: 8, isPublic: false, spectatorsAllowed: true, anonymousCombatants: false, blindVoting: false, biosRequired: false, allowEvolutions: true, allowDraws: true, allowMerges: true, arenaMode: 'none', arenaConfig: null, arenaEvolutionEnabled: false }
 
-export default function CreateRoom({ playerId, playerName, setPlayerName, lockedName, isGuest, onLogin, onCreated, onBack, seasonId }) {
+export default function CreateRoom({ playerId, playerName, setPlayerName, lockedName, isGuest, onLogin, onCreated, onBack, seasonId, bracketSettings }) {
   const [name, setName] = useState(playerName)
   const [loading, setLoading] = useState(false)
   const [settings, setSettings] = useState(defaults)
-  useUnsavedWork(name !== playerName || JSON.stringify(settings) !== JSON.stringify(defaults))
+  // Next Game arrives with the last bracket's settings and nothing else.
+  const [mode, setMode] = useState(bracketSettings ? 'brackets' : 'classic')
+  const [firstBracket] = useState(() => normalizeBracketSettings(bracketSettings || defaultBracketSettings))
+  const [bracket, setBracket] = useState(firstBracket)
+  const library = useMemo(() => bracketLibrary(playerId), [playerId])
+  useUnsavedWork(name !== playerName || JSON.stringify(settings) !== JSON.stringify(defaults) || JSON.stringify(bracket) !== JSON.stringify(firstBracket))
 
   // Arena picker state for single mode
   const [arenas,       setArenas]       = useState([])
@@ -122,11 +135,13 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
     if (loading || !name.trim()) return
     setLoading(true)
     const roomCode = Math.random().toString(36).slice(2, 6).toUpperCase()
+    const brackets = mode === 'brackets'
     const room = {
-      id: roomCode, code: roomCode, host: playerId, seriesOwnerId: playerId, phase: 'lobby',
+      id: roomCode, code: roomCode, host: playerId, phase: 'lobby',
+      ...(brackets ? { mode } : { seriesOwnerId: playerId }),
       players: [{ id: playerId, name: name.trim(), color: playerColor(0), ready: false, isGuest }],
       combatants: {}, rounds: [], currentRound: 0, createdAt: Date.now(),
-      settings,
+      settings: brackets ? normalizeBracketSettings(bracket) : settings,
       ...(seasonId ? { seasonId } : {}),
     }
     try {
@@ -166,6 +181,13 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
         </p>
       )}
 
+      {!seasonId && <div className="room-mode">
+        <Choices label="Game" name="game-mode" options={MODES} value={mode} onChange={setMode} />
+      </div>}
+
+      {mode === 'brackets' ? <div className="room-mode">
+        <BracketsSettings value={bracket} onChange={setBracket} api={library} />
+      </div> : <>
       <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '1.5rem 0 0' }}>Settings</h3>
       <div style={{ marginBottom: '1.5rem' }}>
         <RosterSizeRow value={settings.rosterSize} onChange={v => setSettings(s => ({ ...s, rosterSize: v }))} />
@@ -363,6 +385,7 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
           </div>
         )}
       </div>
+      </>}
 
       <button style={btn('primary')} onClick={create} disabled={!name.trim() || loading}>{loading ? 'Creating…' : 'Create room'}</button>
     </Screen>

@@ -1,0 +1,253 @@
+/* Brackets only. Everything is prefixed bk- or tree-. Tokens are in index.css and
+   a round keeps the shared styles in Round.css. */
+.bk-page { display: grid; gap: var(--space-5); max-width: 720px; margin: 0 auto; padding: var(--space-4); }
+.bk-page[data-wide=true] { max-width: var(--round-width); }
+.bk-page > *, .bk-stack > * { min-width: 0; }
+.bk-stack { display: flex; flex-direction: column; gap: var(--space-4); }
+:is(.bk-page, .bk-stack, .bk-settings, .bk-panel) :is(h2, h3, h4, p) { margin: 0; overflow-wrap: anywhere; }
+.bk-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.bk-head h2 { font-size: var(--text-xl); font-weight: 700; letter-spacing: -0.01em; }
+.bk-head p { flex-basis: 100%; font-size: var(--text-md); color: var(--color-text-secondary); }
+.bk-page h3 { font-size: var(--text-lg); font-weight: 700; }
+.bk-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.bk-note { font-size: var(--text-sm); color: var(--color-text-secondary); line-height: 1.45; }
+.bk-panel { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
+.bk-panel[data-tone=warning] { background: var(--color-background-warning); border-color: var(--color-border-warning); }
+.bk-panel[data-tone=danger] { background: var(--color-background-danger); border-color: var(--color-border-danger); }
+.bk-panel[data-tone=success] { background: var(--surface-won); border-color: var(--color-border-success); }
+
+.bk-button {
+  min-height: var(--control-height);
+  padding: 8px 18px;
+  font-size: var(--text-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  color: var(--color-text-primary);
+  background: var(--surface-card);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--border-radius-md);
+  cursor: pointer;
+}
+.bk-button:hover { border-color: currentColor; }
+.bk-button[data-kind=primary] { color: var(--color-background-primary); background: var(--color-text-primary); border-color: var(--color-text-primary); }
+.bk-button[data-kind=danger] { color: var(--color-text-danger); border-color: var(--color-border-danger); }
+.bk-button[data-kind=quiet] { font-weight: 400; color: var(--color-text-secondary); background: none; border-color: transparent; }
+.bk-button[data-wide=true] { width: 100%; }
+
+.bk-field { display: block; font-size: var(--text-sm); color: var(--color-text-secondary); }
+.bk-field :is(input, textarea, select) { display: block; width: 100%; min-height: var(--control-height); margin-top: 4px; padding: 10px 12px; }
+.bk-field select { color: var(--color-text-primary); background: var(--color-background-secondary); border: 1px solid var(--color-border-secondary); border-radius: var(--border-radius-md); font-size: 16px; }
+.bk-field textarea { resize: vertical; line-height: 1.4; }
+.bk-error { font-size: var(--text-sm); color: var(--color-text-danger); }
+
+/* Settings */
+.bk-settings { display: flex; flex-direction: column; gap: var(--space-5); }
+.bk-settings fieldset, .bk-choices { margin: 0; padding: 0; border: 0; min-width: 0; }
+:is(.bk-settings, .bk-choices) legend { margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: 600; color: var(--color-text-secondary); }
+.bk-sizes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+.bk-sizes legend { grid-column: 1 / -1; }
+.bk-sizes label, .bk-choices label { position: relative; background: var(--surface-card); border: 1px solid var(--color-border-secondary); border-radius: var(--border-radius-md); cursor: pointer; }
+.bk-sizes label { display: flex; flex-direction: column; align-items: center; padding: var(--space-3) var(--space-1); }
+.bk-sizes strong { font-size: var(--text-xl); line-height: 1.2; }
+:is(.bk-settings, .bk-choices) small { display: block; font-size: var(--text-xs); line-height: 1.4; color: var(--color-text-tertiary); }
+.bk-sizes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.bk-choices { display: flex; flex-direction: column; gap: var(--space-2); }
+.bk-choices label { display: flex; gap: var(--space-3); padding: var(--space-3); }
+.bk-choices input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--color-accent); }
+.bk-choices strong { display: block; font-size: var(--text-md); font-weight: 500; }
+:is(.bk-sizes, .bk-choices) label[data-picked=true] { background: var(--surface-picked); border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+:is(.bk-sizes, .bk-choices) label:has(:focus-visible) { outline: 3px solid var(--color-text-primary); outline-offset: 2px; }
+fieldset:is(.bk-choices, .bk-sizes, .bk-switches):disabled { opacity: .6; }
+.bk-setting { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 56px; padding: 6px 0; border-bottom: 1px solid var(--color-border-tertiary); font-size: var(--text-md); }
+.bk-setting > div:first-child { min-width: 0; }
+.bk-stepper { flex: none; display: flex; align-items: center; gap: var(--space-2); }
+.bk-stepper button { width: 40px; height: 40px; font-size: 18px; color: var(--color-text-primary); background: var(--surface-control); border: 1px solid var(--color-border-secondary); border-radius: 50%; cursor: pointer; }
+.bk-stepper output { min-width: 2ch; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bk-summary { display: grid; gap: var(--space-3); font-size: var(--text-md); }
+.bk-summary dt { font-size: var(--text-xs); font-weight: 600; color: var(--color-text-tertiary); }
+.bk-summary dd { margin: 2px 0 0; overflow-wrap: anywhere; line-height: 1.45; }
+
+/* People */
+.bk-people { list-style: none; display: grid; gap: var(--space-2); padding: 0; }
+.bk-people li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-height: 52px; padding: 8px 12px; background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); }
+.bk-people .bk-person { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.bk-people small { font-size: var(--text-sm); color: var(--color-text-secondary); }
+.bk-people li > .bk-button[data-kind=quiet] { min-height: 36px; margin: -4px -6px -4px auto; padding: 4px 6px; font-size: var(--text-sm); }
+.bk-people small[data-tone=success] { color: var(--color-text-success); }
+
+/* Tree. The same list is stages in order, or two sides that meet in the middle. */
+.tree-frame { container: tree / inline-size; }
+.tree { display: flex; flex-direction: column; gap: var(--space-5); }
+.tree ol { list-style: none; display: grid; gap: var(--space-2); padding: 0; }
+.tree h3, .tree-mirror { font-size: var(--text-sm); font-weight: 600; color: var(--color-text-secondary); }
+.tree h3 { margin: 0 0 var(--space-2); }
+.tree-mirror { display: none; }
+.tree-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 10px 8px;
+  text-align: left;
+  color: var(--color-text-primary);
+  background: var(--surface-card);
+  border: 1px solid var(--color-border-secondary);
+  border-radius: var(--border-radius-md);
+}
+button.tree-card { cursor: pointer; }
+button.tree-card:hover { border-color: var(--color-text-secondary); }
+.tree-card[data-current=true] { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.tree-card[data-affected=true] { border-color: var(--color-text-warning); border-style: dashed; }
+.tree-round { display: flex; flex-wrap: wrap; gap: 0 8px; font-size: var(--text-xs); line-height: 1.5; color: var(--color-text-tertiary); }
+.tree-round strong { color: var(--color-text-info); }
+.tree-round strong[data-tone=warning] { color: var(--color-text-warning); }
+.tree-entrant { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 0; font-size: var(--text-sm); line-height: 1.25; }
+.tree-entrant + .tree-entrant { border-top: 1px solid var(--color-border-tertiary); }
+.tree-name { flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tree-entrant[data-state=win] .tree-name { font-weight: 700; }
+.tree-entrant[data-state=win] .tree-mark { color: var(--color-text-success); font-weight: 700; }
+.tree-entrant[data-state=out] { color: var(--color-text-tertiary); }
+.tree-entrant:is([data-state=hidden], [data-state=pending]) { color: var(--color-text-tertiary); font-size: var(--text-xs); }
+.tree-change { margin-top: 2px; font-size: var(--text-xs); line-height: 1.35; color: var(--color-text-success); overflow-wrap: anywhere; }
+@container tree (min-width: 560px) {
+  .tree-stage:not(:last-child) ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Two sides, once there is at least 130px for a name. A container query cannot read
+   the number of columns, so each field size repeats the same placement. */
+.tree-cell { min-width: 0; }
+@container tree (min-width: 480px) {
+  [data-size="4"] > .tree { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--rows), 1fr); gap: 0; }
+  [data-size="4"] > .tree :is(.tree-stage, ol) { display: contents; }
+  [data-size="4"] > .tree :is(h3, .tree-mirror) { display: block; grid-area: 1 / var(--column); margin: 0 4px var(--space-2); text-align: center; }
+  [data-size="4"] > .tree .tree-cell { --joined: block; position: relative; display: flex; align-items: center; grid-row: calc(var(--row) + 1) / span var(--span); grid-column: var(--column); padding: 5px 9px; }
+}
+@container tree (min-width: 720px) {
+  [data-size="8"] > .tree { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--rows), 1fr); gap: 0; }
+  [data-size="8"] > .tree :is(.tree-stage, ol) { display: contents; }
+  [data-size="8"] > .tree :is(h3, .tree-mirror) { display: block; grid-area: 1 / var(--column); margin: 0 4px var(--space-2); text-align: center; }
+  [data-size="8"] > .tree .tree-cell { --joined: block; position: relative; display: flex; align-items: center; grid-row: calc(var(--row) + 1) / span var(--span); grid-column: var(--column); padding: 5px 9px; }
+}
+@container tree (min-width: 960px) {
+  [data-size="16"] > .tree { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--rows), 1fr); gap: 0; }
+  [data-size="16"] > .tree :is(.tree-stage, ol) { display: contents; }
+  [data-size="16"] > .tree :is(h3, .tree-mirror) { display: block; grid-area: 1 / var(--column); margin: 0 4px var(--space-2); text-align: center; }
+  [data-size="16"] > .tree .tree-cell { --joined: block; position: relative; display: flex; align-items: center; grid-row: calc(var(--row) + 1) / span var(--span); grid-column: var(--column); padding: 5px 9px; }
+}
+@container tree (min-width: 1200px) {
+  [data-size="32"] > .tree { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-template-rows: auto repeat(var(--rows), 1fr); gap: 0; }
+  [data-size="32"] > .tree :is(.tree-stage, ol) { display: contents; }
+  [data-size="32"] > .tree :is(h3, .tree-mirror) { display: block; grid-area: 1 / var(--column); margin: 0 4px var(--space-2); text-align: center; }
+  [data-size="32"] > .tree .tree-cell { --joined: block; position: relative; display: flex; align-items: center; grid-row: calc(var(--row) + 1) / span var(--span); grid-column: var(--column); padding: 5px 9px; }
+}
+/* Lines between a round and the two that feed it. --joined turns them on, since the
+   stacked list has nothing to join. Equal rows put the feeders at 25% and 75%. */
+.tree-cell::before, .tree-cell::after { content: ""; display: var(--joined, none); position: absolute; width: 9px; }
+.tree-cell::after, .tree-cell[data-side=center]::before { top: calc(50% - 1px); border-top: 2px solid var(--color-border-primary); }
+.tree-cell[data-side=left]::after, .tree-cell[data-side=center]::after { right: 0; }
+.tree-cell[data-side=right]::after, .tree-cell[data-side=center]::before { left: 0; }
+.tree-cell:not([data-side=center])::before { top: calc(25% - 1px); bottom: calc(25% - 1px); border: 0 solid var(--color-border-primary); background: linear-gradient(var(--color-border-primary), var(--color-border-primary)) 0 50% / 100% 2px no-repeat; }
+.tree-cell[data-side=left]::before { left: 0; border-width: 0 0 0 2px; }
+.tree-cell[data-side=right]::before { right: 0; border-width: 0 2px 0 0; }
+.tree-cell[data-first=true]::before { display: none; }
+
+/* Lobby and draft */
+.bk-code { padding: var(--space-5) var(--space-2); text-align: center; font-size: clamp(36px, 12vw, 52px); font-weight: 600; letter-spacing: .15em; text-indent: .15em; background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
+.bk-link { padding: 0; font: inherit; color: var(--color-text-info); background: none; border: 0; text-decoration: underline; cursor: pointer; }
+.bk-confirm { flex: 1 1 100%; }
+.bk-confirm p { font-size: var(--text-sm); }
+.bk-stack[hidden] { display: none; }
+.bk-progress { flex: 1 1 120px; max-width: 320px; height: 8px; border: 0; border-radius: 99px; overflow: hidden; accent-color: var(--color-accent); appearance: none; background: var(--surface-control); }
+.bk-progress::-webkit-progress-bar { background: var(--surface-control); box-shadow: inset 0 0 0 1px var(--color-border-secondary); border-radius: 99px; }
+.bk-progress::-webkit-progress-value { background: var(--color-accent); border-radius: 99px; }
+.bk-progress::-moz-progress-bar { background: var(--color-accent); }
+.bk-status { font-size: var(--text-sm); font-weight: 600; color: var(--color-text-secondary); }
+.bk-status[data-tone=success] { color: var(--color-text-success); }
+.bk-slot .bk-head h3 { font-size: var(--text-md); }
+.bk-pick { display: flex; }
+.bk-grow { flex: 1 1 100%; }
+.bk-arena { font-size: var(--text-sm); line-height: 1.5; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.bk-arena > strong { font-size: var(--text-md); color: var(--color-text-primary); }
+.bk-arena p { margin: 2px 0 0; white-space: pre-line; }
+.bk-arena p span { font-weight: 600; color: var(--color-text-primary); }
+.bk-field-grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-3); padding: 0; }
+.bk-field-grid > li { justify-content: space-between; }
+
+/* Opening */
+.bk-spotlight { display: grid; gap: var(--space-4); padding: var(--space-5); background: var(--surface-card); border: 1px solid var(--color-border-secondary); border-radius: var(--border-radius-xl); }
+.bk-spotlight :is(h3, p) { margin: 0; overflow-wrap: anywhere; }
+.bk-spotlight h3 { margin: 4px 0 var(--space-2); font-size: clamp(26px, 7vw, 40px); font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; }
+.bk-spotlight p { font-size: var(--text-md); line-height: 1.5; white-space: pre-line; color: var(--color-text-secondary); }
+.bk-spotlight p + p { margin-top: var(--space-2); }
+.bk-spotlight .round-eyebrow { font-size: var(--text-xs); color: var(--color-text-tertiary); }
+.bk-spotlight-art { width: min(100%, 280px); aspect-ratio: 1; }
+.bk-roll { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0; }
+.bk-roll li { display: flex; align-items: center; gap: 8px; min-height: 36px; max-width: 100%; padding: 0 10px 0 0; font-size: var(--text-sm); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); overflow: hidden; }
+.bk-roll li > span:only-child { padding-left: 10px; }
+.bk-roll span { min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 600px) { .bk-spotlight[data-kind=combatants] { grid-template-columns: 280px minmax(0, 1fr); align-items: center; } }
+
+/* Nobody drew this one. The name carries the moment instead of a large blank square. */
+:is(.bk-spotlight-art, .bk-champion-art):not(:has(img)) { display: none; }
+.bk-page .bk-spotlight:not(:has(img)), .bk-sheet .bk-spotlight:not(:has(img)), .bk-champions ul:not([data-shared=true]) li:not(:has(img)) { grid-template-columns: minmax(0, 1fr); }
+.bk-nowrap { white-space: nowrap; }
+.bk-kept-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bk-host { align-items: flex-start; }
+.bk-host > :is(.bk-confirm, .round-manage) { align-self: stretch; }
+.bk-host > .bk-button[data-kind=quiet] { padding-inline: 0; }
+
+/* Sheets over the game */
+.bk-sheet { width: min(100%, 640px); display: flex; flex-direction: column; overflow: hidden; background: var(--color-background-tertiary) !important; }
+.bk-sheet[data-wide=true] { width: min(100%, 1360px); }
+.bk-sheet > header { flex: none; background: none; }
+.bk-sheet > header button { flex-shrink: 0; white-space: nowrap; }
+.bk-sheet > header h2 { font-size: var(--text-xl); overflow-wrap: anywhere; min-width: 0; }
+.bk-sheet-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px var(--space-4); margin: 0 -4px; }
+.bk-sheet > footer { flex: none; padding-top: var(--space-3); border-top: 1px solid var(--color-border-tertiary); }
+
+/* Play */
+.bk-center { justify-content: center; }
+.round-actions .bk-panel > h3, .round-actions .bk-panel > p { margin: 0; }
+.bk-ask { align-items: flex-end; }
+.bk-ask .bk-field { flex: 1 1 200px; min-width: 0; }
+.bk-button small { font-weight: 400; color: var(--color-text-secondary); }
+.bk-writing summary { cursor: pointer; padding: 6px 0; font-size: var(--text-sm); color: var(--color-text-secondary); }
+.bk-writing h3 { font-size: var(--text-lg); font-weight: 700; }
+.bk-manage { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border-tertiary); }
+.bk-manage > .bk-button { flex: 1 1 100%; min-height: 40px; padding: 6px 12px; font-size: var(--text-sm); font-weight: 400; }
+.bk-manage > .round-notice { flex: 1 1 100%; }
+
+/* Championship and history */
+.bk-title { margin: 0; font-size: var(--text-lg); font-weight: 700; }
+.bk-list { padding-left: 20px; font-size: var(--text-md); line-height: 1.6; }
+.bk-champions { padding: var(--space-5); background: var(--surface-won); border: 1px solid var(--color-border-success); border-radius: var(--border-radius-xl); }
+.bk-champions ul { list-style: none; display: grid; gap: var(--space-5); padding: 0; }
+.bk-champions li { display: grid; gap: var(--space-4); align-items: center; min-width: 0; }
+.bk-champions :is(h3, p) { margin: 0; overflow-wrap: anywhere; }
+.bk-champions li p { white-space: pre-line; line-height: 1.5; color: var(--color-text-secondary); }
+.bk-champions h3 { margin: 4px 0 var(--space-2); font-size: clamp(28px, 7vw, 44px); line-height: 1.3; letter-spacing: -0.02em; }
+.bk-champions h3 button { font: inherit; letter-spacing: inherit; line-height: inherit; text-align: left; color: inherit; padding: 0; background: none; border: 0; cursor: pointer; overflow-wrap: anywhere; }
+.bk-champions h3 button:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+.bk-champions .round-eyebrow { color: var(--color-text-success); }
+.bk-champion-art { width: min(100%, 260px); aspect-ratio: 1; }
+.bk-champions .bk-runner-up { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--color-border-success); font-size: var(--text-md); color: var(--color-text-secondary); }
+.bk-runner-up strong { color: var(--color-text-primary); }
+@media (min-width: 600px) {
+  .bk-champions ul:not([data-shared=true]) li { grid-template-columns: 260px minmax(0, 1fr); }
+  .bk-champions ul[data-shared=true] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.bk-path { list-style: none; display: grid; gap: var(--space-3); padding: 0; }
+.bk-path li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); padding: var(--space-4); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
+.bk-path :is(p, blockquote) { margin: 0; overflow-wrap: anywhere; }
+.bk-path li > div:last-child { display: grid; gap: 6px; max-width: 72ch; }
+.bk-path-line { font-size: var(--text-lg); line-height: 1.35; }
+.bk-path blockquote { padding-left: var(--space-3); border-left: 2px solid var(--color-text-success); font-size: var(--text-md); line-height: 1.45; white-space: pre-line; }
+.bk-path-art { display: flex; flex-direction: column; gap: 6px; }
+.bk-ballots { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: start; gap: var(--space-3); padding: 0; }
+.bk-ballots h4 { margin: 0; font-size: var(--text-md); }
+@media (max-width: 599px) { .bk-path li { grid-template-columns: minmax(0, 1fr); } .bk-path-art { flex-direction: row; } }
+
+/* Stage names are longer than "Round 4", so the tools move below them when short of room. */
+.bk-heading { display: flex; flex-wrap: wrap; }
+.bk-heading h2 { flex: 1 1 150px; min-width: min-content; }
+.bk-heading .round-progress { flex: 1 1 100%; }

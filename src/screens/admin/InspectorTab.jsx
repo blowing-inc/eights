@@ -1,7 +1,7 @@
 import { Download } from 'lucide-react'
 import { useState } from 'react'
 import { btn, inp } from '../../styles.js'
-import { sget, slist, getAllCombatantsForExport, listUsers } from '../../supabase.js'
+import { sget, adminExportData } from '../../supabase.js'
 import { downloadFile } from '../../export.js'
 
 export default function InspectorTab() {
@@ -14,6 +14,7 @@ export default function InspectorTab() {
   // Export state
   const [exporting, setExporting] = useState(false)
   const [exportMsg, setExportMsg] = useState('')
+  const [exportFailed, setExportFailed] = useState(false)
 
   async function lookup() {
     if (!code.trim()) return
@@ -25,14 +26,19 @@ export default function InspectorTab() {
   }
 
   async function exportAll() {
-    setExporting(true); setExportMsg('')
-    const [rooms, combatants, users] = await Promise.all([slist(), getAllCombatantsForExport(), listUsers()])
-    downloadFile(
-      `eights-backup-${new Date().toISOString().slice(0, 10)}.json`,
-      JSON.stringify({ exportedAt: new Date().toISOString(), rooms, combatants, users }, null, 2),
-      'application/json'
-    )
-    setExporting(false); setExportMsg('Export downloaded.')
+    setExporting(true); setExportMsg(''); setExportFailed(false)
+    try {
+      const { rooms, combatants, users } = await adminExportData()
+      downloadFile(
+        `eights-backup-${new Date().toISOString().slice(0, 10)}.json`,
+        JSON.stringify({ exportedAt: new Date().toISOString(), rooms, combatants, users }, null, 2),
+        'application/json'
+      )
+      setExportMsg('Export downloaded.')
+    } catch (error) {
+      setExportFailed(true); setExportMsg('Export failed: ' + error.message + ' Nothing was downloaded.')
+    }
+    setExporting(false)
   }
 
   return (
@@ -94,7 +100,8 @@ export default function InspectorTab() {
           Downloads all rooms, combatants, and users as a single JSON file. PINs are not included.
         </p>
         {exportMsg && (
-          <div style={{ padding: '8px 12px', background: 'var(--color-background-success)', border: '0.5px solid var(--color-border-success)', borderRadius: 'var(--border-radius-md)', marginBottom: 12, fontSize: 13, color: 'var(--color-text-success)' }}>
+          <div role={exportFailed ? 'alert' : 'status'} style={{ padding: '8px 12px', borderRadius: 'var(--border-radius-md)', marginBottom: 12, fontSize: 13,
+            background: `var(--color-background-${exportFailed ? 'danger' : 'success'})`, border: `0.5px solid var(--color-border-${exportFailed ? 'danger' : 'success'})`, color: `var(--color-text-${exportFailed ? 'danger' : 'success'})` }}>
             {exportMsg}
           </div>
         )}

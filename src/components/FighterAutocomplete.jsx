@@ -11,22 +11,27 @@ const sectionHeader = (extra = {}) => ({
   ...extra,
 })
 
-export default function FighterAutocomplete({ value, onChange, onSelect, placeholder, playerId, substitutions = {}, pinnedItems = [], stashedItems = [] }) {
+// Classic passes only the basics. Another kind of creation brings its own search and
+// recent list (keep both stable between renders) and a describe(item) line.
+export default function FighterAutocomplete({ value, onChange, onSelect, placeholder, playerId, substitutions = {}, pinnedItems = [], stashedItems = [],
+  search = searchCombatants, recent: givenRecent, label, describe }) {
   const [open, setOpen] = useState(false)
   const [results, setResults] = useState([])
-  const [recent, setRecent] = useState([])
+  const [foundRecent, setRecent] = useState([])
+  const recent = givenRecent || foundRecent
   const [championsOpen, setChampionsOpen] = useState(true)
   const [stashOpen, setStashOpen] = useState(true)
 
   useEffect(() => {
-    if (playerId) getPlayerRecentCombatants(playerId).then(setRecent)
-  }, [playerId])
+    if (playerId && !givenRecent) getPlayerRecentCombatants(playerId).then(setRecent)
+  }, [playerId, givenRecent])
 
   useEffect(() => {
     if (!value.trim()) { setResults([]); return }
-    const t = setTimeout(() => searchCombatants(value).then(setResults), 280)
-    return () => clearTimeout(t)
-  }, [value])
+    let active = true
+    const t = setTimeout(() => search(value).then(found => { if (active) setResults(found) }), 280)
+    return () => { active = false; clearTimeout(t) }
+  }, [value, search])
 
   // In heritage games, replace superseded originals with their active variant.
   // Deduplicate by id so the variant doesn't appear twice if already in results.
@@ -63,7 +68,8 @@ export default function FighterAutocomplete({ value, onChange, onSelect, placeho
 
   function renderItem(f, { isPinned = false, isStashed = false } = {}) {
     return (
-      <button key={f.id} onMouseDown={() => { onSelect(f); setOpen(false) }}
+      <button type="button" key={f.id} onMouseDown={() => { onSelect(f); setOpen(false) }}
+        onClick={event => { if (!event.detail) { onSelect(f); setOpen(false) } }}
         style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 12px',
           background: isPinned ? 'var(--color-background-success)' : isStashed ? 'var(--color-background-tertiary)' : 'transparent',
           border: 'none', borderTop: '0.5px solid var(--color-border-tertiary)', cursor: 'pointer' }}>
@@ -81,21 +87,23 @@ export default function FighterAutocomplete({ value, onChange, onSelect, placeho
           <div style={{ fontSize: 10, color: 'var(--color-text-info)', marginTop: 1 }}>↗ evolved from {f._evolvedFrom}</div>
         )}
         <div style={{ fontSize: 11, color: isPinned ? 'var(--color-text-success)' : 'var(--color-text-tertiary)', marginTop: 1 }}>
-          {f.wins}W – {f.losses}L · {f.owner_name || ''}{f.bio ? ` · ${f.bio.slice(0, 40)}${f.bio.length > 40 ? '…' : ''}` : ''}
+          {describe ? describe(f) : <>{f.wins}W – {f.losses}L · {f.owner_name || ''}{f.bio ? ` · ${f.bio.slice(0, 40)}${f.bio.length > 40 ? '…' : ''}` : ''}</>}
         </div>
       </button>
     )
   }
 
   return (
-    <div style={{ position: 'relative', flex: 1 }}>
+    <div style={{ position: 'relative', flex: 1 }}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}
+      onKeyDown={event => { if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false) } }}>
       <input
+        aria-label={label}
         style={{ ...inp(), margin: 0, width: '100%' }}
         placeholder={placeholder}
         value={value}
         onChange={e => { onChange(e.target.value); setOpen(true) }}
         onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 160)}
       />
       {open && hasAny && (
         <div style={{ position: 'absolute', top: 'calc(100% + 2px)', left: 0, right: 0,

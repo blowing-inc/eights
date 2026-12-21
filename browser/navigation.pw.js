@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { createTable } from './matchup-fixtures.js'
 import { buildResolved } from './results-fixtures.js'
 import { test, expect } from '@playwright/test'
@@ -398,6 +399,36 @@ test('Admin tabs restore only while the separate session is valid', async ({ pag
   await page.goForward()
   await expect(page.getByText(/Enter the admin PIN/)).toBeVisible()
   await expect(selected).toHaveCount(0)
+})
+
+test('The admin backup holds what the server sends, and a failure downloads nothing', async ({ page }) => {
+  const token = btoa(JSON.stringify({ exp: Date.now() + 60000 })) + '.fixture'
+  await page.route('**/functions/v1/verify-admin-pin', route => route.fulfill({ json: { token } }))
+  const sent = { rooms: [{ id: 'R1' }], combatants: [{ id: 'sent-back', name: 'Withheld by a bracket' }], users: [{ id: 'u1', username: 'ana' }] }
+  let answer = { json: sent }
+  const asked = []
+  await page.route('**/functions/v1/admin-action', route => { asked.push(route.request().postDataJSON()); return route.fulfill(answer) })
+  // Reads through the public API would be partial; the backup must not depend on them.
+  await page.route(/\/rest\/v1\/(rooms|users)\b/, route => route.fulfill({ status: 500, json: {} }))
+  await button(page, /Admin/).click()
+  for (const name of '12345') await page.getByRole('button', { name, exact: true }).click()
+  await button(page, 'Inspector').click()
+  const download = page.waitForEvent('download')
+  await button(page, /Export all data/).click()
+  const backup = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+  expect({ rooms: backup.rooms, combatants: backup.combatants, users: backup.users }).toEqual(sent)
+  expect(asked).toEqual([{ action: 'export', token, params: {} }])
+  await expect(page.getByRole('status')).toHaveText('Export downloaded.')
+  let downloads = 0
+  page.on('download', () => downloads++)
+  for (const failure of [{ status: 401, json: { error: 'Invalid or expired admin session.' } }, { json: { rooms: [], combatants: [] } }]) {
+    answer = failure
+    await button(page, /Export all data/).click()
+    const failed = page.getByRole('alert').filter({ hasText: 'Export failed' })
+    await expect(failed).toContainText(failure.status ? 'non-2xx' : 'incomplete backup')
+    await expect(failed).toContainText('Nothing was downloaded.')
+  }
+  expect(downloads).toBe(0)
 })
 
 test('A failed room creation leaves guest setup editable and guarded', async ({ page }) => {

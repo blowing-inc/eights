@@ -1,5 +1,10 @@
 // File download helpers used by AdminScreen and HistoryRoomDetail.
+import { AWARD_TYPE_LABELS } from './awards.js'
+import { stagesOf } from './brackets/bracketLayout.js'
+import { bracketHeadline, isBracket } from './bracketStory.js'
+import { tallyReactions } from './gameLogic.js'
 import { buildChainEvolutionStory } from './lineage.js'
+import { roundOutcome } from './narrative.js'
 
 export function downloadFile(filename, content, mimeType = 'text/plain;charset=utf-8') {
   const blob = new Blob([content], { type: mimeType })
@@ -8,6 +13,12 @@ export function downloadFile(filename, content, mimeType = 'text/plain;charset=u
   a.href = url; a.download = filename
   document.body.appendChild(a); a.click()
   document.body.removeChild(a); URL.revokeObjectURL(url)
+}
+
+/** A bracket as the whole table may read it, without anything the server added for one viewer. */
+export function publicRecord(view) {
+  const isPrivate = key => ['you', 'draft', 'repair', 'actingHost'].includes(key)
+  return Object.fromEntries(Object.entries(view).filter(([key]) => !isPrivate(key)))
 }
 
 // ─── Combatant export ─────────────────────────────────────────────────────────
@@ -83,6 +94,7 @@ export function formatCombatantHistory(combatant, lineageTree = [], ownChainTree
 // ─── Single-game export ───────────────────────────────────────────────────────
 
 export function formatRoomAsText(room) {
+  if (isBracket(room)) return formatBracketAsText(room)
   const players         = (room.players || []).filter(p => !p.isBot)
   const allRounds       = room.rounds || []
   const completedRounds = allRounds.filter(r => r.winner)
@@ -224,6 +236,60 @@ export function formatRoomAsText(room) {
     })
   }
 
+  return lines.join('\n')
+}
+
+// A bracket reads as a path to the final, so it follows stages instead of rosters.
+export function formatBracketAsText(room) {
+  const { settings: s, championship } = room
+  const players = (room.players || []).filter(p => !p.isBot).map(p => p.name)
+  const lines = [
+    'EIGHTS — BRACKET ' + room.code,
+    'Date:    ' + new Date(room.createdAt).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
+    'Players: ' + players.join(', '),
+    `Field:   ${s.fieldSize} combatants, ${s.arenaCount} arena${s.arenaCount === 1 ? '' : 's'}`,
+    '', bracketHeadline(room), '',
+  ]
+  const by = c => c.ownerName ? ` (by ${c.ownerName})` : ''
+  const name = pid => room.players?.find(p => p.id === pid)?.name || '?'
+
+  function addRound(round) {
+    const { title, story, quotes } = roundOutcome(round, room.phase === 'ended')
+    const fighters = round.combatants || []
+    for (const c of fighters) {
+      lines.push('  ' + c.name + by(c))
+      if (c.bio) lines.push('    "' + c.bio + '"')
+    }
+    if (round.arena) lines.push('  Arena: ' + round.arena.name)
+    lines.push('  ' + title + (story ? '. ' + story : ''))
+    quotes.forEach(quote => lines.push('    "' + quote + '"'))
+    if (round.arenaEvolution?.toName) lines.push(`  ${round.arenaEvolution.fromName} became ${round.arenaEvolution.toName}.`)
+    for (const [pid, id] of Object.entries(round.picks || {})) lines.push(`    ${name(pid)} → ${fighters.find(c => c.id === id)?.name || '?'}`)
+    for (const c of fighters) {
+      const { heart, angry, cry } = tallyReactions(round.playerReactions, c.id)
+      if (heart + angry + cry) lines.push(`    ${c.name}: ❤️ ${heart}  😡 ${angry}  😂 ${cry}`)
+    }
+    ;(round.chat || []).forEach(m => lines.push(`    ${m.playerName}: ${m.text}`))
+  }
+
+  for (const stage of stagesOf((room.rounds || []).filter(round => round.combatants?.length), s.fieldSize)) {
+    if (!stage.rounds.length) continue
+    lines.push('=== ' + stage.name.toUpperCase() + ' ===')
+    for (const round of stage.rounds) {
+      lines.push('Round ' + round.number + (round.isRevision ? ' (host revision)' : ''))
+      addRound(round)
+      for (const earlier of round.superseded || []) {
+        lines.push('  Earlier version, since corrected:')
+        addRound({ ...earlier, combatants: earlier.combatants || [] })
+      }
+      lines.push('')
+    }
+  }
+  const awards = championship?.publishedAt ? (championship.awards || []).filter(a => a.recipients?.length) : []
+  if (awards.length) {
+    lines.push('=== AWARDS ===')
+    awards.forEach(a => lines.push(`  ${AWARD_TYPE_LABELS[a.type] || a.type}: ${a.recipients.map(r => r.name).join(' and ')}`))
+  }
   return lines.join('\n')
 }
 

@@ -25,11 +25,21 @@ Share the room code or spectator link with your group.`
   },
   {
     title: 'The draft',
-    content: `Fill your own roster and wait for Draft saved before leaving. Drafts and blind picks are hidden on screen but readable in room data. Keep sensitive information out of the game.
+    content: `Fill your own roster and wait for Draft saved before leaving. In Classic, drafts and blind picks are hidden on screen but readable in room data. Keep sensitive information out of the game.
 
 If you've played a previous game in a series, your champions from the last game are required — you must place them in a slot before you can lock in your roster.
 
 The host can force-start an incomplete draft once at least two human players are ready.`
+  },
+  {
+    title: 'Brackets',
+    content: `Choose Brackets when you create a room. The table fills one field of combatants together, then plays it down to a champion. You keep voting after your last creation goes out.
+
+Pass off an assignment you can't finish and it goes on The Block for someone else. Only the host sees the field before the opening.
+
+A winner can evolve and carry on. A tie can become a merge, or the host picks a winner. Only the final can end in a draw.
+
+The host can correct any round until the championship is published. Titles and statistics count from then on.`
   },
   {
     title: 'Voting',

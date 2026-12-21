@@ -121,17 +121,32 @@ export function createHeldPortraits({ store, send, onSaved = () => {} }) {
     const prefix = draftSlot(roomId, '')
     const copies = await store.list(playerId)
     return [...new Set([...[...entries.values()].filter(e => e.playerId === playerId).map(e => e.id), ...copies.map(([id]) => id)]
-      .filter(id => id.startsWith(prefix)).map(id => Number(id.slice(prefix.length).split(':')[0])))]
+      .filter(id => id.startsWith(prefix)).map(id => id.slice(prefix.length).split(':')[0]))]
   }
   const releaseDraft = async (playerId, roomId) =>
     Promise.all((await slotsIn(playerId, roomId)).map(slot => release(playerId, draftSlot(roomId, slot))))
   const settled = new Set()
   const linkedAt = new Map() // the room revision at which a guest's seat became this player's
 
+  // A bracket hands out slots one at a time, and they can move to another player.
+  async function settleBracket(playerId, room) {
+    // The public record does not say whose slots are whose.
+    if (room.you?.id !== playerId) return
+    const isOver = !room.draft || room.phase !== 'draft' || room.you.role !== 'player'
+    const mine = new Map((room.draft?.mine || []).map(slot => [slot.slotId, slot]))
+    await Promise.all((await slotsIn(playerId, room.id)).map(slotId => {
+      const id = draftSlot(room.id, slotId)
+      const slot = mine.get(slotId)
+      if (['submitted', 'approved'].includes(slot?.status) && slot.entry) return attach(playerId, id, slot.entry)
+      return isOver || !slot ? release(playerId, id) : null
+    }))
+  }
+
   // Follows the saved room, so it also works when the reply to a lock was lost.
   async function settleDraft(playerId, room) {
     // Read before the link, the player only seems to have left.
     if (room._revision < linkedAt.get(playerId + ':' + room.id)) return
+    if (room.mode === 'brackets' && room.phase !== 'lobby') return settleBracket(playerId, room)
     const roster = room.combatants?.[playerId] || []
     const isOver = !['lobby', 'draft'].includes(room.phase) || !room.players?.some(p => p.id === playerId)
     // Once per outcome. A player can be removed, rejoin and lock a new roster.

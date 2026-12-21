@@ -1,6 +1,6 @@
 # Brackets
 
-Design for a standalone, cooperative game in Eights. Players create the field together and decide what happens. The combatants compete. Everyone at the table can keep voting after their last creation goes out.
+The second game mode in Eights, standalone and cooperative. Players create the field together and decide what happens. The combatants compete. Everyone at the table can keep voting after their last creation goes out.
 
 ## Create a room
 
@@ -41,7 +41,7 @@ Encourage fresh creations. Reuse Classic's combatant autocomplete, including pub
 - **Pass off** offers an unfinished assignment to the table. **Take on** claims it. Allow both combatant and arena assignments. Keep the total number of slots fixed.
 - Resolve a claim in one server operation. If two people try at once, exactly one gets the assignment. Show the other that it was taken and refresh the list. A retry or refresh must never duplicate a slot.
 - When someone leaves the draft, keep submitted work and put unfinished assignments on the Block. The host can take them on. A disconnected phone alone doesn't surrender an assignment.
-- Proposed privacy rule: show the type of assignment on the Block and keep unfinished text with its author. A new claimant starts with a blank prompt.
+- Show only the type of assignment on the Block. Unfinished text stays with its author, and a new claimant starts with a blank prompt.
 
 ### Host review
 
@@ -123,8 +123,53 @@ Champion and Runner-up are the only automatic distinctions.
 
 **Next Game** starts a fresh standalone bracket. No automatic carryover, rematch roster, series, season or league. Old favorites are always available through the usual pickers. The Users Lounge is a separate idea for collecting one-of-one cards based on existing creations.
 
-## Design verification
+## Decisions
 
-- Walk a host, a guest and a spectator through both reveal styles. Specify what remains private on the server given that Classic room data is readable through the API. Check whether the championship review and publication steps add unnecessary friction during playtesting.
+Settled while building the mode. These fill gaps in the sections above.
+
+### Secrecy
+
+- **The server keeps Brackets secrets.** Drafts, hidden combatants, pairings, arena deals, open blind votes and hidden creators never reach another player's device, including through the API, Realtime, search, The Archive, profiles or portraits. Classic keeps its looser rules.
+- **Each viewer gets their own view.** The public room record holds only what a spectator may see. Anything more is fetched by the person entitled to it. Only the game host reads the private review.
+- **Saving unfinished words is private.** It returns the author's view without advancing the room revision or broadcasting typing. Passed-off words remain available to their author; taking back the same assignment restores them.
+- **New creations stay undiscoverable until revealed.** Starting the bracket preserves them. A public favorite stays public, and nothing shows that it has entered a bracket before the reveal.
+- **What leaves a bracket unseen stays hidden.** A creation that is vetoed, replaced or passed off returns to its maker's Stash, where only they can read it. The bracket ending, by publication or early, does not reveal it. It becomes readable when its maker publishes it, or uses it elsewhere. In a Classic game it then behaves like any other pick. In another bracket it keeps that bracket's secrecy until its normal reveal, and a second veto keeps it hidden. It follows its maker to their account whichever room they sign in through, and through an admin link or account merge. The admin's full data export includes it.
+- **What was already public stays public.** A published creation, or one its maker has already played in a game, is not hidden by entering a bracket or by a veto. Nothing says it was entered or sent back.
+- **Only the maker's own move reveals a hidden creation.** Someone else naming its ID in their own game does nothing.
+- **An open blind vote shows a count.** Nobody learns who has picked. Your own pick stays visible to you.
+
+### The table
+
+- **More players than entries is fine.** Someone with no assignments still votes, chats, writes and takes part in award ballots.
+- **Bots** fill their assignments and vote. They never take work from the Block or write for anyone. Their creations stay in the room.
+- **A Playlist must be big enough.** The host sees the shortfall before the draft starts and can choose fewer arenas, let players fill the gap, pick another Playlist or use player-created arenas.
+- **Approvals cover what the host saw.** Starting the draft requires the exact lobby revision. Later host actions check structural changes, so picks, chat and reactions do not interrupt decisions. A resubmission after the host's view cannot be approved unseen. A new or removed portrait sends an entry back for another look.
+- **Playlist contents are fixed at draft start.** Mixed pools draw from that snapshot when the opening begins, so duplicate checks during drafting cannot expose which arenas will be drawn.
+- **The host can put any slot on the Block**, whether it is approved, submitted, sent back or still blank. A submitted creation goes home as it would after a veto, and unfinished words stay with their author.
+- **Leaving the draft is final.** Someone who leaves can watch, but cannot take assignments again.
+- **A veto returns the creation to its creator's Stash.** Work the host accepted is kept even if the bracket ends early.
+- **A helper keeps play moving and nothing more.** An acting Super Host can run rounds, settle votes and take back stalled writing. They cannot see the review, veto, run or skip the opening, undo, correct, end early, reopen, publish or transfer the game.
+
+### The opening
+
+- **The host sets the pace** and everyone sees each reveal together. Only the host can skip ahead for the room.
+- **One person can skip on their own screen** without getting ahead of the table. A later replay is private, shows the original field and never interrupts play.
+
+### Results
+
+- **Awards use the existing ballot engine**, with abstentions, a runoff and shared results.
+- **Only publication counts.** Statistics, careers, titles and awards are applied once, when the host publishes. An early end gives no credit and can be reopened from The Chronicles.
+- **A closed ballot is still provisional.** Its result is recorded, but recipients and award credit wait for publication. The host can leave out a ballot that a correction made obsolete, while its votes stay in history.
+- **Corrections keep the original deal.** All arena deals are fixed privately when the opening begins. A round needs repair only while its current inputs differ from those it was played with. Restoring the same advancing form can make later rounds intact again; recording the same evolution of the same parent reuses that form.
+- **Repairs have two paths.** Replays follow play order. The host can revise any affected round whose entrants are known. Corrections may edit or remove an existing arena evolution, but cannot add one retroactively. Fixing the words keeps the original writer's credit.
+- **Undo waits for a replay.** While an earlier round is being replayed, finish it or correct another round. Afterwards undo takes back the newest result, which may not be the highest round.
+- **Nobody is left writing.** A championship cannot be published while an arena evolution is out with a writer. They can finish it or pass it back during the review, and the host can take it back.
+- **Admin reopening reverses published credit exactly.** The host can then correct and republish the record. Account consolidation is atomic and refuses to merge two people who participated in the same bracket. Known limit: merging two registered accounts during an open award vote leaves the kept account unable to vote in it. The host can close that vote.
+- **Next Game** keeps the settings and nothing else. The two brackets are not linked.
+
+## Verification
+
+Check these before a release, alongside Classic. Friends still need to judge whether the review and publish steps feel like too much at the table.
+
+- Walk a host, a guest and a spectator through both reveal styles. Read the API as each of them and as an outsider.
 - Exercise all three arena sources, both correction paths and all four final outcomes. Follow a nested merge, a returning evolved arena and a pending delegation through a correction. Verify that only the published result earns championship credit.
-- Map Classic assumptions in the current code, including one combatant per player, the host-only arena editor, round count and draws before merges. Propose a small playable slice and regression checks for both modes. Keep implementation, migrations and a general framework for separate work.

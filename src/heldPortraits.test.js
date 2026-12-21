@@ -281,3 +281,41 @@ describe('held portraits', () => {
     })
   })
 })
+
+describe('drawings for a bracket', () => {
+  const bracket = (mine, { phase = 'draft', you = { id: 'me', role: 'player' } } = {}) =>
+    ({ id: 'ROOM', mode: 'brackets', phase, players: [{ id: 'me' }], combatants: {}, draft: { mine }, you })
+  const slot = (slotId, status, id) => ({ slotId, status, entry: id ? { id, name: id } : null })
+
+  it('saves each drawing as its slot is submitted and keeps the unfinished ones', async () => {
+    const d = desk()
+    await d.held.hold('me', draftSlot('ROOM', 'k7x'), art('owl'))
+    await d.held.hold('me', draftSlot('ROOM', 'q2m'), art('fox'))
+    await d.held.settleDraft('me', bracket([slot('k7x', 'submitted', 'owl'), slot('q2m', 'open')]))
+    await idle()
+    expect(d.sent).toMatchObject([{ combatantId: 'owl' }])
+    expect(d.states()).toEqual(['draft:ROOM:q2m held'])
+  })
+  it('keeps a replacement drawing away from the vetoed combatant', async () => {
+    const d = desk()
+    await d.held.hold('me', draftSlot('ROOM', 'k7x'), art('new'))
+    await d.held.settleDraft('me', bracket([slot('k7x', 'vetoed', 'owl')]))
+    expect(d.sent).toEqual([])
+    expect(d.states()).toEqual(['draft:ROOM:k7x held'])
+  })
+  it('lets go once the slot is passed off or the draft ends', async () => {
+    for (const room of [bracket([]), bracket([slot('k7x', 'open')], { phase: 'opening' })]) {
+      const d = desk()
+      await d.held.hold('me', draftSlot('ROOM', 'k7x'), art('owl'))
+      await d.held.settleDraft('me', room)
+      expect(d.states()).toEqual([])
+      expect(d.sent).toEqual([])
+    }
+  })
+  it('does nothing with the public record, which names no slots', async () => {
+    const d = desk()
+    await d.held.hold('me', draftSlot('ROOM', 'k7x'), art('owl'))
+    await d.held.settleDraft('me', bracket([], { you: null }))
+    expect(d.states()).toEqual(['draft:ROOM:k7x held'])
+  })
+})

@@ -2,6 +2,19 @@ import { roomScreen } from '../roomNavigation.js'
 import Screen from '../components/Screen.jsx'
 import { btn } from '../styles.js'
 import { normalizeRoomSettings } from '../gameLogic.js'
+import { isBracket } from '../bracketStory.js'
+
+const BRACKET_PHASES = { opening: 'Opening ceremony', play: 'Rounds in progress', review: 'Championship review' }
+
+// How far a player has got with their part of the draft. A bracket counts assignments,
+// which can be none at all, and Classic counts a full roster.
+function isReady(room, id) {
+  if (isBracket(room)) {
+    const work = room.draft?.players?.find(p => p.playerId === id)
+    return !work || work.submitted >= work.assigned
+  }
+  return (room.combatants[id] || []).length === normalizeRoomSettings(room.settings).rosterSize
+}
 
 export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, onAcceptInvitation, onDeclineInvitation }) {
   return (
@@ -12,11 +25,11 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
       {lobbies.map(r => {
         const isInvite  = !!r.isInvitation
         const host      = r.players.find(p => p.id === r.host)
-        const realPlayers = r.players.filter(p => !p.isBot)
-        const { rosterSize } = normalizeRoomSettings(r.settings)
-        const submitted = realPlayers.filter(p => (r.combatants[p.id] || []).length === rosterSize)
-        const isMyTurn  = !isInvite && r.phase === 'draft' && (r.combatants[playerId] || []).length < rosterSize
-        const phaseLabel = r.phase === 'lobby' ? 'Waiting to start' : r.phase === 'draft' ? 'Drafting combatants' : roomScreen(r.phase) === 'vote' ? 'Voting in progress' : 'Rounds in progress'
+        const realPlayers = r.players.filter(p => !p.isBot && !p.left)
+        const bracketPhase = isBracket(r) && BRACKET_PHASES[r.phase]
+        const submitted = realPlayers.filter(p => isReady(r, p.id))
+        const isMyTurn  = !isInvite && r.phase === 'draft' && !isReady(r, playerId)
+        const phaseLabel = bracketPhase || (r.phase === 'lobby' ? 'Waiting to start' : r.phase === 'draft' ? 'Drafting combatants' : roomScreen(r.phase) === 'vote' ? 'Voting in progress' : 'Rounds in progress')
 
         const borderStyle = isInvite
           ? '1.5px solid var(--color-border-warning)'
@@ -29,6 +42,7 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 18, fontWeight: 500, letterSpacing: 2, color: 'var(--color-text-primary)' }}>{r.code}</span>
+                {isBracket(r) && <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Brackets</span>}
                 {isInvite && (
                   <span style={{ fontSize: 11, color: 'var(--color-text-warning)', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', padding: '2px 7px', borderRadius: 99 }}>Invited</span>
                 )}
@@ -44,7 +58,7 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginBottom: 12 }}>
                 {realPlayers.map(p => {
-                  const ready = (r.combatants[p.id] || []).length === rosterSize
+                  const ready = isReady(r, p.id)
                   const isMe  = p.id === playerId
                   return (
                     <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
@@ -53,7 +67,7 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
                         {p.name}{isMe ? ' (you)' : ''}{p.id === r.host ? ' · host' : ''}
                       </span>
                       <span style={{ marginLeft: 'auto', fontSize: 11, color: ready ? 'var(--color-text-success)' : 'var(--color-text-tertiary)' }}>
-                        {r.phase === 'lobby' ? 'waiting' : r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'in game' : ready ? 'ready ✓' : 'working…'}
+                        {r.phase === 'lobby' ? 'waiting' : bracketPhase || r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'in game' : ready ? 'ready ✓' : 'working…'}
                       </span>
                     </div>
                   )
@@ -72,8 +86,8 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
                 </button>
               </div>
             ) : (
-              <button onClick={() => onEnter(r)} style={{ ...btn(isMyTurn || r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'primary' : 'ghost'), padding: '8px 14px', fontSize: 13 }}>
-                {isMyTurn ? 'Rejoin — your turn ⚔️' : r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'Rejoin battle ⚔️' : 'Rejoin'}
+              <button onClick={() => onEnter(r)} style={{ ...btn(isMyTurn || bracketPhase || r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'primary' : 'ghost'), padding: '8px 14px', fontSize: 13 }}>
+                {isMyTurn ? 'Rejoin — your turn ⚔️' : bracketPhase ? 'Rejoin bracket ⚔️' : r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'Rejoin battle ⚔️' : 'Rejoin'}
               </button>
             )}
           </div>

@@ -51,6 +51,7 @@ try {
   } else {
     run(['scripts/test-supabase.js'], env)
     run(['scripts/test-authority.js'], env)
+    run(['scripts/test-brackets-api.js'], env)
   }
 } finally {
   if (configured) run(command('stop', '--no-backup', '--project-id', project))

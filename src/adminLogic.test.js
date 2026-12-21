@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { bracket, fighter } from './bracketFixture.js'
 import { recalcStatsFromRooms, diffStats, planMerge, applyMergeToRoom } from './adminLogic.js'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -129,6 +130,21 @@ describe('recalcStatsFromRooms', () => {
 })
 
 // ─── diffStats ────────────────────────────────────────────────────────────────
+
+describe('bracket statistics', () => {
+  const won = { winner: fighter('a2') }
+  it('counts every form only for what it did', () => {
+    const stats = recalcStatsFromRooms([bracket(won)])
+    expect(stats.a).toMatchObject({ wins: 1, losses: 0 })
+    expect(stats.c).toMatchObject({ wins: 1, draws: 0 })
+    expect(stats.a2).toMatchObject({ wins: 1 })
+    expect(stats.cd).toMatchObject({ losses: 1 })
+  })
+  it('waits for the championship to be published', () => {
+    expect(recalcStatsFromRooms([bracket(won, { phase: 'review', endedReason: undefined })])).toEqual({})
+    expect(recalcStatsFromRooms([bracket(won, { endedReason: 'early', endedEarly: true })])).toEqual({})
+  })
+})
 
 describe('diffStats', () => {
   const recalculated = {

@@ -100,6 +100,11 @@ eights/
 ├── src/
 │   ├── App.jsx           # Router, session management, top-level state
 │   ├── gameLogic.js      # Core game logic: rounds, draft, bots, series standings
+│   ├── bracketRules.js   # Brackets settings, winning paths and careers
+│   ├── bracketStory.js   # Who won a bracket and its headline, small enough for startup
+│   ├── deferred.js       # Downloads screens on demand and retries a failed download
+│   ├── bracketsApi.js    # Brackets views and actions
+│   ├── brackets/         # Brackets table, opening, tree and championship
 │   ├── lineage.js        # Combatant ancestry, active-form resolution, evolution story
 │   ├── awards.js         # Superlatives and computed achievements (read-only)
 │   ├── narrative.js      # Ticker messages and player-facing flavor copy
@@ -130,6 +135,8 @@ Game logic is split across pure modules with no Supabase imports, no React, no s
 
 Run `npm run test:coverage`, `npm run test:review`, `npm run lint`, `npm audit` and `npm run deploy:check`. With Docker running, use `npm run test:schema` and `npm run test:stack` for the [isolated database and service checks](supabase/README.md#verification).
 
+`npm run test:brackets` checks Brackets rules, secrecy, concurrent claims, corrections and publication in disposable PostgreSQL. The real API, Realtime and admin checks also run as part of `test:stack`; `test:playthrough -- brackets.live.js` exercises the multiplayer stories.
+
 ### Reproducible game simulations
 
 Run `npm test -- simulation` for 500 seeded two-game series. They also run under `npm test` and coverage. To replay a failure, use the seed printed in the test name, for example `npm test -- simulation -t "series seed 42$"`. The final dollar sign matches the end of the seed.
@@ -141,6 +148,8 @@ The simulation varies 2?8 players, 3?12 roster slots, rule switches, sitting out
 Run `npm run test:perf` with Docker Desktop. Open `performance-results/table.md` for a comparison with the original build, or inspect `table.json` for each run's requests, action timings, script time and layout counts. CI saves both files in the **phone-performance** artifact. Run the browser suites one at a time because they share the Playwright output directories.
 
 Each of three fresh Chromium sessions opens an invitation on a 390 x 844 viewport, rejoins Round 7, votes, opens Stats, confirms a winner and reveals Round 8. The fixture includes 40 prior games. Chromium runs with 4x CPU slowdown, 80 ms network latency and 8 Mbps down / 2 Mbps up. The offline Vite production preview shares the Cloudflare build's chunk settings. Simulated REST responses wait 80 ms. Realtime is stubbed. Action times include Playwright interaction overhead, so compare medians on the same machine. The separate multiplayer suite covers actual local Supabase and reconnects.
+
+An invitation downloads only the join screen and what keeps the session, connection and recovery working. The Classic table, its records and its editors follow in the background once the first screen is up, and `sessionGzip` reports all JavaScript downloaded by the end of the run. A table that fails to download offers Try again and Reload without leaving the room.
 
 The checks cap initial gzipped JavaScript at 185,000 bytes, uncompressed REST responses at 60,000 bytes and REST requests at 16 for this scenario. They also reject unfiltered room reads and more than two single-room reads. Payload sizes describe the fixture, not actual on-wire traffic. Keep the original measurements when adjusting budgets and explain the tradeoff in the change.
 
