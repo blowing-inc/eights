@@ -550,7 +550,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
             <label style={lbl}>Name</label>
             <input style={inp()} value={editName} onChange={e => setEditName(e.target.value)} placeholder="Name" />
             <label style={lbl}>Bio</label>
-            <textarea style={{ ...inp(), width: '100%', resize: 'none', height: 80 }} value={editBio} onChange={e => setEditBio(e.target.value)} placeholder="Bio (optional)" />
+            <textarea style={{ ...inp(), width: '100%', resize: 'vertical', height: 80 }} value={editBio} onChange={e => setEditBio(e.target.value)} placeholder="Bio (optional)" />
             <label style={{ ...lbl, marginTop: 4 }}>Tags</label>
             <TagInput value={editTags} onChange={setEditTags} />
             {confirmPending && (
@@ -730,7 +730,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
             {shNoteEdit && (
               <>
                 <input
-                  style={{ ...inp(), fontSize: 13, marginBottom: 6 }}
+                  style={{ ...inp(), marginBottom: 6 }}
                   placeholder="Induction note (optional)"
                   value={shNoteVal}
                   onChange={e => setShNoteVal(e.target.value)}
@@ -744,7 +744,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
             {!c.hall_of_fame && shHofOpen && (
               <>
                 <input
-                  style={{ ...inp(), fontSize: 13, marginBottom: 6 }}
+                  style={{ ...inp(), marginBottom: 6 }}
                   placeholder="Induction note (optional)"
                   value={shHofNote}
                   onChange={e => setShHofNote(e.target.value)}

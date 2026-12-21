@@ -324,7 +324,7 @@ for (const [clock, skew, result] of [['ahead', 3600_000, 'win'], ['behind', -360
     } else {
       await button(host, /Declare draw/).click()
       await button(host, /^Next/).click()
-      await button(host, /Neither advances/).click()
+      await button(host, /Neither advances|No one advances/).click()
     }
     await expect.poll(async () => Boolean((await game.read()).rounds[0].serverResolvedAt)).toBe(true)
     const [round] = (await game.read()).rounds
@@ -353,7 +353,7 @@ test('a combatant drawn before it is created keeps its image and layers', async 
   const page = await table.seat({ username: 'maker' + code, phone: true })
   const mine = () => ok(api.from('combatants').select('id, status').eq('owner_id', table.actor(page).id))
   await page.goto('/')
-  await button(page, /My Workshop/).click()
+  await button(page, /The Workshop/).click()
   await button(page, '+ New combatant').click()
   await opened(page, '✏️ Draw portrait').click()
   await isOpen(page)

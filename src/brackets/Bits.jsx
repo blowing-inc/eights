@@ -20,7 +20,8 @@ export function Confirm({ label, question, yes, no = 'Never mind', kind = 'dange
     <p><strong>{question}</strong></p>
     {children}
     <div className="bk-row">
-      <Button kind={kind} autoFocus disabled={disabled} onClick={async () => { await onConfirm(); setAsking(false) }}>{yes}</Button>
+      {/* A quiet question still needs an answer that looks like a button. */}
+      <Button kind={kind === 'quiet' ? undefined : kind} autoFocus disabled={disabled} onClick={async () => { await onConfirm(); setAsking(false) }}>{yes}</Button>
       <Button kind="quiet" onClick={() => setAsking(false)}>{no}</Button>
     </div>
   </div>

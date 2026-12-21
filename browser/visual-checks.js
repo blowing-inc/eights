@@ -35,6 +35,11 @@ export function layoutIssues() {
       issues.add('Text exceeds box · ' + name)
     }
     if (el.matches('h1,h2,h3,label,p')) continue
+    // iOS zooms the page when a smaller field takes focus.
+    if (matchMedia('(pointer: coarse)').matches && el.matches('input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=color]),textarea,select') &&
+        parseFloat(style.fontSize) < 16) {
+      issues.add('Field zooms on focus · ' + name)
+    }
     if (matchMedia('(pointer: coarse)').matches && el.matches('button,select') &&
         (r.width < 31.5 || r.height < 35.5)) {
       issues.add('Small touch target ' + name)

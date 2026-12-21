@@ -312,7 +312,7 @@ test('a bio holds the reveal through resolution and refresh for players and spec
   await expect(reveal).toBeDisabled()
   for (const page of [host, viewer]) {
     await button(page, 'Review').click()
-    const dialog = page.getByRole('dialog', { name: 'Battle review' })
+    const dialog = page.getByRole('dialog', { name: 'Game review' })
     await dialog.getByRole('button', { name: 'Pip Owl', exact: true }).click()
     await expect(page.getByText(/Pip Fox/)).toHaveCount(0)
     await dialog.getByRole('button', { name: 'View record for Pip Owl' }).click()

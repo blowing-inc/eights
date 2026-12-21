@@ -28,7 +28,7 @@ test('guest Workshop and sign-in preserve browser history', async ({ page }) => 
   await expect(home).toBeVisible()
   await expect(page.getByText(/Today's forecast/).first()).toBeAttached()
   await capture(page, 'home')
-  await page.getByRole('button', { name: /My Workshop/ }).click()
+  await page.getByRole('button', { name: /The Workshop/ }).click()
   await expect(workshop).toBeVisible()
   await capture(page, 'guest-workshop')
   await page.goBack()
@@ -55,7 +55,7 @@ test('rapid repeated PIN digits and a correction register exactly once', async (
   page.on('request', request => {
     if (request.url().endsWith('/eights_register')) submissions.push(request.postDataJSON().p_pin)
   })
-  await page.getByRole('button', { name: /My Workshop/ }).click()
+  await page.getByRole('button', { name: /The Workshop/ }).click()
   await page.getByRole('button', { name: /Log in/ }).click()
   await page.getByPlaceholder('Your username').fill('Finch')
   await page.getByRole('button', { name: /Continue/ }).click()
@@ -78,7 +78,7 @@ test('rapid repeated PIN digits and a correction register exactly once', async (
 })
 
 test('registration returns to the signed-in Workshop', async ({ page }) => {
-  await page.getByRole('button', { name: /My Workshop/ }).click()
+  await page.getByRole('button', { name: /The Workshop/ }).click()
   await page.getByRole('button', { name: /Log in/ }).click()
   await page.getByPlaceholder('Your username').fill('Test')
   await page.getByRole('button', { name: /Continue/ }).click()

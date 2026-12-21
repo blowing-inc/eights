@@ -76,7 +76,7 @@ export default function HomeScreen({ onCreate, onJoin, onChronicles, onArchive, 
         <button data-focus-key="onChronicles" onClick={onChronicles} style={btn('ghost')}><BookOpen /> The Chronicles</button>
         <button data-focus-key="onArchive" onClick={onArchive} style={btn('ghost')}><Library /> The Archive</button>
         <button data-focus-key="onPlayers" onClick={onPlayers} style={btn('ghost')}><Users /> Players</button>
-        <button data-focus-key="onWorkshop" onClick={onWorkshop} style={btn('ghost')}><Hammer /> My Workshop</button>
+        <button data-focus-key="onWorkshop" onClick={onWorkshop} style={btn('ghost')}><Hammer /> The Workshop</button>
         {currentUser?.is_super_host && (
           <button data-focus-key="onSuperHost" onClick={onSuperHost} style={btn('ghost')}><Shield /> Super Host Tools</button>
         )}

@@ -236,7 +236,7 @@ test('history and season creation', async ({ page }) => {
 
 test('Workshop editing and creation', async ({ page }) => {
   await open(page)
-  await button(page, /My Workshop/).click()
+  await button(page, /The Workshop/).click()
   await expect(button(page, 'Draw ' + longName)).toBeVisible()
   await inspect(page, 'Workshop', 'workshop')
   await button(page, 'Edit').first().click()
@@ -285,7 +285,7 @@ test('transformed cards preserve opponents and open the new form', async ({ page
   await expect(button(page, /Merged into The Navigator/)).toHaveCount(2)
   await inspect(page, 'Round', 'merged-forms')
   await button(page, 'Review').click()
-  const review = page.getByRole('dialog', { name: 'Battle review' })
+  const review = page.getByRole('dialog', { name: 'Game review' })
   await button(review, /Round 1/).click()
   await expect(review.locator('.matchup-card[data-result=win]')).toContainText('Moss')
   await inspect(page, 'Round', 'evolved-form')
@@ -317,7 +317,7 @@ test('revealed matchups and battle review', async ({ page }) => {
   await button(page, 'Close').last().click()
   await button(page, 'Close record').click()
   await button(page, 'Review').click()
-  const review = page.getByRole('dialog', { name: 'Battle review' })
+  const review = page.getByRole('dialog', { name: 'Game review' })
   await review.getByRole('button', { name: /Round 1/ }).click()
   await expect(review.getByText('No gravity.', { exact: false })).toBeVisible()
   await expect(review.getByText('Unrevealed')).toHaveCount(0)

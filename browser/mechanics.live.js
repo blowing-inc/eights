@@ -38,7 +38,7 @@ test('partial draw, undo, all advance and a three-parent merge survive publicati
     }
   }
   const [a, b, c] = original.rounds[0].combatants
-  await draw(host, c.name, /Neither advances/)
+  await draw(host, c.name, /Neither advances|No one advances/)
   await expect(button(host, /Round 2/)).toBeVisible()
   expect((await read()).rounds[0].draw.combatantIds).toEqual([a.id, b.id])
   expect(await fighter(c.id)).toMatchObject({ losses: 1, draws: 0 })
@@ -67,7 +67,7 @@ test('partial draw, undo, all advance and a three-parent merge survive publicati
   expect(merge.fromIds).toEqual(ids)
   expect(merge.coOwnerIds).toEqual(combatants.slice(1).map(f => f.ownerId))
   for (const id of ids) expect(await fighter(id)).toMatchObject({ wins: 1 })
-  await draw(host, null, /Neither advances/)
+  await draw(host, null, /Neither advances|No one advances/)
   await expect(button(host, /Complete game/)).toBeVisible()
   await expect.poll(async () => (await fighter(merge.toId)).status).toBe('published')
   expect((await fighter(merge.toId)).lineage).toMatchObject({

@@ -46,11 +46,11 @@ import {
 
 function GuestGate({ onLogin, onBack }) {
   return (
-    <Screen title="My Workshop" onBack={onBack}>
+    <Screen title="The Workshop" onBack={onBack}>
       <div style={{ padding: '2rem 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, textAlign: 'center' }}>
         <div style={{ fontSize: 36 }}>🔧</div>
         <p style={{ color: 'var(--color-text-primary)', fontSize: 15, margin: 0, fontWeight: 500 }}>
-          Build your bench before the battle.
+          Build your bench before the game.
         </p>
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: 0, maxWidth: 280 }}>
           Log in to create combatants, save them in your Stash, and bring them out when you're ready.
@@ -272,7 +272,7 @@ function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
           </div>
           {status === 'stashed' && (
             <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: '6px 0 0' }}>
-              Only you can see this until you publish it.
+              Kept out of public listings until you publish it.
             </p>
           )}
         </div>
@@ -446,7 +446,7 @@ function ArenaForm({ existing, onSave, onCancel, currentUser }) {
           </div>
           {status === 'stashed' && (
             <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: '6px 0 0' }}>
-              Only you can see this until you publish it.
+              Kept out of public listings until you publish it.
             </p>
           )}
         </div>
@@ -776,7 +776,7 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
       {showPicker ? (
         <div style={{ marginBottom: 12 }}>
           <input
-            style={{ ...inp(), margin: '0 0 6px', fontSize: 14 }}
+            style={{ ...inp(), margin: '0 0 6px' }}
             value={arenaSearch}
             onChange={e => setArenaSearch(e.target.value)}
             placeholder="Search arenas…"
@@ -837,7 +837,7 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
           </div>
           {status === 'stashed' && (
             <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: '6px 0 0' }}>
-              Only you can see this until you publish it.
+              Kept out of public listings until you publish it.
             </p>
           )}
         </div>
@@ -1095,7 +1095,7 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
       {showPicker ? (
         <div style={{ marginBottom: 12 }}>
           <input
-            style={{ ...inp(), margin: '0 0 6px', fontSize: 14 }}
+            style={{ ...inp(), margin: '0 0 6px' }}
             value={combatantSearch}
             onChange={e => setCombatantSearch(e.target.value)}
             placeholder="Search combatants…"
@@ -1162,7 +1162,7 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
           </div>
           {status === 'stashed' && (
             <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: '6px 0 0' }}>
-              Only you can see this until you publish it.
+              Kept out of public listings until you publish it.
             </p>
           )}
         </div>
@@ -1431,12 +1431,12 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
     }[section]
     const existing = form.id ? list.find(item => item.id === form.id) : null
     if (form.id && !existing) {
-      return <Screen title="My Workshop" onBack={onBack}>
+      return <Screen title="The Workshop" onBack={onBack}>
         {ready ? <p role="alert">This item is unavailable.</p> : <p>Loading?</p>}
       </Screen>
     }
     return (
-      <Screen title="My Workshop" onBack={onBack}>
+      <Screen title="The Workshop" onBack={onBack}>
         {section === 'combatants' && (
           <CombatantForm
             holding={holding}
@@ -1475,7 +1475,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
   }
 
   return (
-    <Screen title="My Workshop" onBack={onBack}>
+    <Screen title="The Workshop" onBack={onBack}>
       <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: '-0.75rem 0 1rem' }}>
         Your bench. Stashed creations stay out of public listings, but their data is readable.
       </p>

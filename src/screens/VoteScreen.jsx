@@ -55,7 +55,7 @@ function MergeForm({ parents, primaryOwnerName, hostIsOwner, error, submitting, 
 
       <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginBottom: 3 }}>Name (required)</div>
       <input
-        style={{ ...inp(), margin: '0 0 4px', fontSize: 14, borderColor: error ? 'var(--color-border-danger)' : undefined }}
+        style={{ ...inp(), margin: '0 0 4px', borderColor: error ? 'var(--color-border-danger)' : undefined }}
         value={name}
         onChange={e => setName(e.target.value)}
         placeholder="What are they called now?"
@@ -67,7 +67,7 @@ function MergeForm({ parents, primaryOwnerName, hostIsOwner, error, submitting, 
 
       <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginBottom: 3 }}>Bio</div>
       <textarea
-        style={{ ...inp(), margin: '0 0 8px', resize: 'none', height: 64, fontSize: 13, width: '100%' }}
+        style={{ ...inp(), margin: '0 0 8px', resize: 'vertical', height: 96, width: '100%' }}
         value={bio}
         onChange={e => setBio(e.target.value)}
         placeholder="What did the combination produce?"
@@ -75,7 +75,7 @@ function MergeForm({ parents, primaryOwnerName, hostIsOwner, error, submitting, 
 
       <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginBottom: 3 }}>Table note <span style={{ fontStyle: 'italic' }}>(optional)</span></div>
       <textarea
-        style={{ ...inp(), margin: '0 0 10px', resize: 'none', height: 48, fontSize: 13, width: '100%' }}
+        style={{ ...inp(), margin: '0 0 10px', resize: 'vertical', height: 64, width: '100%' }}
         value={mergeNote}
         onChange={e => setMergeNote(e.target.value)}
         placeholder="What was the table's reaction?"
@@ -648,7 +648,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
       <section ref={actionsRef} className="round-actions" aria-label="Round decisions">
       {/* ── Host: confirm or evolve the picked combatant ─────────────────── */}
-      {(isHost || isAssistant) && pickedCombatant && !evolutionPending && !mergePending && !evolvingCombatant && (
+      {(isHost || isAssistant) && pickedCombatant && !evolutionPending && !mergePending && !evolvingCombatant && !drawFlow && (
         <div className="round-decide">
           <button type="button" onClick={() => confirmWinner(pickedCombatant.id)}>Confirm {pickedCombatant.name} as winner</button>
           {isHost && allowEvolutions && <button type="button" onClick={() => setEvolveFlow({
@@ -733,7 +733,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       )}
 
       {/* ── Status lines ─────────────────────────────────────────────────── */}
-      {!isHost && myPick && !ownerPromptWinner && (
+      {!isHost && myPick && !ownerPromptWinner && !mergeOwnerPrompt && (
         <p style={{ textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: 13 }}>Pick registered — waiting for host to confirm.</p>
       )}
       {!isHost && myPick && isGuest && !voteNudgeDone && (
@@ -804,7 +804,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
               onClick={() => confirmDraw(drawFlow.selectedIds, 'no_advance')}
               style={{ ...btn('ghost'), flex: 1, fontSize: 13, padding: '10px 8px' }}
             >
-              Neither advances
+              {drawFlow.selectedIds.length > 2 ? 'No one advances' : 'Neither advances'}
             </button>
             <button
               onClick={() => {

@@ -23,7 +23,7 @@ function ToggleRow({ label, description, value, onToggle }) {
 
 function StatusBadge({ status }) {
   const style = {
-    fontSize: 11, padding: '2px 8px', borderRadius: 99, fontWeight: 500,
+    fontSize: 11, padding: '2px 8px', borderRadius: 99, fontWeight: 500, whiteSpace: 'nowrap', flexShrink: 0,
     ...(status === 'active'
       ? { background: 'var(--color-background-success)', color: 'var(--color-text-success)', border: '0.5px solid var(--color-border-success)' }
       : status === 'ended'

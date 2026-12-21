@@ -179,7 +179,7 @@ One presentation serves all of them. They differ in what is open and what is pri
 | Surface | Cards open at first | Owners and picks |
 |---|---|---|
 | Live result, for players, hosts and spectators | Whoever won or tied | Room settings still apply |
-| Battle review, during a game | None | Room settings still apply |
+| Game review, during a game | None | Room settings still apply |
 | The Chronicles and the game summary | All | Shown once a round is resolved |
 
 - The result sits where the Vote button was, so the matchup keeps its shape when a round ends. A new form is named and linked there, with its story above the matchup.

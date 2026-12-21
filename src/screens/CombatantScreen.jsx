@@ -60,7 +60,7 @@ export default function CombatantScreen({ room, combatant, playerId, onBack, onV
         {editBio ? (
           <>
             {error && <p role="alert">{error}</p>}
-            <textarea disabled={saving} style={{ ...inp(), width: '100%', resize: 'none', height: 80 }} value={bio} onChange={e => setBio(e.target.value)} />
+            <textarea disabled={saving} style={{ ...inp(), width: '100%', resize: 'vertical', height: 80 }} value={bio} onChange={e => setBio(e.target.value)} />
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
               <button style={btn('primary')} disabled={saving} onClick={saveBio}>Save</button>
               <button style={btn()} onClick={() => { if (confirmLeave()) { setBio(c.bio || ''); setEditBio(false) } }}>Cancel</button>
