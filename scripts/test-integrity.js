@@ -170,9 +170,12 @@ const everywhere = async id => {
 // Every table, private ones included, that still names this identity.
 const traces = async id => {
   const tables = await admin(`SELECT to_jsonb(schemaname || '.' || tablename) FROM pg_tables WHERE schemaname IN ('public', 'eights_private') ORDER BY 1;`), found = []
-  for (const name of tables) if ((await rows(`SELECT 1 hit FROM ${name} t WHERE position(${sql(id)} IN to_jsonb(t)::text) > 0`)).length) found.push(name)
+  // A portrait keeps who submitted it, and its save remembers who began it. Those are the record.
+  const record = { 'public.combatant_portraits': " - 'submitted_by'", 'eights_private.portrait_saves': " - 'actor_id' - 'result'" }
+  for (const name of tables) if ((await rows(`SELECT 1 hit FROM ${name} t WHERE position(${sql(id)} IN (to_jsonb(t)${record[name] ?? ''})::text) > 0`)).length) found.push(name)
   return found
 }
+const submittedBy = async id => (await rows(`SELECT 1 hit FROM public.combatant_portraits WHERE submitted_by = ${sql(id)}`)).length
 // A write the browser makes straight to a table, under row security as this person.
 const asPerson = (person, statement) => admin(`DO $do$ BEGIN PERFORM set_config('role', 'anon', true);
   PERFORM set_config('request.headers', ${sql(JSON.stringify({ 'x-eights-session': person.token }))}, true); ${statement}; END $do$;`)
@@ -560,6 +563,7 @@ await check('a merge leaves no trace of the retired account anywhere', async () 
   await dropped.call(`public.eights_superhost_combatant_action(${sql(made.published)}, 'induct', NULL, 'note')`)
   await admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(dropped.id)}, ${sql(kept.id)}, '[]');`)
   assert.deepEqual(await traces(dropped.id), [])
+  assert.equal(await submittedBy(dropped.id), 1, 'the portrait still says who submitted it')
 })
 
 await check('linking a guest leaves no trace of the guest anywhere', async () => {
@@ -576,6 +580,7 @@ await check('linking a guest leaves no trace of the guest anywhere', async () =>
   const history = await rows(`SELECT id, revision FROM public.rooms WHERE data->'players' @> ${json([{ id: guest.id }])}`)
   await admin(`SELECT to_jsonb(1) FROM public.eights_admin_link_guest(${sql(guest.id)}, ${sql(kept.id)}, '', ${json(history.map(r => ({ id: r.id, data: { id: r.id, _revision: r.revision } })))});`)
   assert.deepEqual(await traces(guest.id), [])
+  assert.equal(await submittedBy(guest.id), 1, 'the portrait still says who submitted it')
 })
 
 await check('signing in from a game a guest handed on keeps the handoff and names the account', async () => {

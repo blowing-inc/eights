@@ -59,7 +59,7 @@ end;
 $$;
 
 -- Everything else a person writes under their own ID: creations, reactions, memberships, votes,
--- invitations and portraits. A write already under way holds the identity until it commits, so a
+-- and invitations. A write already under way holds the identity until it commits, so a
 -- retirement waits for it and then moves it. A write that arrives during a retirement is refused
 -- rather than left behind. It never waits, because some of these writes already hold other locks.
 create function eights_private.hold_writer() returns trigger
@@ -84,10 +84,8 @@ create trigger hold_writer before insert or update of owner_id on public.seasons
 create trigger hold_writer before insert or update of owner_id on public.leagues for each row execute function eights_private.hold_writer('owner_id');
 create trigger hold_writer before insert or update of user_id on public.arena_reactions for each row execute function eights_private.hold_writer('user_id');
 create trigger hold_writer before insert or update of added_by on public.combatant_groups for each row execute function eights_private.hold_writer('added_by');
-create trigger hold_writer before insert or update of submitted_by on public.combatant_portraits for each row execute function eights_private.hold_writer('submitted_by');
 create trigger hold_writer before insert or update of voter_id on public.votes for each row execute function eights_private.hold_writer('voter_id');
 create trigger hold_writer before insert or update of invitee_id, invited_by on public.room_invitations for each row execute function eights_private.hold_writer('invitee_id', 'invited_by');
-create trigger hold_writer before insert or update of actor_id on eights_private.portrait_saves for each row execute function eights_private.hold_writer('actor_id');
 
 revoke all on function public.eights_save_room_authorized(text,jsonb,bigint), public.eights_continue_series(text,bigint,jsonb),
   public.eights_bracket_act(text,text,jsonb,uuid,bigint) from public, anon, authenticated, service_role;
@@ -213,11 +211,7 @@ begin
   update public.room_invitations set invitee_id = p_new where invitee_id = p_old;
   update public.room_invitations set invited_by = p_new where invited_by = p_old;
   update public.combatant_groups set added_by = p_new where added_by = p_old;
-  update public.combatant_portraits set submitted_by = p_new where submitted_by = p_old;
-  -- A finished save keeps the portrait it made, to answer a retry with the same result.
-  update eights_private.portrait_saves set actor_id = case when actor_id = p_old then p_new else actor_id end,
-    result = case when result#>>'{portrait,submitted_by}' = p_old then jsonb_set(result, '{portrait,submitted_by}', to_jsonb(p_new)) else result end
-    where actor_id = p_old or result#>>'{portrait,submitted_by}' = p_old;
+  -- A portrait keeps who submitted it, and its save hands over to whoever now owns the fighter.
 end;
 $$;
 
