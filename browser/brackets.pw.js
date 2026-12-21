@@ -210,6 +210,7 @@ test.describe('The opening', () => {
   })
 })
 
+const STEVE = 'Grows on the north side of every argument.'
 test.describe('A round', () => {
   const live = change => buildBracket({ decided: 4, live: true, ...change })
 
@@ -221,7 +222,7 @@ test.describe('A round', () => {
   })
 
   test('an owner rewrites a bio during the round and can back out', async ({ page }) => {
-    const table = await serveBracket(page, live({ as: 'p2', you: { bios: { c8: 'original' } } }), { answer(_action, { combatantId, bio }, view) {
+    const table = await serveBracket(page, live({ as: 'p2', you: { bios: { c8: { reach: 'original', version: 3, isPublished: false, bio: STEVE } } } }), { answer(_action, { combatantId, bio }, view) {
       view.rounds.find(r => r.id === 'r5').combatants.find(c => c.id === combatantId).bio = bio
       return view
     } })
@@ -242,11 +243,48 @@ test.describe('A round', () => {
     await button(editor, 'Save bio').click()
     await expect(editor).toHaveCount(0)
     await expect(page.getByText('Learned to swim.')).toBeVisible()
-    expect(table.asked('edit_bio')[0].payload).toEqual({ roundId: 'r5', combatantId: 'c8', bio: 'Learned to swim.', from: 'Grows on the north side of every argument.' })
+    expect(table.asked('edit_bio')[0].payload).toEqual({ roundId: 'r5', combatantId: 'c8', bio: 'Learned to swim.', from: STEVE, originalVersion: 3 })
+  })
+
+  test('a published original asks once, and cancelling keeps the words', async ({ page }) => {
+    const table = await serveBracket(page, live({ as: 'p2', you: { bios: { c8: { reach: 'original', version: 3, isPublished: true, bio: 'Something newer.' } } } }))
+    await button(page, 'Steve').click()
+    await button(page, 'Edit Steve').click()
+    const editor = page.getByRole('dialog', { name: 'Edit the bio of Steve' })
+    await expect(editor.getByText(/saving replaces it: “Something newer.”/)).toBeVisible()
+    await editor.getByLabel('Bio').fill('For everyone.')
+    await button(editor, 'Save bio').click()
+    await expect(editor.getByText(/your edit will be public/)).toBeVisible()
+    await button(editor, 'Keep editing').click()
+    await expect(editor.getByLabel('Bio')).toHaveValue('For everyone.')
+    expect(table.actions).toEqual([])
+    await button(editor, 'Save bio').click()
+    await button(editor, 'Yes, save').click()
+    await expect(editor).toHaveCount(0)
+    expect(table.asked('edit_bio').map(a => a.payload)).toEqual([{ roundId: 'r5', combatantId: 'c8', bio: 'For everyone.', from: STEVE, originalVersion: 3, confirmed: true }])
+  })
+
+  test('an original changed elsewhere is not overwritten and the words stay', async ({ page }) => {
+    await serveBracket(page, live({ as: 'p2', you: { bios: { c8: { reach: 'original', version: 3, isPublished: false, bio: STEVE } } } }), { answer(_action, _payload, view) {
+      view.you.bios.c8 = { reach: 'original', version: 4, isPublished: false, bio: 'From the Workshop.' }
+      return { refuse: 'stale', message: 'Your original changed while you were writing.', next: view }
+    } })
+    await button(page, 'Steve').click()
+    await button(page, 'Edit Steve').click()
+    const editor = page.getByRole('dialog', { name: 'Edit the bio of Steve' })
+    await editor.getByLabel('Bio').fill('Written blind')
+    await button(editor, 'Save bio').click()
+    await expect(editor.getByRole('status')).toContainText('Your original changed')
+    await expect(editor.getByLabel('Bio')).toHaveValue('Written blind')
+    await expect(button(editor, 'Save bio')).toBeDisabled()
+    page.once('dialog', dialog => dialog.accept())
+    await button(editor, 'Cancel').click()
+    await button(page, 'Edit Steve').click()
+    await expect(editor.getByText(/From the Workshop/)).toBeVisible()
   })
 
   test('words written while the round ended stay on screen to copy', async ({ page }) => {
-    const table = await serveBracket(page, live({ as: 'p2', you: { bios: { c8: 'original' } } }))
+    const table = await serveBracket(page, live({ as: 'p2', you: { bios: { c8: { reach: 'original', version: 3, isPublished: false, bio: STEVE } } } }))
     await button(page, 'Steve').click()
     await button(page, 'Edit Steve').click()
     const editor = page.getByRole('dialog', { name: 'Edit the bio of Steve' })

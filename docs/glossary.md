@@ -257,6 +257,8 @@ Bio History
   diffs, no rollback UI. A combatant whose bio has mutated across games is
   itself a story. The log IS the narrative artifact. Stashed combatants can be
   edited freely; published combatants require a one-step confirm on bio save.
+  Each save names the version it started from. If the name, bio or log has
+  changed since, it is refused and the writer keeps their words.
 
 Lineage / Evolution
   When a combatant wins a round, the owner (or host) may evolve them into a

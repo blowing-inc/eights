@@ -598,3 +598,41 @@ test('Home still works after choosing to keep unsaved work', async ({ page }) =>
   await button(page, /Home/).click()
   await expect(button(page, 'Create a room')).toBeVisible()
 })
+
+test('an original changed elsewhere is not overwritten from the Workshop or its own page', async ({ page }) => {
+  const row = { id: 'bird', name: 'Snow Goose', owner_id: 'p', owner_name: 'Finch', bio: 'A traveller.', bio_history: [], text_version: 2, tags: [], status: 'stashed', source: 'created', wins: 0, losses: 0, draws: 0 }
+  const saves = []
+  await page.route('**/rpc/eights_session', route => route.fulfill({ json: { id: 'p', username: 'Finch' } }))
+  await page.route('**/rpc/eights_save_workshop_combatant', route => {
+    saves.push(route.request().postDataJSON().p_expected_version)
+    return route.fulfill({ status: 400, json: { code: 'P0001', message: 'This combatant changed since you opened it.', details: 'stale' } })
+  })
+  await page.route('**/rest/v1/combatants?*', route => {
+    const request = route.request()
+    if (request.method() === 'PATCH') {
+      saves.push(new URL(request.url()).searchParams.get('text_version'))
+      // Someone saved between opening the editor and pressing Save.
+      row.text_version++
+      return route.fulfill({ json: [] })
+    }
+    return route.fulfill({ json: request.headers().accept?.includes('vnd.pgrst.object') ? row : [row] })
+  })
+  await page.reload()
+  await button(page, /My Workshop/).click()
+  await button(page, 'Edit').click()
+  await page.getByPlaceholder(/Give them a line/).fill('Written blind')
+  await button(page, 'Save').click()
+  await expect(page.getByText(/changed since you opened it. Copy your words/)).toBeVisible()
+  await expect(page.getByPlaceholder(/Give them a line/)).toHaveValue('Written blind')
+  page.once('dialog', dialog => dialog.accept())
+  await button(page, 'Cancel').click()
+
+  await page.evaluate(() => history.replaceState({ eights: { page: 'fighter', id: 'bird', index: 1 } }, ''))
+  await page.reload()
+  await button(page, 'Edit').click()
+  await page.locator('textarea').fill('Also blind')
+  await button(page, 'Save').click()
+  await expect(page.getByRole('alert')).toContainText('changed since you opened it')
+  await expect(page.locator('textarea')).toHaveValue('Also blind')
+  expect(saves).toEqual([2, 'eq.2'])
+})

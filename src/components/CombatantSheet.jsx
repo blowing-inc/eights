@@ -241,6 +241,15 @@ function GlobalView({ combatant: init, playerId, playerName, onDraw, onViewComba
     setH2hOpen(o => !o)
   }
 
+  // Start from the newest text. The record on screen may be an older copy.
+  async function startEdit() {
+    setSaveError('')
+    const latest = await getCombatant(c.id)
+    if (!latest) { setSaveError('Could not open this record. Try again.'); return }
+    setC(latest); setEditName(latest.name); setEditBio(latest.bio || '')
+    setEditMode(true)
+  }
+
   async function saveEdit() {
     if (!editName.trim()) return
     setSaveError('')
@@ -249,10 +258,10 @@ function GlobalView({ combatant: init, playerId, playerName, onDraw, onViewComba
     const entry = { name: c.name, bio: c.bio || '', updatedAt: new Date().toISOString(), updatedBy: playerName || 'unknown' }
     const newHistory = [...history, entry].slice(-20)
     try {
-      await updateGlobalCombatant(c.id, { name: newName, bio: newBio, bio_history: newHistory })
+      await updateGlobalCombatant(c.id, { name: newName, bio: newBio, bio_history: newHistory }, c.text_version)
       setC({ ...c, name: newName, bio: newBio, bio_history: newHistory })
       setEditMode(false)
-    } catch { setSaveError('Could not save this record. Your edits are still here.') }
+    } catch (error) { setSaveError(error.code === 'stale' ? error.message : 'Could not save this record. Your edits are still here.') }
     finally { setSaving(false) }
   }
 
@@ -313,18 +322,18 @@ function GlobalView({ combatant: init, playerId, playerName, onDraw, onViewComba
       <div style={{ marginBottom: '1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
           <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Bio</span>
-          {canEdit && !editMode && <button onClick={() => setEditMode(true)} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12 }}>Edit</button>}
+          {canEdit && !editMode && <button onClick={startEdit} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12 }}>Edit</button>}
         </div>
+        {saveError && <p role="alert">{saveError}</p>}
         {editMode ? (
           <>
             <label style={lbl}>Name</label>
-            {saveError && <p role="alert">{saveError}</p>}
             <input aria-label="Combatant name" disabled={saving} style={inp()} value={editName} onChange={e => setEditName(e.target.value)} />
             <label style={lbl}>Bio</label>
             <textarea aria-label="Bio" disabled={saving} style={{ ...inp(), width: '100%', resize: 'none', height: 72 }} value={editBio} onChange={e => setEditBio(e.target.value)} />
             <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
               <button style={{ ...btn('primary'), flex: 2 }} onClick={saveEdit} disabled={saving || !editName.trim()}>{saving ? 'Saving…' : 'Save'}</button>
-              <button style={{ ...btn('ghost'), flex: 1 }} disabled={saving} onClick={() => { if (!confirmLeave('sheet')) return; setEditName(c.name); setEditBio(c.bio || ''); setEditMode(false) }}>Cancel</button>
+              <button style={{ ...btn('ghost'), flex: 1 }} disabled={saving} onClick={() => { if (!confirmLeave('sheet')) return; setEditName(c.name); setEditBio(c.bio || ''); setSaveError(''); setEditMode(false) }}>Cancel</button>
             </div>
           </>
         ) : (

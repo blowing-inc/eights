@@ -578,13 +578,23 @@ export async function upsertGlobalCombatant({ id, name, bio, ownerId, ownerName 
   }
 }
 
-// Full update (for bio edits + bio_history from GlobalCombatantDetail)
-export async function updateGlobalCombatant(id, updates) {
+export const STALE_COMBATANT = 'This combatant changed since you opened it. Copy your words, then open it again.'
+
+// Full update (for bio edits + bio_history from GlobalCombatantDetail).
+// `version` is the text_version the edit started from. If the text has changed since,
+// nothing is saved and the error carries the code 'stale'.
+export async function updateGlobalCombatant(id, updates, version) {
   try {
-    const { data, error } = await supabase.from('combatants').update({ ...updates, updated_at: new Date().toISOString() }).eq('id', id).select('id')
+    const { data, error } = await supabase.from('combatants').update({ ...updates, updated_at: new Date().toISOString() })
+      .eq('id', id).eq('text_version', version).select('id')
     if (error) throw error
-    if (!data?.length) throw new Error('Combatant could not be saved')
+    if (!data?.length) {
+      const now = await getCombatant(id)
+      if (now && now.text_version !== version) throw Object.assign(new Error(STALE_COMBATANT), { code: 'stale' })
+      throw new Error('Combatant could not be saved')
+    }
   } catch (error) {
+    if (error.code === 'stale') throw error
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
     throw error
   }
@@ -1245,6 +1255,7 @@ export async function createWorkshopCombatant({ id, name, bio, ownerId, tags = [
     const isRenamed = saved.name !== name || (saved.bio || '') !== (bio || '')
     const { error: updateError } = await supabase.rpc('eights_save_workshop_combatant', {
       p_id: id, p_name: name, p_bio: bio || '', p_tags: tags, p_group_ids: groupIds, p_create: false, p_status: 'stashed',
+      p_expected_version: saved.text_version,
       p_bio_history: [...(saved.bio_history || []), ...(isRenamed
         ? [{ name: saved.name, bio: saved.bio || '', updatedAt: new Date().toISOString(), updatedBy: saved.owner_name }] : [])],
     })
@@ -1280,7 +1291,7 @@ export async function getWorkshopCombatants(ownerId) {
   try {
     const { data, error } = await supabase
       .from('combatants')
-      .select('id, name, bio, bio_history, tags, wins, losses, draws, status, source, lineage, created_at, updated_at')
+      .select('id, name, bio, bio_history, text_version, tags, wins, losses, draws, status, source, lineage, created_at, updated_at')
       .eq('owner_id', ownerId)
       .in('source', STASH_SOURCES)
       .order('updated_at', { ascending: false })
@@ -1292,16 +1303,17 @@ export async function getWorkshopCombatants(ownerId) {
 // Update a Workshop combatant's name, bio, and tags.
 // Appends the previous bio to bio_history before saving the new one.
 // bioHistoryEntry: { name, bio, updatedAt, updatedBy } — the snapshot before this edit.
-export async function updateWorkshopCombatant(id, { name, bio, tags, groupIds }, bioHistoryEntry, prevBioHistory = []) {
+// version: the text_version this edit started from. Resolves to { ok, isStale }.
+export async function updateWorkshopCombatant(id, { name, bio, tags, groupIds }, bioHistoryEntry, prevBioHistory, version) {
   try {
-    const newHistory = [...prevBioHistory, bioHistoryEntry].slice(-20)
+    const newHistory = [...(prevBioHistory || []), bioHistoryEntry].slice(-20)
     const { error } = await supabase.rpc('eights_save_workshop_combatant', {
       p_id: id, p_name: name, p_bio: bio || '', p_tags: tags, p_group_ids: groupIds,
-      p_create: false, p_status: 'stashed', p_bio_history: newHistory,
+      p_create: false, p_status: 'stashed', p_bio_history: newHistory, p_expected_version: version,
     })
     if (error) console.error('updateWorkshopCombatant error', error)
-    return !error
-  } catch (e) { console.error('updateWorkshopCombatant exception', e); return false }
+    return { ok: !error, isStale: error?.details === 'stale' }
+  } catch (e) { console.error('updateWorkshopCombatant exception', e); return { ok: false, isStale: false } }
 }
 
 // Flip a Workshop combatant between 'stashed' and 'published'.

@@ -1346,7 +1346,8 @@ await check('what a player writes for a bracket is in their Stash whether or not
   for (const [i, [kind]] of KINDS.entries()) assert.deepEqual(await seenBy(table, kind, ids[i]), onlyOwner, 'still a secret')
   // Editing the original never rewrites the bracket.
   await register(owner, `Stash ${id}`)
-  const edit = person => person.call(`public.eights_save_workshop_combatant(${sql(ids[0])}, 'Rewritten', 'New words', '{}', '{}', false)`)
+  const { text_version } = await stats(ids[0])
+  const edit = person => person.call(`public.eights_save_workshop_combatant(${sql(ids[0])}, 'Rewritten', 'New words', '{}', '{}', false, 'stashed', '[]', ${text_version})`)
   for (const stranger of [other, spectator]) await assert.rejects(edit(stranger))
   await edit(owner)
   assert.equal((await stats(ids[0])).name, 'Rewritten')
@@ -1380,7 +1381,14 @@ await check('a guest finds unfinished bracket work in their Stash after signing 
 })
 // ── Bios changed during play ────────────────────────────────────────────────
 const bioIn = (round, id) => round.combatants.find(c => c.id === id).bio
-const editBio = (person, table, round, combatantId, bio, from, options) => person.act(table.id, 'edit_bio', { roundId: round.id, combatantId, bio, from }, options)
+// The editor sends what its screen showed. `seen` stands in for one opened earlier.
+const editBio = async (person, table, round, combatantId, bio, from, { seen, confirmed, ...options } = {}) => {
+  const { version } = seen || (await person.view(table.id)).you.bios?.[combatantId] || {}
+  return person.act(table.id, 'edit_bio', { roundId: round.id, combatantId, bio, from, originalVersion: version, confirmed }, options)
+}
+// What The Workshop sends for a row it loaded earlier.
+const workshopSave = (person, row, bio) => person.call(`public.eights_save_workshop_combatant(${sql(row.id)}, ${sql(row.name)}, ${sql(bio)}, '{}', '{}', false, 'stashed',
+  ${json([...row.bio_history, { name: row.name, bio: row.bio }])}, ${row.text_version ?? 'NULL'})`)
 // One evolved form and one unchanged winner reach the final, each with its owner.
 async function finalWithStory(options) {
   const table = await playing(options)
@@ -1395,7 +1403,7 @@ await check('a bio changed in the final leaves the rounds before it as they were
   const table = await finalWithStory()
   const { id, host, first, second, final, grown, steady, grower, keeper, spectator } = table
   const old = bioIn(final, steady), before = await host.view(id)
-  assert.equal((await grower.view(id)).you.bios[grown], 'original')
+  assert.deepEqual((await grower.view(id)).you.bios[grown], { reach: 'original', version: 0, isPublished: false, bio: 'First words' })
   assert.equal((await spectator.view(id)).you.bios, undefined)
   const requestId = randomUUID()
   await editBio(keeper, table, final, steady, '  Later words  ', old, { requestId })
@@ -1481,7 +1489,8 @@ await check('the host edits the bracket, not someone else’s original, and lear
     const { bios } = (await person.view(id)).you
     const own = Object.keys(owners).filter(c => owners[c] === person.id)
     assert.deepEqual(Object.keys(bios).sort(), (person === host ? Object.keys(owners) : own).sort())
-    for (const c of Object.keys(bios)) assert.equal(bios[c], own.includes(c) ? 'original' : 'bracket')
+    for (const c of Object.keys(bios)) assert.equal(bios[c].reach, own.includes(c) ? 'original' : 'bracket')
+    for (const c of Object.keys(bios)) if (!own.includes(c)) assert.deepEqual(bios[c], { reach: 'bracket' }, 'nothing about the original')
   }
   const { id: target, bio } = round.combatants.find(c => owners[c.id] !== host.id) || round.combatants[0]
   await refused(editBio(host, table, round, target, '  ', bio), 'invalid', /needs a bio/)
@@ -1492,6 +1501,63 @@ await check('the host edits the bracket, not someone else’s original, and lear
   assert.ok(byNumber(seen, 1).combatants.every(c => !c.ownerId), 'still anonymous')
   const [{ bio_history: log }] = (await entriesOf(id)).filter(f => f.id === target)
   assert.deepEqual([log.length, log[0].bio, log[0].roundNumber], [1, bio, 1])
+})
+await check('a live edit and a Workshop save never overwrite each other', async () => {
+  const table = await finalWithStory()
+  const { id, host, final, steady, keeper } = table
+  await register(keeper, `Keeper ${id}`)
+  const old = bioIn(final, steady)
+  const log = async () => (await stats(steady)).bio_history.map(h => h.bio)
+  // The Workshop saves first. The live editor still shows the version before it.
+  const opened = (await keeper.view(id)).you.bios[steady]
+  await workshopSave(keeper, await stats(steady), 'From the Workshop')
+  await refused(editBio(keeper, table, final, steady, 'From the round', old, { seen: opened }), 'stale', /original changed/)
+  await refused(editBio(keeper, table, final, steady, 'From the round', old, { seen: {} }), 'stale')
+  assert.deepEqual([(await stats(steady)).bio, await log(), bioIn(byNumber(await host.view(id), 3), steady)], ['From the Workshop', [old], old])
+  // Opened again, the editor says how the original differs, and saving is allowed.
+  assert.equal((await keeper.view(id)).you.bios[steady].bio, 'From the Workshop')
+  const form = await stats(steady)
+  await editBio(keeper, table, final, steady, 'From the round', old)
+  assert.deepEqual([(await stats(steady)).bio, await log()], ['From the round', [old, 'From the Workshop']])
+  // The round saves first. The Workshop form still holds the row before it.
+  await assert.rejects(workshopSave(keeper, form, 'Late Workshop'), /changed since you opened it/)
+  await assert.rejects(workshopSave(keeper, { ...form, text_version: null }, 'Late Workshop'), /changed since you opened it/)
+  assert.deepEqual([(await stats(steady)).bio, await log()], ['From the round', [old, 'From the Workshop']])
+  await workshopSave(keeper, await stats(steady), 'Workshop again')
+  assert.deepEqual([(await stats(steady)).bio, await log()], ['Workshop again', [old, 'From the Workshop', 'From the round']])
+  // Correcting the bracket's words leaves an original that has moved on.
+  await correct(table, final.id, { rename: { combatantId: steady, name: form.name, bio: 'Round, spelled right' } })
+  assert.equal((await stats(steady)).bio, 'Workshop again')
+})
+await check('a host’s bracket-only bio does not get in its owner’s way', async () => {
+  const table = await playing()
+  const { id, host, people } = table
+  const round = await next(table)
+  const rows = await Promise.all(round.combatants.map(c => stats(c.id)))
+  const row = rows.find(r => r.owner_id !== host.id)
+  if (!row) return assert.fail('the round needs a combatant the host does not own')
+  const owner = people.find(p => p.id === row.owner_id)
+  const opened = (await owner.view(id)).you.bios[row.id]
+  await editBio(host, table, round, row.id, 'House words', row.bio)
+  const now = (await owner.view(id)).you.bios[row.id]
+  assert.deepEqual([now.version, now.bio], [opened.version, row.bio], 'the original did not move')
+  await register(owner, `Owner ${id}`)
+  await workshopSave(owner, await stats(row.id), 'Owner words')
+  assert.equal(bioIn(byNumber(await host.view(id), 1), row.id), 'House words')
+  await editBio(owner, table, round, row.id, 'Settled words', 'House words')
+  assert.deepEqual([(await stats(row.id)).bio, (await stats(row.id)).bio_history.map(h => h.bio)], ['Settled words', [row.bio, 'Owner words']])
+})
+await check('a published original changes only after its owner confirms', async () => {
+  const table = await finalWithStory()
+  const { id, host, final, steady, keeper } = table
+  const old = bioIn(final, steady)
+  await publishRow(keeper, 'combatant', steady)
+  assert.equal((await keeper.view(id)).you.bios[steady].isPublished, true)
+  await refused(editBio(keeper, table, final, steady, 'Public words', old), 'published', /will be public/)
+  assert.deepEqual([(await stats(steady)).bio, bioIn(byNumber(await host.view(id), 3), steady)], [old, old])
+  if (keeper !== host) await editBio(host, table, final, steady, 'House words', old)
+  await editBio(keeper, table, final, steady, 'Public words', keeper !== host ? 'House words' : old, { confirmed: true })
+  assert.equal((await stats(steady)).bio, 'Public words')
 })
 await check('upgrading a database that already played brackets', async () => {
   const current = harness
