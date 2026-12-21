@@ -13,7 +13,7 @@ const TITLES = { combatants: 'Meet the field', arenas: 'Where they will fight', 
 function Spotlight({ step, item, index, total }) {
   const isArena = step === 'arenas'
   const text = isArena && arenaText(item)
-  return <div className="bk-spotlight" data-kind={step} role="status">
+  return <div key={item.id} className="bk-spotlight" data-kind={step} role="status" tabIndex={0}>
     {!isArena && <div className="bk-spotlight-art"><LivePortrait key={item.id} combatantId={item.id} name={item.name} size="100%" /></div>}
     <div>
       <p className="round-eyebrow">{isArena ? 'Arena' : 'Combatant'} {index} of {total}</p>
@@ -49,12 +49,13 @@ export default function Opening({ view, act, onReplay, onOpenRound, manageRef })
   const first = rounds.find(round => round.number === 1)
   const isTree = step === 'bracket' || step === 'done'
   const steps = openingSteps(settings)
+  const roll = !isTree && <Roll step={step} items={isSkipping ? items : items.slice(0, -1)} label="Introduced so far" />
 
   return <div className="bk-page" data-wide={isTree}>
     <header className="bk-head">
       <h2>{TITLES[step] || TITLES.bracket}</h2>
       <div className="bk-row">
-        {steps.indexOf(step) + index > 1 && <button type="button" className="round-button" onClick={onReplay}>Replay from the start</button>}
+        <button type="button" className="round-button" style={{ visibility: steps.indexOf(step) + index > 1 ? 'visible' : 'hidden' }} onClick={onReplay}>Replay from the start</button>
         {!isHost && !isTree && <button type="button" className="round-button" aria-pressed={isSkipping} onClick={() => setIsSkipping(!isSkipping)}>{isSkipping ? 'Back to the introductions' : 'Skip for me'}</button>}
       </div>
       {isTree && settings.revealField === 'meet' && <p>Every matchup stays a surprise until it starts.</p>}
@@ -63,8 +64,8 @@ export default function Opening({ view, act, onReplay, onOpenRound, manageRef })
     {isTree ? <BracketTree rounds={rounds} fieldSize={settings.fieldSize} onOpen={onOpenRound} />
       : isSkipping ? <p className="round-hint" role="status">You are sitting out the introductions. This screen joins the table again when the bracket is ready. {items.length} of {total} so far.</p>
         : current && <Spotlight step={step} item={current} index={index} total={total} />}
-    {!isTree && <Roll step={step} items={isSkipping ? items : items.slice(0, -1)} label="Introduced so far" />}
 
+    {!isHost && roll}
     <Problem problem={problem} onDismiss={dismiss} />
     {isHost ? <div className="bk-stack bk-host" aria-label="Host controls" role="group">
       <div className="bk-row">
@@ -73,6 +74,7 @@ export default function Opening({ view, act, onReplay, onOpenRound, manageRef })
         {rest && <Button disabled={Boolean(busy)} onClick={() => run('advance_opening', rest)}>Show the other {rest.index - index}</Button>}
         {isTree && first && <Button kind="primary" disabled={Boolean(busy)} onClick={() => run('start_round', { roundId: first.id })}>{busy ? 'Starting…' : 'Start ' + roundName(first, settings.fieldSize)}</Button>}
       </div>
+      {roll}
       {!isTree && <Confirm kind="quiet" label="Skip the opening for everyone" question="Skip ahead to the bracket?" yes="Skip for everyone" disabled={Boolean(busy)} onConfirm={() => run('skip_opening')}>
         <p className="bk-note">Anyone can still replay the opening later.</p></Confirm>}
       <EndEarly kind="quiet" run={run} busy={busy}>The field is kept as it was shuffled.</EndEarly>

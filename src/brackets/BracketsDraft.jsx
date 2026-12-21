@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { RoundLayout } from '../components/RoundLayout.jsx'
 import Pill from '../components/Pill.jsx'
@@ -64,14 +64,38 @@ export default function BracketsDraft({ view, act, api, playerId, presentIds, is
   }, [api, isGuest, isPlayer])
 
   const mine = draft.mine || []
-  const left = mine.filter(slot => !['submitted', 'approved'].includes(slot.status)).length
+  const remaining = mine.filter(slot => !['submitted', 'approved'].includes(slot.status))
+  const left = remaining.length
+  const heading = useRef(null)
+  const previousLeft = useRef(left)
+  useEffect(() => {
+    if (previousLeft.current && !left && shown === 'mine') heading.current?.focus()
+    previousLeft.current = left
+  }, [left, shown])
+  const [forms, setForms] = useState({})
+  const [sending, setSending] = useState(false)
+  const register = useCallback((id, submit) => {
+    setForms(current => ({ ...current, [id]: submit }))
+    return () => setForms(current => ({ ...current, [id]: undefined }))
+  }, [])
+  async function submitAll() {
+    setSending(true)
+    try {
+      // Each reply advances the room revision. Stop on failure so the slot can be retried.
+      for (const slot of remaining) {
+        if (!await forms[slot.slotId]()) break
+      }
+    } finally {
+      setSending(false)
+    }
+  }
   const canReview = Boolean(draft.review)
   const isReady = draft.approved === draft.total
   const submitted = canReview && draft.review.filter(item => item.entry && !item.approved).length
 
   return <RoundLayout label="The draft" sidebar={<><Block view={view} act={act} /><Table {...{ view, act, playerId, presentIds, manageRef }} /></>}>
     <header className="round-heading">
-      <h2>The Fight Card</h2>
+      <h2 ref={heading} tabIndex={-1}>The Fight Card</h2>
       <div className="round-progress"><progress className="bk-progress" max={draft.total} value={draft.submitted} aria-label="Field progress" /><span role="status">{draft.submitted} of {draft.total} submitted</span></div>
     </header>
     {canReview && <div className="bk-row" role="group" aria-label="Draft views">
@@ -89,11 +113,25 @@ export default function BracketsDraft({ view, act, api, playerId, presentIds, is
     {/* Both stay mounted, so switching views never loses a half-written combatant. */}
     <div className="bk-stack" hidden={shown !== 'mine'}>
       {!isPlayer && <p className="round-hint">The table is building the field in secret. You will meet everyone when the host opens the bracket.</p>}
-      {isPlayer && mine.length > 0 && <p className="round-hint">{left ? 'Keep them secret. Fresh ideas are welcome and so are old favorites.' : 'You are all in. Take something from the Block if the table needs a hand.'}</p>}
+      {isPlayer && left > 0 && <p className="round-hint">Keep them secret. Fresh ideas are welcome and so are old favorites.</p>}
+      {isPlayer && !left && !isReady && (mine.length > 0 || canReview) && <div className="bk-panel bk-stack" role="status">
+        <h3>{draft.submitted === draft.total ? 'Everyone is in' : 'Your assignments are done'}</h3>
+        {canReview && submitted > 0 ? <>
+          <p className="bk-note">Review the submissions and approve the field before you shuffle the bracket.</p>
+          <div className="bk-row"><Button kind="primary" onClick={() => setShown('review')}>Review submissions ({submitted})</Button></div>
+        </> : <p className="bk-note">{canReview ? 'Waiting for the remaining submissions.' : 'The host will review the field and shuffle the bracket.'} {draft.block.length > 0 && 'You can help by taking an assignment from the Block.'}</p>}
+      </div>}
+      {isPlayer && isReady && !canReview && <p className="round-hint" role="status">The field is approved. Waiting for the host to shuffle the bracket.</p>}
       {isPlayer && mine.length === 0 && <div className="bk-panel"><h3>Nothing to write this time</h3>
         <p className="bk-note">There are fewer assignments than players. You still vote, write and argue like everyone else, and you can take on anything that lands on the Block.</p></div>}
       {isGuest && isPlayer && <p className="bk-note">Playing as a guest. <button type="button" className="bk-link" onClick={onLogin}>Log in</button> to keep your creations across devices.</p>}
-      {mine.map(slot => <Assignment key={slot.slotId} {...{ slot, view, act, api, playerId, holding, onDraw }} stash={stash[slot.kind]} />)}
+      <div className="bk-stack" inert={sending}>
+        {mine.map(slot => <Assignment key={slot.slotId} {...{ slot, view, act, api, playerId, holding, onDraw, register }} stash={stash[slot.kind]} />)}
+      </div>
+      {left > 0 && <div className="bk-row">
+        <Button kind="primary" disabled={sending || remaining.some(slot => !forms[slot.slotId])} onClick={submitAll}>{sending ? 'Submitting…' : 'Submit all'}</Button>
+        <span className="bk-note">Fill in or pass off each remaining assignment.</span>
+      </div>}
       {draft.kept?.length > 0 && <section className="bk-panel bk-stack" aria-label="Your kept drafts">
         <h3>Your kept drafts</h3>
         <p className="bk-note">Your words from passed-off assignments stay private. You can copy them for another creation; the person who takes the assignment starts blank.</p>

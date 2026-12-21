@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import LivePortrait from '../components/LivePortrait.jsx'
+import Modal from '../components/Modal.jsx'
 import VotingPanel from '../components/VotingPanel.jsx'
 import { championPath, championsOf, runnerUpOf } from '../bracketRules.js'
 import { tallyReactions } from '../gameLogic.js'
@@ -99,6 +100,7 @@ function Ballot({ type, label, hint, award, view, playerId, run, busy, onPending
 export function ChampionshipReview({ view, act, playerId, showSheet, onOpenRound, onCorrect, manageRef }) {
   const { run, busy, problem, dismiss } = useActions(act)
   const [pending, setPending] = useState({})
+  const [publishing, setPublishing] = useState(false)
   const onPendingChange = useCallback((type, isPending) => setPending(all => all[type] === isPending ? all : { ...all, [type]: isPending }), [])
   const { isHost, canHost } = view.you
   const awards = view.championship?.awards || []
@@ -129,8 +131,20 @@ export function ChampionshipReview({ view, act, playerId, showSheet, onOpenRound
     {!isWritingProblem && <Problem problem={problem} onDismiss={dismiss} />}
     {isHost ? <div className="bk-stack bk-host">
       <div className="bk-row">
-        <Confirm kind="primary" label="Publish championship" question="Publish this championship?" yes="Publish" disabled={Boolean(blocked || busy)} onConfirm={() => run('publish')}>
-          <p className="bk-note">The record, the titles and everyone’s statistics become permanent. After this, only an admin can correct it.</p></Confirm>
+        <Button kind="primary" disabled={Boolean(blocked || busy)} onClick={() => setPublishing(true)}>Publish championship</Button>
+        {publishing && <Modal label="Publish this championship?" onDismiss={() => setPublishing(false)}>
+          <div className="sheet-backdrop">
+            <section className="review-panel bk-sheet bk-stack">
+              <h2>Publish this championship?</h2>
+              <p className="bk-note">The record, the titles and everyone’s statistics become permanent. After this, only an admin can correct it.</p>
+              {blocked && <p role="status">{blocked}</p>}
+              <div className="bk-row">
+                <Button kind="quiet" disabled={Boolean(busy)} onClick={() => setPublishing(false)}>Never mind</Button>
+                <Button kind="primary" disabled={Boolean(blocked || busy)} onClick={async () => { await run('publish'); setPublishing(false) }}>Publish</Button>
+              </div>
+            </section>
+          </div>
+        </Modal>}
         <Button disabled={Boolean(busy)} onClick={() => onCorrect()}>Correct a round</Button>
         <Confirm kind="quiet" label="Undo the final" question="Undo the final result?" yes="Undo it" disabled={Boolean(busy)} onConfirm={() => run('undo_last')}><p className="bk-note">The final opens again with the same matchup and arena.</p></Confirm>
         <Confirm kind="quiet" label="End without publishing" question="End without a championship?" yes="End it here" disabled={Boolean(busy)} onConfirm={() => run('end_early')}><p className="bk-note">The rounds are kept, without a champion or awards. You can reopen it later.</p></Confirm>

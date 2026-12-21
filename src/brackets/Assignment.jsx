@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import DrawPortrait from '../components/DrawPortrait.jsx'
 import FighterAutocomplete from '../components/FighterAutocomplete.jsx'
 import LiveCombatantCard from '../components/LiveCombatantCard.jsx'
@@ -29,7 +29,7 @@ export function EntryCard({ kind, entry, children }) {
   </div>
 }
 
-function SlotForm({ slot, title, view, act, api, playerId, holding, stash }) {
+function SlotForm({ slot, title, view, act, api, playerId, holding, stash, register }) {
   const { run, busy, problem, dismiss } = useActions(act)
   const [work, setWork] = useState(() => ({ ...BLANK, ...slot.work }))
   const [source, setSource] = useState(() => slot.work?.sourceId ? { id: slot.work.sourceId, name: slot.work.name, bio: slot.work.bio, rules: slot.work.houseRules } : null)
@@ -55,7 +55,11 @@ function SlotForm({ slot, title, view, act, api, playerId, holding, stash }) {
   async function passOff() {
     if (await run('pass_off', { slotId: slot.slotId })) heldPortraits.release(playerId, holdId)
   }
-  const submit = () => run('submit_slot', { slotId: slot.slotId, work: { ...work, name: work.name.trim(), bio: work.bio?.trim() || '', houseRules: work.houseRules?.trim() || '' } })
+  const submit = useCallback(() => run('submit_slot', { slotId: slot.slotId, work: { ...work, name: work.name.trim(), bio: work.bio?.trim() || '', houseRules: work.houseRules?.trim() || '' } }), [run, slot.slotId, work])
+  // Bulk and individual submission share validation, unsaved text and retry IDs.
+  useLayoutEffect(() => {
+    if (ready && !busy) return register(slot.slotId, submit)
+  }, [register, slot.slotId, ready, busy, submit])
   const describe = useCallback(arena => [arena.owner_name, arenaText(arena).description.slice(0, 60)].filter(Boolean).join(' · ') || 'No description', [])
 
   return <>
@@ -99,7 +103,7 @@ function SlotForm({ slot, title, view, act, api, playerId, holding, stash }) {
 }
 
 // One slot dealt to this player. Nothing here is visible to other players.
-export default function Assignment({ slot, view, act, api, playerId, holding, stash, onDraw }) {
+export default function Assignment({ slot, view, act, api, playerId, holding, stash, onDraw, register }) {
   const { run, busy, problem, dismiss } = useActions(act)
   const { entry } = slot
   const title = (slot.kind === 'arena' ? 'Arena ' : 'Combatant ') + slot.number
@@ -124,6 +128,6 @@ export default function Assignment({ slot, view, act, api, playerId, holding, st
         {slot.kind === 'combatant' && isOwn && <button type="button" className="round-button" aria-label={'Draw ' + entry.name} onClick={() => onDraw(entry)}>✏️ Draw</button>}
         {slot.status === 'submitted' && <button type="button" className="round-button" disabled={Boolean(busy)} onClick={() => run('reopen_slot', { slotId: slot.slotId })}>Change it</button>}
       </div>
-    </> : <SlotForm key={slot.slotId + slot.status} {...{ slot, title, view, act, api, playerId, holding, stash }} />}
+    </> : <SlotForm key={slot.slotId + slot.status} {...{ slot, title, view, act, api, playerId, holding, stash, register }} />}
   </section>
 }

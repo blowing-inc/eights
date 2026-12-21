@@ -48,6 +48,39 @@ test.describe('The draft', () => {
     expect(first.payload.work).toMatchObject({ name: 'A Whole Idea', bio: 'The other half is worse.' })
   })
 
+  test('Submit all sends only ready assignments and leads the host to review', async ({ page }) => {
+    const table = await serveBracket(page, buildDraft(), { answer(action, payload, view) {
+      if (action !== 'submit_slot') return view
+      return submitted(view, payload.slotId, { id: payload.slotId, ...payload.work })
+    } })
+    const all = button(page, 'Submit all')
+    await expect(all).toBeDisabled()
+    await page.getByPlaceholder(/Name a place/).fill('Ice rink')
+    await all.click()
+    await button(page, 'Review submissions', false).click()
+    expect(table.asked('submit_slot').map(a => a.payload.work.name)).toEqual(['Half an Idea', 'Ice rink'])
+    await expect(button(page, 'Review the field', false)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('Submit all retries only the unfinished slot after a lost reply', async ({ page }) => {
+    const table = await serveBracket(page, buildDraft({ as: 'p1' }), { answer(action, payload, view) {
+      if (action !== 'submit_slot') return view
+      const next = submitted(view, payload.slotId, { id: payload.slotId, ...payload.work })
+      if (payload.slotId !== 's4') return next
+      // The server committed before the connection dropped. Repeating the ID reads that view.
+      table.view = { ...next, _revision: next._revision + 1 }
+      return 'lost'
+    } })
+    await page.getByPlaceholder(/Name a place/).fill('Ice rink')
+    await button(page, 'Submit all').click()
+    await expect(page.getByRole('alert')).toContainText('Could not confirm')
+    await button(page, 'Submit all').click()
+    await expect(page.getByText(/The host will review/)).toBeVisible()
+    const requests = table.asked('submit_slot')
+    expect(requests.map(a => a.payload.slotId)).toEqual(['s3', 's4', 's4'])
+    expect(requests[2].requestId).toBe(requests[1].requestId)
+  })
+
   test('someone typing is not interrupted when the table changes', async ({ page }) => {
     const table = await serveBracket(page, buildDraft({ as: 'p1' }))
     const bio = page.getByRole('region', { name: 'Combatant 3' }).getByLabel('Bio (optional)')
@@ -136,9 +169,15 @@ test.describe('The opening', () => {
   })
 
   test('only the host moves the table, one introduction at a time', async ({ page }) => {
-    const table = await serveBracket(page, buildOpening(), { answer: (_a, payload) => buildOpening(payload) })
+    const table = await serveBracket(page, buildOpening(), { answer: (_a, payload) => {
+      const next = buildOpening(payload)
+      next.opening.combatants.at(-1).bio = 'Long story. '.repeat(200)
+      return next
+    } })
+    const before = await button(page, 'Next combatant').boundingBox()
     await button(page, 'Next combatant').click()
     await expect(page.getByRole('heading', { name: 'Tuesday' })).toBeVisible()
+    expect(await button(page, 'Next combatant').boundingBox()).toEqual(before)
     expect(table.asked('advance_opening')[0].payload).toEqual({ step: 'combatants', index: 4 })
     await button(page, 'Skip the opening for everyone').click()
     expect(table.asked('skip_opening')).toHaveLength(0)
@@ -173,6 +212,13 @@ test.describe('The opening', () => {
 
 test.describe('A round', () => {
   const live = change => buildBracket({ decided: 4, live: true, ...change })
+
+  test('live portrait drawing is offered to the owner', async ({ page }) => {
+    await serveBracket(page, live({ as: 'p2' }))
+    await button(page, 'Steve').click()
+    await button(page, 'Draw Steve').click()
+    await expect(page.locator('iframe[title="Eights Portrait Editor"]')).toBeVisible()
+  })
 
   test('a player votes, changes their mind and withdraws', async ({ page }) => {
     const table = await serveBracket(page, live({ as: 'p1' }), { answer: (_a, { combatantId }, view) => ({ ...view, you: { ...view.you, pick: combatantId } }) })
@@ -367,6 +413,9 @@ test.describe('The end', () => {
 
   test('publishing asks once and lands on the championship', async ({ page }) => {
     const table = await serveBracket(page, review([]), { answer: (_a, _p, view) => ({ ...view, phase: 'ended', endedReason: 'published' }) })
+    await button(page, 'Publish championship').click()
+    await expect(page.getByRole('dialog', { name: 'Publish this championship?' })).toBeVisible()
+    await button(page, 'Never mind').click()
     await button(page, 'Publish championship').click()
     expect(table.actions).toEqual([])
     await button(page, 'Publish').click()
