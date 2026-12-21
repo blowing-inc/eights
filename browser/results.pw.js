@@ -437,8 +437,6 @@ for (const [kind, tab] of [['combatant'], ['arena', /Arenas/], ['group', /Groups
     await expect(page.getByRole('alert')).toBeVisible()
     await expect(saveChanges).toBeEnabled()
     await expect(button(page, 'Remove tag cosmic')).toBeVisible()
-    // On a phone the notice can cover the end of the page.
-    await button(page, 'Dismiss').click()
     failing = false
     await saveChanges.click()
     await expect(saveChanges).toHaveCount(0)
@@ -458,3 +456,34 @@ for (const [kind, tab] of [['combatant'], ['arena', /Arenas/], ['group', /Groups
     await expect(saveChanges).toHaveCount(0)
   })
 }
+
+test('a failed group membership save keeps the choices and can be retried', async ({ page }) => {
+  const table = createTable(buildResolved('evolution'))
+  await table.seat(page, 'p1')
+  await goHome(page)
+  const moon = { id: 'fern', name: 'The Uncharted Moon', owner_id: 'p0', owner_name: 'Robin', status: 'published', tags: [] }
+  const session = { id: 'p1', username: 'Morgan', is_super_host: true }
+  let failing = true
+  await page.route('**/rest/v1/combatants?**', route => route.fulfill({ json: route.request().url().includes('id=eq.') ? moon : [moon] }))
+  await page.route('**/rest/v1/groups?**', route => route.fulfill({ json: [{ id: 'sky', name: 'Sky things', owner_name: 'Robin', tags: [] }] }))
+  await page.route('**/rest/v1/users?**', route => route.fulfill({ json: [session] }))
+  await page.route('**/rpc/eights_session', route => route.fulfill({ json: session }))
+  await page.route('**/rpc/eights_replace_combatant_groups', route => route.fulfill(failing ? { status: 400, json: { message: 'no' } } : { json: null }))
+  await page.reload()
+  await button(page, /The Archive/).click()
+  await page.getByText(moon.name, { exact: true }).first().click()
+  await button(page, 'Manage').click()
+  const membership = page.getByRole('checkbox', { name: 'Sky things' })
+  await membership.check()
+  const save = page.getByRole('button', { name: 'Save', exact: true })
+  await save.click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(membership).toBeChecked()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await button(page, 'Manage').click()
+  await expect(membership).not.toBeChecked()
+  await membership.check()
+  failing = false
+  await save.click()
+  await expect(membership).toHaveCount(0)
+})

@@ -257,6 +257,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
   const [shGroupIds,    setShGroupIds]    = useState(null)  // null = not loaded
   const [shAllGroups,   setShAllGroups]   = useState(null)
   const [shGroupSaving, setShGroupSaving] = useState(false)
+  const [shGroupError,  setShGroupError]  = useState('')
 
   const [combatantAwards, setCombatantAwards] = useState([])
 
@@ -408,8 +409,16 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
 
   async function shSaveGroups() {
     setShGroupSaving(true)
-    await setCombatantGroups(c.id, shGroupIds, playerId)
-    setShGroupSaving(false); setShGroupOpen(false)
+    const ok = await setCombatantGroups(c.id, shGroupIds)
+    setShGroupSaving(false)
+    setShGroupError(ok ? '' : 'Could not save the groups. Check your connection and try again.')
+    if (ok) setShGroupOpen(false)
+  }
+
+  // Forget unsaved choices, so reopening shows the saved groups.
+  function shCancelGroups() {
+    setShGroupOpen(false); setShGroupError('')
+    setShGroupIds(null); setShAllGroups(null)
   }
 
   if (roomOverlay) return <GameSummaryScreen {...roomOverlay} onClose={() => setRoomOverlay(null)} />
@@ -703,9 +712,10 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
                           </label>
                         ))}
                       </div>
+                      {shGroupError && <p role="alert" style={{ fontSize: 13, margin: '0 0 6px' }}>{shGroupError}</p>}
                       <div style={{ display: 'flex', gap: 8 }}>
                         <button onClick={shSaveGroups} disabled={shGroupSaving} style={{ ...btn('primary'), flex: 1, fontSize: 13, padding: '7px' }}>{shGroupSaving ? 'Saving…' : 'Save'}</button>
-                        <button onClick={() => setShGroupOpen(false)} style={{ ...btn(), flex: 1, fontSize: 13, padding: '7px' }}>Cancel</button>
+                        <button onClick={shCancelGroups} style={{ ...btn(), flex: 1, fontSize: 13, padding: '7px' }}>Cancel</button>
                       </div>
                     </>
                   )
