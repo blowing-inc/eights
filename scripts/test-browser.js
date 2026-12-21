@@ -34,10 +34,11 @@ for (const path of ['test-results', 'playwright-report', 'browser/baselines']) {
 for (const path of ['src', 'public', 'index.html', 'vite.build.js', 'browser', 'playwright.config.js']) {
   args.push('-v', resolve(path) + ':/app/' + path + ':ro')
 }
-for (const path of ['test-results', 'playwright-report', ...(update ? ['browser/baselines'] : [])]) {
+args.push('-v', resolve('test-results') + ':/app/test-results-host')
+for (const path of ['playwright-report', ...(update ? ['browser/baselines'] : [])]) {
   args.push('-v', resolve(path) + ':/app/' + path)
 }
-args.push(image, ...process.argv.slice(a11y || visual || perf ? 3 : 2))
+args.push('--entrypoint', 'node', image, 'browser/run.js', ...process.argv.slice(a11y || visual || perf ? 3 : 2))
 const result = spawnSync('docker', args, { stdio: 'inherit' })
 if (result.error) throw result.error
 process.exitCode = result.status ?? 1

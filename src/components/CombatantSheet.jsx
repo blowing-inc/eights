@@ -194,6 +194,7 @@ function GlobalView({ combatant: init, playerId, playerName, onDraw, onViewComba
   const [editBio,  setEditBio]  = useState(init.bio || '')
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [confirmPending, setConfirmPending] = useState(false)
   const [historyOpen,   setHistoryOpen]   = useState(false)
   const [lineageStory,  setLineageStory]  = useState([])
   const [lineageTree,   setLineageTree]   = useState([])
@@ -205,7 +206,7 @@ function GlobalView({ combatant: init, playerId, playerName, onDraw, onViewComba
 
   // Reset all state when combatant changes (sheet back-stack navigation)
   useEffect(() => {
-    setC(init); setEditMode(false); setEditName(init.name); setEditBio(init.bio || '')
+    setC(init); setEditMode(false); setConfirmPending(false); setEditName(init.name); setEditBio(init.bio || '')
     setLineageStory([]); setLineageTree([]); setOwnChainStory([]); setOwnChainTree([])
     setH2hOpen(false); setH2hRows(null); setGroups([])
   }, [init.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -241,19 +242,41 @@ function GlobalView({ combatant: init, playerId, playerName, onDraw, onViewComba
     setH2hOpen(o => !o)
   }
 
+  // Start from the newest text. The record on screen may be an older copy.
+  async function startEdit() {
+    setSaveError('')
+    const latest = await getCombatant(c.id)
+    if (!latest) { setSaveError('Could not open this record. Try again.'); return }
+    setC(latest); setEditName(latest.name); setEditBio(latest.bio || '')
+    setEditMode(true)
+  }
+
   async function saveEdit() {
     if (!editName.trim()) return
     setSaveError('')
+    // Published combatants require a one-step confirm before writing.
+    if (c.status === 'published' && !confirmPending) {
+      setConfirmPending(true)
+      return
+    }
     setSaving(true)
     const newName = editName.trim(); const newBio = editBio.trim()
     const entry = { name: c.name, bio: c.bio || '', updatedAt: new Date().toISOString(), updatedBy: playerName || 'unknown' }
     const newHistory = [...history, entry].slice(-20)
     try {
-      await updateGlobalCombatant(c.id, { name: newName, bio: newBio, bio_history: newHistory })
+      await updateGlobalCombatant(c.id, { name: newName, bio: newBio, bio_history: newHistory }, c.text_version)
       setC({ ...c, name: newName, bio: newBio, bio_history: newHistory })
-      setEditMode(false)
-    } catch { setSaveError('Could not save this record. Your edits are still here.') }
+      setConfirmPending(false); setEditMode(false)
+    } catch (error) {
+      setConfirmPending(false)
+      setSaveError(error.code === 'stale' ? error.message : 'Could not save this record. Your edits are still here.')
+    }
     finally { setSaving(false) }
+  }
+
+  function cancelEdit() {
+    if (!confirmLeave('sheet')) return
+    setEditName(c.name); setEditBio(c.bio || ''); setSaveError(''); setEditMode(false)
   }
 
   return (
@@ -313,18 +336,23 @@ function GlobalView({ combatant: init, playerId, playerName, onDraw, onViewComba
       <div style={{ marginBottom: '1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
           <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Bio</span>
-          {canEdit && !editMode && <button onClick={() => setEditMode(true)} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12 }}>Edit</button>}
+          {canEdit && !editMode && <button onClick={startEdit} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12 }}>Edit</button>}
         </div>
+        {saveError && <p role="alert">{saveError}</p>}
         {editMode ? (
           <>
             <label style={lbl}>Name</label>
-            {saveError && <p role="alert">{saveError}</p>}
             <input aria-label="Combatant name" disabled={saving} style={inp()} value={editName} onChange={e => setEditName(e.target.value)} />
             <label style={lbl}>Bio</label>
             <textarea aria-label="Bio" disabled={saving} style={{ ...inp(), width: '100%', resize: 'none', height: 72 }} value={editBio} onChange={e => setEditBio(e.target.value)} />
+            {confirmPending && (
+              <p role="status" style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '8px 0', padding: '8px 10px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-secondary)' }}>
+                This combatant is published — edits become part of the permanent record.
+              </p>
+            )}
             <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-              <button style={{ ...btn('primary'), flex: 2 }} onClick={saveEdit} disabled={saving || !editName.trim()}>{saving ? 'Saving…' : 'Save'}</button>
-              <button style={{ ...btn('ghost'), flex: 1 }} disabled={saving} onClick={() => { if (!confirmLeave('sheet')) return; setEditName(c.name); setEditBio(c.bio || ''); setEditMode(false) }}>Cancel</button>
+              <button style={{ ...btn('primary'), flex: 2 }} onClick={saveEdit} disabled={saving || !editName.trim()}>{saving ? 'Saving…' : confirmPending ? 'Confirm save' : 'Save'}</button>
+              <button style={{ ...btn('ghost'), flex: 1 }} disabled={saving} onClick={confirmPending ? () => setConfirmPending(false) : cancelEdit}>{confirmPending ? 'Go back' : 'Cancel'}</button>
             </div>
           </>
         ) : (

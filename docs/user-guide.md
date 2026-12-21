@@ -183,6 +183,7 @@ Pick **Brackets** when you create a room. Choose a field of 4, 8, 16 or 32 and h
 
 - **Pass off** puts an assignment on **The Block**. Anyone can **Take on** it and starts from a blank page. Your unfinished text stays with you.
 - Only the host sees the field early. They approve each entry or send one back. They can also put any slot on the Block.
+- What you write is in your Stash as soon as you submit it. If the bracket never finishes, you can still bring it to another game.
 - A creation that is sent back returns to your Stash. Other players cannot see it, even after the bracket ends. It becomes visible when you publish it from The Workshop or play it in another game. Another bracket keeps it secret until it is revealed there. If you play as a guest, signing in from any of your games brings it to your account.
 
 Other players cannot see your work, even through the data service.
@@ -196,6 +197,8 @@ The host reveals the combatants, the arenas and the bracket, one at a time, on e
 Everyone votes, including on their own creations. The host makes the call. A winner can evolve and carry on in the new form. A tie can become a merge. If not, the host picks a winner. Only the final can end in a draw, which crowns co-champions.
 
 **View Bracket** is always there and keeps your pick and unfinished writing. With arena evolution on, the host can change the current arena or ask a player to write it. The new form takes its place in later draws.
+
+To change a bio mid-round, open the card and choose **Edit**. You can edit combatants you own, and the host can edit either one. Earlier rounds keep the old words. Your own edits also update the original, with one confirmation if it is published. The host's edits to your combatant stay in this bracket.
 
 ### Fix a mistake
 

@@ -14,6 +14,7 @@ import {
   getWorkshopCombatants,
   createWorkshopCombatant,
   updateWorkshopCombatant,
+  STALE_COMBATANT,
   setWorkshopCombatantStatus,
   deleteWorkshopCombatant,
   getGroupsForPicker,
@@ -180,13 +181,14 @@ function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
         updatedAt: new Date().toISOString(),
         updatedBy: currentUser.username,
       }
-      const ok = await updateWorkshopCombatant(
+      const { ok, isStale } = await updateWorkshopCombatant(
           existing.id,
           { name: name.trim(), bio: bio.trim(), tags, groupIds },
           bioHistoryEntry,
           existing.bio_history || [],
+          existing.text_version,
         )
-      if (!ok) { setError('Save failed. Try again.'); setSaving(false); return }
+      if (!ok) { setError(isStale ? STALE_COMBATANT : 'Save failed. Try again.'); setConfirm(false); setSaving(false); return }
       heldPortraits.attach(currentUser.id, heldId, combatant)
       onSave({ ...existing, name: name.trim(), bio: bio.trim(), tags, groupIds, bio_history: [...(existing.bio_history || []), bioHistoryEntry].slice(-20) })
     } else {

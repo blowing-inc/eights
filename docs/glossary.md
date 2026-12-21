@@ -196,7 +196,7 @@ Defaults enforced by normalizeRoomSettings in gameLogic.js.
 Combatant
   Any named character that enters a game. The atomic story unit of the world.
   Every combatant has a name, a bio, a win/loss record, and may carry lineage,
-  tags, group memberships, reactions, and an MVP record. Two creation paths:
+  tags, group memberships, reactions, and an MVP record. Three creation paths:
 
   source: 'game'
     Entered by a player at draft time, directly into a draft field. The default
@@ -204,6 +204,11 @@ Combatant
 
   source: 'created'
     Built in The Workshop before any game. Starts in the owner’s Stash.
+
+  source: 'bracket'
+    Written for a Brackets draft. In its maker’s Stash from the moment it is
+    submitted, even if the bracket never finishes. Evolutions and merges
+    keep source 'game'.
 
 Status
   Every combatant is in one of two states:
@@ -252,6 +257,8 @@ Bio History
   diffs, no rollback UI. A combatant whose bio has mutated across games is
   itself a story. The log IS the narrative artifact. Stashed combatants can be
   edited freely; published combatants require a one-step confirm on bio save.
+  Each save names the version it started from. If the name, bio or log has
+  changed since, it is refused and the writer keeps their words.
 
 Lineage / Evolution
   When a combatant wins a round, the owner (or host) may evolve them into a

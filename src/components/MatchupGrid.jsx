@@ -18,7 +18,7 @@ const BADGES = {
 // Expanding, voting, reacting and opening a record are separate controls. Only
 // the Vote button may ever cast a vote.
 function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open, onToggle, owner, anonymous, pickers, votesHidden,
-  picked, voteDisabled, onVote, reactions, playerId, onReact, onRecord, onEdit, groups, onViewPlayer }) {
+  picked, voteDisabled, onVote, reactions, playerId, onReact, onRecord, onEdit, onDraw, groups, onViewPlayer }) {
   const detailsId = useId()
   const tally = tallyReactions(reactions, c.id)
   const mine = reactions?.[playerId]?.[c.id]
@@ -73,6 +73,7 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
         <div className="matchup-tools">
           {onRecord && <button type="button" aria-label={'View record for ' + c.name} onClick={onRecord}>Record</button>}
           {onEdit && <button type="button" aria-label={'Edit ' + c.name} onClick={onEdit}>Edit</button>}
+          {onDraw && <button type="button" aria-label={'Draw ' + c.name} onClick={onDraw}>Draw</button>}
         </div>
       </div>
     </div>}</div>
@@ -89,7 +90,7 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
 //   onRecord   omitted where there is no record to open
 //   canEdit    (combatant) => bool, omitted for spectators
 export default function MatchupGrid({ combatants, players, playerId, anonymous, reactions, voting, myPick, lockedId, round,
-  openIds: startOpen = [], groups = {}, onVote, onReact, onRecord, onEdit, canEdit, onViewPlayer }) {
+  openIds: startOpen = [], groups = {}, onVote, onReact, onRecord, onEdit, canEdit, onDraw, onViewPlayer }) {
   const [openIds, setOpenIds] = useState(startOpen)
   const images = usePortraits(combatants.map(c => c.id), round)
   const treatment = portraitTreatment(images)
@@ -104,6 +105,7 @@ export default function MatchupGrid({ combatants, players, playerId, anonymous, 
       picked={myPick === c.id} voteDisabled={lockedId === c.id} onVote={onVote && (() => onVote(c.id))}
       reactions={reactions} playerId={playerId} onReact={onReact && (emoji => onReact(c.id, emoji))}
       onRecord={onRecord && (() => onRecord(c))} onEdit={canEdit?.(c) ? () => onEdit(c) : undefined}
+      onDraw={onDraw && playerId && c.ownerId === playerId ? () => onDraw(c) : undefined}
       groups={groups[c.id]} onViewPlayer={onViewPlayer} />)}
   </ul>
 }

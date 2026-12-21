@@ -7,7 +7,7 @@ import TagInput from '../components/TagInput.jsx'
 import { CombatantCareer } from '../components/Career.jsx'
 import { btn, inp, lbl } from '../styles.js'
 import LivePortrait from '../components/LivePortrait.jsx'
-import { updateGlobalCombatant, getLineageTree, getCombatantRoundHistory, sget, superHostSetEntityTags, superHostInductHoF, superHostRemoveHoF, superHostEditHofNote, setCombatantGroups, getCombatantGroupIds, listPublishedGroups, getAwardsForCombatant } from '../supabase.js'
+import { getCombatant, updateGlobalCombatant, getLineageTree, getCombatantRoundHistory, sget, superHostSetEntityTags, superHostInductHoF, superHostRemoveHoF, superHostEditHofNote, setCombatantGroups, getCombatantGroupIds, listPublishedGroups, getAwardsForCombatant } from '../supabase.js'
 import { computeSuperlatives, AWARD_TYPE_LABELS } from '../awards.js'
 import { buildStoryFromLineageTree } from '../lineage.js'
 import { downloadFile, formatCombatantHistory } from '../export.js'
@@ -230,6 +230,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
   const [editBio,  setEditBio]  = useState(init.bio || '')
   const [editTags, setEditTags] = useState(init.tags || [])
   const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [confirmPending, setConfirmPending] = useState(false)
   useUnsavedWork(editMode && (editName !== c.name || editBio !== (c.bio || '') ||
     JSON.stringify(editTags) !== JSON.stringify(c.tags || [])))
@@ -309,6 +310,15 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
     setH2hOpen(o => !o)
   }
 
+  // Start from the newest text. The record on screen may be an older copy.
+  async function startEdit() {
+    setSaveError('')
+    const latest = await getCombatant(c.id)
+    if (!latest) { setSaveError('Could not open this record. Try again.'); return }
+    setC(latest); setEditName(latest.name); setEditBio(latest.bio || ''); setEditTags(latest.tags || [])
+    setEditMode(true)
+  }
+
   async function saveEdit() {
     if (!editName.trim()) return
     // Published combatants require a one-step confirm before writing.
@@ -322,17 +332,20 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
     const entry = { name: c.name, bio: c.bio || '', updatedAt: new Date().toISOString(), updatedBy: playerName || 'unknown' }
     const newHistory = [...history, entry].slice(-20)
     try {
-      await updateGlobalCombatant(c.id, { name: newName, bio: newBio, bio_history: newHistory, tags: editTags })
+      await updateGlobalCombatant(c.id, { name: newName, bio: newBio, bio_history: newHistory, tags: editTags }, c.text_version)
       setC({ ...c, name: newName, bio: newBio, bio_history: newHistory, tags: editTags })
       setConfirmPending(false); setEditMode(false)
-    } catch { /* The shared save notice is shown by updateGlobalCombatant. */ }
+    } catch (error) {
+      // Any other failure shows the shared save notice from updateGlobalCombatant.
+      if (error.code === 'stale') { setSaveError(error.message); setConfirmPending(false) }
+    }
     finally { setSaving(false) }
   }
 
   function cancelEdit() {
     if (!confirmLeave()) return
     setEditName(c.name); setEditBio(c.bio || ''); setEditTags(c.tags || [])
-    setConfirmPending(false); setEditMode(false)
+    setSaveError(''); setConfirmPending(false); setEditMode(false)
   }
 
   async function shSaveTags() {
@@ -529,8 +542,9 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
       <div style={{ marginBottom: '1.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <h3 style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', margin: 0 }}>Bio</h3>
-          {canEdit && !editMode && <button onClick={() => setEditMode(true)} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12 }}>Edit</button>}
+          {canEdit && !editMode && <button onClick={startEdit} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12 }}>Edit</button>}
         </div>
+        {saveError && <p role="alert">{saveError}</p>}
         {editMode ? (
           <>
             <label style={lbl}>Name</label>

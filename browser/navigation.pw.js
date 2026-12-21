@@ -281,6 +281,49 @@ test('Chronicles retain the source game across fighter edits and shared summarie
   await expect(button(page, /The Chronicles/)).toBeVisible()
 })
 
+test('the record sheet confirms a published edit once and saves a stashed one directly', async ({ page }) => {
+  const game = { id: 'MOON', code: 'MOON', phase: 'ended', createdAt: 12345678, rounds: [],
+    players: [{ id: 'guest', name: 'Finch' }],
+    combatants: { guest: [{ id: 'bird', ownerId: 'guest', name: 'Snow Goose' }] } }
+  const row = { id: 'bird', name: 'Snow Goose', owner_id: 'guest', bio: 'A traveller.', bio_history: [], text_version: 1, status: 'published' }
+  const saves = []
+  await page.route('**/rest/v1/rooms?**', route => route.fulfill({ json: [{ data: game }] }))
+  await page.route('**/rest/v1/combatants?**', route => {
+    const request = route.request()
+    if (request.method() === 'PATCH') {
+      const changes = request.postDataJSON()
+      saves.push(changes.bio)
+      Object.assign(row, changes, { text_version: row.text_version + 1 })
+    }
+    return route.fulfill({ json: [row] })
+  })
+  await button(page, /The Chronicles/).click()
+  await button(page, /MOON/).click()
+  await button(page, /View record for Snow Goose/).click()
+  const sheet = page.getByRole('dialog', { name: 'Combatant record' })
+  const warning = sheet.getByText(/edits become part of the permanent record/)
+  await button(sheet, 'Edit').click()
+  await sheet.getByLabel('Bio').fill('Never landed.')
+  await button(sheet, 'Save').click()
+  await expect(warning).toBeVisible()
+  await button(sheet, 'Go back').click()
+  await expect(warning).toHaveCount(0)
+  await expect(sheet.getByLabel('Bio')).toHaveValue('Never landed.')
+  expect(saves).toEqual([])
+  await button(sheet, 'Save').click()
+  await button(sheet, 'Confirm save').click()
+  await expect(sheet.getByLabel('Bio')).toHaveCount(0)
+  await expect(sheet.getByText('Never landed.')).toBeVisible()
+  expect(saves).toEqual(['Never landed.'])
+
+  row.status = 'stashed'
+  await button(sheet, 'Edit').click()
+  await sheet.getByLabel('Bio').fill('Landed once.')
+  await button(sheet, 'Save').click()
+  await expect(sheet.getByLabel('Bio')).toHaveCount(0)
+  expect(saves).toEqual(['Never landed.', 'Landed once.'])
+})
+
 test('Season edits are guarded and a later standalone room has no season', async ({ page }) => {
   const season = { id: 'spring', owner_id: 'guest', name: 'Spring Cup', status: 'active',
     series_count: 3, series_played: 0, players: [] }
@@ -597,4 +640,42 @@ test('Home still works after choosing to keep unsaved work', async ({ page }) =>
   page.once('dialog', dialog => dialog.accept())
   await button(page, /Home/).click()
   await expect(button(page, 'Create a room')).toBeVisible()
+})
+
+test('an original changed elsewhere is not overwritten from the Workshop or its own page', async ({ page }) => {
+  const row = { id: 'bird', name: 'Snow Goose', owner_id: 'p', owner_name: 'Finch', bio: 'A traveller.', bio_history: [], text_version: 2, tags: [], status: 'stashed', source: 'created', wins: 0, losses: 0, draws: 0 }
+  const saves = []
+  await page.route('**/rpc/eights_session', route => route.fulfill({ json: { id: 'p', username: 'Finch' } }))
+  await page.route('**/rpc/eights_save_workshop_combatant', route => {
+    saves.push(route.request().postDataJSON().p_expected_version)
+    return route.fulfill({ status: 400, json: { code: 'P0001', message: 'This combatant changed since you opened it.', details: 'stale' } })
+  })
+  await page.route('**/rest/v1/combatants?*', route => {
+    const request = route.request()
+    if (request.method() === 'PATCH') {
+      saves.push(new URL(request.url()).searchParams.get('text_version'))
+      // Someone saved between opening the editor and pressing Save.
+      row.text_version++
+      return route.fulfill({ json: [] })
+    }
+    return route.fulfill({ json: request.headers().accept?.includes('vnd.pgrst.object') ? row : [row] })
+  })
+  await page.reload()
+  await button(page, /My Workshop/).click()
+  await button(page, 'Edit').click()
+  await page.getByPlaceholder(/Give them a line/).fill('Written blind')
+  await button(page, 'Save').click()
+  await expect(page.getByText(/changed since you opened it. Copy your words/)).toBeVisible()
+  await expect(page.getByPlaceholder(/Give them a line/)).toHaveValue('Written blind')
+  page.once('dialog', dialog => dialog.accept())
+  await button(page, 'Cancel').click()
+
+  await page.evaluate(() => history.replaceState({ eights: { page: 'fighter', id: 'bird', index: 1 } }, ''))
+  await page.reload()
+  await button(page, 'Edit').click()
+  await page.locator('textarea').fill('Also blind')
+  await button(page, 'Save').click()
+  await expect(page.getByRole('alert')).toContainText('changed since you opened it')
+  await expect(page.locator('textarea')).toHaveValue('Also blind')
+  expect(saves).toEqual([2, 'eq.2'])
 })

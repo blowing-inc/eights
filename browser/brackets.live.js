@@ -340,3 +340,78 @@ test('a Playlist supplies the pool and an early end can be picked up again', asy
   await host.reload()
   await expect(button(host, 'Start Semifinal 2')).toBeVisible()
 })
+
+test('work from an unfinished bracket is in its maker’s Stash', async ({ table }) => {
+  const host = await table.seat({ username: 'Merle' })
+  const maker = await table.seat({ username: 'Corvid' })
+  const names = { combatant: 'Unfinished Heron', arena: 'Unfinished Pier' }
+  const bracket = bracketTable(table, 'HALF')
+  await bracket.create([host, maker], { fieldSize: 4, arenaCount: 2 })
+  await bracket.act(host, 'start_draft')
+  const entered = {}
+  for (const kind of ['combatant', 'arena']) {
+    const { slotId } = (await bracket.view(maker)).draft.mine.find(s => s.kind === kind)
+    const { draft } = await bracket.act(maker, 'submit_slot', { slotId, work: { name: names[kind], bio: 'Never got to fight', houseRules: '', sourceId: null } })
+    entered[kind] = draft.mine.find(s => s.slotId === slotId).entry.id
+  }
+  await bracket.act(host, 'end_early')
+
+  await maker.goto('/')
+  await button(maker, /Workshop/).click()
+  await expect(text(maker, names.combatant)).toBeVisible()
+  await button(maker, /^Arenas/).click()
+  await expect(text(maker, names.arena)).toBeVisible()
+
+  // Both can be chosen in another draft, as the same creations.
+  const again = bracketTable(table, 'NEXT')
+  await again.create([host, maker], { fieldSize: 4, arenaCount: 2 })
+  await again.act(host, 'start_draft')
+  await again.enter(maker)
+  for (const kind of ['combatant', 'arena']) {
+    const label = (kind === 'arena' ? 'Arena' : 'Combatant') + ' 1'
+    const form = region(maker, label)
+    await form.getByLabel(label + ' name').click()
+    await expect(form.getByText(/Your stash/)).toBeVisible()
+    await form.getByText(names[kind], { exact: true }).click()
+    await form.getByRole('button', { name: 'Submit', exact: true }).click()
+    await expect(form.getByText('Submitted', { exact: true })).toBeVisible()
+  }
+  const { mine } = (await again.view(maker)).draft
+  for (const kind of ['combatant', 'arena']) expect(mine.some(s => s.entry?.id === entered[kind])).toBe(true)
+  // What was just entered is no longer offered for the next slot.
+  await region(maker, 'Combatant 2').getByLabel('Combatant 2 name').click()
+  await expect(region(maker, 'Combatant 2').getByText(names.combatant, { exact: true })).toHaveCount(0)
+})
+
+test('a bio rewritten in the final leaves the semifinal as it was fought', async ({ table }) => {
+  const host = await table.seat({ username: 'Teal' })
+  const maker = await table.seat({ username: 'Plover' })
+  const viewer = await table.seat({ guestName: 'Dunlin' })
+  const bracket = bracketTable(table, 'WORD')
+  await bracket.create([host, maker], { fieldSize: 4, arenaCount: 1 })
+  await bracket.toPlay(host, [host, maker])
+  // Someone the maker wrote reaches the final.
+  const mine = table.actor(maker).id
+  const ours = round => ({ winnerId: (round.combatants.find(c => c.ownerId === mine) || round.combatants[0]).id })
+  await bracket.playNext(host, ours)
+  await bracket.playNext(host, ours)
+  const final = await bracket.startNext(host)
+  const { id, name, bio } = final.combatants.find(c => c.ownerId === mine)
+  for (const page of [maker, viewer]) await bracket.enter(page, page === viewer)
+  await maker.getByRole('button', { name, exact: true }).click()
+  await button(maker, 'Edit ' + name).click()
+  await maker.getByRole('dialog').getByLabel('Bio').fill('Changed by the semifinal')
+  await button(maker, 'Save bio').click()
+  await expect(text(maker, 'Changed by the semifinal')).toBeVisible()
+  await viewer.getByRole('button', { name, exact: true }).click()
+  await expect(text(viewer, 'Changed by the semifinal')).toBeVisible({ timeout: 15_000 })
+  await maker.reload()
+  const { rounds } = await bracket.view(viewer)
+  const semifinal = rounds.find(r => r.number < 3 && r.combatants.some(c => c.id === id))
+  expect(semifinal.combatants.find(c => c.id === id).bio).toBe(bio)
+  expect((await ok(api.from('combatants').select('bio').eq('id', id).single())).bio).toBe('Changed by the semifinal')
+  await button(viewer, 'View Bracket').click()
+  await viewer.getByRole('region', { name: 'Bracket' }).getByRole('button', { name: new RegExp('^Semifinal ' + semifinal.number) }).click()
+  await viewer.getByRole('dialog', { name: 'Semifinal ' + semifinal.number }).getByRole('button', { name, exact: true }).click()
+  await expect(viewer.getByRole('dialog', { name: 'Semifinal ' + semifinal.number })).toContainText(bio)
+})
