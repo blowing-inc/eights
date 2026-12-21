@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { expect } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { api, button, capture, ok, openCard, pick, seed, test, text } from './live-fixtures.js'
@@ -524,14 +527,56 @@ test('large brackets retain long entries and artwork across abandoned sessions',
     await bracket.enter(artist)
     expect((await bracket.view(artist)).draft.mine.find(s => s.entry?.id === entry.id).entry.bio).toBe(bio)
     expect(JSON.stringify(await bracket.view(null))).not.toContain(name)
-    await bracket.fill([host, artist], (kind, i) => `${size} ${kind} ${i}`)
+    // Populate every assignment with distinct table stories. Submit real, distinct
+    // canvas portraits through the same signed upload API as the editor.
+    const names = ['Clockwork Badger', 'Captain Thistle', 'Moth Librarian', 'Copper Ghost', 'Pancake Oracle', 'Rooftop Whale', 'Velvet Cyclone', 'Marble Fox']
+    const entries = [{ id: entry.id, name, bio, owner: table.actor(artist).id }]
+    const psd = gunzipSync(readFileSync('/app/browser/portrait-one-layer.psd.gz'))
+    let sequence = 0
+    for (const page of [host, artist]) {
+      const actor = table.actor(page)
+      let painted = page === artist ? 1 : 0
+      for (const slot of (await bracket.view(page)).draft.mine.filter(s => s.status === 'open')) {
+        const n = sequence++
+        const title = `${names[n % names.length]} of ${size}-${n}`
+        const story = (`${title} remembers the old arena, its noisy crowd, and the promise made after round ${n + 1}. `).repeat(9).trim()
+        const view = await bracket.act(page, 'submit_slot', { slotId: slot.slotId, work: { name: title, bio: story, houseRules: '', sourceId: null } })
+        const saved = view.draft.mine.find(s => s.slotId === slot.slotId).entry
+        if (slot.kind !== 'combatant') continue
+        entries.push({ id: saved.id, name: title, bio: story, owner: actor.id })
+        if (painted >= size / 4) continue
+        const png = Buffer.from(await page.evaluate(async index => {
+          const canvas = document.createElement('canvas'); canvas.width = canvas.height = 512
+          const c = canvas.getContext('2d')
+          c.fillStyle = `hsl(${index * 43 % 360} 65% 45%)`; c.fillRect(0, 0, 512, 512)
+          c.fillStyle = '#f5d879'; c.beginPath(); c.arc(256, 250, 130 + index % 45, 0, Math.PI * 2); c.fill()
+          c.fillStyle = '#20243d'; c.font = 'bold 100px sans-serif'; c.fillText(String(index + 1), 195, 285)
+          return Array.from(new Uint8Array(await (await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))).arrayBuffer()))
+        }, n))
+        const request = { token: actor.token, combatantId: saved.id, requestId: randomUUID(), submit: true, expectedVersion: 0 }
+        const call = action => fetch(url + '/functions/v1/portraits', { method: 'POST', headers: { 'content-type': 'application/json', apikey: process.env.SUPABASE_ANON_KEY, authorization: 'Bearer ' + process.env.SUPABASE_ANON_KEY }, body: JSON.stringify({ ...request, action }) }).then(r => r.json())
+        const begun = await call('begin')
+        expect(begun.uploads).toBeTruthy()
+        for (const [link, bytes, type] of [[begun.uploads.psd, psd, 'image/vnd.adobe.photoshop'], [begun.uploads.png, png, 'image/png']]) {
+          await ok(api.storage.from('portrait-drawings').uploadToSignedUrl(link.path, link.token, new Blob([bytes], { type }), { contentType: type }))
+        }
+        expect((await call('finish')).version).toBe(1)
+        painted++
+      }
+    }
+    expect(entries).toHaveLength(size)
+    expect(await submitted(entry.id)).toEqual([])
     await bracket.act(host, 'approve_all')
     await bracket.act(host, 'begin_opening')
     await bracket.act(host, 'skip_opening')
     const expected = []
+    const totals = new Map(entries.map(e => [e.id, { wins: 0, losses: 0 }]))
     for (let i = 0; i < size - 1; i++) {
       const round = await bracket.startNext(host)
       const winner = round.combatants.find(c => c.id === entry.id) || round.combatants[0]
+      const loser = round.combatants.find(c => c.id !== winner.id)
+      totals.get(winner.id).wins++
+      totals.get(loser.id).losses++
       expected.push({ id: round.id, winner: winner.id, arena: round.arena.id })
       await bracket.act(host, 'resolve', { roundId: round.id, winnerId: winner.id })
     }
@@ -547,8 +592,13 @@ test('large brackets retain long entries and artwork across abandoned sessions',
       expect([round.winner.id, round.arena.id]).toEqual([item.winner, item.arena])
     }
     expect(await career(entry.id)).toMatchObject({ wins: Math.log2(size), losses: 0, status: 'published' })
-    expect((await submitted(entry.id))).toHaveLength(1)
-    expect((await ok(api.from('combatants').select('bio,owner_id').eq('id', entry.id).single()))).toMatchObject({ bio, owner_id: table.actor(artist).id })
+    const portraits = await ok(api.from('combatant_portraits').select('combatant_id,image_path').in('combatant_id', entries.map(e => e.id)))
+    expect(portraits.length).toBeGreaterThanOrEqual(size / 2)
+    expect(new Set(portraits.map(p => p.image_path)).size).toBe(portraits.length)
+    for (const item of entries) {
+      const row = await ok(api.from('combatants').select('name,bio,owner_id,wins,losses,status').eq('id', item.id).single())
+      expect(row).toMatchObject({ name: item.name, bio: item.bio, owner_id: item.owner, ...totals.get(item.id), status: 'published' })
+    }
   }
 })
 
