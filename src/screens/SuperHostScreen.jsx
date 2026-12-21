@@ -33,14 +33,14 @@ function TagMergeSection() {
       </p>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: 10 }}>
         <input
-          style={{ ...inp(), margin: 0, flex: 1, minWidth: 120 }}
+          style={{ ...inp(), margin: 0, flex: 1, minWidth: 210 }}
           placeholder="Old tag (e.g. spoooky)"
           value={oldTag}
           onChange={e => setOldTag(e.target.value)}
         />
         <span style={{ fontSize: 14, color: 'var(--color-text-tertiary)', paddingTop: 10 }}>→</span>
         <input
-          style={{ ...inp(), margin: 0, flex: 1, minWidth: 120 }}
+          style={{ ...inp(), margin: 0, flex: 1, minWidth: 210 }}
           placeholder="New tag (e.g. spooky)"
           value={newTag}
           onChange={e => setNewTag(e.target.value)}
