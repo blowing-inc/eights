@@ -210,6 +210,60 @@ test('Submit all recovers after an accepted reply is lost during disconnect', as
     expect(JSON.stringify(await bracket.view(null))).not.toContain(slot.entry.name)
   }
   expect(JSON.stringify(await bracket.view(host))).toContain(names[0])
+  for (const slot of mine) {
+    const catalog = slot.kind === 'arena' ? 'arenas' : 'combatants'
+    expect(await ok(api.from(catalog).select('id').eq('id', slot.entry.id))).toEqual([])
+  }
+
+  // Continue the same interrupted draft to publication. The host goes offline during
+  // the first live round while the other session records a pick.
+  await bracket.fill([host])
+  await bracket.act(host, 'approve_all')
+  await bracket.act(host, 'begin_opening')
+  await bracket.act(host, 'skip_opening')
+  await bracket.enter(host)
+  const first = await bracket.startNext(host)
+  await host.context().setOffline(true)
+  await bracket.act(maker, 'pick', { roundId: first.id, voteNumber: first.voteNumber, combatantId: first.combatants[0].id })
+  await host.context().setOffline(false)
+  await host.reload()
+  await expect(host.getByRole('heading', { name: /^Semifinal 1 ·/ })).toBeVisible()
+  const resumed = (await bracket.view(host)).rounds.find(r => r.id === first.id)
+  expect(resumed.combatants.map(c => c.id)).toEqual(first.combatants.map(c => c.id))
+  expect(resumed.arena.id).toBe(first.arena.id)
+  expect((await bracket.view(maker)).you.pick).toBe(first.combatants[0].id)
+
+  const expected = new Map()
+  const record = async round => {
+    const [winner, loser] = round.combatants
+    for (const c of [winner, loser]) if (!expected.has(c.id)) expected.set(c.id, { wins: 0, losses: 0, draws: 0 })
+    expected.get(winner.id).wins++
+    expected.get(loser.id).losses++
+    await bracket.act(host, 'resolve', { roundId: round.id, winnerId: winner.id })
+    return { id: round.id, winner: winner.id, loser: loser.id, arena: round.arena.id }
+  }
+  const history = [await record(first)]
+  history.push(await record(await bracket.startNext(host)))
+  history.push(await record(await bracket.startNext(host)))
+  const review = await bracket.view(host)
+  const champion = history[2].winner
+  expect(review.championship.champions[0].id).toBe(champion)
+  for (const id of expected.keys()) expect(await career(id)).toMatchObject({ wins: 0, losses: 0, draws: 0, status: 'stashed' })
+  await bracket.act(host, 'publish')
+  const published = await bracket.view(null)
+  expect(published.endedReason).toBe('published')
+  expect(published.championship.champions[0].id).toBe(champion)
+  for (const result of history) {
+    const round = published.rounds.find(r => r.id === result.id)
+    expect(round.winner.id).toBe(result.winner)
+    expect(round.combatants.map(c => c.id)).toEqual([result.winner, result.loser])
+    expect(round.arena.id).toBe(result.arena)
+  }
+  for (const [id, counts] of expected) expect(await career(id)).toMatchObject({ ...counts, status: 'published' })
+  for (const slot of mine.filter(s => s.kind === 'combatant')) {
+    const row = await ok(api.from('combatants').select('owner_id').eq('id', slot.entry.id).single())
+    expect(row.owner_id).toBe(table.actor(maker).id)
+  }
 })
 
 test('nothing hidden can be read by a player, a spectator or an outsider', async ({ table }) => {

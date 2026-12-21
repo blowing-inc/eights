@@ -549,6 +549,56 @@ await check('a Super Host can keep play moving and nothing more', async () => {
   await refused(ana.now(id, 'advance'), 'not_allowed')
 })
 
+await check('host absence and return preserve each bracket phase', async () => {
+  for (const phase of ['lobby', 'draft', 'opening', 'play', 'review']) {
+    const table = await lobby({ names: ['Mara', 'Ana'] })
+    const { id, host, people: [, helper] } = table
+    if (phase !== 'lobby') await host.now(id, 'start_draft')
+    if (!['lobby', 'draft'].includes(phase)) {
+      await fill(table)
+      await host.now(id, 'approve_all')
+      await host.now(id, 'begin_opening')
+    }
+    if (['play', 'review'].includes(phase)) await host.now(id, 'skip_opening')
+    if (phase === 'play') await next(table)
+    if (phase === 'review') {
+      for (let i = 0; i < 3; i++) await win(table)
+    }
+    const before = await host.view(id)
+    assert.equal(before.phase, phase)
+    await host.call(`public.eights_room_heartbeat(${sql(id)})`)
+    await assist(table, helper)
+    const assisted = await helper.view(id)
+    assert.equal(assisted.actingHost, helper.id, phase)
+    assert.equal(assisted.you.isHost, false, phase)
+    if (phase === 'draft') await refused(helper.now(id, 'approve_all'), 'not_allowed')
+    if (phase === 'opening') await refused(helper.now(id, 'skip_opening'), 'not_allowed')
+    if (phase === 'review') await refused(helper.now(id, 'publish'), 'not_allowed')
+    await host.call(`public.eights_room_heartbeat(${sql(id)})`)
+    const returned = await host.view(id)
+    assert.equal(returned.actingHost, null, phase)
+    for (const key of ['phase', 'draft', 'opening', 'rounds', 'championship']) assert.deepEqual(returned[key], before[key], `${phase}: ${key}`)
+    assert.equal((await helper.view(id)).you.canHost, false, phase)
+  }
+})
+
+await check('host transfer preserves a pending writing decision and changes authority', async () => {
+  const table = await playing({ names: ['Mara', 'Ana', 'Ben'] })
+  const { id, host, people: [, nextHost, writer] } = table
+  const round = await next(table)
+  await host.now(id, 'request_evolution', { roundId: round.id, winnerId: round.combatants[0].id, writerId: writer.id })
+  const pending = live(await host.view(id)).evolutionPending
+  const revision = (await host.view(id))._revision
+  assert.ok((await nextHost.call(`public.eights_transfer_game_host(${sql(id)}, ${sql(nextHost.id)}, ${revision})`)).error)
+  assert.deepEqual(await host.call(`public.eights_transfer_game_host(${sql(id)}, ${sql(nextHost.id)}, ${revision})`), { ok: true })
+  assert.deepEqual(live(await nextHost.view(id)).evolutionPending, pending)
+  await refused(host.now(id, 'take_back', { roundId: round.id, kind: 'evolution' }), 'not_allowed')
+  await nextHost.now(id, 'take_back', { roundId: round.id, kind: 'evolution' })
+  await refused(writer.now(id, 'write_evolution', { roundId: round.id, name: 'Too late' }), 'not_allowed')
+  const resolved = await nextHost.now(id, 'resolve', { roundId: round.id, winnerId: round.combatants[0].id })
+  assert.equal(byNumber(resolved, round.number).winner.id, round.combatants[0].id)
+})
+
 // ── Corrections ─────────────────────────────────────────────────────────────
 await check('undo plays the same matchup again without a reshuffle', async () => {
   const table = await playing({ settings: { arenaCount: 2, arenaEvolutionEnabled: true } })
