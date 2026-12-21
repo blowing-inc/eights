@@ -159,6 +159,26 @@ begin
 end;
 $$;
 
+-- Changed: a bracket whose room was already rewritten still relinks. A guest linked during the
+-- draft, before submitting anything, is named only by their slots and saved work.
+create or replace function eights_private.relink_all_brackets(p_old text, p_new text) returns void
+language plpgsql set search_path = '' as $$
+declare target text;
+begin
+  for target in select b.room_id from eights_private.brackets b order by b.room_id loop
+    if exists (select from public.rooms where id = target and position(to_jsonb(p_old)::text in data::text) > 0)
+       or exists (select from eights_private.bracket_forms where room_id = target and (submitted_by = p_old or snapshot->>'ownerId' = p_old))
+       or exists (select from eights_private.bracket_slots where room_id = target and p_old in (assignee, submitted_by))
+       or exists (select from eights_private.bracket_work w join eights_private.bracket_slots s on s.id = w.slot_id where s.room_id = target and w.author = p_old)
+       or exists (select from eights_private.bracket_requests where room_id = target and actor = p_old)
+       or exists (select from eights_private.bracket_rounds r where r.room_id = target and position(to_jsonb(p_old)::text in to_jsonb(r)::text) > 0) then
+      perform eights_private.bracket_relink(target, p_old, p_new);
+      perform eights_private.bracket_commit(target, false);
+    end if;
+  end loop;
+end;
+$$;
+
 -- ── One person, one record ──────────────────────────────────────────────────
 -- What names a player outside a room: awards, votes, arena reactions and invitations. With a
 -- room, only that game's records move. Where both identities already hold the same award or

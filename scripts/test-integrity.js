@@ -323,6 +323,26 @@ const writesInFlight = {
   'an arena reaction': (person, ctx) => `INSERT INTO public.arena_reactions (arena_id, user_id, reaction) VALUES (${sql(ctx.arena)}, ${sql(person.id)}, 'like')`,
   'a new group': person => `INSERT INTO public.groups (id, name, owner_id, owner_name) VALUES (${sql(newId('late-group-'))}, 'Late', ${sql(person.id)}, 'x')`,
   'a group membership': (person, ctx) => `SELECT public.eights_replace_combatant_groups(${sql(ctx.fighter)}, ARRAY[${sql(ctx.group)}])`,
+  'a season vote': (person, ctx) => `SELECT public.eights_submit_ballot(${sql(ctx.ballot.id)}, 'nomination', ${sql(ctx.ballot.nominee)}, false)`,
+  'a bracket submission': (person, ctx) => `SELECT public.eights_bracket_act(${sql(ctx.bracket)}, 'submit_slot', ${json({ slotId: ctx.slot, work: { name: 'Late Entry', bio: 'b' } })}, gen_random_uuid(), NULL)`,
+}
+// The open ballot and the bracket draft those two need.
+async function inFlightTables(write, host, person) {
+  if (write === 'a season vote') {
+    const seasonId = newId('season')
+    await asPerson(host, `INSERT INTO public.seasons (id, name, series_count, owner_id, owner_name) VALUES (${sql(seasonId)}, 'Season', 1, ${sql(host.id)}, 'Host')`)
+    const game = await classic([host, person], 1, [], { seasonId }); await start(game); await settle(game, { win: 0 }); await complete(game)
+    await admin(`UPDATE public.seasons SET status = 'ended' WHERE id = ${sql(seasonId)} RETURNING 'true'::jsonb;`)
+    const [award] = await rows(`SELECT id, ballot_state FROM public.awards WHERE scope_id = ${sql(seasonId)} AND ballot_state IS NOT NULL ORDER BY id LIMIT 1`)
+    return { ballot: { id: award.id, nominee: award.ballot_state.nominees[0].id } }
+  }
+  if (write === 'a bracket submission') {
+    const bracket = newId('IN')
+    await save(host, { ...lobby(bracket, host, [host, person]), mode: 'brackets', settings: { fieldSize: 4, arenaCount: 1 } })
+    await host.now(bracket, 'start_draft')
+    return { bracket, slot: (await person.view(bracket)).draft.mine[0].slotId }
+  }
+  return {}
 }
 for (const [retirement, { registered, call }] of Object.entries(retirements)) await check(`${retirement} never leaves a write in flight under the retired identity`, async () => {
   const [host, watcher, rival] = await table(['Host', 'Watcher', 'Rival'], false)
@@ -331,7 +351,7 @@ for (const [retirement, { registered, call }] of Object.entries(retirements)) aw
   for (const [write, statement] of Object.entries(writesInFlight)) for (const first of ['retirement', 'write']) {
     const label = `${write}, ${first} first`
     const [kept] = await table([newId('Kept ')]), [dropped] = await table([newId('Dropped ')], registered)
-    const ctx = { arena, fighter: newId('mine-'), group: newId('group-') }
+    const ctx = { arena, fighter: newId('mine-'), group: newId('group-'), ...await inFlightTables(write, host, dropped) }
     await asPerson(dropped, `INSERT INTO public.combatants (id, name, owner_id, owner_name) VALUES (${sql(ctx.fighter)}, 'Mine', ${sql(dropped.id)}, 'x')`)
     await asPerson(dropped, `INSERT INTO public.groups (id, name, owner_id, owner_name) VALUES (${sql(ctx.group)}, 'Mine', ${sql(dropped.id)}, 'x')`)
     const held = newId('AA')
@@ -354,6 +374,8 @@ for (const [retirement, { registered, call }] of Object.entries(retirements)) aw
       await host.connection.send('ROLLBACK;')
       result = await retiring
     }
+    // A guest link checks the rooms the admin saw. One that changed meanwhile sends them back to look again.
+    if (!registered && /refresh/.test(result)) result = await admin(`SELECT to_jsonb(1) FROM ${await call(dropped, kept)};`).then(() => 'done', e => e.message)
     assert.equal(result, 'done', `${label}: the retirement went ahead (${result})`)
     assert.deepEqual(await traces(dropped.id), [], `${label}: nothing keeps the retired identity (write: ${written})`)
   }
@@ -452,6 +474,15 @@ async function richHistory(person, rival, label) {
   for (const award of await rows(`SELECT id, ballot_state FROM public.awards WHERE scope_id = ${sql(seasonId)} AND ballot_state IS NOT NULL`)) {
     await person.call(`public.eights_submit_ballot(${sql(award.id)}, 'nomination', ${sql(award.ballot_state.nominees[0].id)}, false)`)
   }
+  // Helping as a Super Host in a game whose host went quiet.
+  if (person.superHost) {
+    const helped = newId('IN')
+    await save(rival, lobby(helped, rival, [rival, person]))
+    await admin(`UPDATE eights_private.host_watch SET since = now() - interval '5 minutes' WHERE room_id = ${sql(helped)} RETURNING 'true'::jsonb;`)
+    await admin(`DELETE FROM eights_private.room_presence WHERE room_id = ${sql(helped)} RETURNING 'true'::jsonb;`)
+    await person.call(`public.eights_room_heartbeat(${sql(helped)})`)
+    made.helping = (await person.call(`public.eights_claim_host_assistance(${sql(helped)})`)).acting_host_id === person.id
+  }
   const hosted = newId('IN')
   await save(person, lobby(hosted, person, [person]))
   await person.call(`public.eights_room_heartbeat(${sql(hosted)})`)
@@ -523,7 +554,9 @@ async function richHistory(person, rival, label) {
 await check('a merge leaves no trace of the retired account anywhere', async () => {
   const [kept, dropped, rival] = await table([newId('Kept '), newId('Dropped '), newId('Rival ')])
   await admin(`UPDATE public.users SET is_super_host = true WHERE id = ${sql(dropped.id)} RETURNING 'true'::jsonb;`)
+  dropped.superHost = true
   const made = await richHistory(dropped, rival, 'merge')
+  assert.ok(made.helping, 'the retiring account was helping a host')
   await dropped.call(`public.eights_superhost_combatant_action(${sql(made.published)}, 'induct', NULL, 'note')`)
   await admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(dropped.id)}, ${sql(kept.id)}, '[]');`)
   assert.deepEqual(await traces(dropped.id), [])
@@ -556,6 +589,52 @@ await check('signing in from a game a guest handed on keeps the handoff and name
   assert.ok(!JSON.stringify(room).includes(guest.id))
   // Only a handoff adds to the history.
   await assert.rejects(save(rival, { ...room, hostTransitions: [] }), /transfer game host/)
+})
+
+await check('merging two full histories adds them up, into a busy account or an empty one', async () => {
+  const owned = async id => Object.fromEntries(await Promise.all(['combatants', 'arenas', 'groups', 'arena_playlists', 'seasons'].map(async name =>
+    [name, (await rows(`SELECT count(*)::int n FROM public.${name} WHERE owner_id = ${sql(id)}`))[0].n])))
+  const records = async id => ({ awards: (await rows(`SELECT count(*)::int n FROM public.awards WHERE recipient_type = 'player' AND recipient_id = ${sql(id)}`))[0].n,
+    votes: (await rows(`SELECT count(*)::int n FROM public.votes WHERE voter_id = ${sql(id)}`))[0].n })
+  for (const busy of [true, false]) {
+    const [kept, dropped, rivalA, rivalB] = await table([newId('Kept '), newId('Dropped '), newId('Rival '), newId('Rival ')])
+    if (busy) await richHistory(kept, rivalA, 'kept')
+    await richHistory(dropped, rivalB, 'dropped')
+    const before = [await owned(kept.id), await owned(dropped.id), await records(kept.id), await records(dropped.id)]
+    await admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(dropped.id)}, ${sql(kept.id)}, '[]');`)
+    const sum = (a, b) => Object.fromEntries(Object.keys(a).map(k => [k, a[k] + b[k]]))
+    assert.deepEqual([await owned(kept.id), await records(kept.id)], [sum(before[0], before[1]), sum(before[2], before[3])], busy ? 'into a busy account' : 'into an empty account')
+    assert.deepEqual(await traces(dropped.id), [])
+  }
+})
+
+await check('a guest linked during a bracket draft can still fill their slots', async () => {
+  const [account, host] = await table([newId('Account '), newId('Host ')]), [guest] = await table([newId('Guest ')], false)
+  const id = newId('IN')
+  await save(host, { ...lobby(id, host, [host, guest]), mode: 'brackets', settings: { fieldSize: 4, arenaCount: 1 } })
+  await host.now(id, 'start_draft')
+  const slots = (await guest.view(id)).draft.mine.map(s => s.slotId)
+  await guest.act(id, 'save_work', { slotId: slots[0], work: { name: 'Half written', bio: 'b' } })
+  const history = await rows(`SELECT id, revision FROM public.rooms WHERE data->'players' @> ${json([{ id: guest.id }])}`)
+  await admin(`SELECT to_jsonb(1) FROM public.eights_admin_link_guest(${sql(guest.id)}, ${sql(account.id)}, '', ${json(history.map(r => ({ id: r.id, data: { id: r.id, _revision: r.revision } })))});`)
+  const mine = (await account.view(id)).draft.mine
+  assert.deepEqual(mine.map(s => s.slotId).sort(), [...slots].sort(), 'the account holds the guest\'s slots')
+  for (const slot of mine) await account.act(id, 'submit_slot', { slotId: slot.slotId, work: { name: newId('Entry '), bio: 'b' } })
+  assert.deepEqual(await traces(guest.id), [])
+})
+
+await check('a rejoin link issued to a guest stops working once the guest is linked to an account', async () => {
+  const [account, host] = await table([newId('Account '), newId('Host ')]), [guest] = await table([newId('Guest ')], false)
+  const id = newId('IN')
+  await save(host, lobby(id, host, [host, guest]))
+  await guest.call(`public.eights_room_heartbeat(${sql(id)})`)
+  const { token } = await host.call(`public.eights_issue_guest_recovery(${sql(host.token)}, ${sql(id)}, ${sql(guest.id)})`)
+  assert.ok(token)
+  const history = await rows(`SELECT id, revision FROM public.rooms WHERE data->'players' @> ${json([{ id: guest.id }])}`)
+  await admin(`SELECT to_jsonb(1) FROM public.eights_admin_link_guest(${sql(guest.id)}, ${sql(account.id)}, '', ${json(history.map(r => ({ id: r.id, data: { id: r.id, _revision: r.revision } })))});`)
+  const redeemed = await host.call(`public.eights_redeem_guest_recovery(${sql(id)}, ${sql(token)})`)
+  assert.match(redeemed.error ?? '', /invalid or expired/)
+  assert.deepEqual(await traces(guest.id), [])
 })
 
 await check('awards follow a guest to an account, by admin link and by signing in', async () => {
