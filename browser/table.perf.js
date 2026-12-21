@@ -125,7 +125,7 @@ test.afterAll(() => {
   for (const key of Object.keys(limits)) {
     lines.push([key, original[key], Math.max(...samples.map(s => s[key])), limits[key]].join(' | '))
   }
-  lines.push(['sessionGzip', original.startupGzip, Math.max(...samples.map(s => s.sessionGzip)), 'reported'].join(' | '))
+  lines.push(['sessionGzip', 'unmeasured', Math.max(...samples.map(s => s.sessionGzip)), 'reported'].join(' | '))
   lines.push('', 'Action | Median ms | Peak ms', '--- | ---: | ---:')
   for (const name of Object.keys(samples[0].timings)) {
     const times = samples.map(s => s.timings[name]).sort((a, b) => a - b)
