@@ -1,5 +1,6 @@
 import { bracketHeadline, isBracket, isPublished } from './bracketStory.js'
 import { activeSeat, LIVE_PHASES } from './roomNavigation.js'
+import { classicPlayerCareer } from './gameLogic.js'
 import { createClient } from '@supabase/supabase-js'
 import { createSessionFetch } from './sessionFetch.js'
 
@@ -535,25 +536,8 @@ export async function getPlayerRoomStats(playerId) {
   try {
     const { data, error } = await supabase.from('rooms').select('data')
     if (error) { console.error('getPlayerRoomStats error', error); return null }
-    let games = 0, wins = 0, losses = 0, draws = 0, trapsSet = 0, trapsTriggered = 0
     const rooms = (data || []).map(row => row.data)
-    rooms.forEach(r => {
-      if (!r || r.devMode || isBracket(r)) return
-      const participated = (r.players || []).some(p => p.id === playerId && !p.isBot)
-      if (!participated) return
-      // A cancelled lobby or an empty draft is not a game anyone played.
-      if ((r.rounds || []).some(rd => rd.winner || rd.draw)) games++
-      const myCombatants = (r.combatants?.[playerId] || [])
-      myCombatants.forEach(c => {
-        wins   += c.wins   || 0
-        losses += c.losses || 0
-        draws  += c.draws  || 0
-        if (c.trapTarget) {
-          trapsSet++
-          if (c.trapTriggered) trapsTriggered++
-        }
-      })
-    })
+    const { games, wins, losses, draws, trapsSet, trapsTriggered } = classicPlayerCareer(rooms, playerId)
     const { playerBracketCareer } = await import('./bracketRules.js')
     const brackets = playerBracketCareer(rooms, playerId)
     return {
