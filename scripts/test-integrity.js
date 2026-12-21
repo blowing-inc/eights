@@ -241,18 +241,53 @@ await check('awards follow a guest to an account, by admin link and by signing i
   assert.deepEqual((await rows(`SELECT DISTINCT scope_id FROM public.awards WHERE recipient_id = ${sql(visitor.id)}`)).map(a => a.scope_id), [other.id], 'one game was linked, so one game moved')
 })
 
-await check('reopening a championship leaves a fighter another finished game also played in The Cast', async () => {
-  const [host, ana] = await table(['Reopen', 'Twice']), id = newId('IN')
-  await save(host, { id, code: id, mode: 'brackets', phase: 'lobby', host: host.id, createdAt: 1, spectators: [], rounds: [], combatants: {}, currentRound: 0, players: [host, ana].map(p => ({ id: p.id, name: p.name })), settings: { fieldSize: 4, arenaCount: 2 } })
+// A published championship. `shared` enters earlier creations in place of new ones.
+async function championship(people, shared = {}) {
+  const [host] = people, id = newId('IN'), left = { ...shared }
+  await save(host, { id, code: id, mode: 'brackets', phase: 'lobby', host: host.id, createdAt: 1, spectators: [], rounds: [], combatants: {}, currentRound: 0, players: people.map(p => ({ id: p.id, name: p.name })), settings: { fieldSize: 4, arenaCount: 1 } })
   await host.now(id, 'start_draft')
-  for (const person of [host, ana]) for (const slot of (await person.view(id)).draft.mine) await person.act(id, 'submit_slot', { slotId: slot.slotId, work: { name: newId('Entry '), bio: 'b' } })
+  for (const person of people) for (const slot of (await person.view(id)).draft.mine) {
+    const work = left[slot.kind] ? { name: 'x', sourceId: left[slot.kind] } : { name: newId('Entry '), bio: 'b' }
+    delete left[slot.kind]
+    await person.act(id, 'submit_slot', { slotId: slot.slotId, work })
+  }
   for (const action of ['approve_all', 'begin_opening', 'skip_opening']) await host.now(id, action)
   for (let i = 0; i < 3; i++) { const round = (await host.now(id, 'advance')).rounds.find(r => r.status === 'live'); await host.now(id, 'resolve', { roundId: round.id, winnerId: round.combatants[0].id }) }
-  const entries = (await host.now(id, 'publish')).rounds.flatMap(r => r.combatants), mine = entries.find(c => c.ownerId === host.id), theirs = entries.find(c => c.ownerId === ana.id)
+  const { rounds } = await host.now(id, 'publish')
+  return { id, host, entries: rounds.flatMap(r => r.combatants), arena: rounds[0].arena.id }
+}
+const reopen = ({ id }) => admin(`SELECT to_jsonb(1) FROM public.eights_admin_reopen_bracket(${sql(id)});`)
+
+await check('reopening a championship leaves a fighter another finished game also played in The Cast', async () => {
+  const [host, ana] = await table(['Reopen', 'Twice']), bracket = await championship([host, ana])
+  const mine = bracket.entries.find(c => c.ownerId === host.id), theirs = bracket.entries.find(c => c.ownerId === ana.id)
   const game = await classic([host, ana], 1, [mine])
   await start(game); await settle(game, { win: 0 }); await complete(game)
-  await admin(`SELECT to_jsonb(1) FROM public.eights_admin_reopen_bracket(${sql(id)});`)
+  await reopen(bracket)
   assert.deepEqual([await statusOf(mine.id), await statusOf(theirs.id)], ['published', 'stashed'])
+})
+
+await check('a creation two championships share leaves The Cast only when the last one is reopened', async () => {
+  const people = await table(['Shared', 'Between']), first = await championship(people)
+  const fighter = first.entries[0].id, { arena } = first
+  const second = await championship(people, { combatant: fighter, arena })
+  assert.ok(second.arena === arena && second.entries.some(c => c.id === fighter), 'both creations came back')
+  const status = async () => [await statusOf(fighter), (await rows(`SELECT status FROM public.arenas WHERE id = ${sql(arena)}`))[0].status]
+  const kept = ['published', 'published'], gone = ['stashed', 'stashed']
+  await reopen(first)
+  assert.deepEqual(await status(), kept, 'the second championship still holds them')
+  await first.host.now(first.id, 'publish')
+  await reopen(second)
+  assert.deepEqual(await status(), kept, 'the first championship is published again')
+  await second.host.now(second.id, 'publish')
+  await reopen(first)
+  assert.deepEqual(await status(), kept)
+  await reopen(second)
+  assert.deepEqual(await status(), gone, 'no published championship is left')
+  await second.host.now(second.id, 'publish')
+  assert.deepEqual(await status(), kept, 'publishing brings them back')
+  await reopen(second)
+  assert.deepEqual(await status(), gone)
 })
 
 harness.stop()
