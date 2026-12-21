@@ -63,6 +63,24 @@ revoke all on function public.eights_save_room_authorized(text,jsonb,bigint), pu
 grant execute on function public.eights_save_room_authorized(text,jsonb,bigint), public.eights_continue_series(text,bigint,jsonb),
   public.eights_bracket_act(text,text,jsonb,uuid,bigint) to anon, authenticated;
 
+-- One seat each. When both identities were in a room, one as a player, the joined identity keeps
+-- the player's seat and its watcher's seat goes. A spectator seat would send it to watch its own
+-- game. Every caller rewrites whole rooms through this, and the recursion calls it by name, so
+-- only the top level, with no context, tidies the seats.
+alter function eights_private.replace_room_identity(jsonb,text,text,text) rename to replace_identity_references;
+create function eights_private.replace_room_identity(p_value jsonb, p_old text, p_new text, p_context text default '') returns jsonb
+language plpgsql immutable set search_path = '' as $$
+declare result jsonb := eights_private.replace_identity_references(p_value, p_old, p_new, p_context); seated boolean;
+begin
+  if p_context <> '' or jsonb_typeof(result) <> 'object' or jsonb_typeof(result->'spectators') <> 'array' then return result; end if;
+  seated := jsonb_typeof(result->'players') = 'array' and result->'players' @> jsonb_build_array(jsonb_build_object('id', p_new));
+  return jsonb_set(result, '{spectators}', (
+    select coalesce(jsonb_agg(s order by n), '[]') from jsonb_array_elements(result->'spectators') with ordinality x(s, n)
+    where s->>'id' is distinct from p_new
+      or (not seated and n = (select min(m) from jsonb_array_elements(result->'spectators') with ordinality y(t, m) where t->>'id' = p_new))));
+end;
+$$;
+
 -- ── One person, one record ──────────────────────────────────────────────────
 -- What names a player outside a room: awards, votes, arena reactions and invitations. With a
 -- room, only that game's records move. Where both identities already hold the same award or

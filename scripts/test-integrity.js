@@ -332,6 +332,25 @@ await check('merging an account reaches bracket lobbies that never drafted, open
   assert.deepEqual(await everywhere(dropped.id), [])
 })
 
+await check('a merged identity keeps one seat in a room where it both played and watched', async () => {
+  const roles = { 'kept plays, retired watches': ['players', 'spectators'], 'retired plays, kept watches': ['spectators', 'players'], 'both watch': ['spectators', 'spectators'] }
+  for (const [retirement, registered] of [['an account merge', true], ['a guest link', false]]) {
+    const [host] = await table([newId('Host ')]), [kept] = await table([newId('Kept ')]), [dropped] = await table([newId('Dropped ')], registered), rooms = []
+    for (const [label, [keptRole, droppedRole]] of Object.entries(roles)) for (const mode of ['classic', 'brackets']) {
+      const id = newId('IN'), room = lobby(id, host, [host], mode === 'brackets' ? { mode, settings: { fieldSize: 4, arenaCount: 1 } } : {})
+      room[keptRole].push(seat(kept)); room[droppedRole].push(seat(dropped))
+      await admin(`INSERT INTO public.rooms (id, data, revision) VALUES (${sql(id)}, ${json(room)}, 0) RETURNING 'true'::jsonb;`)
+      rooms.push({ id, label: `${retirement}, ${mode}: ${label}`, player: [keptRole, droppedRole].includes('players') })
+    }
+    const call = await retirements[retirement].call(dropped, kept)
+    await admin(`SELECT to_jsonb(1) FROM ${call};`)
+    for (const { id, label, player } of rooms) {
+      const after = await load(id), seats = [...after.players, ...after.spectators].filter(s => s.id === kept.id)
+      assert.deepEqual([seats.length, after.players.some(s => s.id === kept.id)], [1, player], label)
+    }
+  }
+})
+
 await check('an open season ballot keeps one place and one vote for a merged player', async () => {
   const [host, kept, dropped, rival] = await table(['Season Host', 'Voter', 'Voter Two', 'Season Rival'])
   const merge = (from, to) => admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(from.id)}, ${sql(to.id)}, '[]');`)
