@@ -340,3 +340,45 @@ test('a Playlist supplies the pool and an early end can be picked up again', asy
   await host.reload()
   await expect(button(host, 'Start Semifinal 2')).toBeVisible()
 })
+
+test('work from an unfinished bracket is in its maker’s Stash', async ({ table }) => {
+  const host = await table.seat({ username: 'Merle' })
+  const maker = await table.seat({ username: 'Corvid' })
+  const names = { combatant: 'Unfinished Heron', arena: 'Unfinished Pier' }
+  const bracket = bracketTable(table, 'HALF')
+  await bracket.create([host, maker], { fieldSize: 4, arenaCount: 2 })
+  await bracket.act(host, 'start_draft')
+  const entered = {}
+  for (const kind of ['combatant', 'arena']) {
+    const { slotId } = (await bracket.view(maker)).draft.mine.find(s => s.kind === kind)
+    const { draft } = await bracket.act(maker, 'submit_slot', { slotId, work: { name: names[kind], bio: 'Never got to fight', houseRules: '', sourceId: null } })
+    entered[kind] = draft.mine.find(s => s.slotId === slotId).entry.id
+  }
+  await bracket.act(host, 'end_early')
+
+  await maker.goto('/')
+  await button(maker, /Workshop/).click()
+  await expect(text(maker, names.combatant)).toBeVisible()
+  await button(maker, /^Arenas/).click()
+  await expect(text(maker, names.arena)).toBeVisible()
+
+  // Both can be chosen in another draft, as the same creations.
+  const again = bracketTable(table, 'NEXT')
+  await again.create([host, maker], { fieldSize: 4, arenaCount: 2 })
+  await again.act(host, 'start_draft')
+  await again.enter(maker)
+  for (const kind of ['combatant', 'arena']) {
+    const label = (kind === 'arena' ? 'Arena' : 'Combatant') + ' 1'
+    const form = region(maker, label)
+    await form.getByLabel(label + ' name').click()
+    await expect(form.getByText(/Your stash/)).toBeVisible()
+    await form.getByText(names[kind], { exact: true }).click()
+    await form.getByRole('button', { name: 'Submit', exact: true }).click()
+    await expect(form.getByText('Submitted', { exact: true })).toBeVisible()
+  }
+  const { mine } = (await again.view(maker)).draft
+  for (const kind of ['combatant', 'arena']) expect(mine.some(s => s.entry?.id === entered[kind])).toBe(true)
+  // What was just entered is no longer offered for the next slot.
+  await region(maker, 'Combatant 2').getByLabel('Combatant 2 name').click()
+  await expect(region(maker, 'Combatant 2').getByText(names.combatant, { exact: true })).toHaveCount(0)
+})

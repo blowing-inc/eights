@@ -626,18 +626,20 @@ export async function getPlayerRecentCombatants(ownerId, limit = 8) {
   } catch (e) { console.error('getPlayerRecentCombatants exception', e); return [] }
 }
 
+// Made in The Workshop, or written for a bracket draft.
+const STASH_SOURCES = ['created', 'bracket']
+
 // Player's stashed Workshop combatants — shown only to the owner in their own draft autocomplete.
-// Scoped to source='created' so game-played combatants (which default to 'stashed' until
-// publish-on-game-completion runs) are not included.
-export async function getPlayerStashedCombatants(ownerId, limit = 20) {
+// Classic picks and evolved forms (source 'game') also wait as 'stashed' until their game
+// completes, so they are left out. The picker filters this list itself and needs all of it.
+export async function getPlayerStashedCombatants(ownerId) {
   try {
     const { data, error } = await supabase
       .from('combatants').select('id, name, bio, wins, losses, owner_name')
       .eq('owner_id', ownerId)
       .eq('status', 'stashed')
-      .eq('source', 'created')
+      .in('source', STASH_SOURCES)
       .order('updated_at', { ascending: false })
-      .limit(limit)
     if (error) { console.error('getPlayerStashedCombatants error', error); return [] }
     return data || []
   } catch (e) { console.error('getPlayerStashedCombatants exception', e); return [] }
@@ -1048,7 +1050,7 @@ export async function getPlayerRooms(playerId) {
 }
 
 // ─── Workshop operations ──────────────────────────────────────────────────────
-// All Workshop combatants have source='created'. Visibility is enforced at the
+// Workshop combatants have a source in STASH_SOURCES. Visibility is enforced at the
 // query layer: stashed rows are only fetched when querying with the owner's userId.
 // (See auth note in backlog.md — RLS policies can't use auth.uid() with PIN auth.)
 
@@ -1280,7 +1282,7 @@ export async function getWorkshopCombatants(ownerId) {
       .from('combatants')
       .select('id, name, bio, bio_history, tags, wins, losses, draws, status, source, lineage, created_at, updated_at')
       .eq('owner_id', ownerId)
-      .eq('source', 'created')
+      .in('source', STASH_SOURCES)
       .order('updated_at', { ascending: false })
     if (error) { console.error('getWorkshopCombatants error', error); return [] }
     return data || []

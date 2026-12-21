@@ -183,6 +183,7 @@ Pick **Brackets** when you create a room. Choose a field of 4, 8, 16 or 32 and h
 
 - **Pass off** puts an assignment on **The Block**. Anyone can **Take on** it and starts from a blank page. Your unfinished text stays with you.
 - Only the host sees the field early. They approve each entry or send one back. They can also put any slot on the Block.
+- What you write is in your Stash as soon as you submit it. If the bracket never finishes, you can still bring it to another game.
 - A creation that is sent back returns to your Stash. Other players cannot see it, even after the bracket ends. It becomes visible when you publish it from The Workshop or play it in another game. Another bracket keeps it secret until it is revealed there. If you play as a guest, signing in from any of your games brings it to your account.
 
 Other players cannot see your work, even through the data service.

@@ -1329,6 +1329,55 @@ await check('correcting an arena evolution keeps its writer', async () => {
   }
 })
 
+// What the app asks for when it fills Your stash and The Workshop.
+const stashOf = async person => {
+  const mine = `owner_id = ${sql(person.id)} AND status = 'stashed'`
+  const lists = await Promise.all([person.read(`SELECT id FROM public.combatants WHERE ${mine} AND source IN ('created','bracket')`), person.read(`SELECT id FROM public.arenas WHERE ${mine}`)])
+  return lists.flat().map(row => row.id)
+}
+await check('what a player writes for a bracket is in their Stash whether or not it finishes', async () => {
+  const table = await entered()
+  const { id, host, owner, other, spectator } = table
+  const ids = KINDS.map(([kind]) => table.entry(kind).entry.id)
+  const holds = async when => { const stash = await stashOf(owner); for (const entry of ids) assert.ok(stash.includes(entry), when) }
+  await holds('while the draft is paused')
+  await host.now(id, 'end_early')
+  await holds('after an early end')
+  for (const [i, [kind]] of KINDS.entries()) assert.deepEqual(await seenBy(table, kind, ids[i]), onlyOwner, 'still a secret')
+  // Editing the original never rewrites the bracket.
+  await register(owner, `Stash ${id}`)
+  const edit = person => person.call(`public.eights_save_workshop_combatant(${sql(ids[0])}, 'Rewritten', 'New words', '{}', '{}', false)`)
+  for (const stranger of [other, spectator]) await assert.rejects(edit(stranger))
+  await edit(owner)
+  assert.equal((await stats(ids[0])).name, 'Rewritten')
+  const view = await host.now(id, 'reopen')
+  for (const [i, [kind]] of KINDS.entries()) assert.ok(view.draft.review.some(s => s.kind === kind && s.entry?.id === ids[i] && s.entry.name !== 'Rewritten'), 'the field is as it was')
+  await finish(table, ids[0])
+  const row = await stats(ids[0])
+  assert.deepEqual([row.source, row.status, row.wins], ['bracket', 'published', 2])
+})
+await check('evolved forms and old favorites do not turn into Stash creations', async () => {
+  const table = await playing()
+  const round = await win(table, { evolution: { name: `Grown ${table.id}`, bio: '' } })
+  assert.equal((await stats(round.evolution.toId)).source, 'game')
+  const drafted = await entered()
+  const pick = await stashRow(drafted.owner, 'combatant', `Classic pick ${drafted.id}`)
+  await secondBracket(drafted, 'combatant', pick)
+  assert.equal((await stats(pick)).source, 'game')
+})
+await check('a guest finds unfinished bracket work in their Stash after signing in', async () => {
+  const table = await entered()
+  const ids = KINDS.map(([kind]) => table.entry(kind).entry.id)
+  await table.host.now(table.id, 'end_early')
+  const account = await harness.guest()
+  await register(account, `Linked ${table.id}`)
+  await account.call(`public.eights_link_room_identity(${sql(table.id)}, ${sql(table.owner.token)}, ${(await account.view(table.id))._revision})`)
+  const stash = await stashOf(account)
+  for (const id of ids) assert.ok(stash.includes(id))
+  assert.deepEqual(await stashOf(table.owner), [])
+  const second = await secondBracket({ ...table, owner: account, people: [table.host, account] }, 'combatant', ids[0])
+  assert.equal((await account.view(second.id)).draft.mine.find(s => s.slotId === second.slot.slotId).entry.id, ids[0])
+})
 await check('upgrading a database that already played brackets', async () => {
   const current = harness
   harness = await startHarness({ before: '20261220050000' })
@@ -1375,6 +1424,10 @@ await check('upgrading a database that already played brackets', async () => {
     assert.deepEqual(await seenBy(drafted, 'arena', replaced), everyone)
     assert.deepEqual(await seenBy(stopped, 'arena', kept), onlyOwner)
     assert.deepEqual(await seenBy(stopped, 'combatant', reused), everyone)
+    // Older submissions join the Stash. An evolution stays where it was.
+    for (const entry of [reused, champion]) assert.equal((await stats(entry)).source, 'bracket')
+    assert.ok((await stashOf(stopped.owner)).includes(kept))
+    assert.equal((await stats(byNumber(before, 1).evolution.toId)).source, 'game')
     assert.deepEqual(await seenBy(elsewhere, 'combatant', champion), everyone)
     assert.deepEqual(await seenBy(elsewhere, 'arena', shown), everyone)
     const record = await stranded.spectator.view(stranded.id)

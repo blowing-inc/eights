@@ -64,6 +64,8 @@ export default function BracketsDraft({ view, act, api, playerId, presentIds, is
   }, [api, isGuest, isPlayer])
 
   const mine = draft.mine || []
+  // The Stash also holds what this player just entered here, and nothing can enter twice.
+  const entered = new Set(mine.map(slot => slot.entry?.id))
   const remaining = mine.filter(slot => !['submitted', 'approved'].includes(slot.status))
   const left = remaining.length
   const heading = useRef(null)
@@ -126,7 +128,7 @@ export default function BracketsDraft({ view, act, api, playerId, presentIds, is
         <p className="bk-note">There are fewer assignments than players. You still vote, write and argue like everyone else, and you can take on anything that lands on the Block.</p></div>}
       {isGuest && isPlayer && <p className="bk-note">Playing as a guest. <button type="button" className="bk-link" onClick={onLogin}>Log in</button> to keep your creations across devices.</p>}
       <div className="bk-stack" inert={sending}>
-        {mine.map(slot => <Assignment key={slot.slotId} {...{ slot, view, act, api, playerId, holding, onDraw, register }} stash={stash[slot.kind]} />)}
+        {mine.map(slot => <Assignment key={slot.slotId} {...{ slot, view, act, api, playerId, holding, onDraw, register }} stash={stash[slot.kind].filter(item => !entered.has(item.id))} />)}
       </div>
       {left > 0 && <div className="bk-row">
         <Button kind="primary" disabled={sending || remaining.some(slot => !forms[slot.slotId])} onClick={submitAll}>{sending ? 'Submitting…' : 'Submit all'}</Button>
