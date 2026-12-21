@@ -32,6 +32,7 @@ export const test = base.extend({
     const actors = new WeakMap()
     const pages = []
     const trouble = []
+    const waiting = new Map()
     // `as` opens another device for someone already seated.
     async function seat({ username, guestName, phone, superHost, as } = {}) {
       let actor = actors.get(as)
@@ -54,14 +55,23 @@ export const test = base.extend({
       page.setDefaultTimeout(12_000)
       // Paths only, so a report never holds a credential.
       const note = (what, url) => trouble.push(new Date().toISOString() + ' page ' + pages.indexOf(page) + ' ' + what + (url ? ' ' + new URL(url).pathname : ''))
-      page.on('requestfailed', request => note(request.failure()?.errorText, request.url()))
+      page.on('request', request => waiting.set(request, { page, since: Date.now() }))
+      page.on('requestfinished', request => waiting.delete(request))
+      page.on('requestfailed', request => {
+        waiting.delete(request)
+        note(request.failure()?.errorText, request.url())
+      })
       page.on('pageerror', error => note('page error: ' + error.message))
       return page
     }
     try {
       await provide({ seat, actor: page => actors.get(page) })
     } finally {
-      if (test.info().errors.length) await test.info().attach('Failed requests and page errors', { body: trouble.join('\n') || 'None', contentType: 'text/plain' })
+      if (test.info().errors.length) {
+        for (const [request, { page, since }] of waiting) if (!page.isClosed())
+          trouble.push('page ' + pages.indexOf(page) + ' still waiting after ' + (Date.now() - since) + ' ms ' + new URL(request.url()).pathname)
+        await test.info().attach('Failed and unfinished requests', { body: trouble.join('\n') || 'None', contentType: 'text/plain' })
+      }
       for (const page of pages) {
         if (!page.isClosed() && test.info().errors.length) await capture(page, 'Last screen ' + pages.indexOf(page))
         await page.close()
