@@ -275,7 +275,7 @@ function SeriesRow({ item, onSelect, playerId }) {
                       {AWARD_TYPE_LABELS[a.type] || a.type}
                       {a.co_award && <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginLeft: 4 }}>(shared)</span>}
                     </span>
-                    <span style={{ color: 'var(--color-text-primary)', fontWeight: 500, marginLeft: 12 }}>
+                    <span style={{ color: 'var(--color-text-primary)', fontWeight: 500, marginLeft: 12, textAlign: 'right', overflowWrap: 'anywhere' }}>
                       {a.recipient_name}
                       {a.value != null && <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginLeft: 4 }}>{a.value}</span>}
                     </span>

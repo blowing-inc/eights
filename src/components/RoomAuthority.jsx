@@ -102,7 +102,7 @@ export default function RoomAuthority({ room, playerId, setRoom, spectating, onN
   if (sessionEnded) return <div role="alert" style={{ padding: 12 }}>
     This session ended. Reload to sign in or ask the host for a new guest link. <button onClick={() => window.location.reload()}>Reload</button>
   </div>
-  if (offline) return <div role="status" className={inRound ? 'room-authority in-round' : undefined}>Checking the host connection…</div>
+  if (offline) return <div role="status" className={inRound ? 'room-authority in-round' : undefined} style={inRound ? undefined : { padding: '0 1rem', textAlign: 'center' }}>Checking the host connection…</div>
   const actingHost = (room.players || []).find(player => player.id === status?.acting_host_id)
   const canClaim = !spectating && !isHost && status?.can_claim && status.host_id === room.host
   if (!actingHost && !canClaim && !(isHost && candidates.length) && !error) return null

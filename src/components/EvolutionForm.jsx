@@ -28,7 +28,7 @@ export default function EvolutionForm({ winner, onSubmit, onCancel, cancelLabel 
 
       <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginBottom: 3 }}>New name</div>
       <input
-        style={{ ...inp(), margin: '0 0 4px', fontSize: 14, borderColor: error ? 'var(--color-border-danger)' : undefined }}
+        style={{ ...inp(), margin: '0 0 4px', borderColor: error ? 'var(--color-border-danger)' : undefined }}
         value={name}
         onChange={e => setName(e.target.value)}
         placeholder={winner.name}
@@ -40,7 +40,7 @@ export default function EvolutionForm({ winner, onSubmit, onCancel, cancelLabel 
 
       <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginBottom: 3 }}>Bio for the evolved form</div>
       <textarea
-        style={{ ...inp(), margin: 0, resize: 'none', height: 68, fontSize: 13, width: '100%' }}
+        style={{ ...inp(), margin: 0, resize: 'vertical', height: 96, width: '100%' }}
         value={bio}
         onChange={e => setBio(e.target.value)}
         placeholder="What happened to them? What did they become?"

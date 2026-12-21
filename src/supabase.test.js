@@ -1,17 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const { rpc, invoke } = vi.hoisted(() => ({ rpc: vi.fn(), invoke: vi.fn() }))
+const { rpc, invoke, from } = vi.hoisted(() => ({ rpc: vi.fn(), invoke: vi.fn(), from: vi.fn() }))
 vi.mock('@supabase/supabase-js', () => ({
-  createClient: () => ({ rpc, functions: { invoke } }),
+  createClient: () => ({ rpc, from, functions: { invoke } }),
 }))
 
-import { adminExportData, sset } from './supabase.js'
+import { adminExportData, getCombatantGroupIds, sset } from './supabase.js'
 
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   rpc.mockReset()
   invoke.mockReset()
+  from.mockReset()
 })
 
 describe('room saving', () => {
@@ -31,6 +32,20 @@ describe('room saving', () => {
     rpc.mockResolvedValue({ error: failure })
     await expect(sset('room:ABC', { id: 'ABC' })).rejects.toBe(failure)
     expect(dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'eights:room-save-failed' }))
+  })
+})
+
+describe('combatant groups', () => {
+  const reads = result => from.mockReturnValue({ select: () => ({ eq: () => result }) })
+
+  it('tells a combatant with no groups from one whose groups could not be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    reads(Promise.resolve({ data: [], error: null }))
+    await expect(getCombatantGroupIds('moss')).resolves.toEqual([])
+    reads(Promise.resolve({ data: null, error: new Error('no') }))
+    await expect(getCombatantGroupIds('moss')).resolves.toBeNull()
+    reads(Promise.reject(new Error('offline')))
+    await expect(getCombatantGroupIds('moss')).resolves.toBeNull()
   })
 })
 

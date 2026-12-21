@@ -50,7 +50,7 @@ export function buildResolved(outcome, { count = 3, roster = 2, round, settings,
 export const outcome = page => page.locator('.round-outcome')
 export const marks = page => cards(page).evaluateAll(all => all.map(el => el.querySelector('.matchup-result')?.innerText.replace(/^\W+/, '') ?? null))
 export const decisions = page => page.getByRole('region', { name: 'Round decisions' })
-export const review = page => page.getByRole('dialog', { name: 'Battle review' })
+export const review = page => page.getByRole('dialog', { name: 'Game review' })
 export const pager = page => page.getByRole('region', { name: 'Rounds' })
 
 export async function goHome(page) {

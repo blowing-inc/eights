@@ -172,7 +172,7 @@ test('Workshop protects dirty edits through canceled navigation and a failed sav
   await page.route('**/rest/v1/combatants?*id=eq.*', (route, request) =>
     new URL(request.url()).searchParams.has('id') ? route.fulfill({ json: [] }) : route.fallback())
   await page.reload()
-  await button(page, /My Workshop/).click()
+  await button(page, /The Workshop/).click()
   const add = button(page, /New combatant/)
   await add.click()
   const field = page.getByPlaceholder('What is this fighter called?')
@@ -661,7 +661,7 @@ test('an original changed elsewhere is not overwritten from the Workshop or its 
     return route.fulfill({ json: request.headers().accept?.includes('vnd.pgrst.object') ? row : [row] })
   })
   await page.reload()
-  await button(page, /My Workshop/).click()
+  await button(page, /The Workshop/).click()
   await button(page, 'Edit').click()
   await page.getByPlaceholder(/Give them a line/).fill('Written blind')
   await button(page, 'Save').click()

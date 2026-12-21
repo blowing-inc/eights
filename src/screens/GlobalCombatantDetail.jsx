@@ -1,6 +1,6 @@
 import { Download } from 'lucide-react'
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
 import TagChips from '../components/TagChips.jsx'
 import TagInput from '../components/TagInput.jsx'
@@ -250,12 +250,17 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
   const [shHofOpen,     setShHofOpen]     = useState(false)
   const [shHofNote,     setShHofNote]     = useState('')
   const [shHofSaving,   setShHofSaving]   = useState(false)
+  const [shHofError,    setShHofError]    = useState('')
   const [shNoteEdit,    setShNoteEdit]    = useState(false)
   const [shNoteVal,     setShNoteVal]     = useState('')
   const [shGroupOpen,   setShGroupOpen]   = useState(false)
-  const [shGroupIds,    setShGroupIds]    = useState(null)  // null = not loaded
+  const [shGroupIds,    setShGroupIds]    = useState(null)
+  const [shSavedGroupIds, setShSavedGroupIds] = useState(null)  // null = not loaded
+  const [shGroupLoadFailed, setShGroupLoadFailed] = useState(false)
+  const shGroupLoad = useRef(null)  // the read still wanted. Cancel or a newer read replaces it
   const [shAllGroups,   setShAllGroups]   = useState(null)
   const [shGroupSaving, setShGroupSaving] = useState(false)
+  const [shGroupError,  setShGroupError]  = useState('')
 
   const [combatantAwards, setCombatantAwards] = useState([])
 
@@ -350,9 +355,20 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
 
   async function shSaveTags() {
     setShTagSaving(true)
-    await superHostSetEntityTags('combatants', c.id, shEditTags)
-    setC(prev => ({ ...prev, tags: shEditTags }))
-    setShTagSaving(false); setShTagEdit(false)
+    try {
+      await superHostSetEntityTags('combatants', c.id, shEditTags)
+      setC(prev => ({ ...prev, tags: shEditTags }))
+      setShTagEdit(false)
+    } catch {
+      // The shared save notice explains the failure. Keep the editor open to retry.
+    } finally {
+      setShTagSaving(false)
+    }
+  }
+
+  function finishHofSave(ok) {
+    setShHofSaving(false)
+    setShHofError(ok ? '' : 'Could not save the Hall of Fame change. Check your connection and try again.')
   }
 
   async function shInduct() {
@@ -362,39 +378,63 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
       setC(prev => ({ ...prev, hall_of_fame: true, inducted_at: new Date().toISOString(), inducted_by: playerName, induction_note: shHofNote }))
       setShHofOpen(false); setShHofNote('')
     }
-    setShHofSaving(false)
+    finishHofSave(ok)
   }
 
   async function shRemoveHof() {
     setShHofSaving(true)
     const ok = await superHostRemoveHoF(c.id, playerName)
     if (ok) setC(prev => ({ ...prev, hall_of_fame: false, removed_at: new Date().toISOString(), removed_by: playerName }))
-    setShHofSaving(false)
+    finishHofSave(ok)
   }
 
   async function shSaveNote() {
     setShHofSaving(true)
     const ok = await superHostEditHofNote(c.id, shNoteVal)
-    if (ok) setC(prev => ({ ...prev, induction_note: shNoteVal }))
-    setShHofSaving(false); setShNoteEdit(false)
+    if (ok) {
+      setC(prev => ({ ...prev, induction_note: shNoteVal }))
+      setShNoteEdit(false)
+    }
+    finishHofSave(ok)
   }
 
-  async function shOpenGroups() {
+  async function shLoadGroups() {
+    const request = Symbol()
+    shGroupLoad.current = request
+    setShGroupLoadFailed(false)
+    const [ids, groups] = await Promise.all([
+      getCombatantGroupIds(c.id),
+      listPublishedGroups(),
+    ])
+    if (request !== shGroupLoad.current) return
+    // Saving replaces the whole set, so never offer it for a list that did not load.
+    if (!ids) { setShGroupLoadFailed(true); return }
+    setShGroupIds(ids); setShSavedGroupIds(ids)
+    setShAllGroups(groups)
+  }
+
+  function shOpenGroups() {
     setShGroupOpen(true)
-    if (shGroupIds === null) {
-      const [ids, groups] = await Promise.all([
-        getCombatantGroupIds(c.id),
-        listPublishedGroups(),
-      ])
-      setShGroupIds(ids)
-      setShAllGroups(groups)
-    }
+    if (shSavedGroupIds === null) shLoadGroups()
   }
 
   async function shSaveGroups() {
     setShGroupSaving(true)
-    await setCombatantGroups(c.id, shGroupIds, playerId)
-    setShGroupSaving(false); setShGroupOpen(false)
+    const ok = await setCombatantGroups(c.id, shGroupIds)
+    setShGroupSaving(false)
+    setShGroupError(ok ? '' : 'Could not save the groups. Check your connection and try again.')
+    if (ok) {
+      // Cancel may have restored the older groups while this was saving.
+      setShGroupIds(shGroupIds); setShSavedGroupIds(shGroupIds)
+      setShGroupOpen(false)
+    }
+  }
+
+  // Restore the saved groups without another read.
+  function shCancelGroups() {
+    shGroupLoad.current = null
+    setShGroupOpen(false); setShGroupError('')
+    setShGroupIds(shSavedGroupIds)
   }
 
   if (roomOverlay) return <GameSummaryScreen {...roomOverlay} onClose={() => setRoomOverlay(null)} />
@@ -550,7 +590,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
             <label style={lbl}>Name</label>
             <input style={inp()} value={editName} onChange={e => setEditName(e.target.value)} placeholder="Name" />
             <label style={lbl}>Bio</label>
-            <textarea style={{ ...inp(), width: '100%', resize: 'none', height: 80 }} value={editBio} onChange={e => setEditBio(e.target.value)} placeholder="Bio (optional)" />
+            <textarea style={{ ...inp(), width: '100%', resize: 'vertical', height: 80 }} value={editBio} onChange={e => setEditBio(e.target.value)} placeholder="Bio (optional)" />
             <label style={{ ...lbl, marginTop: 4 }}>Tags</label>
             <TagInput value={editTags} onChange={setEditTags} />
             {confirmPending && (
@@ -673,7 +713,15 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
             </div>
             {shGroupOpen && (
               shAllGroups === null
-                ? <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0 }}>Loading…</p>
+                ? <>
+                    {shGroupLoadFailed
+                      ? <p role="alert" style={{ fontSize: 13, margin: '0 0 8px' }}>Could not load this combatant's groups. Nothing has changed.</p>
+                      : <p role="status" style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: '0 0 8px' }}>Loading groups…</p>}
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      {shGroupLoadFailed && <button onClick={shLoadGroups} style={{ ...btn('primary'), flex: 1, fontSize: 13, padding: '7px' }}>Try again</button>}
+                      <button onClick={shCancelGroups} style={{ ...btn(), flex: 1, fontSize: 13, padding: '7px' }}>Cancel</button>
+                    </div>
+                  </>
                 : shAllGroups.length === 0
                   ? <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0 }}>No published groups yet.</p>
                   : (
@@ -681,16 +729,17 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 8 }}>
                         {shAllGroups.map(g => (
                           <label key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer', padding: '4px 0' }}>
-                            <input type="checkbox" checked={(shGroupIds || []).includes(g.id)}
+                            <input type="checkbox" disabled={shGroupSaving} checked={(shGroupIds || []).includes(g.id)}
                               onChange={e => setShGroupIds(ids => e.target.checked ? [...(ids || []), g.id] : (ids || []).filter(id => id !== g.id))}
                             />
                             {g.name}
                           </label>
                         ))}
                       </div>
+                      {shGroupError && <p role="alert" style={{ fontSize: 13, margin: '0 0 6px' }}>{shGroupError}</p>}
                       <div style={{ display: 'flex', gap: 8 }}>
                         <button onClick={shSaveGroups} disabled={shGroupSaving} style={{ ...btn('primary'), flex: 1, fontSize: 13, padding: '7px' }}>{shGroupSaving ? 'Saving…' : 'Save'}</button>
-                        <button onClick={() => setShGroupOpen(false)} style={{ ...btn(), flex: 1, fontSize: 13, padding: '7px' }}>Cancel</button>
+                        <button onClick={shCancelGroups} style={{ ...btn(), flex: 1, fontSize: 13, padding: '7px' }}>Cancel</button>
                       </div>
                     </>
                   )
@@ -711,6 +760,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
                 }
               </div>
             </div>
+            {shHofError && <p role="alert" style={{ fontSize: 13, margin: '0 0 6px' }}>{shHofError}</p>}
             {/* Induction record — visible whether currently inducted or previously removed */}
             {c.inducted_at && !shNoteEdit && (
               <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 4px' }}>
@@ -730,28 +780,28 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
             {shNoteEdit && (
               <>
                 <input
-                  style={{ ...inp(), fontSize: 13, marginBottom: 6 }}
+                  style={{ ...inp(), marginBottom: 6 }}
                   placeholder="Induction note (optional)"
                   value={shNoteVal}
                   onChange={e => setShNoteVal(e.target.value)}
                 />
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button onClick={shSaveNote} disabled={shHofSaving} style={{ ...btn('primary'), flex: 1, fontSize: 13, padding: '7px' }}>{shHofSaving ? 'Saving…' : 'Save note'}</button>
-                  <button onClick={() => setShNoteEdit(false)} style={{ ...btn(), flex: 1, fontSize: 13, padding: '7px' }}>Cancel</button>
+                  <button onClick={() => { setShNoteEdit(false); setShHofError('') }} style={{ ...btn(), flex: 1, fontSize: 13, padding: '7px' }}>Cancel</button>
                 </div>
               </>
             )}
             {!c.hall_of_fame && shHofOpen && (
               <>
                 <input
-                  style={{ ...inp(), fontSize: 13, marginBottom: 6 }}
+                  style={{ ...inp(), marginBottom: 6 }}
                   placeholder="Induction note (optional)"
                   value={shHofNote}
                   onChange={e => setShHofNote(e.target.value)}
                 />
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button onClick={shInduct} disabled={shHofSaving} style={{ ...btn('primary'), flex: 1, fontSize: 13, padding: '7px' }}>{shHofSaving ? 'Inducting…' : 'Confirm induction'}</button>
-                  <button onClick={() => { setShHofOpen(false); setShHofNote('') }} style={{ ...btn(), flex: 1, fontSize: 13, padding: '7px' }}>Cancel</button>
+                  <button onClick={() => { setShHofOpen(false); setShHofNote(''); setShHofError('') }} style={{ ...btn(), flex: 1, fontSize: 13, padding: '7px' }}>Cancel</button>
                 </div>
               </>
             )}

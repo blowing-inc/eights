@@ -159,16 +159,28 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
 
   async function shSaveTags() {
     setShTagSaving(true)
-    await superHostSetEntityTags('arenas', arena.id, shEditTags)
-    setFull(prev => prev ? { ...prev, tags: shEditTags } : prev)
-    setShTagSaving(false); setShTagEdit(false)
+    try {
+      await superHostSetEntityTags('arenas', arena.id, shEditTags)
+      setFull(prev => prev ? { ...prev, tags: shEditTags } : prev)
+      setShTagEdit(false)
+    } catch {
+      // The shared save notice explains the failure. Keep the editor open to retry.
+    } finally {
+      setShTagSaving(false)
+    }
   }
 
   async function shSavePools() {
     setShPoolSaving(true)
-    await superHostSetArenaPools(arena.id, shEditPools)
-    setFull(prev => prev ? { ...prev, pools: shEditPools } : prev)
-    setShPoolSaving(false); setShPoolEdit(false)
+    try {
+      await superHostSetArenaPools(arena.id, shEditPools)
+      setFull(prev => prev ? { ...prev, pools: shEditPools } : prev)
+      setShPoolEdit(false)
+    } catch {
+      // The shared save notice explains the failure. Keep the editor open to retry.
+    } finally {
+      setShPoolSaving(false)
+    }
   }
 
   // Build timeline: creation + edits from bio_history + variant births from lineage

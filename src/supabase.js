@@ -1083,16 +1083,17 @@ export async function getGroupsForPicker(ownerId) {
   } catch (e) { console.error('getGroupsForPicker exception', e); return [] }
 }
 
-// Fetch group_ids for a combatant — used when opening the edit form.
+// Fetch group_ids for a combatant, for an editor that will replace the whole set.
+// null means the read failed. An empty list means the combatant has no groups.
 export async function getCombatantGroupIds(combatantId) {
   try {
     const { data, error } = await supabase
       .from('combatant_groups')
       .select('group_id')
       .eq('combatant_id', combatantId)
-    if (error) { console.error('getCombatantGroupIds error', error); return [] }
+    if (error) { console.error('getCombatantGroupIds error', error); return null }
     return (data || []).map(r => r.group_id)
-  } catch (e) { console.error('getCombatantGroupIds exception', e); return [] }
+  } catch (e) { console.error('getCombatantGroupIds exception', e); return null }
 }
 
 // Replace all group memberships for a combatant.

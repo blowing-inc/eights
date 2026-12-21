@@ -49,7 +49,7 @@ export default function CombatantsTab() {
       <hr style={{ border: 'none', borderTop: '0.5px solid var(--color-border-tertiary)', margin: '1.5rem 0' }} />
       <div style={{ display: 'flex', gap: 8, marginBottom: '1rem' }}>
         <input
-          style={{ ...inp(), margin: 0, flex: 1, fontSize: 14 }}
+          style={{ ...inp(), margin: 0, flex: 1 }}
           placeholder="Search combatants (name)…"
           value={query}
           onChange={e => setQuery(e.target.value)}
@@ -99,8 +99,8 @@ export default function CombatantsTab() {
 
               {isEditing && (
                 <div style={{ padding: '0 14px 12px', borderTop: '0.5px solid var(--color-border-tertiary)' }}>
-                  <input style={{ ...inp(), margin: '10px 0 8px', fontSize: 14 }} value={editName} onChange={e => setEditName(e.target.value)} placeholder="Name" />
-                  <textarea style={{ ...inp(), margin: 0, resize: 'none', height: 60, fontSize: 13, width: '100%' }} value={editBio} onChange={e => setEditBio(e.target.value)} placeholder="Bio (optional)" />
+                  <input style={{ ...inp(), margin: '10px 0 8px' }} value={editName} onChange={e => setEditName(e.target.value)} placeholder="Name" />
+                  <textarea style={{ ...inp(), margin: 0, resize: 'vertical', height: 60, width: '100%' }} value={editBio} onChange={e => setEditBio(e.target.value)} placeholder="Bio (optional)" />
                   <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
                     <button onClick={() => saveEdit(c)} disabled={saving}
                       style={{ ...btn('primary'), flex: 1, fontSize: 13, padding: '7px' }}>{saving ? 'Saving…' : 'Save'}</button>
@@ -112,7 +112,7 @@ export default function CombatantsTab() {
               {isConfirm && (
                 <div style={{ padding: '8px 14px 12px', borderTop: '0.5px solid var(--color-border-danger)', background: 'var(--color-background-danger)' }}>
                   <p style={{ fontSize: 12, color: 'var(--color-text-danger)', margin: '0 0 8px' }}>
-                    Delete "{c.name}" permanently? This removes it from the bestiary and all stats.
+                    Delete "{c.name}" permanently? This removes it from The Cast and all stats.
                   </p>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button onClick={() => doDelete(c)} disabled={saving}
@@ -168,14 +168,14 @@ function TagMerge() {
       </p>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' }}>
         <input
-          style={{ ...inp(), margin: 0, flex: 1, minWidth: 120, fontSize: 14 }}
+          style={{ ...inp(), margin: 0, flex: 1, minWidth: 210 }}
           placeholder="Old tag (e.g. spoooky)"
           value={oldTag}
           onChange={e => setOldTag(e.target.value)}
         />
         <span style={{ fontSize: 14, color: 'var(--color-text-tertiary)', paddingTop: 10 }}>→</span>
         <input
-          style={{ ...inp(), margin: 0, flex: 1, minWidth: 120, fontSize: 14 }}
+          style={{ ...inp(), margin: 0, flex: 1, minWidth: 210 }}
           placeholder="New tag (e.g. spooky)"
           value={newTag}
           onChange={e => setNewTag(e.target.value)}

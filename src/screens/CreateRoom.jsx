@@ -185,7 +185,7 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
         <Choices label="Game" name="game-mode" options={MODES} value={mode} onChange={setMode} />
       </div>}
 
-      {mode === 'brackets' ? <div className="room-mode">
+      {mode === 'brackets' ? <div className="room-mode" style={{ margin: '1.25rem 0' }}>
         <BracketsSettings value={bracket} onChange={setBracket} api={library} />
       </div> : <>
       <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '1.5rem 0 0' }}>Settings</h3>
@@ -271,7 +271,7 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
             ) : (
               <>
                 <input
-                  style={{ ...inp(), margin: '0 0 6px', fontSize: 14 }}
+                  style={{ ...inp(), margin: '12px 0 6px' }}
                   value={arenaSearch}
                   onChange={e => setArenaSearch(e.target.value)}
                   placeholder="Search arenas…"
@@ -314,7 +314,7 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
         {/* Random pool mode: pool selector + series exclusion */}
         {settings.arenaMode === 'random-pool' && (
           <div>
-            <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginBottom: 6 }}>Pool</div>
+            <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '12px 0 6px' }}>Pool</div>
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 12 }}>
               {POOL_OPTIONS.map(({ value, label }) => (
                 <button
@@ -350,7 +350,7 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
             ) : (
               <>
                 <input
-                  style={{ ...inp(), margin: '0 0 6px', fontSize: 14 }}
+                  style={{ ...inp(), margin: '12px 0 6px' }}
                   value={playlistSearch}
                   onChange={e => setPlaylistSearch(e.target.value)}
                   placeholder="Search playlists…"

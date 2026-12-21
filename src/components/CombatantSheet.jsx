@@ -344,7 +344,7 @@ function GlobalView({ combatant: init, playerId, playerName, onDraw, onViewComba
             <label style={lbl}>Name</label>
             <input aria-label="Combatant name" disabled={saving} style={inp()} value={editName} onChange={e => setEditName(e.target.value)} />
             <label style={lbl}>Bio</label>
-            <textarea aria-label="Bio" disabled={saving} style={{ ...inp(), width: '100%', resize: 'none', height: 72 }} value={editBio} onChange={e => setEditBio(e.target.value)} />
+            <textarea aria-label="Bio" disabled={saving} style={{ ...inp(), width: '100%', resize: 'vertical', height: 72 }} value={editBio} onChange={e => setEditBio(e.target.value)} />
             {confirmPending && (
               <p role="status" style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '8px 0', padding: '8px 10px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-secondary)' }}>
                 This combatant is published — edits become part of the permanent record.

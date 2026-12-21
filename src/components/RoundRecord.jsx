@@ -41,10 +41,10 @@ export function RoundReview({ room, showSheet, onClose }) {
   // Use only snapshots the host has revealed. Never enumerate draft slots.
   const rounds = room.rounds.slice(0, room.currentRound).reverse()
   const [selected, setSelected] = useState(rounds[0]?.id)
-  return <Modal label="Battle review" onDismiss={onClose}>
+  return <Modal label="Game review" onDismiss={onClose}>
     <div className="sheet-backdrop" onClick={onClose}>
       <section className="review-panel battle-review" onClick={event => event.stopPropagation()}>
-        <header><h2>Battle review</h2><button className="round-button" onClick={onClose}>Close</button></header>
+        <header><h2>Game review</h2><button className="round-button" onClick={onClose}>Close</button></header>
         <div className="review-list">
         {!rounds.length && <p>No rounds revealed yet.</p>}
         {rounds.map(r => <div key={r.id} className="review-round">

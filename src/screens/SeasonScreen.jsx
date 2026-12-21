@@ -23,7 +23,7 @@ function ToggleRow({ label, description, value, onToggle }) {
 
 function StatusBadge({ status }) {
   const style = {
-    fontSize: 11, padding: '2px 8px', borderRadius: 99, fontWeight: 500,
+    fontSize: 11, padding: '2px 8px', borderRadius: 99, fontWeight: 500, whiteSpace: 'nowrap', flexShrink: 0,
     ...(status === 'active'
       ? { background: 'var(--color-background-success)', color: 'var(--color-text-success)', border: '0.5px solid var(--color-border-success)' }
       : status === 'ended'
@@ -359,7 +359,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
                         {AWARD_TYPE_LABELS[a.type] || a.type}
                         {a.co_award && <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginLeft: 4 }}>(shared)</span>}
                       </span>
-                      <span style={{ color: 'var(--color-text-primary)', fontWeight: 500, marginLeft: 12 }}>
+                      <span style={{ color: 'var(--color-text-primary)', fontWeight: 500, marginLeft: 12, textAlign: 'right', overflowWrap: 'anywhere' }}>
                         {a.recipient_name}
                         {a.value != null && <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginLeft: 4 }}>{a.value}</span>}
                       </span>
@@ -377,7 +377,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
             )}
 
             {season.votes?.favoriteCombatantAwardId && (
-              <>
+              <div style={{ display: 'grid', gap: 10 }}>
                 <VotingPanel
                   key={season.votes.favoriteCombatantAwardId}
                   awardId={season.votes.favoriteCombatantAwardId}
@@ -401,7 +401,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
                     isHost={isCreator}
                   />
                 )}
-              </>
+              </div>
             )}
           </div>
         )

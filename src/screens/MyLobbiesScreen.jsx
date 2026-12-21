@@ -87,7 +87,7 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
               </div>
             ) : (
               <button onClick={() => onEnter(r)} style={{ ...btn(isMyTurn || bracketPhase || r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'primary' : 'ghost'), padding: '8px 14px', fontSize: 13 }}>
-                {isMyTurn ? 'Rejoin — your turn ⚔️' : bracketPhase ? 'Rejoin bracket ⚔️' : r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'Rejoin battle ⚔️' : 'Rejoin'}
+                {isMyTurn ? 'Rejoin — your turn ⚔️' : bracketPhase ? 'Rejoin bracket ⚔️' : r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'Rejoin game ⚔️' : 'Rejoin'}
               </button>
             )}
           </div>

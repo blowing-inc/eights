@@ -373,7 +373,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
                 value={inviteQuery}
                 onChange={e => setInviteQuery(e.target.value)}
                 placeholder="Search by username…"
-                style={{ flex: 1, padding: '10px 14px', background: 'var(--color-background-secondary)', border: 'none', outline: 'none', fontSize: 14, color: 'var(--color-text-primary)' }}
+                style={{ flex: 1, padding: '10px 14px', background: 'var(--color-background-secondary)', border: 'none', outlineOffset: -3, minWidth: 0, color: 'var(--color-text-primary)' }}
               />
               <button
                 onClick={closeInvitePanel}

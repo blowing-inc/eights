@@ -98,8 +98,8 @@ const copies = page => page.evaluate(() => new Promise(resolve => {
   }
 }))
 async function workshop(page) {
-  await button(page, /My Workshop/).click()
-  await expect(page.getByRole('heading', { name: 'My Workshop' })).toBeVisible()
+  await button(page, /The Workshop/).click()
+  await expect(page.getByRole('heading', { name: 'The Workshop' })).toBeVisible()
 }
 const newForm = async page => { await button(page, '+ New combatant').click(); await expect(page.getByRole('heading', { name: 'New combatant' })).toBeVisible() }
 const name = page => page.getByPlaceholder('What is this fighter called?')

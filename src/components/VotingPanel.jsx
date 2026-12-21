@@ -34,7 +34,7 @@ export default function VotingPanel({ awardId, label, playerId, isHost, onPendin
     return () => { request.current = null; clearInterval(timer); unsubscribe() }
   }, [awardId, refresh, resolved])
 
-  const retry = loadError && <p role="alert">{loadError} <button onClick={refresh}>Retry</button></p>
+  const retry = loadError && <p role="alert">{loadError} <button style={{ ...btn('ghost'), fontSize: 13, padding: '7px 12px' }} onClick={refresh}>Retry</button></p>
   if (!award) return retry || <p>Loading {label}…</p>
   if (resolved) return <VotingResult award={award} label={label} />
 
@@ -78,7 +78,7 @@ export default function VotingPanel({ awardId, label, playerId, isHost, onPendin
         <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)' }}>
           {phase === 'runoff' ? `${label} — Tiebreaker` : label}
         </div>
-        <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>
+        <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', whiteSpace: 'nowrap', marginLeft: 8 }}>
           {lockedCount} of {totalVoters} locked in
         </div>
       </div>

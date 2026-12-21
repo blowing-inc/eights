@@ -327,7 +327,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         {room.devMode && <DevBanner />}
         {connections}
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, margin: '0 0 1.5rem' }}>
-          The series is over. Run any votes before closing it out.
+          {isSeriesOwner ? 'The series is over. Run any votes before closing it out.' : 'The series is over. Cast your votes before it closes.'}
         </p>
 
         {awardError && <p role="alert">{awardError}</p>}
@@ -593,7 +593,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
               onDraw={canDraw(i) ? () => holding.onHold(draftSlot(room.id, i)) : undefined} onRemove={() => removeDrawing(i)}
               note={isOthers(i) ? 'This combatant belongs to another player, so your drawing cannot be used for it.' : 'Only on this device until you lock in or stash.'}>
             <textarea
-              style={{ ...inp(), margin: 0, width: '100%', resize: 'none', height: 52, fontSize: 13, ...(biosRequired && !bios[i].trim() ? { borderColor: 'var(--color-border-warning)' } : {}) }}
+              style={{ ...inp(), margin: 0, width: '100%', resize: 'vertical', height: 76, ...(biosRequired && !bios[i].trim() ? { borderColor: 'var(--color-border-warning)' } : {}) }}
               aria-label={`Bio for combatant ${i + 1}`} placeholder={biosRequired ? 'Bio (required)' : 'Bio (optional)'}
               value={bios[i]}
               onChange={e => { const b = [...bios]; b[i] = e.target.value; setBios(b) }}

@@ -37,7 +37,7 @@ function PinResetSection() {
       <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 10px' }}>Reset PIN</h3>
       {msg && <Notice msg={msg} />}
       <input
-        style={{ ...inp(), marginBottom: '1rem', fontSize: 14 }}
+        style={{ ...inp(), marginBottom: '1rem' }}
         placeholder="Search by username…"
         value={search}
         onChange={e => setSearch(e.target.value)}
@@ -119,7 +119,7 @@ function MergeSection() {
             <select id="merge-keep"
               value={keepId}
               onChange={e => { setKeepId(e.target.value); setPreview(null) }}
-              style={{ ...inp(), margin: 0, fontSize: 14 }}
+              style={{ ...inp(), margin: 0 }}
             >
               <option value="">— select account to keep —</option>
               {users.filter(u => u.id !== dropId).map(u => (
@@ -132,7 +132,7 @@ function MergeSection() {
             <select id="merge-drop"
               value={dropId}
               onChange={e => { setDropId(e.target.value); setPreview(null) }}
-              style={{ ...inp(), margin: 0, fontSize: 14 }}
+              style={{ ...inp(), margin: 0 }}
             >
               <option value="">— select account to remove —</option>
               {users.filter(u => u.id !== keepId).map(u => (
@@ -232,7 +232,7 @@ function GuestSection() {
         <div>
           <label htmlFor="link-guest" style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 4 }}>Guest ID (from Inspector)</label>
           <input id="link-guest"
-            style={{ ...inp(), margin: 0, fontSize: 13, fontFamily: 'monospace' }}
+            style={{ ...inp(), margin: 0, fontFamily: 'monospace' }}
             placeholder="e.g. abc1234"
             value={guestId}
             disabled={loading || linking}
@@ -245,7 +245,7 @@ function GuestSection() {
             value={destId}
             disabled={loading || linking}
             onChange={e => { setDestId(e.target.value); setPreview(null) }}
-            style={{ ...inp(), margin: 0, fontSize: 14 }}
+            style={{ ...inp(), margin: 0 }}
           >
             <option value="">— select account —</option>
             {users.map(u => <option key={u.id} value={u.id}>{u.username}</option>)}
@@ -324,7 +324,7 @@ function SuperHostSection() {
       {msg && <Notice msg={msg} />}
       {error && <p style={{ fontSize: 13, color: 'var(--color-text-danger)', margin: '0 0 10px' }}>{error}</p>}
       <input
-        style={{ ...inp(), marginBottom: '1rem', fontSize: 14 }}
+        style={{ ...inp(), marginBottom: '1rem' }}
         placeholder="Search by username…"
         value={search}
         onChange={e => setSearch(e.target.value)}
