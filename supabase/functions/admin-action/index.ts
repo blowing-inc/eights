@@ -220,6 +220,9 @@ Deno.serve(async (req: Request) => {
         const { error } = await db.rpc('eights_admin_link_guest', {
           p_guest_id: guestId, p_user_id: userId, p_owner_name: ownerName, p_room_updates: roomUpdates,
         })
+        // As for a merge: a history that changed, or records that need a person to look, are not failures.
+        if (error?.code === '22023') return err(error.message, 409)
+        if (error?.code === '40001') return err(error.message, 409)
         if (error) throw error
         return ok()
       }

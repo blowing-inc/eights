@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { applyDraw, applyMerge, applyWinner, computeSeriesStandings, getCombatantsToPublish, undoRound } from '../src/gameLogic.js'
 import { json, startHarness } from './bracket-harness.js'
 
-const harness = await startHarness()
+let harness = await startHarness()
 const sql = value => `'${String(value).replaceAll("'", "''")}'`
 const admin = query => harness.admin(query)
 const rows = query => admin(`SELECT to_jsonb(q) FROM (${query}) q;`)
@@ -710,7 +710,7 @@ await check('a Playlist two championships share leaves The Cast only when the la
   assert.deepEqual([await playlistStatus(list), await playlistStatus(other)], ['published', 'stashed'])
 })
 
-await check('a fighter or arena already in The Cast from a Classic game stays when a championship that used it is reopened', async () => {
+await check('a fighter already in The Cast from a Classic game or The Workshop stays when a championship that used it is reopened', async () => {
   const people = await table([newId('Classic '), newId('Rival ')]), game = await classic(people, 1)
   await start(game); await settle(game, { win: 0 }); await complete(game)
   const fighter = (await load(game.id)).combatants[people[0].id][0].id
@@ -718,6 +718,13 @@ await check('a fighter or arena already in The Cast from a Classic game stays wh
   const bracket = await championship(people, { combatant: fighter })
   await reopen(bracket)
   assert.equal(await statusOf(fighter), 'published')
+  await assert.rejects(reopen(bracket), /not ended/, 'a second reopening is refused')
+  // One its owner published from The Workshop stays too.
+  const made = newId('ws-')
+  await people[0].call(`public.eights_save_workshop_combatant(${sql(made)}, 'Made Here', 'Words', '{}', '{}', true, 'published')`)
+  const second = await championship(people, { combatant: made })
+  await reopen(second)
+  assert.equal(await statusOf(made), 'published')
 })
 
 await check('reopening at the same moment another game makes a shared arena public keeps it public', async () => {
@@ -794,6 +801,52 @@ await check('a creation two championships share leaves The Cast only when the la
   assert.deepEqual(await status(), kept, 'publishing brings them back')
   await reopen(second)
   assert.deepEqual(await status(), gone)
+})
+
+await check('upgrading a database played on the previous schema', async () => {
+  const current = harness
+  harness = await startHarness({ before: '20261221000000' })
+  try {
+    // Two championships that share a Playlist and its arena, published on the old schema.
+    const people = await table([newId('Lister '), newId('Guest ')]), list = await playlistOf(people[0], 1)
+    const settings = { arenaSource: 'playlist', playlistId: list, arenaCount: 1 }
+    const first = await championship(people, {}, { settings }), second = await championship(people, {}, { settings })
+    // A guest who handed a game on, watched another and is part way through a draft.
+    const [guest] = await table([newId('Guest ')], false), [account, host] = await table([newId('Account '), newId('Host ')])
+    const handed = newId('IN'), watched = newId('IN'), drafting = newId('IN')
+    await save(guest, lobby(handed, guest, [guest, host]))
+    await guest.call(`public.eights_transfer_game_host(${sql(handed)}, ${sql(host.id)}, ${(await load(handed))._revision})`)
+    await save(host, lobby(watched, host, [host]))
+    await save(guest, { ...await load(watched), spectators: [seat(guest)] })
+    await save(host, { ...lobby(drafting, host, [host, guest]), mode: 'brackets', settings: { fieldSize: 4, arenaCount: 1 } })
+    await host.now(drafting, 'start_draft')
+    // An account with a membership it added, to be merged.
+    const [kept, dropped] = await table([newId('Kept '), newId('Dropped ')])
+    const group = newId('group-'), fighter = newId('mine-')
+    await asPerson(dropped, `INSERT INTO public.groups (id, name, owner_id, owner_name) VALUES (${sql(group)}, 'Crew', ${sql(dropped.id)}, 'x')`)
+    await asPerson(dropped, `INSERT INTO public.combatants (id, name, owner_id, owner_name) VALUES (${sql(fighter)}, 'Mine', ${sql(dropped.id)}, 'x')`)
+    await dropped.call(`public.eights_replace_combatant_groups(${sql(fighter)}, ARRAY[${sql(group)}])`)
+
+    harness.upgrade()
+
+    // Reopening works on what the old schema recorded.
+    await reopen(first)
+    assert.equal(await playlistStatus(list), 'published', 'the second championship still holds the Playlist')
+    await reopen(second)
+    assert.equal(await playlistStatus(list), 'stashed')
+    // Games keep saving through the new entry points.
+    await save(host, { ...await load(watched), settings: { rosterSize: 2 } })
+    // Linking and merging reach everything the old schema stored.
+    const history = await rows(`SELECT id, revision FROM public.rooms WHERE data->'players' @> ${json([{ id: guest.id }])}`)
+    await admin(`SELECT to_jsonb(1) FROM public.eights_admin_link_guest(${sql(guest.id)}, ${sql(account.id)}, '', ${json(history.map(r => ({ id: r.id, data: { id: r.id, _revision: r.revision } })))});`)
+    assert.deepEqual(await traces(guest.id), [])
+    assert.equal((await account.view(drafting)).draft.mine.length > 0, true, 'the account holds the guest\'s draft')
+    await admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(dropped.id)}, ${sql(kept.id)}, '[]');`)
+    assert.deepEqual(await traces(dropped.id), [])
+  } finally {
+    harness.stop()
+    harness = current
+  }
 })
 
 harness.stop()
