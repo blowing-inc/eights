@@ -403,6 +403,17 @@ await check('reopening a championship leaves a fighter another finished game als
   assert.deepEqual([await statusOf(mine.id), await statusOf(theirs.id)], ['published', 'stashed'])
 })
 
+await check('a game that was never played does not keep a reopened fighter in The Cast', async () => {
+  for (const [name, ending] of Object.entries({ 'a cancelled draft': { cancelledAt: 2 }, 'a game closed before its first round': {} })) {
+    const people = await table([newId('Drafts '), newId('Rival ')]), bracket = await championship(people)
+    const mine = bracket.entries.find(c => c.ownerId === people[0].id), game = await classic(people, 1, [mine])
+    await save(game.host, { ...await load(game.id), phase: 'ended', ...ending })
+    assert.equal((await load(game.id)).combatants[people[0].id][0].id, mine.id, 'the roster is kept')
+    await reopen(bracket)
+    assert.equal(await statusOf(mine.id), 'stashed', name)
+  }
+})
+
 await check('a creation two championships share leaves The Cast only when the last one is reopened', async () => {
   const people = await table(['Shared', 'Between']), first = await championship(people)
   const fighter = first.entries[0].id, { arena } = first

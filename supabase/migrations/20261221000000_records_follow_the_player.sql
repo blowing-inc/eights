@@ -254,10 +254,12 @@ language sql set search_path = '' as $$
 $$;
 
 -- ── The Cast holds what was played ──────────────────────────────────────────
--- The finished games, other than this one, that are a record of this combatant or arena.
+-- The finished games, other than this one, that are a record of this combatant or arena. A
+-- cancelled draft keeps its roster but nobody in it fought.
 create function eights_private.finished_games_with(p_kind text, p_id text, p_except text) returns setof text
 language sql stable set search_path = '' as $$
-  select r.id from public.rooms r where r.id <> p_except and r.data->>'phase' = 'ended'
+  select r.id from public.rooms r where r.id <> p_except and r.data->>'phase' = 'ended' and r.data->>'cancelledAt' is null
+    and jsonb_typeof(r.data->'rounds') = 'array' and r.data->'rounds' <> '[]'
     and not coalesce((r.data->>'devMode')::boolean, false) and not coalesce((r.data->>'endedEarly')::boolean, false)
     and (r.data->>'mode' is distinct from 'brackets' or r.data->>'endedReason' = 'published')
     and case when p_kind = 'arena' then r.data->'rounds' @> jsonb_build_array(jsonb_build_object('arena', jsonb_build_object('id', p_id)))
