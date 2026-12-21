@@ -66,6 +66,7 @@ npm run test:portraits -- -g "lost replies"
 - **Lint.** `npm run lint` always covers the repository, even with a path appended. Use `npx eslint <file>` to target. Warnings do not fail it. CSS and `supabase/functions/` are not linted.
 - **Coverage.** `npm run test:coverage` runs every unit test, including smoke tests and simulations. Do not also run `npm test` on the same revision. Its thresholds cover the pure modules listed in `vite.config.js`, so use `npm test` for a filtered run.
 - **Browser projects.** `test:browser` has `desktop` and `phone`. `test:visual` has `small`, `mobile`, `tablet` and `wide`, each with `-light` or `-dark`. `test:a11y` has only `small-dark` and `wide-light`. It scans the visual scenarios without comparing pixels.
+- **Results.** Browser runs write to the container's own disk, and `browser/run.js` copies everything to `test-results/` at the end. Chromium cancels downloads that land on a folder mounted from Windows.
 - **Offline fixtures.** Browser, visual, accessibility and performance suites simulate Supabase. They cannot prove permissions, saves or Realtime.
 - **Stack suites.** Each run starts and removes its own Supabase project. `test:stack` and `test:schema` take no filter. `test:portraits` always runs its API checks first, and a filter narrows only its browser tests. Allow several minutes for startup and real absence timers.
 - **Docker.** The runners call `docker` directly. Without it, record the suites as not run.
