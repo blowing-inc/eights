@@ -400,7 +400,10 @@ language sql stable set search_path = '' as $$
     and jsonb_typeof(r.data->'rounds') = 'array' and r.data->'rounds' <> '[]'
     and not coalesce((r.data->>'devMode')::boolean, false) and not coalesce((r.data->>'endedEarly')::boolean, false)
     and (r.data->>'mode' is distinct from 'brackets' or r.data->>'endedReason' = 'published')
-    and case when p_kind = 'arena' then r.data->'rounds' @> jsonb_build_array(jsonb_build_object('arena', jsonb_build_object('id', p_id)))
+    and case when p_kind = 'playlist' then case when r.data->>'mode' = 'brackets'
+        then r.data#>>'{settings,arenaSource}' is distinct from 'players' and r.data#>>'{settings,playlistId}' = p_id
+        else r.data#>>'{settings,arenaMode}' = 'playlist' and r.data#>>'{settings,arenaConfig,playlistId}' = p_id end
+      when p_kind = 'arena' then r.data->'rounds' @> jsonb_build_array(jsonb_build_object('arena', jsonb_build_object('id', p_id)))
       else r.data->'rounds' @> jsonb_build_array(jsonb_build_object('combatants', jsonb_build_array(jsonb_build_object('id', p_id))))
         or r.data->'rounds' @> jsonb_build_array(jsonb_build_object('evolution', jsonb_build_object('toId', p_id)))
         or r.data->'rounds' @> jsonb_build_array(jsonb_build_object('merge', jsonb_build_object('toId', p_id)))
@@ -459,15 +462,38 @@ create trigger stash_undone_forms after update of data on public.rooms for each 
     and jsonb_array_length(new.data->'rounds') < jsonb_array_length(old.data->'rounds'))
   execute function eights_private.stash_undone_forms();
 
+-- Whether something stays in The Cast depends on which other games are finished and public. So
+-- publishing, finishing a Classic game and reopening take turns: otherwise a reopening could miss a
+-- game being published at the same moment and take back what it shows. Each takes this lock before
+-- touching any creation; the only lock it may already hold is its own game's room.
+create function eights_private.hold_publication() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended('publication', 0));
+  return new;
+end;
+$$;
+create trigger hold_publication before update of data on public.rooms for each row
+  when (new.data->>'mode' is distinct from 'brackets' and new.data->>'phase' = 'ended' and old.data->>'phase' is distinct from 'ended')
+  execute function eights_private.hold_publication();
+alter function eights_private.bracket_publish(text) rename to publish_championship;
+create function eights_private.bracket_publish(p_room text) returns void
+language plpgsql set search_path = '' as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended('publication', 0));
+  perform eights_private.publish_championship(p_room);
+end;
+$$;
+
 -- Changed: reopening a championship leaves in The Cast whatever another finished game also played.
--- Only the bracket that published a creation lists it. If another published bracket played it too,
+-- Only the bracket that published a creation or Playlist lists it. If another published bracket played it too,
 -- that one takes over the listing, so reopening the last of them still takes the creation back.
 create or replace function public.eights_admin_reopen_bracket(p_room_id text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare b eights_private.brackets%rowtype; round jsonb; made record; heir text;
 begin
-  -- Two reopenings at once could each count on the other bracket to keep a shared creation.
-  perform pg_advisory_xact_lock(hashtextextended('reopen_bracket', 0));
+  -- See eights_private.hold_publication.
+  perform pg_advisory_xact_lock(hashtextextended('publication', 0));
   perform 1 from public.rooms where id = p_room_id for update;
   select * into b from eights_private.brackets where room_id = p_room_id;
   if b.phase is distinct from 'ended' then raise exception 'This bracket is not ended' using errcode = '22023'; end if;
@@ -475,7 +501,8 @@ begin
   else
     for round in select value from jsonb_array_elements(b.publication->'stats') loop perform eights_private.apply_round_stats(round, -1); end loop;
     for made in select 'combatant' kind, 'combatants' list, value id from jsonb_array_elements_text(b.publication->'combatants')
-        union all select 'arena', 'arenas', value from jsonb_array_elements_text(b.publication->'arenas') loop
+        union all select 'arena', 'arenas', value from jsonb_array_elements_text(b.publication->'arenas')
+        union all select 'playlist', 'playlists', value from jsonb_array_elements_text(b.publication->'playlists') loop
       select x.room_id into heir from eights_private.brackets x join eights_private.finished_games_with(made.kind, made.id, p_room_id) g on g = x.room_id
         where x.ended_reason = 'published' order by x.ended_at, x.room_id limit 1;
       update eights_private.brackets x set publication = jsonb_set(x.publication, array[made.list], (x.publication->made.list) || to_jsonb(made.id))
@@ -485,7 +512,8 @@ begin
       and not eights_private.in_finished_game('combatant', id, p_room_id);
     update public.arenas set status = 'stashed', updated_at = now() where b.publication->'arenas' ? id and status = 'published'
       and not eights_private.in_finished_game('arena', id, p_room_id);
-    update public.arena_playlists set status = 'stashed', updated_at = now() where b.publication->'playlists' ? id::text and status = 'published';
+    update public.arena_playlists set status = 'stashed', updated_at = now() where b.publication->'playlists' ? id::text and status = 'published'
+      and not eights_private.in_finished_game('playlist', id::text, p_room_id);
     delete from public.awards where b.publication->'awards' ? id;
     update public.awards set recipient_id = null, recipient_name = null, awarded_at = null, updated_at = now()
       where id in (select value->>'awardId' from jsonb_each(b.awards));

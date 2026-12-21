@@ -650,9 +650,10 @@ await check('awards follow a guest to an account, by admin link and by signing i
 })
 
 // A published championship. `shared` enters earlier creations in place of new ones.
-async function championship(people, shared = {}) {
+// `publish: false` stops at the review, for a test that publishes it at a chosen moment.
+async function championship(people, shared = {}, { settings = {}, publish = true } = {}) {
   const [host] = people, id = newId('IN'), left = { ...shared }
-  await save(host, { id, code: id, mode: 'brackets', phase: 'lobby', host: host.id, createdAt: 1, spectators: [], rounds: [], combatants: {}, currentRound: 0, players: people.map(p => ({ id: p.id, name: p.name })), settings: { fieldSize: 4, arenaCount: 1 } })
+  await save(host, { id, code: id, mode: 'brackets', phase: 'lobby', host: host.id, createdAt: 1, spectators: [], rounds: [], combatants: {}, currentRound: 0, players: people.map(p => ({ id: p.id, name: p.name })), settings: { fieldSize: 4, arenaCount: 1, ...settings } })
   await host.now(id, 'start_draft')
   for (const person of people) for (const slot of (await person.view(id)).draft.mine) {
     const work = left[slot.kind] ? { name: 'x', sourceId: left[slot.kind] } : { name: newId('Entry '), bio: 'b' }
@@ -661,6 +662,7 @@ async function championship(people, shared = {}) {
   }
   for (const action of ['approve_all', 'begin_opening', 'skip_opening']) await host.now(id, action)
   for (let i = 0; i < 3; i++) { const round = (await host.now(id, 'advance')).rounds.find(r => r.status === 'live'); await host.now(id, 'resolve', { roundId: round.id, winnerId: round.combatants[0].id }) }
+  if (!publish) return { id, host }
   const { rounds } = await host.now(id, 'publish')
   return { id, host, entries: rounds.flatMap(r => r.combatants), arena: rounds[0].arena.id }
 }
@@ -673,6 +675,91 @@ await check('reopening a championship leaves a fighter another finished game als
   await start(game); await settle(game, { win: 0 }); await complete(game)
   await reopen(bracket)
   assert.deepEqual([await statusOf(mine.id), await statusOf(theirs.id)], ['published', 'stashed'])
+})
+
+const playlistOf = async (owner, count, status = 'stashed') => {
+  const ids = Array.from({ length: count }, () => newId('place-'))
+  await asPerson(owner, `INSERT INTO public.arena_playlists (name, owner_id, owner_name, status) VALUES ('Tour', ${sql(owner.id)}, 'x', ${sql(status)})`)
+  const [list] = await rows(`SELECT id FROM public.arena_playlists WHERE owner_id = ${sql(owner.id)} ORDER BY created_at DESC LIMIT 1`)
+  for (const id of ids) await asPerson(owner, `INSERT INTO public.arenas (id, name, owner_id, owner_name) VALUES (${sql(id)}, 'Place', ${sql(owner.id)}, 'x')`)
+  await owner.call(`public.eights_replace_playlist_slots(${sql(list.id)}::uuid, ARRAY[${ids.map(sql)}])`)
+  return list.id
+}
+const playlistStatus = async id => (await rows(`SELECT status FROM public.arena_playlists WHERE id = ${sql(id)}::uuid`))[0].status
+
+await check('a Playlist two championships share leaves The Cast only when the last one is reopened (#166)', async () => {
+  for (const order of [['first', 'second'], ['second', 'first']]) {
+    const people = await table([newId('Lister '), newId('Guest ')]), list = await playlistOf(people[0], 2)
+    const settings = { arenaSource: 'playlist', playlistId: list, arenaCount: 1 }
+    const brackets = { first: await championship(people, {}, { settings }) }
+    assert.equal(await playlistStatus(list), 'published', 'publishing makes it public')
+    brackets.second = await championship(people, {}, { settings })
+    await reopen(brackets[order[0]])
+    assert.equal(await playlistStatus(list), 'published', `reopening the ${order[0]} leaves it while the ${order[1]} is published`)
+    await reopen(brackets[order[1]])
+    assert.equal(await playlistStatus(list), 'stashed', 'no published championship is left')
+    await brackets[order[1]].host.now(brackets[order[1]].id, 'publish')
+    assert.equal(await playlistStatus(list), 'published', 'republishing brings it back')
+    await reopen(brackets[order[1]])
+    assert.equal(await playlistStatus(list), 'stashed')
+  }
+  // One its owner published first stays, whatever is reopened.
+  const people = await table([newId('Lister '), newId('Guest ')]), list = await playlistOf(people[0], 2, 'published'), other = await playlistOf(people[0], 2)
+  const bracket = await championship(people, {}, { settings: { arenaSource: 'playlist', playlistId: list, arenaCount: 1 } })
+  await reopen(bracket)
+  assert.deepEqual([await playlistStatus(list), await playlistStatus(other)], ['published', 'stashed'])
+})
+
+await check('a fighter or arena already in The Cast from a Classic game stays when a championship that used it is reopened', async () => {
+  const people = await table([newId('Classic '), newId('Rival ')]), game = await classic(people, 1)
+  await start(game); await settle(game, { win: 0 }); await complete(game)
+  const fighter = (await load(game.id)).combatants[people[0].id][0].id
+  assert.equal(await statusOf(fighter), 'published')
+  const bracket = await championship(people, { combatant: fighter })
+  await reopen(bracket)
+  assert.equal(await statusOf(fighter), 'published')
+})
+
+await check('reopening at the same moment another game makes a shared arena public keeps it public', async () => {
+  const [watcher] = await table(['Watcher'], false)
+  const arenaStatus = async id => (await rows(`SELECT status FROM public.arenas WHERE id = ${sql(id)}`))[0].status
+  // Each way another game can make the arena public. Returns the statement that does it and how to take it back.
+  const others = {
+    'a championship': async (people, arena) => {
+      const other = await championship(people, { arena }, { publish: false })
+      const { _revision } = await other.host.view(other.id)
+      return { person: other.host, statement: `public.eights_bracket_act(${sql(other.id)}, 'publish', '{}', gen_random_uuid(), ${_revision})`, undo: () => reopen(other) }
+    },
+    'a Classic game': async (people, arena) => {
+      const game = await classic(people, 1)
+      await start(game)
+      const room = await load(game.id)
+      room.rounds[0].arena = { id: arena, name: 'Shared' }
+      await save(game.host, room)
+      await settle(game, { win: 0 })
+      return { person: game.host, statement: `public.eights_save_room_authorized(${sql(game.id)}, ${json({ ...await load(game.id), phase: 'ended' })}, ${(await load(game.id))._revision})`, undo: null }
+    },
+  }
+  for (const [kind, prepare] of Object.entries(others)) for (const first of ['other game', 'reopen']) {
+    const label = `${kind}, ${first} first`
+    const people = await table([newId('Host '), newId('Rival ')]), bracket = await championship(people), { arena } = bracket
+    const { person, statement, undo } = await prepare(people, arena)
+    if (first === 'other game') {
+      await person.connection.send(`BEGIN; SELECT test.call(${sql(person.token)}, ${sql(statement)});`)
+      const reopening = reopen(bracket).then(() => 'done', e => e.message)
+      await queued(watcher, 1, () => false)
+      await person.connection.send('COMMIT;')
+      assert.equal(await reopening, 'done', label)
+    } else {
+      await admin(`BEGIN; SELECT to_jsonb(1) FROM public.eights_admin_reopen_bracket(${sql(bracket.id)});`)
+      const publishing = person.call(statement).then(() => 'done', e => e.message)
+      await queued(watcher, 1, () => false)
+      await admin('COMMIT;')
+      assert.equal(await publishing, 'done', label)
+    }
+    assert.equal(await arenaStatus(arena), 'published', `${label}: the other game is public, so its arena is`)
+    if (undo) { await undo(); assert.equal(await arenaStatus(arena), 'stashed', `${label}: and reopening that one too takes it back`) }
+  }
 })
 
 await check('a game that was never played does not keep a reopened fighter in The Cast', async () => {
