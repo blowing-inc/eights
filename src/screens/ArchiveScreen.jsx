@@ -78,7 +78,7 @@ function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage
             <LivePortrait combatantId={c.id} name={c.name} size={64} />
             <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 3 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', minWidth: 24 }}>#{page * PAGE_SIZE + idx + 1}</span>
                 <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{c.name}</span>
                 {c.hall_of_fame && (

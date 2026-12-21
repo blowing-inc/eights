@@ -250,6 +250,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
   const [shHofOpen,     setShHofOpen]     = useState(false)
   const [shHofNote,     setShHofNote]     = useState('')
   const [shHofSaving,   setShHofSaving]   = useState(false)
+  const [shHofError,    setShHofError]    = useState('')
   const [shNoteEdit,    setShNoteEdit]    = useState(false)
   const [shNoteVal,     setShNoteVal]     = useState('')
   const [shGroupOpen,   setShGroupOpen]   = useState(false)
@@ -355,6 +356,11 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
     setShTagSaving(false); setShTagEdit(false)
   }
 
+  function finishHofSave(ok) {
+    setShHofSaving(false)
+    setShHofError(ok ? '' : 'Could not save the Hall of Fame change. Check your connection and try again.')
+  }
+
   async function shInduct() {
     setShHofSaving(true)
     const ok = await superHostInductHoF(c.id, playerName, shHofNote)
@@ -362,21 +368,24 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
       setC(prev => ({ ...prev, hall_of_fame: true, inducted_at: new Date().toISOString(), inducted_by: playerName, induction_note: shHofNote }))
       setShHofOpen(false); setShHofNote('')
     }
-    setShHofSaving(false)
+    finishHofSave(ok)
   }
 
   async function shRemoveHof() {
     setShHofSaving(true)
     const ok = await superHostRemoveHoF(c.id, playerName)
     if (ok) setC(prev => ({ ...prev, hall_of_fame: false, removed_at: new Date().toISOString(), removed_by: playerName }))
-    setShHofSaving(false)
+    finishHofSave(ok)
   }
 
   async function shSaveNote() {
     setShHofSaving(true)
     const ok = await superHostEditHofNote(c.id, shNoteVal)
-    if (ok) setC(prev => ({ ...prev, induction_note: shNoteVal }))
-    setShHofSaving(false); setShNoteEdit(false)
+    if (ok) {
+      setC(prev => ({ ...prev, induction_note: shNoteVal }))
+      setShNoteEdit(false)
+    }
+    finishHofSave(ok)
   }
 
   async function shOpenGroups() {
@@ -711,6 +720,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
                 }
               </div>
             </div>
+            {shHofError && <p role="alert" style={{ fontSize: 13, margin: '0 0 6px' }}>{shHofError}</p>}
             {/* Induction record — visible whether currently inducted or previously removed */}
             {c.inducted_at && !shNoteEdit && (
               <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 4px' }}>
@@ -737,7 +747,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
                 />
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button onClick={shSaveNote} disabled={shHofSaving} style={{ ...btn('primary'), flex: 1, fontSize: 13, padding: '7px' }}>{shHofSaving ? 'Saving…' : 'Save note'}</button>
-                  <button onClick={() => setShNoteEdit(false)} style={{ ...btn(), flex: 1, fontSize: 13, padding: '7px' }}>Cancel</button>
+                  <button onClick={() => { setShNoteEdit(false); setShHofError('') }} style={{ ...btn(), flex: 1, fontSize: 13, padding: '7px' }}>Cancel</button>
                 </div>
               </>
             )}
@@ -751,7 +761,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
                 />
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button onClick={shInduct} disabled={shHofSaving} style={{ ...btn('primary'), flex: 1, fontSize: 13, padding: '7px' }}>{shHofSaving ? 'Inducting…' : 'Confirm induction'}</button>
-                  <button onClick={() => { setShHofOpen(false); setShHofNote('') }} style={{ ...btn(), flex: 1, fontSize: 13, padding: '7px' }}>Cancel</button>
+                  <button onClick={() => { setShHofOpen(false); setShHofNote(''); setShHofError('') }} style={{ ...btn(), flex: 1, fontSize: 13, padding: '7px' }}>Cancel</button>
                 </div>
               </>
             )}

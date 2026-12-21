@@ -379,3 +379,33 @@ for (const from of ['a combatant', 'an arena']) test(`the game behind ${from} op
   await expect(opener).toBeVisible()
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(position)
 })
+
+test('Hall of Fame badges leave names readable, and a failed save keeps the induction note', async ({ page }) => {
+  const table = createTable(buildResolved('evolution'))
+  await table.seat(page, 'p1')
+  await goHome(page)
+  const fern = { id: 'fern', name: 'The Uncharted Moon', bio: 'Late.', owner_id: 'p0', owner_name: 'Robin', status: 'published', wins: 104, losses: 98,
+    tags: [], hall_of_fame: true, inducted_at: '2026-01-04T12:00:00Z', inducted_by: 'Robin', induction_note: 'It simply won.',
+    lineage: { rootId: 'f0', parentId: 'f0', generation: 3, bornFrom: { gameCode: 'MOON', roundNumber: 1, opponentName: 'Nova' } } }
+  const session = { id: 'p1', username: 'Morgan', is_super_host: true }
+  await page.route('**/rest/v1/combatants?**', route => route.fulfill({ json: route.request().url().includes('id=eq.') ? fern : [fern] }))
+  await page.route('**/rest/v1/users?**', route => route.fulfill({ json: [session] }))
+  await page.route('**/rpc/eights_session', route => route.fulfill({ json: session }))
+  await page.route('**/rpc/eights_superhost_combatant_action', route => route.fulfill({ status: 400, json: { message: 'no' } }))
+  await page.reload()
+  const width = page.viewportSize().width
+  await page.setViewportSize({ width: 320, height: 640 })
+  await button(page, /The Archive/).click()
+  const name = page.getByText(fern.name, { exact: true })
+  await expect(name).toBeVisible()
+  expect(await page.evaluate(layoutIssues)).toEqual([])
+  // A squeezed name breaks after every letter or two.
+  expect((await name.boundingBox()).height).toBeLessThan(60)
+  await page.setViewportSize({ width, height: 640 })
+  await name.click()
+  await button(page, 'Edit note').click()
+  await page.getByPlaceholder(/Induction note/).fill('It argued best.')
+  await button(page, 'Save note').click()
+  await expect(page.getByRole('alert')).toContainText('Could not save the Hall of Fame change')
+  await expect(page.getByPlaceholder(/Induction note/)).toHaveValue('It argued best.')
+})
