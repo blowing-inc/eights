@@ -7,6 +7,7 @@ import BracketsLobby from './BracketsLobby.jsx'
 import BracketsPlay from './BracketsPlay.jsx'
 import { ChampionshipReview } from './Championship.jsx'
 import Corrections from './Corrections.jsx'
+import EditBio from './EditBio.jsx'
 import Opening, { OpeningReplay } from './Opening.jsx'
 import { BracketSheet, RoundSheet } from './Sheets.jsx'
 import './Brackets.css'
@@ -43,6 +44,7 @@ export default function BracketsRoom({ view, act, api, playerId, isGuest, holdin
     {isReplaying && <OpeningReplay view={view} onClose={() => setIsReplaying(false)} />}
     {!isReplaying && sheet?.kind === 'bracket' && <BracketSheet view={view} onOpen={openRound} onReplay={replay} onClose={onCloseSheet} />}
     {sheet?.kind === 'bracket-round' && <RoundSheet key={sheet.id} view={view} roundId={sheet.id} showSheet={showSheet} onCorrect={canCorrect ? correct : undefined} onClose={onCloseSheet} />}
+    {sheet?.kind === 'bracket-bio' && <EditBio key={sheet.id} view={view} act={act} combatantId={sheet.id} roundId={sheet.roundId} onClose={onCloseSheet} />}
     {sheet?.kind === 'bracket-correct' && canCorrect && <Corrections view={view} act={act} roundId={sheet.id} onClose={onCloseSheet} />}
   </>
 }

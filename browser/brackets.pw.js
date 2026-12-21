@@ -220,6 +220,43 @@ test.describe('A round', () => {
     await expect(page.locator('iframe[title="Eights Portrait Editor"]')).toBeVisible()
   })
 
+  test('an owner rewrites a bio during the round and can back out', async ({ page }) => {
+    const table = await serveBracket(page, live({ as: 'p2', you: { bios: { c8: 'original' } } }), { answer(_action, { combatantId, bio }, view) {
+      view.rounds.find(r => r.id === 'r5').combatants.find(c => c.id === combatantId).bio = bio
+      return view
+    } })
+    await button(page, 'Greg').click()
+    await expect(button(page, 'Edit Greg')).toHaveCount(0)
+    await button(page, 'Steve').click()
+    await button(page, 'Edit Steve').click()
+    const editor = page.getByRole('dialog', { name: 'Edit the bio of Steve' })
+    await expect(editor.getByText(/updates your original/)).toBeVisible()
+    await expect(button(editor, 'Save bio')).toBeDisabled()
+    await editor.getByLabel('Bio').fill('Never mind this')
+    page.once('dialog', dialog => dialog.accept())
+    await button(editor, 'Cancel').click()
+    await expect(editor).toHaveCount(0)
+    expect(table.actions).toEqual([])
+    await button(page, 'Edit Steve').click()
+    await editor.getByLabel('Bio').fill('Learned to swim.')
+    await button(editor, 'Save bio').click()
+    await expect(editor).toHaveCount(0)
+    await expect(page.getByText('Learned to swim.')).toBeVisible()
+    expect(table.asked('edit_bio')[0].payload).toEqual({ roundId: 'r5', combatantId: 'c8', bio: 'Learned to swim.', from: 'Grows on the north side of every argument.' })
+  })
+
+  test('words written while the round ended stay on screen to copy', async ({ page }) => {
+    const table = await serveBracket(page, live({ as: 'p2', you: { bios: { c8: 'original' } } }))
+    await button(page, 'Steve').click()
+    await button(page, 'Edit Steve').click()
+    const editor = page.getByRole('dialog', { name: 'Edit the bio of Steve' })
+    await editor.getByLabel('Bio').fill('Almost made it')
+    await table.update({ ...buildBracket({ decided: 5, as: 'p2' }) })
+    await expect(editor.getByText(/This round is over/)).toBeVisible()
+    await expect(editor.getByLabel('Bio')).toHaveValue('Almost made it')
+    await expect(button(editor, 'Save bio')).toBeDisabled()
+  })
+
   test('a player votes, changes their mind and withdraws', async ({ page }) => {
     const table = await serveBracket(page, live({ as: 'p1' }), { answer: (_a, { combatantId }, view) => ({ ...view, you: { ...view.you, pick: combatantId } }) })
     await button(page, 'Vote for Steve').click()

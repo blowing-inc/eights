@@ -1378,6 +1378,121 @@ await check('a guest finds unfinished bracket work in their Stash after signing 
   const second = await secondBracket({ ...table, owner: account, people: [table.host, account] }, 'combatant', ids[0])
   assert.equal((await account.view(second.id)).draft.mine.find(s => s.slotId === second.slot.slotId).entry.id, ids[0])
 })
+// ── Bios changed during play ────────────────────────────────────────────────
+const bioIn = (round, id) => round.combatants.find(c => c.id === id).bio
+const editBio = (person, table, round, combatantId, bio, from, options) => person.act(table.id, 'edit_bio', { roundId: round.id, combatantId, bio, from }, options)
+// One evolved form and one unchanged winner reach the final, each with its owner.
+async function finalWithStory(options) {
+  const table = await playing(options)
+  const first = await win(table, { evolution: { name: `Grown ${table.id}`, bio: 'First words' } })
+  const second = await win(table)
+  const final = await next(table)
+  const owner = async id => { const { owner_id } = await stats(id); return table.people.find(p => p.id === owner_id) }
+  const grown = first.evolution.toId, steady = second.winner.id
+  return { ...table, first, second, final, grown, steady, grower: await owner(grown), keeper: await owner(steady) }
+}
+await check('a bio changed in the final leaves the rounds before it as they were', async () => {
+  const table = await finalWithStory()
+  const { id, host, first, second, final, grown, steady, grower, keeper, spectator } = table
+  const old = bioIn(final, steady), before = await host.view(id)
+  assert.equal((await grower.view(id)).you.bios[grown], 'original')
+  assert.equal((await spectator.view(id)).you.bios, undefined)
+  const requestId = randomUUID()
+  await editBio(keeper, table, final, steady, '  Later words  ', old, { requestId })
+  await editBio(keeper, table, final, steady, '  Later words  ', old, { requestId })
+  await editBio(grower, table, final, grown, 'Grown up', 'First words')
+  for (const person of [host, grower, spectator]) {
+    const view = await person.view(id)
+    assert.deepEqual([bioIn(byNumber(view, 3), steady), bioIn(byNumber(view, 3), grown)], ['Later words', 'Grown up'])
+    assert.deepEqual([bioIn(byNumber(view, 2), steady), byNumber(view, 2).winner.bio, byNumber(view, 1).evolution.toBio], [old, old, 'First words'])
+    assert.equal(view.opening.combatants.find(c => c.id === steady).bio, old, 'the opening introduced the original')
+  }
+  const row = await stats(steady)
+  assert.deepEqual([row.bio, row.bio_history.map(h => h.bio)], ['Later words', [old]])
+  // A stale screen, a stranger and an earlier round change nothing.
+  await refused(editBio(keeper, table, final, steady, 'Too late', old), 'stale', /while you were writing/)
+  await refused(editBio(spectator, table, final, steady, 'Mine now', 'Later words'), 'not_allowed')
+  const other = table.people.find(p => p !== host && p !== keeper)
+  await refused(editBio(other, table, final, steady, 'Mine now', 'Later words'), 'not_allowed')
+  await refused(editBio(keeper, table, second, steady, 'Rewritten past', old), 'stale_round')
+  await refused(editBio(host, table, final, first.combatants[1].id, 'Not here', ''), 'stale_round')
+  // The host decides from the screen they had. Votes, roster and lineage are untouched.
+  const view = await host.act(id, 'resolve', { roundId: final.id, winnerId: steady }, { expected: before._revision })
+  assert.deepEqual(byNumber(view, 3).combatants.map(c => [c.id, c.name, c.ownerId, c.bornFrom]), final.combatants.map(c => [c.id, c.name, c.ownerId, c.bornFrom]))
+  await refused(editBio(keeper, table, final, steady, 'After the bell', 'Later words'), 'stale_round')
+  const published = await host.now(id, 'publish')
+  assert.equal(published.championship.champions[0].bio, 'Later words')
+  assert.deepEqual([bioIn(byNumber(published, 2), steady), byNumber(published, 1).evolution.toBio], [old, 'First words'])
+})
+await check('undo and corrections keep each round’s own bio', async () => {
+  const table = await finalWithStory()
+  const { id, host, first, second, final, grown, steady, keeper, grower } = table
+  const old = bioIn(final, steady)
+  await editBio(keeper, table, final, steady, 'Later words', old)
+  await editBio(grower, table, final, grown, 'Grown up', 'First words')
+  // Fixing an earlier round reaches its wording only.
+  let { view } = await correct(table, second.id, { rename: { combatantId: steady, name: `Fixed ${id}`, bio: 'Old words, spelled right' } })
+  assert.deepEqual([bioIn(byNumber(view, 2), steady), bioIn(byNumber(view, 3), steady), byNumber(view, 3).combatants.find(c => c.id === steady).name],
+    ['Old words, spelled right', 'Later words', `Fixed ${id}`])
+  assert.equal(view.opening.combatants.find(c => c.id === steady).bio, 'Old words, spelled right')
+  assert.equal((await stats(steady)).bio, 'Later words')
+  ;({ view } = await correct(table, first.id, { evolution: { name: `Grown ${id}`, bio: 'First words, fixed' } }))
+  assert.deepEqual([byNumber(view, 1).evolution.toId, byNumber(view, 1).evolution.toBio, bioIn(byNumber(view, 3), grown)], [grown, 'First words, fixed', 'Grown up'])
+  assert.equal((await stats(grown)).bio, 'Grown up')
+  // Correcting the live words changes them everywhere they are current.
+  ;({ view } = await correct(table, final.id, { rename: { combatantId: steady, name: `Fixed ${id}`, bio: 'Latest words' } }))
+  assert.deepEqual([bioIn(byNumber(view, 2), steady), bioIn(byNumber(view, 3), steady)], ['Old words, spelled right', 'Latest words'])
+  // A round that opens again is played with today's words. What was set aside keeps its own.
+  await host.now(id, 'undo_last')
+  view = await host.view(id)
+  const reopened = byNumber(view, 2)
+  assert.deepEqual([reopened.status, bioIn(reopened, steady), bioIn(reopened.superseded.at(-1), steady)], ['live', 'Latest words', 'Old words, spelled right'])
+  await editBio(keeper, table, reopened, steady, 'Third time', 'Latest words')
+  view = await host.view(id)
+  assert.deepEqual([bioIn(byNumber(view, 2), steady), bioIn(byNumber(view, 2).superseded.at(-1), steady)], ['Third time', 'Old words, spelled right'])
+})
+await check('a replayed or revised round tells the right bio', async () => {
+  for (const path of ['revise', 'replay']) {
+    const table = await playing({ settings: { fieldSize: 8, arenaCount: 1 } })
+    const { id, host } = table
+    const first = await win(table)
+    const rounds = [first]
+    for (let i = 0; i < 5; i++) rounds.push(await win(table))
+    const final = await next(table)
+    const steady = rounds[4].combatants[1].id // won round 2, lost round 5 to the winner of round 1
+    const fighter = rounds[4].winner.id
+    const old = bioIn(final, fighter)
+    await editBio(host, table, final, fighter, 'Final words', old)
+    const { view } = await correct(table, rounds[1].id, { winnerId: rounds[1].combatants[1].id }, path)
+    assert.equal(bioIn(byNumber(view, 5).superseded.at(-1), fighter), old)
+    assert.ok(!byNumber(view, 5).combatants.some(c => c.id === steady))
+    const after = path === 'revise' ? await host.now(id, 'revise_round', { roundId: rounds[4].id, winnerId: fighter })
+      : await host.now(id, 'start_round', { roundId: rounds[4].id })
+    assert.equal(bioIn(byNumber(after, 5), fighter), path === 'revise' ? old : 'Final words')
+    assert.equal(bioIn(byNumber(after, 1), fighter), old)
+  }
+})
+await check('the host edits the bracket, not someone else’s original, and learns no names', async () => {
+  const table = await playing({ settings: { anonymousCombatants: true, biosRequired: true } })
+  const { id, host, people, spectator } = table
+  const round = await next(table)
+  const owners = Object.fromEntries(await Promise.all(round.combatants.map(async c => [c.id, (await stats(c.id)).owner_id])))
+  for (const person of people) {
+    const { bios } = (await person.view(id)).you
+    const own = Object.keys(owners).filter(c => owners[c] === person.id)
+    assert.deepEqual(Object.keys(bios).sort(), (person === host ? Object.keys(owners) : own).sort())
+    for (const c of Object.keys(bios)) assert.equal(bios[c], own.includes(c) ? 'original' : 'bracket')
+  }
+  const { id: target, bio } = round.combatants.find(c => owners[c.id] !== host.id) || round.combatants[0]
+  await refused(editBio(host, table, round, target, '  ', bio), 'invalid', /needs a bio/)
+  await editBio(host, table, round, target, 'House edit', bio)
+  assert.equal((await stats(target)).bio, owners[target] === host.id ? 'House edit' : bio)
+  const seen = await spectator.view(id)
+  assert.equal(bioIn(byNumber(seen, 1), target), 'House edit')
+  assert.ok(byNumber(seen, 1).combatants.every(c => !c.ownerId), 'still anonymous')
+  const [{ bio_history: log }] = (await entriesOf(id)).filter(f => f.id === target)
+  assert.deepEqual([log.length, log[0].bio, log[0].roundNumber], [1, bio, 1])
+})
 await check('upgrading a database that already played brackets', async () => {
   const current = harness
   harness = await startHarness({ before: '20261220050000' })

@@ -198,6 +198,8 @@ Everyone votes, including on their own creations. The host makes the call. A win
 
 **View Bracket** is always there and keeps your pick and unfinished writing. With arena evolution on, the host can change the current arena or ask a player to write it. The new form takes its place in later draws.
 
+To change a bio mid-round, open the card and choose **Edit**. You can edit combatants you own, and the host can edit either one. Earlier rounds keep the old words. Your own edits also update the original. The host's edits to your combatant stay in this bracket.
+
 ### Fix a mistake
 
 Until the championship is published, the host can undo the last result or correct any earlier round. The preview shows which rounds are affected. Then choose **Revise results** to record them yourself or **Replay rounds** to let the table decide again. The earlier version stays in the history.
