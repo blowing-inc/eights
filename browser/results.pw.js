@@ -465,10 +465,21 @@ test('a failed group membership save keeps the choices and can be retried', asyn
   const session = { id: 'p1', username: 'Morgan', is_super_host: true }
   let failing = true
   await page.route('**/rest/v1/combatants?**', route => route.fulfill({ json: route.request().url().includes('id=eq.') ? moon : [moon] }))
-  await page.route('**/rest/v1/groups?**', route => route.fulfill({ json: [{ id: 'sky', name: 'Sky things', owner_name: 'Robin', tags: [] }] }))
+  await page.route('**/rest/v1/groups?**', route => route.fulfill({ json: ['Sky things', 'Old friends'].map((name, i) =>
+    ({ id: ['sky', 'old'][i], name, owner_name: 'Robin', tags: [] })) }))
+  // The memberships load once. Any later read fails.
+  let reads = 0
+  await page.route('**/rest/v1/combatant_groups?**', route => {
+    if (!route.request().url().includes('combatant_id=eq.')) return route.fulfill({ json: [] })
+    return route.fulfill(reads++ ? { status: 400, json: { message: 'no' } } : { json: [{ group_id: 'old' }] })
+  })
   await page.route('**/rest/v1/users?**', route => route.fulfill({ json: [session] }))
   await page.route('**/rpc/eights_session', route => route.fulfill({ json: session }))
-  await page.route('**/rpc/eights_replace_combatant_groups', route => route.fulfill(failing ? { status: 400, json: { message: 'no' } } : { json: null }))
+  let sent
+  await page.route('**/rpc/eights_replace_combatant_groups', route => {
+    sent = route.request().postDataJSON().p_group_ids
+    return route.fulfill(failing ? { status: 400, json: { message: 'no' } } : { json: null })
+  })
   await page.reload()
   await button(page, /The Archive/).click()
   await page.getByText(moon.name, { exact: true }).first().click()
@@ -482,8 +493,18 @@ test('a failed group membership save keeps the choices and can be retried', asyn
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await button(page, 'Manage').click()
   await expect(membership).not.toBeChecked()
+  const existing = page.getByRole('checkbox', { name: 'Old friends' })
+  await expect(existing).toBeChecked()
   await membership.check()
   failing = false
   await save.click()
   await expect(membership).toHaveCount(0)
+  expect(sent.sort()).toEqual(['old', 'sky'])
+  // Cancel now returns to what was just saved.
+  await button(page, 'Manage').click()
+  await existing.uncheck()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await button(page, 'Manage').click()
+  await expect(existing).toBeChecked()
+  await expect(membership).toBeChecked()
 })

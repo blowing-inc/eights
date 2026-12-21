@@ -255,6 +255,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
   const [shNoteVal,     setShNoteVal]     = useState('')
   const [shGroupOpen,   setShGroupOpen]   = useState(false)
   const [shGroupIds,    setShGroupIds]    = useState(null)  // null = not loaded
+  const [shSavedGroupIds, setShSavedGroupIds] = useState(null)
   const [shAllGroups,   setShAllGroups]   = useState(null)
   const [shGroupSaving, setShGroupSaving] = useState(false)
   const [shGroupError,  setShGroupError]  = useState('')
@@ -402,7 +403,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
         getCombatantGroupIds(c.id),
         listPublishedGroups(),
       ])
-      setShGroupIds(ids)
+      setShGroupIds(ids); setShSavedGroupIds(ids)
       setShAllGroups(groups)
     }
   }
@@ -412,13 +413,18 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
     const ok = await setCombatantGroups(c.id, shGroupIds)
     setShGroupSaving(false)
     setShGroupError(ok ? '' : 'Could not save the groups. Check your connection and try again.')
-    if (ok) setShGroupOpen(false)
+    if (ok) {
+      // Cancel may have restored the older groups while this was saving.
+      setShGroupIds(shGroupIds); setShSavedGroupIds(shGroupIds)
+      setShGroupOpen(false)
+    }
   }
 
-  // Forget unsaved choices, so reopening shows the saved groups.
+  // Restore the saved groups without another read. A failed read looks like no
+  // groups, and saving replaces the whole set.
   function shCancelGroups() {
     setShGroupOpen(false); setShGroupError('')
-    setShGroupIds(null); setShAllGroups(null)
+    setShGroupIds(shSavedGroupIds)
   }
 
   if (roomOverlay) return <GameSummaryScreen {...roomOverlay} onClose={() => setRoomOverlay(null)} />
