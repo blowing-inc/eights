@@ -719,6 +719,20 @@ await check('a nested merge, a returning arena and a waiting writer all come thr
   assert.equal(view.phase, 'review')
   assert.equal((await stats(knot.toId)).lineage.generation, 1)
   assert.equal((await stats(knot.toId)).lineage.coParentIds.length, 1)
+  const outcome = final.combatants[0].id
+  const undone = await host.now(id, 'undo_last')
+  assert.equal(byNumber(undone, final.number).status, 'live')
+  assert.equal(byNumber(undone, final.number).superseded.at(-1).winner.id, outcome)
+  view = await host.now(id, 'resolve', { roundId: final.id, winnerId: outcome })
+  assert.equal(byNumber(view, 6).evolution.authorId, ana.id)
+  assert.equal(byNumber(view, 5).merge.toId, knot.toId)
+  await host.now(id, 'publish')
+  assert.equal((await host.view(id)).championship.champions[0].id, outcome)
+  assert.equal((await stats(outcome)).wins, 1)
+  await admin(`SELECT to_jsonb(1) FROM public.eights_admin_reopen_bracket(${sql(id)});`)
+  assert.equal((await stats(outcome)).wins, 0)
+  await host.now(id, 'publish')
+  assert.equal((await stats(outcome)).wins, 1)
 })
 await check('a repair that ends with the same form leaves later rounds alone', async () => {
   const table = await playing({ settings: { fieldSize: 8, arenaCount: 2 } })
@@ -853,6 +867,22 @@ await check('an admin can end and reopen a bracket', async () => {
 const ballot = (person, awardId, phase, nominee = null, close = false) =>
   person.call(`public.eights_submit_ballot(${sql(awardId)}, ${sql(phase)}, ${nominee === null ? 'NULL' : sql(nominee)}, ${close})`)
 const awardOf = (view, type) => view.championship.awards.find(a => a.type === type)?.awardId
+await check('host absence during an award leaves the decision and ballots intact', async () => {
+  const table = await reviewing({ names: ['Mara', 'Ana', 'Ben'] })
+  const { id, host, people: [, helper, voter], spectator } = table
+  const opened = await host.now(id, 'open_award', { type: 'memorable_round' })
+  const awardId = awardOf(opened, 'memorable_round')
+  const [award] = await spectator.read(`SELECT * FROM public.awards WHERE id = ${sql(awardId)}`)
+  await ballot(voter, awardId, 'nomination', award.ballot_state.nominees[0].id)
+  const [before] = await spectator.read(`SELECT ballot_state FROM public.awards WHERE id = ${sql(awardId)}`)
+  await assist(table, helper)
+  await refused(helper.now(id, 'publish'), 'not_allowed')
+  await host.call(`public.eights_room_heartbeat(${sql(id)})`)
+  const [after] = await spectator.read(`SELECT ballot_state FROM public.awards WHERE id = ${sql(awardId)}`)
+  assert.deepEqual(after, before)
+  await ballot(host, awardId, 'nomination', null, true)
+  assert.equal((await host.now(id, 'publish')).endedReason, 'published')
+})
 await check('awards use the existing ballot: abstaining, a runoff and a shared result', async () => {
   const table = await reviewing({ names: ['Mara', 'Ana', 'Ben', 'Cat'], bots: 1 })
   const { id, host, people, spectator } = table

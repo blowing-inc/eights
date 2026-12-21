@@ -496,6 +496,62 @@ test('a bracket portrait upload can fail and retry without revealing its maker',
   expect(await submitted(entry.id)).toHaveLength(1)
 })
 
+test('large brackets retain long entries and artwork across abandoned sessions', async ({ table }) => {
+  for (const size of [16, 32]) {
+    const host = await table.seat({ username: 'LargeHost' + size })
+    const artist = await table.seat({ username: 'LargeArtist' + size, phone: true })
+    const bracket = bracketTable(table, size === 16 ? 'SIXT' : 'THIR')
+    await bracket.create([host, artist], { fieldSize: size, arenaCount: 2, revealField: 'meet' })
+    await bracket.act(host, 'start_draft')
+    await bracket.enter(artist)
+    const form = artist.getByRole('region', { name: 'Combatant 1', exact: true })
+    const name = 'Painted contender ' + size
+    const bio = ('A long story of rain, wagers, and unlikely victories. ').repeat(35).trim()
+    await form.getByLabel('Combatant 1 name').fill(name)
+    await form.getByLabel('Bio (optional)').fill(bio)
+    await form.getByRole('button', { name: 'Draw portrait for combatant 1', exact: true }).click()
+    await isOpen(artist)
+    await drawFace(artist)
+    await tool(artist, 'Done').tap()
+    await expect(held(artist)).toBeVisible()
+    await form.getByRole('button', { name: 'Submit', exact: true }).click()
+    await expect(form.getByText('Submitted', { exact: true })).toBeVisible()
+    const entry = (await bracket.view(artist)).draft.mine.find(s => s.entry?.name === name).entry
+    const own = () => ok(as(table.actor(artist)).from('combatant_portraits').select('id').eq('combatant_id', entry.id))
+    await expect.poll(async () => (await own()).length, { timeout: 30_000 }).toBe(1)
+    expect(await submitted(entry.id)).toEqual([])
+    await artist.goto('about:blank')
+    await bracket.enter(artist)
+    expect((await bracket.view(artist)).draft.mine.find(s => s.entry?.id === entry.id).entry.bio).toBe(bio)
+    expect(JSON.stringify(await bracket.view(null))).not.toContain(name)
+    await bracket.fill([host, artist], (kind, i) => `${size} ${kind} ${i}`)
+    await bracket.act(host, 'approve_all')
+    await bracket.act(host, 'begin_opening')
+    await bracket.act(host, 'skip_opening')
+    const expected = []
+    for (let i = 0; i < size - 1; i++) {
+      const round = await bracket.startNext(host)
+      const winner = round.combatants.find(c => c.id === entry.id) || round.combatants[0]
+      expected.push({ id: round.id, winner: winner.id, arena: round.arena.id })
+      await bracket.act(host, 'resolve', { roundId: round.id, winnerId: winner.id })
+    }
+    const review = await bracket.view(host)
+    expect(review.championship.champions[0].id).toBe(entry.id)
+    expect(await career(entry.id)).toMatchObject({ wins: 0, losses: 0, status: 'stashed' })
+    await bracket.act(host, 'publish')
+    const record = await bracket.view(null)
+    expect(record.rounds).toHaveLength(size - 1)
+    expect(record.championship.champions[0].id).toBe(entry.id)
+    for (const item of expected) {
+      const round = record.rounds.find(r => r.id === item.id)
+      expect([round.winner.id, round.arena.id]).toEqual([item.winner, item.arena])
+    }
+    expect(await career(entry.id)).toMatchObject({ wins: Math.log2(size), losses: 0, status: 'published' })
+    expect((await submitted(entry.id))).toHaveLength(1)
+    expect((await ok(api.from('combatants').select('bio,owner_id').eq('id', entry.id).single()))).toMatchObject({ bio, owner_id: table.actor(artist).id })
+  }
+})
+
 test('a guest keeps a draft drawing after signing in to an account', async ({ table }) => {
   const code = 'L' + Math.random().toString(36).slice(2, 7).toUpperCase(), username = 'Wren' + code
   const account = await ok(api.rpc('eights_guest_session'))
