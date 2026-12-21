@@ -1,6 +1,68 @@
 -- Fixes from an audit that played seven months of games and compared what was saved with an
 -- independent record. Nothing already stored is rewritten here. Later saves follow these rules.
 
+-- ── A retired identity takes no new seat ────────────────────────────────────
+-- Retiring an identity rewrites the rooms that name it. A seat taken meanwhile in another room
+-- would keep an ID nobody can sign in to. So taking a seat holds the identity, and retiring it
+-- waits for that and holds it alone. Always call this before locking a room, and check the
+-- session again afterwards: the wait may have ended with the identity gone.
+create function eights_private.hold_identities(p_ids text[], p_retiring boolean default false) returns void
+language plpgsql set search_path = '' as $$
+declare held text; key bigint;
+begin
+  -- One order for everyone, so two calls never wait for each other.
+  for held in select distinct id from unnest(p_ids) id where id is not null order by id loop
+    key := hashtextextended('identity:' || held, 0);
+    if p_retiring then perform pg_advisory_xact_lock(key); else perform pg_advisory_xact_lock_shared(key); end if;
+  end loop;
+end;
+$$;
+
+-- Creating a game and joining one. Saves that add nobody take no hold: some of them already have
+-- the room locked, and the revision check covers a room that a retirement rewrote.
+alter function public.eights_save_room_authorized(text,jsonb,bigint) set schema eights_private;
+alter function eights_private.eights_save_room_authorized(text,jsonb,bigint) rename to save_room_authorized;
+create function public.eights_save_room_authorized(p_id text, p_data jsonb, p_expected_revision bigint default null) returns bigint
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform eights_private.hold_identities(array(
+    select seat->>'id' from unnest(array['players','spectators']) list,
+      lateral jsonb_array_elements(case when jsonb_typeof(p_data->list) = 'array' then p_data->list else '[]' end) seat
+    where not exists (select from public.rooms r where r.id = p_id
+      and (r.data->'players' @> jsonb_build_array(jsonb_build_object('id', seat->'id')) or r.data->'spectators' @> jsonb_build_array(jsonb_build_object('id', seat->'id'))))));
+  return eights_private.save_room_authorized(p_id, p_data, p_expected_revision);
+end;
+$$;
+
+-- The next game copies every seat. If one of them was retired during the wait, the previous game
+-- has a new revision and the copy is refused.
+alter function public.eights_continue_series(text,bigint,jsonb) set schema eights_private;
+alter function eights_private.eights_continue_series(text,bigint,jsonb) rename to continue_series;
+create function public.eights_continue_series(p_previous_id text, p_expected_revision bigint, p_new_room jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform eights_private.hold_identities(array(select seat->>'id' from unnest(array['players','spectators']) list,
+    lateral jsonb_array_elements(case when jsonb_typeof(p_new_room->list) = 'array' then p_new_room->list else '[]' end) seat));
+  return eights_private.continue_series(p_previous_id, p_expected_revision, p_new_room);
+end;
+$$;
+
+-- Watching is the only way into a bracket after its lobby.
+alter function public.eights_bracket_act(text,text,jsonb,uuid,bigint) set schema eights_private;
+alter function eights_private.eights_bracket_act(text,text,jsonb,uuid,bigint) rename to bracket_act;
+create function public.eights_bracket_act(p_room_id text, p_action text, p_payload jsonb, p_request_id uuid, p_expected_revision bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p_action = 'spectate' then perform eights_private.hold_identities(array[public.eights_current_actor()]); end if;
+  return eights_private.bracket_act(p_room_id, p_action, p_payload, p_request_id, p_expected_revision);
+end;
+$$;
+
+revoke all on function public.eights_save_room_authorized(text,jsonb,bigint), public.eights_continue_series(text,bigint,jsonb),
+  public.eights_bracket_act(text,text,jsonb,uuid,bigint) from public, anon, authenticated, service_role;
+grant execute on function public.eights_save_room_authorized(text,jsonb,bigint), public.eights_continue_series(text,bigint,jsonb),
+  public.eights_bracket_act(text,text,jsonb,uuid,bigint) to anon, authenticated;
+
 -- ── One person, one record ──────────────────────────────────────────────────
 -- What names a player outside a room: awards, votes, arena reactions and invitations. With a
 -- room, only that game's records move. Where both identities already hold the same award or
@@ -41,6 +103,7 @@ $$;
 create or replace function public.eights_admin_link_guest(p_guest_id text, p_user_id text, p_owner_name text, p_room_updates jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
+  perform eights_private.hold_identities(array[p_guest_id, p_user_id], true);
   perform set_config('eights.bracket_write', 'on', true);
   perform eights_private.classic_admin_link_guest(p_guest_id, p_user_id, p_owner_name, p_room_updates);
   perform set_config('eights.bracket_write', 'off', true);
@@ -57,6 +120,7 @@ create or replace function public.eights_admin_merge_users(p_drop_id text, p_kee
 language plpgsql security definer set search_path = '' as $$
 declare room public.rooms%rowtype; kept_name text;
 begin
+  perform eights_private.hold_identities(array[p_drop_id, p_keep_id], true);
   select username into kept_name from public.users where id = p_keep_id;
   if p_drop_id is null or p_keep_id is null or p_drop_id = p_keep_id or jsonb_typeof(p_room_updates) is distinct from 'array' or kept_name is null then
     raise exception 'Invalid accounts or room updates' using errcode = '22023';
@@ -99,6 +163,8 @@ create or replace function public.eights_link_room_identity(p_room_id text, p_gu
 language plpgsql security definer set search_path = '' as $$
 declare actor text := public.eights_current_actor(); guest text := eights_private.session_identity(p_guest_token); room public.rooms%rowtype; account text; result jsonb;
 begin
+  perform eights_private.hold_identities(array[actor, guest]);
+  actor := public.eights_current_actor(); guest := eights_private.session_identity(p_guest_token);
   select * into room from public.rooms where id = p_room_id for update;
   if not exists (select from eights_private.brackets where room_id = p_room_id) then
     -- The Classic link checks both sessions first; only then do the guest's other records move.

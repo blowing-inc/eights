@@ -196,6 +196,16 @@ await check('merging two accounts moves every record and closes the retired one'
   await assert.rejects(admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql((await table(['Late']))[0].id)}, ${sql(kept.id)}, ${json([{ id: game.id, data: { ...room, _revision: 1 } }])});`), /refresh/)
 })
 
+// Waits until this many calls are held up by someone else's lock, or `settled` says why not.
+async function queued(watcher, calls, settled = () => false) {
+  for (let i = 0; i < 100; i++) {
+    const [waiting] = await watcher.connection.rows('SELECT to_jsonb(count(DISTINCT pid)) FROM pg_locks WHERE NOT granted;')
+    if (waiting >= calls) return true
+    if (settled()) return false
+    await new Promise(resolve => setTimeout(resolve, 50))
+  }
+  return false
+}
 await check('a merge that waits for a change to a room judges the room as it is afterwards', async () => {
   const [host, kept, dropped, watcher] = await table(['Lobby Host', 'Joining', 'Seated', 'Watcher'])
   const seat = p => ({ id: p.id, name: p.name }), id = newId('IN')
@@ -206,11 +216,7 @@ await check('a merge that waits for a change to a room judges the room as it is 
     await person.connection.send('BEGIN;')
     await save(person, { ...room, ...change(room) })
     const merge = admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(dropped.id)}, ${sql(kept.id)}, ${json(payload(room))});`).then(() => 'merged', error => error.message)
-    let waiting = false
-    for (let i = 0; i < 100 && !waiting; i++) {
-      [waiting] = await watcher.connection.rows('SELECT to_jsonb(EXISTS (SELECT FROM pg_locks WHERE NOT granted));')
-      if (!waiting) await new Promise(resolve => setTimeout(resolve, 50))
-    }
+    const waiting = await queued(watcher, 1)
     await person.connection.send('COMMIT;')
     const result = await merge
     assert.ok(waiting, 'the merge waited for the change')
@@ -228,6 +234,74 @@ await check('a merge that waits for a change to a room judges the room as it is 
   assert.equal(await mergeDuring(host, () => ({ settings: { rosterSize: 3 } }), () => []), 'merged')
   const room = await load(id)
   assert.deepEqual([room.players.map(p => p.id), room.settings.rosterSize], [[host.id, kept.id], 3], 'the change made meanwhile is kept')
+})
+
+const seat = p => ({ id: p.id, name: p.name })
+const lobby = (id, host, players, extra = {}) => ({ id, code: id, host: host.id, seriesOwnerId: host.id, phase: 'lobby', players: players.map(seat), spectators: [], combatants: {}, rounds: [], currentRound: 0, createdAt: 1, settings: { rosterSize: 1 }, ...extra })
+// The ways to take a seat. Each prepares a table and returns who acts, the room and the call.
+const waysIn = {
+  'creating a game': async (host, guest) => { const id = newId('IN'); return { person: guest, id, take: () => save(guest, lobby(id, guest, [guest])) } },
+  'joining a lobby': async (host, guest) => {
+    const id = newId('IN')
+    await save(host, lobby(id, host, [host]))
+    const room = await load(id)
+    return { person: guest, id, take: () => save(guest, { ...room, players: [...room.players, seat(guest)] }) }
+  },
+  'watching a bracket': async (host, guest) => {
+    const id = newId('IN')
+    await save(host, { ...lobby(id, host, [host, (await table([newId('Drafter ')]))[0]]), mode: 'brackets', settings: { fieldSize: 4, arenaCount: 1 } })
+    await host.now(id, 'start_draft')
+    return { person: guest, id, take: () => guest.act(id, 'spectate', { name: guest.name }) }
+  },
+  'the next game of a series': async (host, guest) => {
+    const game = await classic([host, guest], 1), id = newId('IN'), previous = await load(game.id)
+    const next = { ...lobby(id, host, [host, guest]), phase: 'draft', players: previous.players, prevRoomId: game.id, seriesId: game.id, seriesIndex: 2 }
+    return { person: host, id, take: () => host.call(`public.eights_continue_series(${sql(game.id)}, ${previous._revision}, ${json(next)})`) }
+  },
+}
+// Only an account can sign in from a game a guest played.
+const signIn = async (host, account) => {
+  const [guest] = await table([newId('Visitor ')], false), game = await classic([host, guest], 1), { _revision } = await load(game.id)
+  return { person: account, id: game.id, take: () => account.call(`public.eights_link_room_identity(${sql(game.id)}, ${sql(guest.token)}, ${_revision})`) }
+}
+const retirements = {
+  'an account merge': { registered: true, call: async (from, to) => `public.eights_admin_merge_users(${sql(from.id)}, ${sql(to.id)}, '[]')` },
+  'a guest link': { registered: false, call: async (from, to) => {
+    const known = await rows(`SELECT id, revision FROM public.rooms WHERE data->'players' @> ${json([{ id: from.id }])}`)
+    return `public.eights_admin_link_guest(${sql(from.id)}, ${sql(to.id)}, '', ${json(known.map(r => ({ id: r.id, data: { id: r.id, _revision: r.revision } })))})`
+  } },
+}
+for (const [retirement, { registered, call }] of Object.entries(retirements)) await check(`${retirement} never leaves a new seat under the retired identity`, async () => {
+  const [host, watcher] = await table(['Host', 'Watcher'], false), outcome = promise => promise.then(() => 'done', error => error.message)
+  for (const [way, prepare] of Object.entries({ ...waysIn, ...registered && { 'signing in from a game': signIn } })) for (const first of ['retirement', 'seat']) {
+    const label = `${way}, ${first} first`
+    const [kept] = await table([newId('Kept ')]), [dropped] = await table([newId('Dropped ')], registered)
+    // Sorts before every other room, so the retirement stops here with the rest still unread.
+    const held = newId('AA')
+    await save(host, lobby(held, host, [host, dropped]))
+    const { person, id, take } = await prepare((await table([newId('Table ')], false))[0], dropped)
+    const retire = await call(dropped, kept), blocker = first === 'seat' ? person : host
+    await blocker.connection.send('BEGIN;')
+    if (first === 'seat') await take()
+    else await host.connection.send(`SELECT test.call(${sql(host.token)}, ${sql(`public.eights_save_room_authorized(${sql(held)}, ${json(await load(held))}, 0)`)});`)
+    let taken = false
+    const retiring = outcome(admin(`SELECT to_jsonb(1) FROM ${retire};`))
+    assert.ok(await queued(watcher, 1), `${label}: the retirement waits`)
+    const taking = first === 'seat' ? null : outcome(take()).then(result => { taken = true; return result })
+    if (taking) await queued(watcher, 2, () => taken)
+    // The host's change only held the room. Dropping it lets a guest link go ahead on what it expected.
+    await blocker.connection.send(first === 'seat' ? 'COMMIT;' : 'ROLLBACK;')
+    const result = await retiring
+    if (taking) assert.notEqual(await taking, 'done', `${label}: a retired identity takes no seat`)
+    // Guest linking names every room it expects. A room that changed or appeared sends the admin back to look again.
+    if (registered || taking) assert.equal(result, 'done', label)
+    else if (result !== 'done') {
+      assert.match(result, /refresh/i, label)
+      await admin(`SELECT to_jsonb(1) FROM ${await call(dropped, kept)};`)
+    }
+    assert.deepEqual(await everywhere(dropped.id), [], `${label}: nothing keeps the retired identity`)
+    if (first === 'seat') { const room = await load(id); assert.ok([...room.players, ...room.spectators ?? []].some(p => p.id === kept.id), `${label}: the seat follows`) }
+  }
 })
 
 await check('merging an account reaches bracket lobbies that never drafted, open or cancelled', async () => {
