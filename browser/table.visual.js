@@ -79,6 +79,7 @@ test('the checker detects broken layouts', async ({ page }) => {
 test('crowded lobby and invitations', async ({ page }) => {
   await open(page, { room: { ...game, phase: 'lobby', players, rounds: [], currentRound: 0, combatants: {} } })
   await expect(button(page, 'Transfer game host')).toBeVisible()
+  await expect(button(page, /Invite a player/)).toBeVisible() // the lobby downloads after the host controls
   await inspect(page, 'Lobby', 'full-table')
   await button(page, /Invite a player/).click()
   await expect(page.getByPlaceholder(/Search by username/)).toBeVisible()

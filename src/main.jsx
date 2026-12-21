@@ -1,6 +1,9 @@
 import { StrictMode, Component, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+// Shared round styles stay global, because records and bracket screens use them without the table screens.
+import './components/RoundRecord.css'
+import './components/Round.css'
 import App, { recoveryLink } from './App.jsx'
 import { supabase } from './supabase.js'
 import { createIdentityService } from './identity.js'

@@ -25,6 +25,7 @@ export default defineConfig({
         'src/bracketRules.js',
         'src/bracketStory.js',
         'src/brackets/bracketLayout.js',
+        'src/deferred.js',
         'src/gameLogic.js',
         'src/lineage.js',
         'src/matchup.js',

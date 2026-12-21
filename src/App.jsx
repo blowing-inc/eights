@@ -7,21 +7,25 @@ import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gam
 
 // Screens
 import HomeScreen from './screens/HomeScreen.jsx'
-import LobbyScreen from './screens/LobbyScreen.jsx'
 import JoinRoom from './screens/JoinRoom.jsx'
-import BattleScreen from './screens/BattleScreen.jsx'
-import VoteScreen from './screens/VoteScreen.jsx'
-import { RoundReview } from './components/RoundRecord.jsx'
 import PortraitEditor from './components/PortraitSheet.jsx'
 import PortraitQueue from './components/PortraitQueue.jsx'
-import RoundEditor from './components/RoundEditor.jsx'
-import CombatantSheet from './components/CombatantSheet.jsx'
 import { PageHeader } from './components/PageHeader.jsx'
+import { deferred } from './components/DeferredPart.jsx'
 import RoomAuthority from './components/RoomAuthority.jsx'
 import { revealedHistory, transformationRecord } from './revealedHistory.js'
 import { heldPortraits } from './heldPortraits.js'
 import { useRosterPortraits } from './portraitStore.js'
 
+// An invitation needs only the join screen first. The table, its records and its
+// editors download when a player reaches them.
+const loadTable = () => import('./screens/classicTable.js')
+const LobbyScreen = deferred(loadTable, { pick: m => m.LobbyScreen })
+const BattleScreen = deferred(loadTable, { pick: m => m.BattleScreen })
+const VoteScreen = deferred(loadTable, { pick: m => m.VoteScreen })
+const RoundReview = deferred(() => import('./components/RoundRecord.jsx'), { pick: m => m.RoundReview, isSheet: true })
+const RoundEditor = deferred(() => import('./components/RoundEditor.jsx'), { isSheet: true })
+const CombatantSheet = deferred(() => import('./components/CombatantSheet.jsx'), { isSheet: true })
 const BracketsScreen = lazy(() => import('./screens/BracketsScreen.jsx'))
 const MyLobbiesScreen = lazy(() => import('./screens/MyLobbiesScreen.jsx'))
 const CreateRoom = lazy(() => import('./screens/CreateRoom.jsx'))
@@ -217,6 +221,16 @@ export default function App({ initialActor, identity }) {
   const [room, updateRoom] = useState(null)
   useRosterPortraits(room)
   const inRoom = entry.page === 'game' || entry.page === 'spectate'
+  // Once the first screen is up, fetch what someone on the way to a room opens next.
+  // An invitation does not say which mode it leads to, so it warms the Classic table too.
+  const nearRoom = inRoom || entry.page === 'join'
+  const nearTable = entry.page === 'join' || (entry.page === 'game' && !isBracket(room))
+  useEffect(() => {
+    if (!nearRoom) return
+    // The table comes first. Its records would otherwise compete with it for the connection.
+    const table = nearTable ? [LobbyScreen, BattleScreen, VoteScreen].map(part => part.preload()) : []
+    Promise.all(table).then(() => [CombatantSheet, RoundReview].forEach(part => part.preload()))
+  }, [nearRoom, nearTable])
   const screen = entry.page === 'game' ? gameScreen(requestedScreen, room) : entry.page
   // A result or the next matchup starts at the top, wherever the last one was left.
   const step = inRoom && room ? room.id + room.currentRound + room.phase : ''

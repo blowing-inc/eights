@@ -74,6 +74,52 @@ test('the caret row toggles details and a second tap withdraws only my pick', as
   expect(table.round().picks).toEqual({ p1: 'f1' })
 })
 
+// The table downloads after the first screen. Losing that download must not lose the seat.
+test('a table that fails to download offers another try and keeps the seat', async ({ page }) => {
+  const table = createTable(buildRoom())
+  await table.seat(page, 'p1')
+  let blocked = true, attempts = 0
+  await page.route('**/src/screens/classicTable.js*', route => {
+    attempts++
+    return blocked ? route.abort() : route.continue()
+  })
+  await page.reload()
+  const notice = page.getByRole('alert').filter({ hasText: 'Could not load this part of Eights' })
+  await expect(notice).toBeVisible()
+  await expect(button(notice, 'Reload Eights')).toBeVisible()
+  expect(attempts).toBeGreaterThan(0)
+  blocked = false
+  await button(notice, 'Try again').click()
+  await expect(notice).toHaveCount(0)
+  const moss = card(page, 'Moss')
+  await vote(moss).click()
+  await expect(vote(moss)).toHaveAttribute('aria-pressed', 'true')
+  expect(table.round().picks).toEqual({ p1: 'f0' })
+})
+
+// A record opens over the table, so its missing download is explained there too.
+test('a record that fails to download explains itself over the table', async ({ page }) => {
+  const table = createTable(buildRoom())
+  let blocked = true
+  await page.route('**/src/components/CombatantSheet.jsx*', route => blocked ? route.abort() : route.continue())
+  await table.seat(page, 'p1')
+  const moss = card(page, 'Moss')
+  await disclosure(moss).click()
+  await button(moss, 'View record for Moss').click()
+  const notice = page.getByRole('dialog', { name: 'Could not load' })
+  await expect(notice.getByRole('alert')).toContainText('Could not load this part of Eights')
+  await button(notice, 'Close').click()
+  await expect(notice).toHaveCount(0)
+  await expect(moss).toBeVisible()
+  await button(moss, 'View record for Moss').click()
+  await expect(notice).toBeVisible()
+  blocked = false
+  await button(notice, 'Try again').click()
+  await expect(page.getByRole('dialog', { name: 'Combatant record' })).toBeVisible()
+  await button(page, 'Close record').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
 test('a player compares cards, votes and reacts independently', async ({ page }) => {
   const table = createTable(buildRoom())
   await table.seat(page, 'p1')

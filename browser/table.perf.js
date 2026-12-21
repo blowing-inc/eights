@@ -78,11 +78,13 @@ async function runTable(page) {
       layouts: after.LayoutCount - before.LayoutCount,
     }
   }
+  const scriptGzip = async () => {
+    const scripts = await page.evaluate(() => performance.getEntriesByType('resource')
+      .map(r => new URL(r.name).pathname).filter(path => path.endsWith('.js')))
+    return [...new Set(scripts)].reduce((sum, path) => sum + gzipSync(readFileSync('dist' + path)).length, 0)
+  }
   await measure('startup', () => page.goto('/?join=MOON'), button('Join room'))
-  const scripts = await page.evaluate(() => performance.getEntriesByType('resource')
-    .map(r => new URL(r.name).pathname).filter(path => path.endsWith('.js')))
-  const startupGzip = [...new Set(scripts)].reduce((sum, path) =>
-    sum + gzipSync(readFileSync('dist' + path)).length, 0)
+  const startupGzip = await scriptGzip()
   expect(startupGzip).toBeGreaterThan(0)
   await measure('join', () => button('Join room').click(), button('Vote for Sage 7'))
   await measure('vote', () => button('Vote for Sage 7').click(), button(/Confirm .* as winner/))
@@ -94,7 +96,9 @@ async function runTable(page) {
   await measure('reveal', () => button('Reveal Round 8').click(), button('Vote for Sage 8'))
   expect(game.rounds[6].winner.id).toBe('p16')
   const requests = Object.values(calls).reduce((sum, count) => sum + count, 0)
-  return { startupGzip, responseBytes, requests, calls, timings, rendering }
+  // The table downloads after the first screen. Report it so a saving is not just a delay.
+  const sessionGzip = await scriptGzip()
+  return { startupGzip, sessionGzip, responseBytes, requests, calls, timings, rendering }
 }
 
 const samples = []
@@ -121,6 +125,7 @@ test.afterAll(() => {
   for (const key of Object.keys(limits)) {
     lines.push([key, original[key], Math.max(...samples.map(s => s[key])), limits[key]].join(' | '))
   }
+  lines.push(['sessionGzip', original.startupGzip, Math.max(...samples.map(s => s.sessionGzip)), 'reported'].join(' | '))
   lines.push('', 'Action | Median ms | Peak ms', '--- | ---: | ---:')
   for (const name of Object.keys(samples[0].timings)) {
     const times = samples.map(s => s.timings[name]).sort((a, b) => a - b)
