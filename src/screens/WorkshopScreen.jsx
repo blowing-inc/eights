@@ -119,6 +119,8 @@ function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
   const [bio,        setBio]        = useState(existing?.bio    || '')
   const [tags,       setTags]       = useState(existing?.tags   || [])
   const [groupIds,     setGroupIds]     = useState([])
+  const [groupLoad,    setGroupLoad]    = useState(existing?.id ? 'loading' : 'ready')  // or 'failed'
+  const [groupAttempt, setGroupAttempt] = useState(0)
   const initialGroupIds               = useRef(null)  // set once when memberships load
   const [status,       setStatus]     = useState(existing?.status || 'stashed')
   const [saving,       setSaving]     = useState(false)
@@ -142,13 +144,17 @@ function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
 
   // Load existing group memberships when editing
   useEffect(() => {
-    if (existing?.id) {
-      getCombatantGroupIds(existing.id).then(ids => {
-        setGroupIds(ids)
-        initialGroupIds.current = ids
-      })
-    }
-  }, [existing?.id])
+    if (!existing?.id) return
+    let active = true
+    getCombatantGroupIds(existing.id).then(ids => {
+      if (!active) return
+      if (!ids) { setGroupLoad('failed'); return }
+      setGroupIds(ids)
+      initialGroupIds.current = ids
+      setGroupLoad('ready')
+    })
+    return () => { active = false }
+  }, [existing?.id, groupAttempt])
 
   const bioChanged    = isEdit && bio.trim() !== (existing.bio || '').trim()
   const nameChanged   = isEdit && name.trim() !== existing.name.trim()
@@ -251,7 +257,14 @@ function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
       </div>
 
       <label style={lbl}>Groups</label>
-      <GroupPicker selectedIds={groupIds} onChange={setGroupIds} ownerId={currentUser.id} />
+      {groupLoad === 'ready' && <GroupPicker selectedIds={groupIds} onChange={setGroupIds} ownerId={currentUser.id} />}
+      {groupLoad === 'loading' && <p role="status" style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>Loading groups…</p>}
+      {groupLoad === 'failed' && (
+        <div style={{ marginBottom: 12 }}>
+          <p role="alert" style={{ fontSize: 13, margin: '0 0 8px' }}>Could not load this combatant's groups. Try again before saving.</p>
+          <button onClick={() => { setGroupLoad('loading'); setGroupAttempt(n => n + 1) }} style={{ ...btn(), width: 'auto', padding: '7px 14px', fontSize: 13 }}>Try again</button>
+        </div>
+      )}
 
       {!isEdit && (
         <div style={{ marginBottom: 16 }}>
@@ -298,7 +311,8 @@ function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
 
       {!confirm && (
         <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={handleSave} disabled={saving || !(hasChanges || held)} style={{ ...btn('primary'), width: 'auto', padding: '9px 18px', fontSize: 14 }}>
+          {/* Saving a change replaces every group, so it waits until they have loaded. */}
+          <button onClick={handleSave} disabled={saving || !(hasChanges || held) || (hasChanges && groupLoad !== 'ready')} style={{ ...btn('primary'), width: 'auto', padding: '9px 18px', fontSize: 14 }}>
             {saving ? 'Saving…' : isEdit ? 'Save' : status === 'published' ? 'Create & publish' : 'Add to stash'}
           </button>
           <button onClick={onCancel} style={{ ...btn(), width: 'auto', padding: '9px 18px', fontSize: 14 }}>

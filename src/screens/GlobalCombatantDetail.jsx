@@ -1,6 +1,6 @@
 import { Download } from 'lucide-react'
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
 import TagChips from '../components/TagChips.jsx'
 import TagInput from '../components/TagInput.jsx'
@@ -254,8 +254,10 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
   const [shNoteEdit,    setShNoteEdit]    = useState(false)
   const [shNoteVal,     setShNoteVal]     = useState('')
   const [shGroupOpen,   setShGroupOpen]   = useState(false)
-  const [shGroupIds,    setShGroupIds]    = useState(null)  // null = not loaded
-  const [shSavedGroupIds, setShSavedGroupIds] = useState(null)
+  const [shGroupIds,    setShGroupIds]    = useState(null)
+  const [shSavedGroupIds, setShSavedGroupIds] = useState(null)  // null = not loaded
+  const [shGroupLoadFailed, setShGroupLoadFailed] = useState(false)
+  const shGroupLoad = useRef(null)  // the read still wanted. Cancel or a newer read replaces it
   const [shAllGroups,   setShAllGroups]   = useState(null)
   const [shGroupSaving, setShGroupSaving] = useState(false)
   const [shGroupError,  setShGroupError]  = useState('')
@@ -396,16 +398,24 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
     finishHofSave(ok)
   }
 
-  async function shOpenGroups() {
+  async function shLoadGroups() {
+    const request = Symbol()
+    shGroupLoad.current = request
+    setShGroupLoadFailed(false)
+    const [ids, groups] = await Promise.all([
+      getCombatantGroupIds(c.id),
+      listPublishedGroups(),
+    ])
+    if (request !== shGroupLoad.current) return
+    // Saving replaces the whole set, so never offer it for a list that did not load.
+    if (!ids) { setShGroupLoadFailed(true); return }
+    setShGroupIds(ids); setShSavedGroupIds(ids)
+    setShAllGroups(groups)
+  }
+
+  function shOpenGroups() {
     setShGroupOpen(true)
-    if (shGroupIds === null) {
-      const [ids, groups] = await Promise.all([
-        getCombatantGroupIds(c.id),
-        listPublishedGroups(),
-      ])
-      setShGroupIds(ids); setShSavedGroupIds(ids)
-      setShAllGroups(groups)
-    }
+    if (shSavedGroupIds === null) shLoadGroups()
   }
 
   async function shSaveGroups() {
@@ -420,9 +430,9 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
     }
   }
 
-  // Restore the saved groups without another read. A failed read looks like no
-  // groups, and saving replaces the whole set.
+  // Restore the saved groups without another read.
   function shCancelGroups() {
+    shGroupLoad.current = null
     setShGroupOpen(false); setShGroupError('')
     setShGroupIds(shSavedGroupIds)
   }
@@ -703,7 +713,15 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
             </div>
             {shGroupOpen && (
               shAllGroups === null
-                ? <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0 }}>Loading…</p>
+                ? <>
+                    {shGroupLoadFailed
+                      ? <p role="alert" style={{ fontSize: 13, margin: '0 0 8px' }}>Could not load this combatant's groups. Nothing has changed.</p>
+                      : <p role="status" style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: '0 0 8px' }}>Loading groups…</p>}
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      {shGroupLoadFailed && <button onClick={shLoadGroups} style={{ ...btn('primary'), flex: 1, fontSize: 13, padding: '7px' }}>Try again</button>}
+                      <button onClick={shCancelGroups} style={{ ...btn(), flex: 1, fontSize: 13, padding: '7px' }}>Cancel</button>
+                    </div>
+                  </>
                 : shAllGroups.length === 0
                   ? <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0 }}>No published groups yet.</p>
                   : (
@@ -711,7 +729,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 8 }}>
                         {shAllGroups.map(g => (
                           <label key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer', padding: '4px 0' }}>
-                            <input type="checkbox" checked={(shGroupIds || []).includes(g.id)}
+                            <input type="checkbox" disabled={shGroupSaving} checked={(shGroupIds || []).includes(g.id)}
                               onChange={e => setShGroupIds(ids => e.target.checked ? [...(ids || []), g.id] : (ids || []).filter(id => id !== g.id))}
                             />
                             {g.name}
