@@ -163,6 +163,55 @@ test('a table builds a bracket and crowns a champion', async ({ table }) => {
   expect(names.size).toBe(2)
 })
 
+test('Submit all recovers after an accepted reply is lost during disconnect', async ({ table }) => {
+  const host = await table.seat({ username: 'Raven' })
+  const maker = await table.seat({ username: 'Robin', phone: true })
+  const bracket = bracketTable(table, 'DROP')
+  await bracket.create([host, maker], { fieldSize: 4, arenaCount: 2 })
+  await bracket.act(host, 'start_draft')
+  await bracket.enter(maker)
+  const names = ['Lost Lantern', 'Lost Compass', 'Lost Harbor']
+  for (const [i, label] of ['Combatant 1', 'Combatant 2', 'Arena 1'].entries()) {
+    const form = region(maker, label)
+    await form.getByLabel(label + ' name').fill(names[i])
+    await expect(form.getByText('Saved privately ✓')).toBeVisible()
+  }
+
+  let submissions = 0
+  let lost = false
+  await maker.route('**/rest/v1/rpc/eights_bracket_act', async route => {
+    const body = route.request().postDataJSON()
+    if (body.p_action !== 'submit_slot' || ++submissions !== 2) return route.continue()
+    const response = await route.fetch()
+    expect(response.ok()).toBeTruthy()
+    lost = true
+    await maker.context().setOffline(true)
+    await route.abort('internetdisconnected')
+  })
+  await button(maker, 'Submit all').click()
+  await expect.poll(() => lost).toBe(true)
+  await expect(maker.getByRole('alert').first()).toContainText('Could not confirm')
+  const interrupted = (await bracket.view(maker)).draft.mine
+  expect(interrupted.filter(s => s.status === 'submitted')).toHaveLength(2)
+  expect(interrupted.filter(s => s.status === 'open')).toHaveLength(1)
+  await maker.context().setOffline(false)
+  await maker.unrouteAll({ behavior: 'wait' })
+  await maker.reload()
+  await expect(region(maker, 'Arena 1').getByLabel('Arena 1 name')).toHaveValue(names[2])
+  await button(maker, 'Submit all').click()
+  await expect(maker.getByText('Your assignments are done')).toBeVisible()
+  const mine = (await bracket.view(maker)).draft.mine
+  expect(mine.map(s => s.entry.name).sort()).toEqual([...names].sort())
+  expect(new Set(mine.map(s => s.entry.id)).size).toBe(3)
+  for (const slot of mine) {
+    const catalog = slot.kind === 'arena' ? 'arenas' : 'combatants'
+    const owned = await ok(api.from(catalog).select('id,owner_id,status').eq('id', slot.entry.id).single().setHeader('x-eights-session', table.actor(maker).token))
+    expect(owned).toMatchObject({ owner_id: table.actor(maker).id, status: 'stashed' })
+    expect(JSON.stringify(await bracket.view(null))).not.toContain(slot.entry.name)
+  }
+  expect(JSON.stringify(await bracket.view(host))).toContain(names[0])
+})
+
 test('nothing hidden can be read by a player, a spectator or an outsider', async ({ table }) => {
   const host = await table.seat({ username: 'Quinn' })
   const guest = await table.seat({ guestName: 'Finch' })
