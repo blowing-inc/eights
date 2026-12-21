@@ -154,9 +154,15 @@ function GroupsTab({ query, activeTag, onFilterTag, isSuperHost }) {
 
   async function shSaveGroupTags(groupId) {
     setShSaving(true)
-    await superHostSetEntityTags('groups', groupId, shEditTags)
-    setGroups(prev => prev.map(g => g.id === groupId ? { ...g, tags: shEditTags } : g))
-    setShSaving(false); setShEditingId(null)
+    try {
+      await superHostSetEntityTags('groups', groupId, shEditTags)
+      setGroups(prev => prev.map(g => g.id === groupId ? { ...g, tags: shEditTags } : g))
+      setShEditingId(null)
+    } catch {
+      // The shared save notice explains the failure. Keep the editor open to retry.
+    } finally {
+      setShSaving(false)
+    }
   }
 
   if (loading) return <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>

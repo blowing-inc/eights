@@ -409,3 +409,52 @@ test('Hall of Fame badges leave names readable, and a failed save keeps the indu
   await expect(page.getByRole('alert')).toContainText('Could not save the Hall of Fame change')
   await expect(page.getByPlaceholder(/Induction note/)).toHaveValue('It argued best.')
 })
+
+for (const [kind, tab] of [['combatant'], ['arena', /Arenas/], ['group', /Groups/]]) {
+  test(`a failed Super Host tag save on ${kind === 'arena' ? 'an' : 'a'} ${kind} keeps the tags and can be retried`, async ({ page }) => {
+    const table = createTable(buildResolved('evolution'))
+    await table.seat(page, 'p1')
+    await goHome(page)
+    const record = { id: 'fern', name: 'The Uncharted Moon', owner_id: 'p0', owner_name: 'Robin', status: 'published', tags: [] }
+    const session = { id: 'p1', username: 'Morgan', is_super_host: true }
+    let failing = true, saves = 0
+    const save = route => { saves++; return route.fulfill(failing ? { status: 400, json: { message: 'no' } } : { json: {} }) }
+    for (const name of ['combatants', 'arenas', 'groups']) await page.route(`**/rest/v1/${name}?**`, route =>
+      route.request().method() === 'PATCH' ? save(route) : route.fulfill({ json: route.request().url().includes('id=eq.') ? record : [record] }))
+    await page.route('**/rest/v1/users?**', route => route.fulfill({ json: [session] }))
+    await page.route('**/rpc/eights_session', route => route.fulfill({ json: session }))
+    for (const name of ['combatant_action', 'arena_metadata']) await page.route('**/rpc/eights_superhost_' + name, save)
+    await page.reload()
+    await button(page, /The Archive/).click()
+    if (tab) await button(page, tab).click()
+    await page.getByText(record.name, { exact: true }).first().click()
+    await button(page, 'Edit').first().click()
+    await page.getByPlaceholder(/tag/i).last().fill('cosmic')
+    await page.keyboard.press('Enter')
+    const saveChanges = page.getByRole('button', { name: 'Save', exact: true })
+    await saveChanges.click()
+    await expect.poll(() => saves).toBe(1)
+    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(saveChanges).toBeEnabled()
+    await expect(button(page, 'Remove tag cosmic')).toBeVisible()
+    // On a phone the notice can cover the end of the page.
+    await button(page, 'Dismiss').click()
+    failing = false
+    await saveChanges.click()
+    await expect(saveChanges).toHaveCount(0)
+    await expect(page.getByText('cosmic', { exact: true }).first()).toBeVisible()
+    expect(saves).toBe(2)
+    if (kind !== 'arena') return
+    failing = true
+    await button(page, 'Edit').last().click()
+    await page.getByRole('checkbox').first().check()
+    await saveChanges.click()
+    await expect.poll(() => saves).toBe(3)
+    await expect(saveChanges).toBeEnabled()
+    await expect(page.getByRole('checkbox').first()).toBeChecked()
+    await button(page, 'Dismiss').click()
+    failing = false
+    await saveChanges.click()
+    await expect(saveChanges).toHaveCount(0)
+  })
+}

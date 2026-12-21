@@ -351,9 +351,15 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
 
   async function shSaveTags() {
     setShTagSaving(true)
-    await superHostSetEntityTags('combatants', c.id, shEditTags)
-    setC(prev => ({ ...prev, tags: shEditTags }))
-    setShTagSaving(false); setShTagEdit(false)
+    try {
+      await superHostSetEntityTags('combatants', c.id, shEditTags)
+      setC(prev => ({ ...prev, tags: shEditTags }))
+      setShTagEdit(false)
+    } catch {
+      // The shared save notice explains the failure. Keep the editor open to retry.
+    } finally {
+      setShTagSaving(false)
+    }
   }
 
   function finishHofSave(ok) {
