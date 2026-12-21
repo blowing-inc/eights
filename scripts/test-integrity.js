@@ -11,7 +11,9 @@ const admin = query => harness.admin(query)
 const rows = query => admin(`SELECT to_jsonb(q) FROM (${query}) q;`)
 const failures = []
 let passed = 0
+// ONLY=<part of a name> runs just the matching checks while working on them.
 const check = async (name, body) => {
+  if (process.env.ONLY && !name.includes(process.env.ONLY)) return
   try { await body(); passed++; process.stdout.write(`  ok  ${name}\n`) } catch (error) { failures.push(name); process.stdout.write(`FAIL  ${name}\n${error.stack}\n`) }
   harness.release()
 }
@@ -22,7 +24,7 @@ const random = n => { seed = (seed * 48271) % 2147483647; return seed % n }
 let made = 0
 const newId = prefix => `${prefix}${++made}`
 
-const register = async (person, name) => { await person.call(`public.eights_register(${sql(person.token)}, ${sql(name)}, '12345')`); person.name = name }
+const register = async (person, name) => { await person.call(`public.eights_register(${sql(person.token)}, ${sql(name)}, '12345')`); person.name = name; person.registered = true }
 async function table(names, registered = true) {
   const people = []
   for (const name of names) { const person = await harness.guest(); person.name = name; if (registered) await register(person, name); people.push(person) }
@@ -165,6 +167,15 @@ const everywhere = async id => {
   for (const name of tables) if ((await rows(`SELECT 1 hit FROM public.${name} t WHERE position(${sql(id)} IN to_jsonb(t)::text) > 0`)).length) found.push(name)
   return found
 }
+// Every table, private ones included, that still names this identity.
+const traces = async id => {
+  const tables = await admin(`SELECT to_jsonb(schemaname || '.' || tablename) FROM pg_tables WHERE schemaname IN ('public', 'eights_private') ORDER BY 1;`), found = []
+  for (const name of tables) if ((await rows(`SELECT 1 hit FROM ${name} t WHERE position(${sql(id)} IN to_jsonb(t)::text) > 0`)).length) found.push(name)
+  return found
+}
+// A write the browser makes straight to a table, under row security as this person.
+const asPerson = (person, statement) => admin(`DO $do$ BEGIN PERFORM set_config('role', 'anon', true);
+  PERFORM set_config('request.headers', ${sql(JSON.stringify({ 'x-eights-session': person.token }))}, true); ${statement}; END $do$;`)
 const winAs = async (person, other) => {
   const game = await classic([other, person], 2)
   await start(game)
@@ -304,6 +315,50 @@ for (const [retirement, { registered, call }] of Object.entries(retirements)) aw
   }
 })
 
+// Writes a retiring identity can have in flight: straight to a table, or through a call that
+// takes no room lock. Each returns the statement to run as that person.
+const writesInFlight = {
+  'a new fighter': person => `INSERT INTO public.combatants (id, name, owner_id, owner_name) VALUES (${sql(newId('late-'))}, 'Late', ${sql(person.id)}, 'x')`,
+  'a draft fighter saved by call': person => `SELECT public.eights_upsert_own_draft_combatant(${sql(newId('late-'))}, 'Late', '', ${sql(person.id)}, 'x')`,
+  'an arena reaction': (person, ctx) => `INSERT INTO public.arena_reactions (arena_id, user_id, reaction) VALUES (${sql(ctx.arena)}, ${sql(person.id)}, 'like')`,
+  'a new group': person => `INSERT INTO public.groups (id, name, owner_id, owner_name) VALUES (${sql(newId('late-group-'))}, 'Late', ${sql(person.id)}, 'x')`,
+  'a group membership': (person, ctx) => `SELECT public.eights_replace_combatant_groups(${sql(ctx.fighter)}, ARRAY[${sql(ctx.group)}])`,
+}
+for (const [retirement, { registered, call }] of Object.entries(retirements)) await check(`${retirement} never leaves a write in flight under the retired identity`, async () => {
+  const [host, watcher, rival] = await table(['Host', 'Watcher', 'Rival'], false)
+  const arena = newId('arena-')
+  await asPerson(rival, `INSERT INTO public.arenas (id, name, owner_id, owner_name, status) VALUES (${sql(arena)}, 'Dock', ${sql(rival.id)}, 'Rival', 'published')`)
+  for (const [write, statement] of Object.entries(writesInFlight)) for (const first of ['retirement', 'write']) {
+    const label = `${write}, ${first} first`
+    const [kept] = await table([newId('Kept ')]), [dropped] = await table([newId('Dropped ')], registered)
+    const ctx = { arena, fighter: newId('mine-'), group: newId('group-') }
+    await asPerson(dropped, `INSERT INTO public.combatants (id, name, owner_id, owner_name) VALUES (${sql(ctx.fighter)}, 'Mine', ${sql(dropped.id)}, 'x')`)
+    await asPerson(dropped, `INSERT INTO public.groups (id, name, owner_id, owner_name) VALUES (${sql(ctx.group)}, 'Mine', ${sql(dropped.id)}, 'x')`)
+    const held = newId('AA')
+    await save(host, lobby(held, host, [host, dropped]))
+    const retire = await call(dropped, kept)
+    const writing = `SET LOCAL ROLE anon; SELECT set_config('request.headers', ${sql(JSON.stringify({ 'x-eights-session': dropped.token }))}, true); ${statement(dropped, ctx)};`
+    let result, written
+    if (first === 'write') {
+      await dropped.connection.send(`BEGIN; ${writing}`)
+      const retiring = admin(`SELECT to_jsonb(1) FROM ${retire};`).then(() => 'done', e => e.message)
+      await queued(watcher, 1, () => false)
+      await dropped.connection.send('COMMIT;')
+      result = await retiring
+      written = 'done'
+    } else {
+      await host.connection.send(`BEGIN; SELECT test.call(${sql(host.token)}, ${sql(`public.eights_save_room_authorized(${sql(held)}, ${json(await load(held))}, 0)`)});`)
+      const retiring = admin(`SELECT to_jsonb(1) FROM ${retire};`).then(() => 'done', e => e.message)
+      assert.ok(await queued(watcher, 1), `${label}: the retirement waits`)
+      written = await dropped.connection.send(`BEGIN; ${writing} COMMIT;`).then(() => 'done', async e => { await dropped.connection.send('ROLLBACK;'); return e.message })
+      await host.connection.send('ROLLBACK;')
+      result = await retiring
+    }
+    assert.equal(result, 'done', `${label}: the retirement went ahead (${result})`)
+    assert.deepEqual(await traces(dropped.id), [], `${label}: nothing keeps the retired identity (write: ${written})`)
+  }
+})
+
 await check('merging an account reaches bracket lobbies that never drafted, open or cancelled', async () => {
   const [host, kept, dropped] = await table(['Lobby Keeper', 'Stays', 'Retires']), seat = p => ({ id: p.id, name: p.name })
   const lobby = async (role, cancelled) => {
@@ -382,6 +437,125 @@ await check('an open season ballot keeps one place and one vote for a merged pla
   await assert.rejects(vote(kept, voted), /already locked in/)
   await vote(kept, waiting)
   for (const award of [voted, waiting]) { await vote(host, award); assert.deepEqual([(await read(award)).ballot_state, (await votesFor(award)).length], [null, 2]) }
+})
+
+// A full history: hosting, playing, watching, writing, voting, curating and making things.
+async function richHistory(person, rival, label) {
+  const made = {}
+  const game = await winAs(person, rival)
+  made.published = (await load(game.id)).combatants[rival.id][0].id
+  // A season ballot the person voted in, and an open lobby they host and keep alive.
+  const seasonId = newId('season')
+  await asPerson(rival, `INSERT INTO public.seasons (id, name, series_count, owner_id, owner_name) VALUES (${sql(seasonId)}, 'Season', 1, ${sql(rival.id)}, 'Rival')`)
+  const seasonGame = await classic([rival, person], 1, [], { seasonId }); await start(seasonGame); await settle(seasonGame, { win: 1 }); await complete(seasonGame)
+  await admin(`UPDATE public.seasons SET status = 'ended' WHERE id = ${sql(seasonId)} RETURNING 'true'::jsonb;`)
+  for (const award of await rows(`SELECT id, ballot_state FROM public.awards WHERE scope_id = ${sql(seasonId)} AND ballot_state IS NOT NULL`)) {
+    await person.call(`public.eights_submit_ballot(${sql(award.id)}, 'nomination', ${sql(award.ballot_state.nominees[0].id)}, false)`)
+  }
+  const hosted = newId('IN')
+  await save(person, lobby(hosted, person, [person]))
+  await person.call(`public.eights_room_heartbeat(${sql(hosted)})`)
+  // Games they handed to someone else, in both modes.
+  for (const extra of [{}, { mode: 'brackets', settings: { fieldSize: 4, arenaCount: 1 } }]) {
+    const handed = newId('IN')
+    await save(person, { ...lobby(handed, person, [person, rival]), ...extra })
+    made[`handoff${extra.mode ?? ''}`] = await person.call(`public.eights_transfer_game_host(${sql(handed)}, ${sql(rival.id)}, ${(await load(handed))._revision})`).then(() => 'handed', e => e.message)
+  }
+  // The Workshop, groups, arenas, a Playlist, a reaction, a favourite and invitations.
+  // The Workshop is for accounts.
+  if (person.registered) {
+    made.workshop = newId('ws-')
+    await person.call(`public.eights_save_workshop_combatant(${sql(made.workshop)}, 'Made Here', 'First', '{}', '{}', true)`)
+    await person.call(`public.eights_save_workshop_combatant(${sql(made.workshop)}, 'Made Here', 'Second', '{}', '{}', false, 'stashed', ${json([{ name: 'Made Here', bio: 'First' }])}, 0)`)
+  }
+  made.group = newId('group-')
+  await asPerson(person, `INSERT INTO public.groups (id, name, owner_id, owner_name) VALUES (${sql(made.group)}, 'Crew', ${sql(person.id)}, ${sql(person.name)})`)
+  await person.call(`public.eights_replace_group_combatants(${sql(made.group)}, ARRAY[${sql(made.published)}])`)
+  made.arena = newId('arena-'); made.rivalArena = newId('arena-')
+  await asPerson(person, `INSERT INTO public.arenas (id, name, owner_id, owner_name) VALUES (${sql(made.arena)}, 'Pier', ${sql(person.id)}, ${sql(person.name)})`)
+  await asPerson(rival, `INSERT INTO public.arenas (id, name, owner_id, owner_name, status) VALUES (${sql(made.rivalArena)}, 'Dock', ${sql(rival.id)}, 'Rival', 'published')`)
+  await asPerson(person, `INSERT INTO public.arena_reactions (arena_id, user_id, reaction) VALUES (${sql(made.rivalArena)}, ${sql(person.id)}, 'like')`)
+  await asPerson(person, `INSERT INTO public.arena_playlists (name, owner_id, owner_name) VALUES ('Tour', ${sql(person.id)}, ${sql(person.name)})`)
+  const [list] = await rows(`SELECT id FROM public.arena_playlists WHERE owner_id = ${sql(person.id)}`)
+  await person.call(`public.eights_replace_playlist_slots(${sql(list.id)}::uuid, ARRAY[${sql(made.arena)}])`)
+  await asPerson(person, `UPDATE public.users SET favorite_combatant_id = ${sql(made.published)} WHERE id = ${sql(person.id)}`).catch(() => {})
+  await asPerson(rival, `INSERT INTO public.room_invitations (room_id, invitee_id, invitee_name, invited_by) VALUES (${sql(hosted)}, ${sql(person.id)}, ${sql(person.name)}, ${sql(rival.id)})`)
+  // A portrait started on their own fighter.
+  const own = (await rows(`SELECT id FROM public.combatants WHERE owner_id = ${sql(person.id)} ORDER BY id LIMIT 1`))[0]
+  // The portraits edge function makes this call with the player's token.
+  const portrait = async (submit, version, finish) => {
+    const [request] = await admin('SELECT to_jsonb(gen_random_uuid());')
+    const begun = (await admin(`SELECT public.eights_portrait_begin(${sql(person.token)}, ${sql(own.id)}, ${sql(request)}::uuid, ${submit}, ${version});`))[0]
+    if (!finish) return begun
+    return (await admin(`SELECT public.eights_portrait_finish(${sql(person.token)}, ${sql(request)}::uuid, ${version}, ${sql(`${own.id}/a.psd`)}, ${submit ? sql(`${own.id}/a.png`) : 'NULL'}, 512);`))[0]
+  }
+  // One submitted and one still in progress.
+  made.portrait = [await portrait(true, 0, true), await portrait(false, 1, false)].map(p => p.error ?? 'ok')
+  // A championship where they write an evolution, rewrite a bio, chat and vote, and a bracket they watch.
+  const id = newId('IN')
+  await save(rival, { ...lobby(id, rival, [rival, person]), mode: 'brackets', settings: { fieldSize: 4, arenaCount: 1 } })
+  await rival.now(id, 'start_draft')
+  for (const who of [rival, person]) for (const slot of (await who.view(id)).draft.mine) await who.act(id, 'submit_slot', { slotId: slot.slotId, work: { name: newId('Entry '), bio: 'b' } })
+  for (const action of ['approve_all', 'begin_opening', 'skip_opening']) await rival.now(id, action)
+  let round = (await rival.now(id, 'advance')).rounds.find(r => r.status === 'live')
+  await person.act(id, 'chat', { roundId: round.id, text: 'hello' })
+  const mine = round.combatants.find(c => c.ownerId === person.id)
+  if (mine) {
+    const { version } = (await person.view(id)).you.bios?.[mine.id] || {}
+    made.bio = await person.act(id, 'edit_bio', { roundId: round.id, combatantId: mine.id, bio: 'Rewritten mid-round', from: mine.bio, originalVersion: version }).then(() => 'edited', e => e.message)
+  }
+  await rival.now(id, 'request_evolution', { roundId: round.id, winnerId: round.combatants[0].id, writerId: person.id })
+  await person.act(id, 'write_evolution', { roundId: round.id, name: newId('Grown ') })
+  for (let i = 0; i < 2; i++) { round = (await rival.now(id, 'advance')).rounds.find(r => r.status === 'live'); await rival.now(id, 'resolve', { roundId: round.id, winnerId: round.combatants[0].id }) }
+  const view = await rival.now(id, 'open_award', { type: 'memorable_round' }), awardId = view.championship.awards.find(a => a.type === 'memorable_round').awardId
+  const [award] = await rows(`SELECT ballot_state FROM public.awards WHERE id = ${sql(awardId)}`)
+  await person.call(`public.eights_submit_ballot(${sql(awardId)}, 'nomination', ${sql(award.ballot_state.nominees[0].id)}, false)`)
+  await rival.call(`public.eights_submit_ballot(${sql(awardId)}, 'nomination', NULL, true)`)
+  await rival.now(id, 'publish')
+  const watched = newId('IN')
+  await save(rival, { ...lobby(watched, rival, [rival, (await table([newId('Other ')]))[0]]), mode: 'brackets', settings: { fieldSize: 4, arenaCount: 1 } })
+  await rival.now(watched, 'start_draft')
+  await person.act(watched, 'spectate', { name: person.name })
+  process.stdout.write(`      ${label}: ${JSON.stringify(made)}\n`)
+  return made
+}
+
+await check('a merge leaves no trace of the retired account anywhere', async () => {
+  const [kept, dropped, rival] = await table([newId('Kept '), newId('Dropped '), newId('Rival ')])
+  await admin(`UPDATE public.users SET is_super_host = true WHERE id = ${sql(dropped.id)} RETURNING 'true'::jsonb;`)
+  const made = await richHistory(dropped, rival, 'merge')
+  await dropped.call(`public.eights_superhost_combatant_action(${sql(made.published)}, 'induct', NULL, 'note')`)
+  await admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(dropped.id)}, ${sql(kept.id)}, '[]');`)
+  assert.deepEqual(await traces(dropped.id), [])
+})
+
+await check('linking a guest leaves no trace of the guest anywhere', async () => {
+  const [kept, rival] = await table([newId('Account '), newId('Rival ')]), [guest] = await table([newId('Guest ')], false)
+  const made = await richHistory(guest, rival, 'guest link')
+  // A host's recovery link for the guest, and a Classic room the guest only watched.
+  const seated = newId('IN'), watched = newId('IN')
+  await save(rival, lobby(seated, rival, [rival, guest]))
+  made.recovery = await rival.call(`public.eights_issue_guest_recovery(${sql(rival.token)}, ${sql(seated)}, ${sql(guest.id)})`).then(() => 'issued', e => e.message)
+  await save(rival, lobby(watched, rival, [rival]))
+  const room = await load(watched)
+  made.watching = await save(guest, { ...room, spectators: [seat(guest)] }).then(() => 'watching', e => e.message)
+  process.stdout.write(`      guest extras: ${JSON.stringify({ recovery: made.recovery, watching: made.watching })}\n`)
+  const history = await rows(`SELECT id, revision FROM public.rooms WHERE data->'players' @> ${json([{ id: guest.id }])}`)
+  await admin(`SELECT to_jsonb(1) FROM public.eights_admin_link_guest(${sql(guest.id)}, ${sql(kept.id)}, '', ${json(history.map(r => ({ id: r.id, data: { id: r.id, _revision: r.revision } })))});`)
+  assert.deepEqual(await traces(guest.id), [])
+})
+
+await check('signing in from a game a guest handed on keeps the handoff and names the account', async () => {
+  const [account, rival] = await table([newId('Account '), newId('Rival ')]), [guest] = await table([newId('Guest ')], false)
+  const id = newId('IN')
+  await save(guest, lobby(id, guest, [guest, rival]))
+  await guest.call(`public.eights_transfer_game_host(${sql(id)}, ${sql(rival.id)}, ${(await load(id))._revision})`)
+  await account.call(`public.eights_link_room_identity(${sql(id)}, ${sql(guest.token)}, ${(await load(id))._revision})`)
+  const room = await load(id)
+  assert.deepEqual([room.host, room.hostTransitions.map(h => [h.from, h.to])], [rival.id, [[account.id, rival.id]]])
+  assert.ok(!JSON.stringify(room).includes(guest.id))
+  // Only a handoff adds to the history.
+  await assert.rejects(save(rival, { ...room, hostTransitions: [] }), /transfer game host/)
 })
 
 await check('awards follow a guest to an account, by admin link and by signing in', async () => {

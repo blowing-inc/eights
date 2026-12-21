@@ -58,10 +58,80 @@ begin
 end;
 $$;
 
+-- Everything else a person writes under their own ID: creations, reactions, memberships, votes,
+-- invitations and portraits. A write already under way holds the identity until it commits, so a
+-- retirement waits for it and then moves it. A write that arrives during a retirement is refused
+-- rather than left behind. It never waits, because some of these writes already hold other locks.
+create function eights_private.hold_writer() returns trigger
+language plpgsql set search_path = '' as $$
+declare column_name text; written text;
+begin
+  foreach column_name in array tg_argv loop
+    written := to_jsonb(new)->>column_name;
+    continue when written is null or (tg_op = 'UPDATE' and written is not distinct from to_jsonb(old)->>column_name);
+    if not pg_try_advisory_xact_lock_shared(hashtextextended('identity:' || written, 0)) then
+      raise exception 'This account is being combined with another. Try again in a moment.' using errcode = '40001';
+    end if;
+  end loop;
+  return new;
+end;
+$$;
+create trigger hold_writer before insert or update of owner_id on public.combatants for each row execute function eights_private.hold_writer('owner_id');
+create trigger hold_writer before insert or update of owner_id on public.arenas for each row execute function eights_private.hold_writer('owner_id');
+create trigger hold_writer before insert or update of owner_id on public.groups for each row execute function eights_private.hold_writer('owner_id');
+create trigger hold_writer before insert or update of owner_id on public.arena_playlists for each row execute function eights_private.hold_writer('owner_id');
+create trigger hold_writer before insert or update of owner_id on public.seasons for each row execute function eights_private.hold_writer('owner_id');
+create trigger hold_writer before insert or update of owner_id on public.leagues for each row execute function eights_private.hold_writer('owner_id');
+create trigger hold_writer before insert or update of user_id on public.arena_reactions for each row execute function eights_private.hold_writer('user_id');
+create trigger hold_writer before insert or update of added_by on public.combatant_groups for each row execute function eights_private.hold_writer('added_by');
+create trigger hold_writer before insert or update of submitted_by on public.combatant_portraits for each row execute function eights_private.hold_writer('submitted_by');
+create trigger hold_writer before insert or update of voter_id on public.votes for each row execute function eights_private.hold_writer('voter_id');
+create trigger hold_writer before insert or update of invitee_id, invited_by on public.room_invitations for each row execute function eights_private.hold_writer('invitee_id', 'invited_by');
+create trigger hold_writer before insert or update of actor_id on eights_private.portrait_saves for each row execute function eights_private.hold_writer('actor_id');
+
 revoke all on function public.eights_save_room_authorized(text,jsonb,bigint), public.eights_continue_series(text,bigint,jsonb),
   public.eights_bracket_act(text,text,jsonb,uuid,bigint) from public, anon, authenticated, service_role;
 grant execute on function public.eights_save_room_authorized(text,jsonb,bigint), public.eights_continue_series(text,bigint,jsonb),
   public.eights_bracket_act(text,text,jsonb,uuid,bigint) to anon, authenticated;
+
+-- Only a handoff may add to a game's handoff history. Rewriting one identity as another changes
+-- the names in it, so the three paths that do that say so for their own transaction.
+CREATE OR REPLACE FUNCTION eights_private.guard_game_handoff() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+DECLARE season text; actor text := public.eights_current_actor();
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.data ? 'hostTransitions' THEN RAISE EXCEPTION 'A new game cannot contain handoffs' USING ERRCODE = '42501'; END IF;
+    IF NEW.data->>'prevRoomId' IS NOT NULL THEN
+      SELECT data->>'seasonId' INTO season FROM public.rooms WHERE id = NEW.data->>'prevRoomId';
+      IF NEW.data->>'seasonId' IS NOT NULL AND NEW.data->>'seasonId' IS DISTINCT FROM season THEN
+        RAISE EXCEPTION 'A continuation must stay in its season' USING ERRCODE = '42501';
+      END IF;
+      IF season IS NOT NULL THEN NEW.data := jsonb_set(NEW.data,'{seasonId}',to_jsonb(season)); END IF;
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF OLD.data->>'seasonId' IS DISTINCT FROM NEW.data->>'seasonId' THEN
+    RAISE EXCEPTION 'Game saves cannot change season membership' USING ERRCODE = '42501';
+  END IF;
+  IF OLD.data->'hostTransitions' IS DISTINCT FROM NEW.data->'hostTransitions'
+     AND current_setting('eights.identity_rewrite', true) IS DISTINCT FROM 'on' THEN
+    IF actor IS NULL OR actor IS DISTINCT FROM OLD.data->>'host' OR NEW.data->>'host' = actor
+       OR NOT eights_private.human_player(OLD.data,NEW.data->>'host')
+       OR NEW.data->'hostTransitions' IS DISTINCT FROM (COALESCE(OLD.data->'hostTransitions','[]'::jsonb)
+         || jsonb_build_array(jsonb_build_object('from',actor,'to',NEW.data->>'host','at',now()))) THEN
+      RAISE EXCEPTION 'Use transfer game host to record a handoff' USING ERRCODE = '42501';
+    END IF;
+    -- Older games without an explicit owner use their original host.
+    IF OLD.data->>'seriesOwnerId' IS NULL THEN
+      NEW.data := jsonb_set(NEW.data,'{seriesOwnerId}',to_jsonb(actor));
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
 
 -- One seat each. When both identities were in a room, one as a player, the joined identity keeps
 -- the player's seat and its watcher's seat goes. A spectator seat would send it to watch its own
@@ -72,7 +142,15 @@ create function eights_private.replace_room_identity(p_value jsonb, p_old text, 
 language plpgsql immutable set search_path = '' as $$
 declare result jsonb := eights_private.replace_identity_references(p_value, p_old, p_new, p_context); seated boolean;
 begin
-  if p_context <> '' or jsonb_typeof(result) <> 'object' or jsonb_typeof(result->'spectators') <> 'array' then return result; end if;
+  if p_context <> '' or jsonb_typeof(result) <> 'object' then return result; end if;
+  -- Each handoff names who gave the game and who took it.
+  if jsonb_typeof(result->'hostTransitions') = 'array' then
+    result := jsonb_set(result, '{hostTransitions}', (select coalesce(jsonb_agg(case when jsonb_typeof(h) = 'object' then h
+        || case when h->>'from' = p_old then jsonb_build_object('from', p_new) else '{}' end
+        || case when h->>'to' = p_old then jsonb_build_object('to', p_new) else '{}' end else h end order by n), '[]')
+      from jsonb_array_elements(result->'hostTransitions') with ordinality x(h, n)));
+  end if;
+  if jsonb_typeof(result->'spectators') <> 'array' then return result; end if;
   seated := jsonb_typeof(result->'players') = 'array' and result->'players' @> jsonb_build_array(jsonb_build_object('id', p_new));
   return jsonb_set(result, '{spectators}', (
     select coalesce(jsonb_agg(s order by n), '[]') from jsonb_array_elements(result->'spectators') with ordinality x(s, n)
@@ -114,19 +192,36 @@ begin
     and not exists (select from public.arena_reactions s where s.user_id = p_new and s.arena_id = r.arena_id);
   update public.room_invitations set invitee_id = p_new where invitee_id = p_old;
   update public.room_invitations set invited_by = p_new where invited_by = p_old;
+  update public.combatant_groups set added_by = p_new where added_by = p_old;
+  update public.combatant_portraits set submitted_by = p_new where submitted_by = p_old;
+  -- A finished save keeps the portrait it made, to answer a retry with the same result.
+  update eights_private.portrait_saves set actor_id = case when actor_id = p_old then p_new else actor_id end,
+    result = case when result#>>'{portrait,submitted_by}' = p_old then jsonb_set(result, '{portrait,submitted_by}', to_jsonb(p_new)) else result end
+    where actor_id = p_old or result#>>'{portrait,submitted_by}' = p_old;
 end;
 $$;
 
 -- Changed: awards follow a guest's history.
 create or replace function public.eights_admin_link_guest(p_guest_id text, p_user_id text, p_owner_name text, p_room_updates jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
+declare room public.rooms%rowtype;
 begin
   perform eights_private.hold_identities(array[p_guest_id, p_user_id], true);
+  perform set_config('eights.identity_rewrite', 'on', true);
+  -- Every room that names the guest, locked once in one order, as an account merge does.
+  perform 1 from public.rooms r where position(to_jsonb(p_guest_id)::text in r.data::text) > 0 order by r.id for update;
   perform set_config('eights.bracket_write', 'on', true);
   perform eights_private.classic_admin_link_guest(p_guest_id, p_user_id, p_owner_name, p_room_updates);
+  -- The checked history covers the games the guest played. A Classic room they only watched,
+  -- or left before it began, is rewritten here from its locked row.
+  for room in select * from public.rooms r where position(to_jsonb(p_guest_id)::text in r.data::text) > 0
+      and not exists (select from eights_private.brackets b where b.room_id = r.id) order by r.id loop
+    update public.rooms set data = eights_private.replace_room_identity(room.data, p_guest_id, p_user_id), updated_at = now() where id = room.id;
+  end loop;
   perform set_config('eights.bracket_write', 'off', true);
   perform eights_private.relink_all_brackets(p_guest_id, p_user_id);
   perform eights_private.move_player_records(p_guest_id, p_user_id);
+  perform set_config('eights.identity_rewrite', 'off', true);
 end;
 $$;
 
@@ -139,6 +234,7 @@ language plpgsql security definer set search_path = '' as $$
 declare room public.rooms%rowtype; kept_name text;
 begin
   perform eights_private.hold_identities(array[p_drop_id, p_keep_id], true);
+  perform set_config('eights.identity_rewrite', 'on', true);
   select username into kept_name from public.users where id = p_keep_id;
   if p_drop_id is null or p_keep_id is null or p_drop_id = p_keep_id or jsonb_typeof(p_room_updates) is distinct from 'array' or kept_name is null then
     raise exception 'Invalid accounts or room updates' using errcode = '22023';
@@ -173,6 +269,7 @@ begin
   delete from public.users where id = p_drop_id;
   -- Its PIN and open sessions go too. Otherwise the person could sign in to an empty account.
   delete from eights_private.identities where id = p_drop_id;
+  perform set_config('eights.identity_rewrite', 'off', true);
 end;
 $$;
 
@@ -183,12 +280,14 @@ declare actor text := public.eights_current_actor(); guest text := eights_privat
 begin
   perform eights_private.hold_identities(array[actor, guest]);
   actor := public.eights_current_actor(); guest := eights_private.session_identity(p_guest_token);
+  perform set_config('eights.identity_rewrite', 'on', true);
   select * into room from public.rooms where id = p_room_id for update;
   if not exists (select from eights_private.brackets where room_id = p_room_id) then
     -- The Classic link checks both sessions first; only then do the guest's other records move.
     result := eights_private.classic_link_room_identity(p_room_id, p_guest_token, p_expected_revision);
     perform eights_private.move_withheld(guest, actor);
     perform eights_private.move_player_records(guest, actor, p_room_id);
+    perform set_config('eights.identity_rewrite', 'off', true);
     return result;
   end if;
   select username into account from eights_private.identities where id = actor and username is not null;
@@ -212,6 +311,7 @@ begin
   end if;
   perform eights_private.bracket_relink(p_room_id, guest, actor);
   perform eights_private.bracket_commit(p_room_id, false);
+  perform set_config('eights.identity_rewrite', 'off', true);
   return eights_private.bracket_view(p_room_id, actor);
 end;
 $$;
