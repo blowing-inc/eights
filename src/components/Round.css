@@ -263,8 +263,6 @@ button.matchup-change:hover { border-color: currentColor; }
 .round-actions > .round-button { min-height: var(--control-height); }
 .round-notice[data-tone=danger] { color: var(--color-text-danger); background: var(--color-background-danger); border-color: var(--color-border-danger); }
 .round-notice[data-tone=danger] p { color: inherit; }
-.round-notice .round-decide { margin-top: var(--space-3); }
-.round-notice[data-tone=danger] .round-decide button { flex: 1 1 120px; }
 /* Shared confirmation, button and writing form primitives (used by both Classic and Brackets). */
 .ui-panel { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
 .ui-panel[data-tone=warning] { background: var(--color-background-warning); border-color: var(--color-border-warning); }
@@ -274,7 +272,7 @@ button.matchup-change:hover { border-color: currentColor; }
 .ui-panel h3 { font-size: var(--text-lg); font-weight: 700; }
 .ui-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .ui-note { font-size: var(--text-sm); color: var(--color-text-secondary); line-height: 1.45; }
-.ui-error { font-size: var(--text-sm); color: var(--color-text-danger); }
+.ui-panel .ui-error { font-size: var(--text-sm); color: var(--color-text-danger); }
 .ui-confirm { flex: 1 1 100%; }
 .ui-confirm p { font-size: var(--text-sm); }
 .ui-button {
@@ -297,12 +295,10 @@ button.matchup-change:hover { border-color: currentColor; }
 .ui-field { display: block; font-size: var(--text-sm); color: var(--color-text-secondary); }
 .ui-field :is(input, textarea, select) { display: block; width: 100%; min-height: var(--control-height); margin-top: 4px; padding: 10px 12px; }
 .ui-field textarea { resize: vertical; line-height: 1.4; }
-.round-panel .ui-panel { border: 0; border-radius: 0; }
+.ui-field [aria-invalid=true] { border-color: var(--color-border-danger); }
+:is(.round-panel, .round-delegated) .ui-panel { border: 0; border-radius: 0; }
 .round-actions .ui-panel[data-tone=danger] > p { color: var(--color-text-danger); }
 .round-reveal { display: flex; flex-direction: column; gap: var(--space-2); }
-.round-form { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
-.round-form label { font-size: var(--text-sm); color: var(--color-text-secondary); }
-.round-form :is(input, textarea) { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; resize: vertical; }
 /* Corrections stay reachable without competing with the next round. */
 .round-corrections { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-2); }
 .round-corrections:empty { display: none; }

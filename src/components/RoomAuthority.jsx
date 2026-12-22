@@ -127,7 +127,7 @@ export default function RoomAuthority({ room, playerId, setRoom, spectating, onN
   const manage = isHost && candidates.length > 0 && (!open ? <button onClick={() => setOpen(true)}>Transfer game host</button> : <>
     <label>New game host <select value={target} onChange={event => setTarget(event.target.value)}><option value="">Choose a player</option>{candidates.map(player => <option key={player.id} value={player.id}>{player.name}</option>)}</select></label>
     <button disabled={!target || busy} onClick={transfer}>Transfer</button>
-    <button disabled={busy} onClick={() => { setOpen(false); setError('') }}>Cancel</button>
+    <button disabled={busy} onClick={() => { setOpen(false); setError('') }}>Never mind</button>
   </>)
   const problem = error && <p role="alert">{error} <button onClick={() => setError('')}>Dismiss</button></p>
   const aside = manage && manageSlot

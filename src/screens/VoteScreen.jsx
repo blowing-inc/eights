@@ -550,7 +550,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
       {/* ── Owner: prompted to write their combatant's evolution ──────────── */}
       {ownerPromptWinner && (
-        <div style={{ background: 'var(--surface-card)', border: '1.5px solid var(--color-border-info)', borderRadius: 'var(--border-radius-lg)', overflow: 'hidden' }}>
+        <div className="round-delegated" style={{ background: 'var(--surface-card)', border: '1.5px solid var(--color-border-info)', borderRadius: 'var(--border-radius-lg)', overflow: 'hidden' }}>
           <div style={{ padding: '12px 16px', background: 'var(--color-background-info)' }}>
             <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-info)' }}>⚡ Your combatant just won</div>
             <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2 }}>The host wants to know — how did this change <strong>{ownerPromptWinner.name}</strong>?</div>
@@ -790,7 +790,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       {mergeOwnerPrompt && !isHost && (() => {
         const parents = round.combatants.filter(c => mergeOwnerPrompt.fromIds.includes(c.id))
         return (
-          <div style={{ background: 'var(--surface-card)', border: '1.5px solid var(--color-border-info)', borderRadius: 'var(--border-radius-lg)', overflow: 'hidden' }}>
+          <div className="round-delegated" style={{ background: 'var(--surface-card)', border: '1.5px solid var(--color-border-info)', borderRadius: 'var(--border-radius-lg)', overflow: 'hidden' }}>
             <div style={{ padding: '12px 16px', background: 'var(--color-background-info)' }}>
               <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-info)' }}>⚡ Your combatants are merging</div>
               <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2 }}>The host wants you to name the merged combatant.</div>

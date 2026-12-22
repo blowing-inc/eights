@@ -2598,6 +2598,13 @@ describe('classicPlayerCareer', () => {
       .toEqual({ games: 2, wins: 1, losses: 1, draws: 2, trapsSet: 2, trapsTriggered: 1 })
   })
 
+  it('gives a player who only sat in cancelled or undecided games no games', () => {
+    expect(classicPlayerCareer([cancelledLobby, undecidedDraft], 'ana')).toMatchObject({ games: 0, wins: 0 })
+    expect(classicPlayerCareer([played], 'bot')).toMatchObject({ games: 0 })
+    expect(classicPlayerCareer(undefined, 'ana')).toMatchObject({ games: 0 })
+  })
+})
+
 describe('arenaText', () => {
   it('reads either round snapshot or Workshop row fields', () => {
     expect(arenaText({ description: 'Foggy dock', houseRules: 'No fire' })).toEqual({ description: 'Foggy dock', houseRules: 'No fire' })
@@ -2605,12 +2612,5 @@ describe('arenaText', () => {
     expect(arenaText({ description: 'Only desc' })).toEqual({ description: 'Only desc', houseRules: '' })
     expect(arenaText(null)).toEqual({ description: '', houseRules: '' })
     expect(arenaText(undefined)).toEqual({ description: '', houseRules: '' })
-  })
-})
-
-  it('gives a player who only sat in cancelled or undecided games no games', () => {
-    expect(classicPlayerCareer([cancelledLobby, undecidedDraft], 'ana')).toMatchObject({ games: 0, wins: 0 })
-    expect(classicPlayerCareer([played], 'bot')).toMatchObject({ games: 0 })
-    expect(classicPlayerCareer(undefined, 'ana')).toMatchObject({ games: 0 })
   })
 })

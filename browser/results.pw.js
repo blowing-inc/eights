@@ -136,7 +136,9 @@ test('an arena changes after its round while the original setting stays', async 
   const spectator = await another(browser, info)
   await Promise.all([table.seat(page, 'p0'), table.seat(spectator, 's')])
   await Promise.all([table.live(page), table.live(spectator)])
+  let failSave = true
   await page.route('**/rpc/eights_save_arena_variant', route => {
+    if (failSave) return route.fulfill({ status: 500, json: { message: 'Arena save failed.' } })
     const { p_data } = route.request().postDataJSON()
     return route.fulfill({ json: table.update((round, room) => Object.assign(room, p_data))._revision })
   })
@@ -145,12 +147,18 @@ test('an arena changes after its round while the original setting stays', async 
   await expect(page.getByLabel('New name')).toHaveValue(laundromat.name)
   await expect(page.getByLabel('What is it like now?')).toHaveValue(laundromat.description)
   await expect(page.getByLabel('House rules (optional)')).toHaveValue(laundromat.houseRules)
+  await expect(button(page, /Confirm arena evolution/)).toBeDisabled()
   await button(page, 'Never mind').click()
   await expect(button(page, 'Reveal Round 2')).toBeVisible()
   await button(page, /Evolve arena/).click()
   await page.getByLabel('New name').fill(evolvedArena.name)
   await page.getByLabel('What is it like now?').fill(evolvedArena.description)
   await page.getByLabel('House rules (optional)').fill(evolvedArena.houseRules)
+  await button(page, /Confirm arena evolution/).click()
+  await expect(page.getByRole('region', { name: /How did .* change\?/ }).getByRole('alert')).toContainText('Arena save failed.')
+  await expect(page.getByLabel('New name')).toHaveAttribute('aria-invalid', 'true')
+  await expect(button(page, 'Never mind')).toBeEnabled()
+  failSave = false
   await button(page, /Confirm arena evolution/).click()
   for (const seat of [page, spectator]) {
     for (const place of [laundromat, evolvedArena]) for (const text of [place.name, place.description, place.houseRules])

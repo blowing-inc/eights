@@ -86,7 +86,7 @@ export default function WritingForm({
   return <section className={panelClassName} aria-label={copy.title(source)}>
     <h3>{copy.title(source)}</h3>
     {kind === 'merge' && from.map(parent => <details key={parent.id}><summary>{parent.name}</summary><p className={noteClassName}>{parent.bio || 'No bio.'}</p></details>)}
-    <label className={fieldClassName}>{copy.name}<input value={text.name} onChange={event => set({ name: event.target.value })} placeholder={kind === 'merge' ? 'What are they called now?' : source.name} autoFocus={autoFocus} /></label>
+    <label className={fieldClassName}>{copy.name}<input value={text.name} onChange={event => set({ name: event.target.value })} placeholder={kind === 'merge' ? 'What are they called now?' : source.name} autoFocus={autoFocus} aria-invalid={Boolean(error) || undefined} /></label>
     {error && <p className="ui-error" role="alert">{error}</p>}
     <label className={fieldClassName}>{copy.bio}<textarea rows={4} value={text.bio} onChange={event => set({ bio: event.target.value })} placeholder={copy.hint} /></label>
     {kind === 'arena' && <label className={fieldClassName}>House rules (optional)<textarea rows={2} value={text.houseRules} onChange={event => set({ houseRules: event.target.value })} placeholder="Any rule changes for this form?" /></label>}
@@ -94,7 +94,7 @@ export default function WritingForm({
     {problem && <div className="round-notice" data-tone="danger" role="alert"><p>{problem.text}</p></div>}
     {extraAction}
     <div className={rowClassName}>
-      <ActionButton className={buttonClassName} kind="primary" disabled={!text.name.trim() || Boolean(busy)} onClick={submit}>{busy ? 'Saving…' : submitLabel || copy.submit}</ActionButton>
+      <ActionButton className={buttonClassName} kind="primary" disabled={!text.name.trim() || (kind === 'arena' && !isDirty) || Boolean(busy)} onClick={submit}>{busy ? 'Saving…' : submitLabel || copy.submit}</ActionButton>
       {onBack && <ActionButton className={buttonClassName} kind="quiet" disabled={Boolean(busy)} onClick={back}>Back</ActionButton>}
       <ActionButton className={buttonClassName} kind="quiet" disabled={Boolean(busy)} onClick={cancel}>{cancelLabel}</ActionButton>
     </div>

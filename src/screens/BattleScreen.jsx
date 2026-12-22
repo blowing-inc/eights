@@ -171,58 +171,63 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
   async function handleArenaEvolution(newName, newDescription, newHouseRules) {
     setArenaEvolving(true)
     setArenaEvolveError(null)
-    const r = await sget('room:' + room.id)
-    if (!r) { setArenaEvolving(false); return }
+    try {
+      const r = await sget('room:' + room.id)
+      if (!r) return
 
-    const rdIdx = r.currentRound - 1
-    const rd = r.rounds[rdIdx]
-    if (!rd?.arena) { setArenaEvolving(false); return }
+      const rdIdx = r.currentRound - 1
+      const rd = r.rounds[rdIdx]
+      if (!rd?.arena) return
 
-    // Fetch parent from DB for accurate lineage (snapshot doesn't carry root_id/generation)
-    const parentRow = await getArena(rd.arena.id)
+      // Fetch parent from DB for accurate lineage (snapshot doesn't carry root_id/generation)
+      const parentRow = await getArena(rd.arena.id)
 
-    const newId = uid()
-    const hostPlayer = r.players.find(p => p.id === r.host)
-    const rootId     = parentRow?.root_id || rd.arena.id
-    const generation = (parentRow?.generation || 0) + 1
-    const bornFrom   = { gameCode: r.code, roundNumber: rd.number, seriesId: r.seriesId || null }
+      const newId = uid()
+      const hostPlayer = r.players.find(p => p.id === r.host)
+      const rootId     = parentRow?.root_id || rd.arena.id
+      const generation = (parentRow?.generation || 0) + 1
+      const bornFrom   = { gameCode: r.code, roundNumber: rd.number, seriesId: r.seriesId || null }
 
-    const variant = {
-      id: newId,
-      name: newName,
-      bio: newDescription,
-      rules: newHouseRules || '',
-      tags: parentRow?.tags || rd.arena.tags || [],
-      ownerId: r.host,
-      ownerName: hostPlayer?.name || '',
-      rootId, parentId: rd.arena.id, generation, bornFrom,
+      const variant = {
+        id: newId,
+        name: newName,
+        bio: newDescription,
+        rules: newHouseRules || '',
+        tags: parentRow?.tags || rd.arena.tags || [],
+        ownerId: r.host,
+        ownerName: hostPlayer?.name || '',
+        rootId, parentId: rd.arena.id, generation, bornFrom,
+      }
+
+      const evolvedSnapshot = {
+        id:          newId,
+        name:        newName,
+        description: newDescription,
+        houseRules:  newHouseRules || null,
+        tags:        parentRow?.tags || rd.arena.tags || [],
+      }
+
+      // Record evolution on the round (includes snapshot so undo can restore it)
+      const updatedRound = {
+        ...rd,
+        arenaEvolution: { variantId: newId, variantName: newName, snapshot: evolvedSnapshot },
+      }
+      const rounds = [...r.rounds]; rounds[rdIdx] = updatedRound
+
+      // Override applies to all subsequent rounds regardless of delivery mode
+      const updated = { ...r, rounds, arenaEvolutionOverride: { id: newId, snapshot: evolvedSnapshot } }
+
+      // Classic publishing runs via the publish_completed_game trigger when the
+      // final round resolves (or when the room ends).
+
+      await saveArenaVariant(updated, variant)
+      setRoom(updated)
+      setArenaEvolveFlow(null)
+    } catch (err) {
+      setArenaEvolveError(err?.message || 'Could not save the arena evolution. Try again.')
+    } finally {
+      setArenaEvolving(false)
     }
-
-    const evolvedSnapshot = {
-      id:          newId,
-      name:        newName,
-      description: newDescription,
-      houseRules:  newHouseRules || null,
-      tags:        parentRow?.tags || rd.arena.tags || [],
-    }
-
-    // Record evolution on the round (includes snapshot so undo can restore it)
-    const updatedRound = {
-      ...rd,
-      arenaEvolution: { variantId: newId, variantName: newName, snapshot: evolvedSnapshot },
-    }
-    const rounds = [...r.rounds]; rounds[rdIdx] = updatedRound
-
-    // Override applies to all subsequent rounds regardless of delivery mode
-    const updated = { ...r, rounds, arenaEvolutionOverride: { id: newId, snapshot: evolvedSnapshot } }
-
-    // Classic publishing runs via the publish_completed_game trigger when the
-    // final round resolves (or when the room ends).
-
-    await saveArenaVariant(updated, variant)
-    setRoom(updated)
-    setArenaEvolveFlow(null)
-    setArenaEvolving(false)
   }
 
   const isRunning = isHost || isAssistant

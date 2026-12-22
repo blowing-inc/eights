@@ -631,7 +631,7 @@ test('room setup and Join reflow at double size', async ({ page }) => {
 test('Home still works after choosing to keep unsaved work', async ({ page }) => {
   await createTable(buildResolved('winner', { settings: { arenaEvolutionEnabled: true } })).seat(page, 'p0')
   await button(page, /Evolve arena/).click()
-  const name = page.getByPlaceholder('What is this arena called now?')
+  const name = page.getByLabel('New name')
   await name.fill('The Flooded Laundromat')
   page.once('dialog', dialog => dialog.dismiss())
   await button(page, /Home/).click()

@@ -26,7 +26,7 @@ export function ConfirmPanel({
     <div className={rowClassName}>
       {/* A quiet question still needs an answer that looks like a button. */}
       <ActionButton className={buttonClassName} kind={kind === 'quiet' ? undefined : kind} autoFocus disabled={disabled} onClick={onConfirm}>{yes}</ActionButton>
-      <ActionButton className={buttonClassName} kind="quiet" disabled={disabled} onClick={onCancel}>{no}</ActionButton>
+      <ActionButton className={buttonClassName} kind="quiet" onClick={onCancel}>{no}</ActionButton>
     </div>
   </div>
 }
