@@ -1334,6 +1334,73 @@ await check('Classic publishing runs solely from the publish_completed_game trig
   assert.deepEqual(new Set(await Promise.all(preIds.map(statusOf))), new Set(['published']))
 })
 
+await check('a Classic game rejects duplicate combatant IDs across players and deduplicates round stats (#169)', async () => {
+  const [host, guest] = await table([newId('DupHost '), newId('DupGuest ')])
+  const makeFighter = async (owner, id, name, status = 'stashed') => {
+    await asPerson(owner, `INSERT INTO public.combatants (id, name, bio, owner_id, owner_name, status) VALUES (${sql(id)}, ${sql(name)}, 'b', ${sql(owner.id)}, ${sql(owner.name)}, ${sql(status)})`)
+    return { id, name, bio: 'b', ownerId: owner.id, ownerName: owner.name, wins: 0, losses: 0, draws: 0, battles: [] }
+  }
+  const shared = await makeFighter(host, newId('dup-shared-'), 'Shared', 'published')
+  const hostOther = await makeFighter(host, newId('dup-host-'), 'HostTwo')
+  const guestOther = await makeFighter(guest, newId('dup-guest-'), 'GuestTwo')
+  const guestSwap = await makeFighter(guest, newId('dup-swap-'), 'GuestSwap')
+  const roomId = newId('DUP')
+  const players = [{ id: host.id, name: host.name }, { id: guest.id, name: guest.name }]
+  await save(host, { id: roomId, code: roomId, host: host.id, seriesOwnerId: host.id, phase: 'draft', players, combatants: {}, rounds: [], currentRound: 0, createdAt: 1, settings: { rosterSize: 2 } })
+  // Host locks in with [shared, hostOther].
+  await save(host, { ...await load(roomId), combatants: { [host.id]: [shared, hostOther] } })
+  // Guest tries to lock in with the same published combatant ID -> rejected.
+  const guestDup = { ...shared, ownerId: guest.id, ownerName: guest.name }
+  await assert.rejects(
+    save(guest, { ...await load(roomId), combatants: { [host.id]: [shared, hostOther], [guest.id]: [guestDup, guestOther] } }),
+    /already in this game/,
+  )
+  // Self-duplicate in a single roster -> rejected.
+  const selfRoomId = newId('SELF')
+  await save(host, { id: selfRoomId, code: selfRoomId, host: host.id, seriesOwnerId: host.id, phase: 'draft', players, combatants: {}, rounds: [], currentRound: 0, createdAt: 1, settings: { rosterSize: 2 } })
+  await assert.rejects(
+    save(host, { ...await load(selfRoomId), combatants: { [host.id]: [hostOther, { ...hostOther }] } }),
+    /already in this game/,
+  )
+  // Guest swaps to a unique combatant and locks in -> succeeds and enters battle.
+  await save(guest, { ...await load(roomId), phase: 'battle', combatants: { [host.id]: [shared, hostOther], [guest.id]: [guestSwap, guestOther] } })
+  assert.equal((await load(roomId)).phase, 'battle')
+  // Round duplicate check -> rejected.
+  const battleRoom = await load(roomId)
+  await assert.rejects(
+    save(host, { ...battleRoom, phase: 'voting', currentRound: 1, rounds: [{ id: newId('round'), number: 1, combatants: [shared, { ...shared }], picks: {}, winner: null }] }),
+    /twice in the same round/,
+  )
+  // Backstop check on eights_private.apply_round_stats for legacy duplicate rounds.
+  const statsOf = async id => (await rows(`SELECT wins, losses, draws, reactions_heart FROM public.combatants WHERE id = ${sql(id)}`))[0]
+  const dupWinRound = { id: newId('lw'), combatants: [shared, { ...shared, ownerId: guest.id }], winner: shared, playerReactions: { [host.id]: { [shared.id]: 'heart' } } }
+  await admin(`SELECT to_jsonb(1) FROM eights_private.apply_round_stats(${json(dupWinRound)}, 1);`)
+  assert.deepEqual(await statsOf(shared.id), { wins: 1, losses: 0, draws: 0, reactions_heart: 1 })
+  await admin(`SELECT to_jsonb(1) FROM eights_private.apply_round_stats(${json(dupWinRound)}, -1);`)
+  assert.deepEqual(await statsOf(shared.id), { wins: 0, losses: 0, draws: 0, reactions_heart: 0 })
+  const dupLossRound = { id: newId('ll'), combatants: [shared, { ...shared, ownerId: guest.id }, guestSwap], winner: guestSwap }
+  await admin(`SELECT to_jsonb(1) FROM eights_private.apply_round_stats(${json(dupLossRound)}, 1);`)
+  assert.deepEqual(await statsOf(shared.id), { wins: 0, losses: 1, draws: 0, reactions_heart: 0 })
+  await admin(`SELECT to_jsonb(1) FROM eights_private.apply_round_stats(${json(dupLossRound)}, -1);`)
+  const dupDrawRound = { id: newId('ld'), combatants: [shared, { ...shared, ownerId: guest.id }], draw: true }
+  await admin(`SELECT to_jsonb(1) FROM eights_private.apply_round_stats(${json(dupDrawRound)}, 1);`)
+  assert.deepEqual(await statsOf(shared.id), { wins: 0, losses: 0, draws: 1, reactions_heart: 0 })
+  await admin(`SELECT to_jsonb(1) FROM eights_private.apply_round_stats(${json(dupDrawRound)}, -1);`)
+  // Legacy room non-wedging check: a pre-existing room with duplicate IDs can still resolve rounds.
+  const legacyId = newId('LEG')
+  const legacyRound = { id: newId('lr'), number: 1, combatants: [shared, { ...shared, ownerId: guest.id }], picks: {}, winner: null }
+  const legacyData = { id: legacyId, code: legacyId, host: host.id, seriesOwnerId: host.id, phase: 'voting', players, combatants: { [host.id]: [shared, hostOther], [guest.id]: [guestDup, guestOther] }, rounds: [legacyRound], currentRound: 1, createdAt: 1, settings: { rosterSize: 2 }, _revision: 0 }
+  await admin(`ALTER TABLE public.rooms DISABLE TRIGGER guard_classic_combatants;`)
+  try {
+    await admin(`INSERT INTO public.rooms (id, data, revision, updated_at) VALUES (${sql(legacyId)}, ${json(legacyData)}, 0, now()) RETURNING 'true'::jsonb;`)
+  } finally {
+    await admin(`ALTER TABLE public.rooms ENABLE TRIGGER guard_classic_combatants;`)
+  }
+  const loadedLegacy = await load(legacyId)
+  await save(host, { ...loadedLegacy, phase: 'battle', rounds: [{ ...legacyRound, winner: shared, resolvedAt: 1 }] })
+  assert.equal((await load(legacyId)).phase, 'battle')
+})
+
 harness.stop()
 process.stdout.write(failures.length ? `\n${failures.length} failed: ${failures.join('; ')}\n` : `\n${passed} integrity checks passed\n`)
 process.exit(failures.length ? 1 : 0)

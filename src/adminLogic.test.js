@@ -134,6 +134,16 @@ describe('recalcStatsFromRooms', () => {
     const result = recalcStatsFromRooms([makeRoom({ rounds: [round] })])
     expect(result['c2'].cry).toBe(1)
   })
+
+  it('deduplicates repeated combatant IDs within the same round', () => {
+    const round = makeRound({
+      combatants: [c1, { ...c1, ownerId: 'p2' }],
+      winnerId: 'c1',
+      reactions: { p1: { c1: 'heart' } },
+    })
+    const result = recalcStatsFromRooms([makeRoom({ rounds: [round] })])
+    expect(result['c1']).toEqual({ wins: 1, losses: 0, draws: 0, heart: 1, angry: 0, cry: 0 })
+  })
 })
 
 // ─── diffStats ────────────────────────────────────────────────────────────────

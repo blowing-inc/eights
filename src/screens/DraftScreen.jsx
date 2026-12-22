@@ -20,7 +20,7 @@ import { sget, sset, trackRoomPresence, removeDraftPlayer, upsertGlobalCombatant
 import VotingPanel from '../components/VotingPanel.jsx'
 import {
   uid, ownerLabel, slotMatchesPrevWinner, areAllPrevWinnersPlaced,
-  getUnplacedWinners, prepareDraftLock, isDraftComplete,
+  getUnplacedWinners, prepareDraftLock, findConflictingDraftSlots, isDraftComplete,
   getReadyPlayerCount, canForceStart, DEV_ROSTER_NAMES, DEV_ROSTER_BIOS,
   normalizeRoomSettings,
 } from '../gameLogic.js'
@@ -50,6 +50,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
   const stashIds = useRef([]) // one new ID per slot, so a retry cannot create a second combatant
   const [submitting, setSubmitting] = useState(false)
   const [lockFailed, setLockFailed] = useState(false)
+  const [conflictSlots, setConflictSlots] = useState([])
   const attemptedRoster = useRef([])
   const [submitted, setSubmitted] = useState(existing.length === rosterSize)
   const [forceStarting, setForceStarting] = useState(false)
@@ -197,8 +198,11 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
   const canDraw = i => !slotRecords[i] || owners[slotRecords[i]] === playerId || stashedCombatants.some(s => s.id === slotRecords[i])
   const isOthers = i => Boolean(owners[slotRecords[i]]) && owners[slotRecords[i]] !== playerId
 
+  const clearConflictSlot = i => setConflictSlots(prev => prev.filter(idx => idx !== i && idx !== -1))
+
   function clearSlotData(i) {
     removeDrawing(i)
+    clearConflictSlot(i)
     stashIds.current[i] = null
     const n = [...names]; n[i] = ''; setNames(n)
     const b = [...bios]; b[i] = ''; setBios(b)
@@ -248,6 +252,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
     )
     attemptedRoster.current = retrySlots
     setLockFailed(false)
+    setConflictSlots([])
     setSubmitting(true)
     try {
       // A retry can beat the Realtime update for another player's lock.
@@ -256,6 +261,11 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
       if (!base || base.phase !== 'draft' || base.combatants[playerId]?.length ||
           !base.players.some(p => p.id === playerId)) {
         setLockFailed(true)
+        return
+      }
+      const conflicts = findConflictingDraftSlots(myList, base.combatants, playerId)
+      if (conflicts.length > 0) {
+        setConflictSlots(conflicts)
         return
       }
       // A name match alone must never overwrite an existing Cast entry.
@@ -267,7 +277,14 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
       setRoom(updated)
       setSubmitted(true)
       if (updated.phase === 'battle') onDone()
-    } catch {
+    } catch (error) {
+      if (error?.code === '23505') {
+        const latest = await sget('room:' + room.id)
+        if (latest) setRoom(latest)
+        const conflicts = findConflictingDraftSlots(myList, latest?.combatants || room.combatants, playerId)
+        setConflictSlots(conflicts.length > 0 ? conflicts : [-1])
+        return
+      }
       // The write helper signals the failure. Keep the editable roster for retry.
       setLockFailed(true)
     } finally {
@@ -498,7 +515,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
 
       {room.devMode && (
         <button
-          onClick={() => { setNames(DEV_ROSTER_NAMES.slice(0, rosterSize)); setBios(DEV_ROSTER_BIOS.slice(0, rosterSize)); setGlobalIds(Array(rosterSize).fill(null)); names.forEach((_, i) => removeDrawing(i)) }}
+          onClick={() => { setNames(DEV_ROSTER_NAMES.slice(0, rosterSize)); setBios(DEV_ROSTER_BIOS.slice(0, rosterSize)); setGlobalIds(Array(rosterSize).fill(null)); setConflictSlots([]); names.forEach((_, i) => removeDrawing(i)) }}
           style={{ ...btn('ghost'), width: '100%', fontSize: 13, marginBottom: '1.25rem', color: 'var(--color-text-warning)' }}
         >
           <FlaskConical /> Fill dummy roster
@@ -536,18 +553,19 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         const trapPickerOpen      = trapPickerFor === i
         const isDuplicate         = (names[i].trim() && duplicateNames.has(names[i].trim().toLowerCase())) ||
                                     (globalIds[i] && duplicateIds.has(globalIds[i]))
+        const isConflict          = conflictSlots.includes(i)
         // Stash is offered when the slot isn't linked to a published global record.
         // Covers: brand-new entries, stash-loaded items (with or without name edits).
         const isLinkedToPublished = !!globalIds[i] && !stashedCombatants.some(s => s.id === globalIds[i])
         const canStashSlot        = !isGuest && !!names[i].trim() && !isLinkedToPublished && !isPrevWinnerSlot
 
         return (
-          <div key={i} style={{ marginBottom: 16, padding: '12px 14px', background: isPrevWinnerSlot ? 'var(--color-background-success)' : 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: isDuplicate ? '1.5px solid var(--color-border-danger)' : isPrevWinnerSlot ? '1.5px solid var(--color-border-success)' : '0.5px solid var(--color-border-tertiary)' }}>
+          <div key={i} style={{ marginBottom: 16, padding: '12px 14px', background: isPrevWinnerSlot ? 'var(--color-background-success)' : 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: (isDuplicate || isConflict) ? '1.5px solid var(--color-border-danger)' : isPrevWinnerSlot ? '1.5px solid var(--color-border-success)' : '0.5px solid var(--color-border-tertiary)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <span style={{ fontSize: 13, color: 'var(--color-text-secondary)', minWidth: 20 }}>#{i + 1}</span>
               <FighterAutocomplete
                 value={names[i]}
-                onChange={v => { const n = [...names]; n[i] = v; setNames(n); const g = [...globalIds]; g[i] = null; setGlobalIds(g) }}
+                onChange={v => { const n = [...names]; n[i] = v; setNames(n); const g = [...globalIds]; g[i] = null; setGlobalIds(g); clearConflictSlot(i) }}
                 onSelect={f => {
                   if (held[i] && f.id !== slotRecords[i]) {
                     if (!window.confirm('Use ' + f.name + ' here? The drawing in this slot will be discarded.')) return
@@ -557,6 +575,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                   const b = [...bios]; b[i] = f.bio || ''; setBios(b)
                   const g = [...globalIds]; g[i] = f.id; setGlobalIds(g)
                   const s = [...stashSourceIds]; s[i] = stashedCombatants.some(sc => sc.id === f.id) ? f.id : null; setStashSourceIds(s)
+                  clearConflictSlot(i)
                   setConfirmClearFor(null)
                 }}
                 aria-label={`Combatant ${i + 1}`} placeholder={`Combatant ${i + 1}`}
@@ -683,8 +702,20 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
           </p>
         </div>
       )}
+      {conflictSlots.length > 0 && (() => {
+        const conflictNames = conflictSlots.filter(idx => idx >= 0).map(idx => names[idx]?.trim()).filter(Boolean)
+        return (
+          <div role="alert" style={{ marginBottom: 12, padding: '10px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
+            <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: 0 }}>
+              {conflictNames.length > 0
+                ? `Already drafted by another player in this game: ${conflictNames.join(', ')}. Swap ${conflictNames.length > 1 ? 'those slots' : 'that slot'} before locking in.`
+                : 'One of your combatants is already drafted by another player in this game. Swap it before locking in.'}
+            </p>
+          </div>
+        )
+      })()}
       {lockFailed && <p role="alert">Could not confirm your roster lock. Check the room before retrying. An autosave only saves the draft.</p>}
-      <button style={btn('primary')} onClick={submit} disabled={submitting || saveStatus === 'saving' || names.some(n => !n.trim()) || (biosRequired && bios.some(b => !b.trim())) || (myPrevWinners.length > 0 && !allPrevWinnersPlaced) || hasDuplicates}>Lock in my {rosterSize} →</button>
+      <button style={btn('primary')} onClick={submit} disabled={submitting || saveStatus === 'saving' || names.some(n => !n.trim()) || (biosRequired && bios.some(b => !b.trim())) || (myPrevWinners.length > 0 && !allPrevWinnersPlaced) || hasDuplicates || conflictSlots.length > 0}>Lock in my {rosterSize} →</button>
       {canClose && (
         <div style={{ marginTop: 12 }}>
           {!confirmCancel
