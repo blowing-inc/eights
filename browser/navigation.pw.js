@@ -679,3 +679,45 @@ test('an original changed elsewhere is not overwritten from the Workshop or its 
   await expect(page.locator('textarea')).toHaveValue('Also blind')
   expect(saves).toEqual([2, 'eq.2'])
 })
+
+test('a season participant can open the season and see ballots without owner controls', async ({ page }) => {
+  const season = {
+    id: 'S1', name: 'Spring Season', owner_id: 'p1', owner_name: 'Owner',
+    status: 'ended', series_count: 1, series_played: 1, created_at: '2026-01-01T00:00:00Z',
+    players: [{ name: 'Owner' }, { name: 'Guest' }],
+    votes: { favoriteCombatantAwardId: 'A1', mostCreativeAwardId: 'A2' },
+  }
+  const room = {
+    id: 'RM1', code: 'RM1', seasonId: 'S1', phase: 'ended', createdAt: 12345678, rounds: [],
+    players: [{ id: 'p1', name: 'Owner' }, { id: 'p2', name: 'Guest' }], combatants: {},
+  }
+  const award = id => ({
+    id, type: 'favorite_combatant', layer: 'season', scope_id: 'S1', result: null, votes: [],
+    ballot_state: { phase: 'nomination', voters: { p1: 'Owner', p2: 'Guest' }, lockedVoterIds: [], nominees: [{ id: 'c1', name: 'Moss' }] },
+  })
+  await page.route('**/rpc/eights_session', route => route.fulfill({ json: { id: 'p2', username: 'Guest' } }))
+  await page.route('**/rest/v1/seasons?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    if (params.get('owner_id') === 'eq.p2') return route.fulfill({ json: [] })
+    if (params.get('id') === 'eq.S1') return route.fulfill({ json: season })
+    return route.fulfill({ json: [season] })
+  })
+  await page.route('**/rest/v1/rooms?*', route => route.fulfill({ json: [{ data: room }] }))
+  await page.route('**/rest/v1/awards?*', route => {
+    const id = new URL(route.request().url()).searchParams.get('id')?.replace(/^eq\./, '')
+    return route.fulfill({ json: id ? award(id) : [] })
+  })
+  await page.route('**/rest/v1/votes?*', route => route.fulfill({ json: [] }))
+
+  await page.reload()
+  await button(page, /The Chronicles/).click()
+  await button(page, /Seasons/).click()
+  await button(page, /Spring Season/).click()
+  await expect(heading(page, 'Spring Season')).toBeVisible()
+  await expect(page.getByText('This entry is unavailable.')).toHaveCount(0)
+  await expect(page.getByText('Favorite combatant of the season')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Moss' }).first()).toBeVisible()
+  for (const label of ['Start first series', 'Start next series', 'Close season early', 'Close ballot early', 'Season tone']) {
+    await expect(button(page, new RegExp(label))).toHaveCount(0)
+  }
+})
