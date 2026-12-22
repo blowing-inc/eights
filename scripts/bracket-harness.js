@@ -154,5 +154,5 @@ export async function startHarness({ before } = {}) {
     const visitor = new Player(connection, { token: null })
     return new Player(connection, await visitor.call('public.eights_guest_session()'))
   }
-  return { stop, release, upgrade, guest, admin: sql => admin.rows(sql) }
+  return { stop, release, upgrade, guest, open, admin: sql => admin.rows(sql) }
 }

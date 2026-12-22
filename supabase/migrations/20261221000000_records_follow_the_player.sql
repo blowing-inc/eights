@@ -140,7 +140,7 @@ create function eights_private.replace_room_identity(p_value jsonb, p_old text, 
 language plpgsql immutable set search_path = '' as $$
 declare result jsonb := eights_private.replace_identity_references(p_value, p_old, p_new, p_context); seated boolean;
 begin
-  if p_context <> '' or jsonb_typeof(result) <> 'object' then return result; end if;
+  if p_context <> '' or jsonb_typeof(result) is distinct from 'object' then return result; end if;
   -- Each handoff names who gave the game and who took it.
   if jsonb_typeof(result->'hostTransitions') = 'array' then
     result := jsonb_set(result, '{hostTransitions}', (select coalesce(jsonb_agg(case when jsonb_typeof(h) = 'object' then h
@@ -148,7 +148,7 @@ begin
         || case when h->>'to' = p_old then jsonb_build_object('to', p_new) else '{}' end else h end order by n), '[]')
       from jsonb_array_elements(result->'hostTransitions') with ordinality x(h, n)));
   end if;
-  if jsonb_typeof(result->'spectators') <> 'array' then return result; end if;
+  if jsonb_typeof(result->'spectators') is distinct from 'array' then return result; end if;
   seated := jsonb_typeof(result->'players') = 'array' and result->'players' @> jsonb_build_array(jsonb_build_object('id', p_new));
   return jsonb_set(result, '{spectators}', (
     select coalesce(jsonb_agg(s order by n), '[]') from jsonb_array_elements(result->'spectators') with ordinality x(s, n)
@@ -223,7 +223,7 @@ $$;
 -- Changed: awards follow a guest's history.
 create or replace function public.eights_admin_link_guest(p_guest_id text, p_user_id text, p_owner_name text, p_room_updates jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
-declare room public.rooms%rowtype;
+declare room public.rooms%rowtype; rewritten jsonb;
 begin
   perform eights_private.hold_identities(array[p_guest_id, p_user_id], true);
   perform set_config('eights.identity_rewrite', 'on', true);
@@ -235,7 +235,8 @@ begin
   -- or left before it began, is rewritten here from its locked row.
   for room in select * from public.rooms r where position(to_jsonb(p_guest_id)::text in r.data::text) > 0
       and not exists (select from eights_private.brackets b where b.room_id = r.id) order by r.id loop
-    update public.rooms set data = eights_private.replace_room_identity(room.data, p_guest_id, p_user_id), updated_at = now() where id = room.id;
+    rewritten := eights_private.replace_room_identity(room.data, p_guest_id, p_user_id);
+    update public.rooms set data = rewritten, updated_at = now() where id = room.id and data is distinct from rewritten;
   end loop;
   perform set_config('eights.bracket_write', 'off', true);
   perform eights_private.relink_all_brackets(p_guest_id, p_user_id);
@@ -250,7 +251,7 @@ $$;
 -- still accepted, and still refused when it is stale, so an older client keeps working.
 create or replace function public.eights_admin_merge_users(p_drop_id text, p_keep_id text, p_room_updates jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
-declare room public.rooms%rowtype; kept_name text;
+declare room public.rooms%rowtype; kept_name text; rewritten jsonb;
 begin
   perform eights_private.hold_identities(array[p_drop_id, p_keep_id], true);
   perform set_config('eights.identity_rewrite', 'on', true);
@@ -273,8 +274,10 @@ begin
     end if;
     -- A lobby cancelled before its draft has no bracket to relink and is closed to other changes.
     perform set_config('eights.bracket_write', 'on', true);
-    update public.rooms set data = eights_private.replace_room_identity(room.data, p_drop_id, p_keep_id), updated_at = now()
-      where id = room.id and position(to_jsonb(p_drop_id)::text in room.data::text) > 0;
+    if position(to_jsonb(p_drop_id)::text in room.data::text) > 0 then
+      rewritten := eights_private.replace_room_identity(room.data, p_drop_id, p_keep_id);
+      update public.rooms set data = rewritten, updated_at = now() where id = room.id and data is distinct from rewritten;
+    end if;
     perform set_config('eights.bracket_write', 'off', true);
   end loop;
   update public.combatants set owner_id = p_keep_id, owner_name = kept_name, updated_at = now() where owner_id = p_drop_id;
@@ -491,9 +494,9 @@ create or replace function public.eights_admin_reopen_bracket(p_room_id text) re
 language plpgsql security definer set search_path = '' as $$
 declare b eights_private.brackets%rowtype; round jsonb; made record; heir text;
 begin
-  -- See eights_private.hold_publication.
-  perform pg_advisory_xact_lock(hashtextextended('publication', 0));
+  -- Lock this room before the publication lock, matching bracket_act and hold_publication.
   perform 1 from public.rooms where id = p_room_id for update;
+  perform pg_advisory_xact_lock(hashtextextended('publication', 0));
   select * into b from eights_private.brackets where room_id = p_room_id;
   if b.phase is distinct from 'ended' then raise exception 'This bracket is not ended' using errcode = '22023'; end if;
   if b.ended_reason = 'early' then perform eights_private.bracket_end_action(p_room_id, 'reopen');

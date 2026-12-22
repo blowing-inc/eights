@@ -775,6 +775,39 @@ await check('reopening at the same moment another game makes a shared arena publ
   }
 })
 
+await check('publishing and reopening the same championship at once never deadlocks', async () => {
+  const [watcher] = await table(['Watcher'], false)
+  const people = await table([newId('Race Host '), newId('Race Rival ')]), bracket = await championship(people, {}, { publish: false })
+  const { _revision } = await bracket.host.view(bracket.id)
+  const holder = harness.open()
+  await holder.send(`BEGIN; SELECT 1 FROM public.rooms WHERE id = ${sql(bracket.id)} FOR UPDATE;`)
+  const publishing = bracket.host.call(`public.eights_bracket_act(${sql(bracket.id)}, 'publish', '{}', gen_random_uuid(), ${_revision})`).then(() => 'done', e => e.message)
+  assert.ok(await queued(watcher, 1), 'publish queued behind the room lock')
+  const reopening = reopen(bracket).then(() => 'done', e => e.message)
+  assert.ok(await queued(watcher, 2), 'reopen queued behind publish on the room lock')
+  await holder.send('COMMIT;')
+  assert.deepEqual([await publishing, await reopening], ['done', 'done'])
+  assert.equal((await bracket.host.view(bracket.id)).phase, 'review', 'reopen runs cleanly after publish')
+})
+
+await check('a room that only mentions a retired ID in a non-identity field keeps its revision', async () => {
+  const [host, kept] = await table([newId('Text Host '), newId('Text Kept ')])
+  for (const [way, registered] of [['merge', true], ['link', false]]) {
+    const [retired] = await table([newId('Text Old ')], registered)
+    const game = await classic([host, kept], 1)
+    await start(game)
+    const room = await load(game.id)
+    room.combatants[host.id][0].bio = retired.id
+    room.rounds[0].combatants[0].bio = retired.id
+    await save(host, room)
+    const before = (await rows(`SELECT revision FROM public.rooms WHERE id = ${sql(game.id)}`))[0].revision
+    if (way === 'merge') await admin(`SELECT to_jsonb(1) FROM public.eights_admin_merge_users(${sql(retired.id)}, ${sql(kept.id)}, '[]');`)
+    else await admin(`SELECT to_jsonb(1) FROM public.eights_admin_link_guest(${sql(retired.id)}, ${sql(kept.id)}, ${sql(kept.name)}, '[]');`)
+    const after = (await rows(`SELECT revision FROM public.rooms WHERE id = ${sql(game.id)}`))[0].revision
+    assert.equal(after, before, `${way}: unchanged room keeps its revision`)
+  }
+})
+
 await check('a game that was never played does not keep a reopened fighter in The Cast', async () => {
   for (const [name, ending] of Object.entries({ 'a cancelled draft': { cancelledAt: 2 }, 'a game closed before its first round': {} })) {
     const people = await table([newId('Drafts '), newId('Rival ')]), bracket = await championship(people)
