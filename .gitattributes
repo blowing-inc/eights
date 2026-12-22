@@ -1,3 +1,6 @@
 # The editor build and its patch must stay byte for byte as generated.
 public/portrait-editor/** -text -diff linguist-generated
 portrait-editor/klecks.patch text eol=lf
+
+# Run by sh on Linux, even from a Windows checkout.
+scripts/podman/docker text eol=lf

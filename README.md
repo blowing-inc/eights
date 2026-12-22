@@ -18,36 +18,28 @@ Friends draft combatants, argue their case, vote and let the host settle each ma
 
 ## Local setup
 
-Use Node 24.22.0 or later in the 24.x line and Docker Desktop. The tested version is in `.nvmrc`. See [Supabase setup](supabase/README.md) for the fresh installation and isolated service checks. Existing development databases with the previous migration history need a separate empty project to use this baseline.
+Use Node 24.22.0 or later in the 24.x line. The tested version is in `.nvmrc`. You also need a running container engine: Docker Desktop on Windows or macOS, or Docker or Podman on Linux.
 
-### 1. Install from the lockfile
-
-From the repository root run `npm ci`.
-
-### 2. Start local Supabase
-
-Set a local `ADMIN_PIN` and `ADMIN_SIGNING_SECRET` (32 random bytes encoded as hex) in the ignored `supabase/functions/.env` file before starting if you need admin actions. Run `npm run supabase:start`. Get the local API URL and anon key from `npx supabase status`. Keep admin and service keys out of the frontend.
-
-### 3. Set up environment variables
+From the repository root:
 
 ```bash
-cp .env.example .env.local
-```
-
-Edit `.env.local` and fill in your values:
-
-```
-VITE_SUPABASE_URL=http://127.0.0.1:54321
-VITE_SUPABASE_ANON_KEY=your-anon-key-here
-```
-
-### 4. Run locally
-
-```bash
+npm ci
+npm run dev:setup
 npm run dev
 ```
 
+`dev:setup` starts a local Supabase, applies the migrations and connects the frontend to it. The first run downloads several images. Run it again whenever you need to start the stack. It keeps your data and any admin values you already set, and stops if the frontend points to a hosted project.
+
 Open [http://localhost:5173](http://localhost:5173).
+
+| Command | Effect |
+|---|---|
+| `npm run supabase:stop` | Stops the stack and keeps its data |
+| `npm run supabase:reset` | Permanently deletes the **local** database and drawings, then applies the current migrations. Asks first and cannot target a hosted project |
+
+Reset after migrations change, for example when switching branches. An existing local database keeps its old schema.
+
+See [Supabase setup](supabase/README.md#local-development) for the local admin PIN, Podman notes and service checks.
 
 ---
 

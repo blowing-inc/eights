@@ -24,7 +24,26 @@ The MVP baseline includes the portraits schema: a public list of submitted image
 
 ## Local development
 
-Run `npm run supabase:start` and use the local API URL and anon key in the frontend's `.env.local`. Set a separate five-digit `ADMIN_PIN` and a random `ADMIN_SIGNING_SECRET` (32 bytes encoded as hex) in `supabase/functions/.env` for local admin actions. Use `npm run supabase:stop` when finished. An existing Docker volume keeps its old schema. Use an empty project for a fresh installation. No data migration is provided.
+Run `npm run dev:setup` from the repository root. See [Local setup](../README.md#local-setup) for the everyday commands, including the reset that applies changed migrations.
+
+### Local admin PIN
+
+Setup writes a random `ADMIN_PIN` and `ADMIN_SIGNING_SECRET` to `supabase/functions/.env`. Open that file to find the PIN. Git ignores it, and setup never prints the values or gives them to the frontend.
+
+These values are only for your computer. Never put hosted values in that file, reuse the local ones in a hosted project or upload it with `supabase secrets set --env-file`. Hosted secrets are set separately in the [deployment checklist](../docs/deployment.md#3-configure-secrets-and-admin-functions).
+
+After editing the file, run `npm run supabase:stop`, then `npm run dev:setup`.
+
+### Docker and Podman
+
+- Setup uses Docker when the `docker` command exists, and otherwise uses Podman. Podman needs no socket, alias or extra package. Use the npm commands rather than `npx supabase start`, because they work around two Podman problems described in `scripts/podman/`.
+- The test runners below call `docker` directly. To run them on Podman, first run this in the same shell from the repository root:
+
+  ```bash
+  export PATH="$PWD/scripts/podman:$PATH" CONTAINERS_CONF_OVERRIDE="$PWD/scripts/podman/containers.conf"
+  ```
+
+- The containers listen on every network interface with well-known development keys. Use a trusted network or a firewall, and keep real data out of the local stack.
 
 ## Verification
 
