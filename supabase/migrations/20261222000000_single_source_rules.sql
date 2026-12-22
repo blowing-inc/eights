@@ -298,12 +298,85 @@ CREATE OR REPLACE FUNCTION eights_private.finished_games_with(p_kind text, p_id 
         OR EXISTS (SELECT FROM jsonb_each(COALESCE(NULLIF(r.data->'combatants', 'null'), '{}')) roster WHERE roster.value @> jsonb_build_array(jsonb_build_object('id', p_id))) END
 $$;
 
+-- Changed: guard publication using eights_private.classic_game_complete inside SECURITY DEFINER
+-- instead of the trigger WHEN clause so direct service_role updates (e.g. admin-action end game)
+-- need no EXECUTE/USAGE grant on eights_private. Also publish when an already-complete room closes
+-- to phase = 'ended' so pre-upgrade games with lost client publish calls still publish at room close
+-- (started from 20261221000000_records_follow_the_player.sql).
+CREATE OR REPLACE FUNCTION eights_private.publish_completed_game() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare size integer := coalesce((new.data#>>'{settings,rosterSize}')::integer, 8);
+begin
+  if not (
+    eights_private.classic_game_complete(new.data)
+    and (
+      not eights_private.classic_game_complete(old.data)
+      or (new.data->>'phase' = 'ended' and old.data->>'phase' is distinct from 'ended')
+    )
+  ) then
+    return new;
+  end if;
+  update public.combatants c set status = 'published', updated_at = now() where c.status = 'stashed' and c.id in (
+      select f->>'id' from jsonb_each(new.data->'combatants') roster, lateral (select case when jsonb_typeof(roster.value) = 'array' then roster.value else '[]' end list) r,
+        jsonb_array_elements(r.list) f where jsonb_array_length(r.list) = size
+      union select rd#>>'{evolution,toId}' from jsonb_array_elements(new.data->'rounds') rd
+      union select rd#>>'{merge,toId}' from jsonb_array_elements(new.data->'rounds') rd)
+    -- A bracket may still be keeping one of these secret.
+    and not exists (select from eights_private.bracket_forms f where f.kind = 'combatant' and f.id = c.id and f.is_secret)
+    and not exists (select from eights_private.withheld_creations w where w.kind = 'combatant' and w.id = c.id);
+  update public.arenas a set status = 'published', updated_at = now() where a.status = 'stashed'
+    and a.id in (select rd#>>'{arena,id}' from jsonb_array_elements(new.data->'rounds') rd)
+    and not exists (select from eights_private.bracket_forms f where f.kind = 'arena' and f.id = a.id and f.is_secret)
+    and not exists (select from eights_private.withheld_creations w where w.kind = 'arena' and w.id = a.id);
+  if new.data#>>'{settings,arenaMode}' = 'playlist' then
+    update public.arena_playlists set status = 'published', updated_at = now() where status = 'stashed'
+      and id::text = new.data#>>'{settings,arenaConfig,playlistId}' and owner_id = new.data->>'host';
+  end if;
+  return new;
+end;
+$$;
+
+-- Changed: make SECURITY DEFINER and check eights_private.classic_game_complete inside the body
+-- instead of the trigger WHEN clause so direct service_role updates require no schema grants
+-- (started from 20261221000000_records_follow_the_player.sql).
+CREATE OR REPLACE FUNCTION eights_private.hold_publication() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  if not (
+    eights_private.classic_game_complete(new.data) is distinct from eights_private.classic_game_complete(old.data)
+    or (eights_private.classic_game_complete(new.data) and new.data->>'phase' = 'ended' and old.data->>'phase' is distinct from 'ended')
+  ) then
+    return new;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('publication', 0));
+  return new;
+end;
+$$;
+
 DROP TRIGGER IF EXISTS publish_completed_game ON public.rooms;
 CREATE TRIGGER publish_completed_game AFTER UPDATE OF data ON public.rooms FOR EACH ROW
-  WHEN (eights_private.classic_game_complete(NEW.data) AND NOT eights_private.classic_game_complete(OLD.data))
+  WHEN (new.data->>'mode' is distinct from 'brackets'
+    and (new.data->'rounds' is distinct from old.data->'rounds'
+      or new.data->>'phase' is distinct from old.data->>'phase'
+      or new.data->>'devMode' is distinct from old.data->>'devMode'
+      or new.data->>'endedEarly' is distinct from old.data->>'endedEarly'
+      or new.data->>'cancelledAt' is distinct from old.data->>'cancelledAt'
+      or new.data->'players' is distinct from old.data->'players'
+      or new.data->'combatants' is distinct from old.data->'combatants'))
   EXECUTE FUNCTION eights_private.publish_completed_game();
 
 DROP TRIGGER IF EXISTS hold_publication ON public.rooms;
 CREATE TRIGGER hold_publication BEFORE UPDATE OF data ON public.rooms FOR EACH ROW
-  WHEN (eights_private.classic_game_complete(NEW.data) IS DISTINCT FROM eights_private.classic_game_complete(OLD.data))
+  WHEN (new.data->>'mode' is distinct from 'brackets'
+    and (new.data->'rounds' is distinct from old.data->'rounds'
+      or new.data->>'phase' is distinct from old.data->>'phase'
+      or new.data->>'devMode' is distinct from old.data->>'devMode'
+      or new.data->>'endedEarly' is distinct from old.data->>'endedEarly'
+      or new.data->>'cancelledAt' is distinct from old.data->>'cancelledAt'
+      or new.data->'players' is distinct from old.data->'players'
+      or new.data->'combatants' is distinct from old.data->'combatants'))
   EXECUTE FUNCTION eights_private.hold_publication();
