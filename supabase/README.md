@@ -1,8 +1,8 @@
 # Eights database
 
-Use Node 24.22.0 or later in the 24.x line, `npm ci` and Docker. The active migrations start with [the PostgreSQL 17 baseline](migrations/20261217000000_fresh_install.sql). Apply the migrations in order to an empty Supabase project. The previous 61 steps remain in Git history. Files in `legacy-migrations/` are historical references only. Future changes should add timestamped migrations.
+Use Node 24.22.0 or later in the 24.x line, `npm ci` and Docker. The active schema starts with a single [PostgreSQL 17 MVP baseline](migrations/20261225000000_mvp_baseline.sql) consolidating all pre-MVP migrations. Apply it once to an empty Supabase project. Previous migrations remain in Git history, and files in `legacy-migrations/` are historical references only. Future changes should add timestamped migrations after the baseline.
 
-For a local project already on the December 17 baseline, apply pending migrations with `npx supabase migration up --local` while the stack is running. The [resolved round stats migration](migrations/20261218000000_resolved_round_stats.sql) changes future scoring without rewriting saved rooms. Use the matching `admin-action` Edge Function and client together.
+Use the matching `admin-action` and `portraits` Edge Functions with the client.
 
 ## Checking combatant stats
 
@@ -14,7 +14,7 @@ For hosted setup, see the [fresh deployment checklist](../docs/deployment.md). K
 
 ## Portraits
 
-The [portraits migration](migrations/20261218020000_combatant_portraits.sql) adds a public list of submitted images, private tables for editable drawings and two Storage buckets. It also adds `serverResolvedAt` to each round as its result is saved, so a past round is matched to its portrait on the database clock and not on a player's device. It needs no backfill: rounds resolved earlier are left unchanged and count as older than every portrait. Deploy the `portraits` and `admin-action` functions with it.
+The MVP baseline includes the portraits schema: a public list of submitted images, private tables for editable drawings and two Storage buckets. It also stamps `serverResolvedAt` on each round as its result is saved, so a past round is matched to its portrait on the database clock and not on a player's device. Deploy the `portraits` and `admin-action` functions with it.
 
 - Every read or save of a drawing goes through the `portraits` function. It checks the Eights session and the owner on the combatant's own record each time. Room roles grant nothing.
 - `portrait-drawings` is private and has no Storage policies. Only the function can issue links to it, and they expire. `portraits` is public, with random file names and no listing. Files never change.
