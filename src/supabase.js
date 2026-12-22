@@ -75,7 +75,7 @@ export async function sget(key, { throwOnError = false } = {}) {
   }
 }
 
-export async function sset(key, val) {
+export async function sset(key, val, { quietOnCodes } = {}) {
   try {
     const id = key.replace(/^room:/, '')
     const { data: revision, error } = await supabase.rpc('eights_save_room_authorized', {
@@ -85,7 +85,9 @@ export async function sset(key, val) {
     val._revision = revision
   } catch (error) {
     console.error('sset error', error)
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
+    if (typeof window !== 'undefined' && !quietOnCodes?.includes(error?.code)) {
+      window.dispatchEvent(new Event('eights:room-save-failed'))
+    }
     throw error
   }
 }

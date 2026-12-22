@@ -266,14 +266,32 @@ export function prepareDraftLock({ names, bios, globalIds, traps }, playerId, ow
 
 /**
  * Returns 0-based slot indices in myCombatants whose id is already locked in
- * by another player in roomCombatants.
+ * by another player in roomCombatants or reserved as another active non-bot
+ * player's returning champion in prevWinners.
  */
-export function findConflictingDraftSlots(myCombatants, roomCombatants, playerId) {
+export function findConflictingDraftSlots(myCombatants, roomCombatants, playerId, { prevWinners, players } = {}) {
   const takenIds = new Set()
   for (const [pid, list] of Object.entries(roomCombatants || {})) {
     if (pid === playerId || !Array.isArray(list)) continue
     for (const c of list) {
       if (c?.id) takenIds.add(c.id)
+    }
+  }
+  if (prevWinners) {
+    const activeIds = Array.isArray(players)
+      ? new Set(players.filter(p => p && !p.isBot).map(p => p.id))
+      : null
+    const myChampionIds = new Set(
+      (Array.isArray(prevWinners[playerId]) ? prevWinners[playerId] : [])
+        .map(w => w?.id)
+        .filter(Boolean)
+    )
+    for (const [pid, list] of Object.entries(prevWinners)) {
+      if (pid === playerId || !Array.isArray(list)) continue
+      if (activeIds && !activeIds.has(pid)) continue
+      for (const w of list) {
+        if (w?.id && !myChampionIds.has(w.id)) takenIds.add(w.id)
+      }
     }
   }
   const conflicts = []
@@ -528,6 +546,37 @@ export function applyDraw(room, round) {
 export function undoRound(room, round) {
   const combatants = JSON.parse(JSON.stringify(room.combatants))
   if (!round?.winner && !round?.draw && !round?.merge) return combatants
+
+  // Pre-PR rounds could score multiple copies (including benched copies). When
+  // battle entries exist for this round, reverse every copy that was scored.
+  const hasBattleRecords = Object.values(combatants).some(
+    list => Array.isArray(list) && list.some(c => (c.battles || []).some(b => b.roundId === round.id))
+  )
+
+  if (hasBattleRecords) {
+    Object.keys(combatants).forEach(pid => {
+      combatants[pid] = combatants[pid].map(c => {
+        const recorded = (c.battles || []).find(b => b.roundId === round.id)
+        if (!recorded) return c
+        const result = recorded.result || roundResultFor(round, c.id)
+        if (!result) return c
+        const before = roundHasRosterEntry(round, c, pid) || (round.combatants || []).find(rc => rc.id === c.id)
+        if (round.winner && !round.draw && !round.merge && before) {
+          if (before.trapTriggered === undefined) delete c.trapTriggered
+          else c.trapTriggered = before.trapTriggered
+        }
+        const updated = {
+          ...c,
+          battles: (c.battles || []).filter(b => b.roundId !== round.id),
+        }
+        if (result === 'win') updated.wins = Math.max(0, (c.wins || 0) - 1)
+        else if (result === 'draw') updated.draws = Math.max(0, (c.draws || 0) - 1)
+        else if (result === 'loss') updated.losses = Math.max(0, (c.losses || 0) - 1)
+        return updated
+      })
+    })
+    return combatants
+  }
 
   const scoredIds = new Set()
   Object.keys(combatants).forEach(pid => {

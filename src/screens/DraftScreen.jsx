@@ -91,7 +91,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
     .filter(([ownerId]) => ownerId !== playerId)
     .flatMap(([ownerId, winners]) => {
       const ownerName = room.players.find(p => p.id === ownerId)?.name || '?'
-      return winners.map(w => ({ ...w, ownerName }))
+      return winners.map(w => ({ ...w, ownerId, ownerName }))
     })
 
   useEffect(() => {
@@ -164,7 +164,19 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
   }, [playerId, isGuest])
 
   const biosRequired = normalizeRoomSettings(room.settings).biosRequired
-  const myPrevWinners = room.prevWinners?.[playerId] || []
+  const lockedByOthers = new Set(
+    Object.entries(room.combatants || {})
+      .filter(([pid]) => pid !== playerId)
+      .flatMap(([, list]) => (list || []).map(c => c?.id).filter(Boolean))
+  )
+  // If a legacy shared champion was already locked by another player, drop it
+  // from our required list so we are never trapped in a dead end.
+  const myPrevWinners = (room.prevWinners?.[playerId] || []).filter(w => !lockedByOthers.has(w.id))
+  const reservedByOthers = new Set(
+    otherPrevWinners
+      .filter(w => room.players.some(p => p.id === w.ownerId && !p.isBot) && !myPrevWinners.some(mine => mine.id === w.id))
+      .map(w => w.id)
+  )
   const allPrevWinnersPlaced = areAllPrevWinnersPlaced(myPrevWinners, names, globalIds)
   const unplacedWinners      = getUnplacedWinners(myPrevWinners, names, globalIds)
 
@@ -184,6 +196,16 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
     return matches.length === 1 ? matches[0] : null
   }
   const slotRecords = names.map((_, i) => globalIds[i] || typedChampion(i)?.id || stashSourceIds[i] || null)
+  // Clear conflict slots automatically if the conflicting player is removed from the room.
+  useEffect(() => {
+    setConflictSlots(prev => {
+      if (!prev.length) return prev
+      const currentList = names.map((_, i) => ({ id: globalIds[i] || typedChampion(i)?.id || null }))
+      const stillConflicting = new Set(findConflictingDraftSlots(currentList, room.combatants, playerId, { prevWinners: room.prevWinners, players: room.players }))
+      const next = prev.filter(idx => idx === -1 || stillConflicting.has(idx))
+      return next.length === prev.length ? prev : next
+    })
+  }, [room.combatants, room.players, room.prevWinners]) // eslint-disable-line react-hooks/exhaustive-deps
   // A slot can hold another player's combatant. Only the owner on its own record may draw it.
   const recordIds = [...new Set(slotRecords.filter(Boolean))].join()
   const [owners, setOwners] = useState({})
@@ -263,7 +285,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         setLockFailed(true)
         return
       }
-      const conflicts = findConflictingDraftSlots(myList, base.combatants, playerId)
+      const conflicts = findConflictingDraftSlots(myList, base.combatants, playerId, { prevWinners: base.prevWinners, players: base.players })
       if (conflicts.length > 0) {
         setConflictSlots(conflicts)
         return
@@ -273,7 +295,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
       const { [playerId]: _removed, ...remainingDrafts } = (base.drafts || {})
       const updated = { ...base, combatants: { ...base.combatants, [playerId]: myList }, drafts: remainingDrafts }
       if (isDraftComplete(base.players, updated.combatants, rosterSize)) updated.phase = 'battle'
-      await sset('room:' + room.id, updated)
+      await sset('room:' + room.id, updated, { quietOnCodes: ['23505'] })
       setRoom(updated)
       setSubmitted(true)
       if (updated.phase === 'battle') onDone()
@@ -281,7 +303,10 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
       if (error?.code === '23505') {
         const latest = await sget('room:' + room.id)
         if (latest) setRoom(latest)
-        const conflicts = findConflictingDraftSlots(myList, latest?.combatants || room.combatants, playerId)
+        const conflicts = findConflictingDraftSlots(myList, latest?.combatants || room.combatants, playerId, {
+          prevWinners: latest?.prevWinners || room.prevWinners,
+          players: latest?.players || room.players,
+        })
         setConflictSlots(conflicts.length > 0 ? conflicts : [-1])
         return
       }
@@ -703,13 +728,21 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         </div>
       )}
       {conflictSlots.length > 0 && (() => {
-        const conflictNames = conflictSlots.filter(idx => idx >= 0).map(idx => names[idx]?.trim()).filter(Boolean)
+        const valid = conflictSlots.filter(idx => idx >= 0)
+        const conflictNames = valid.map(idx => names[idx]?.trim()).filter(Boolean)
+        const allReserved = valid.length > 0 && valid.every(idx => {
+          const id = globalIds[idx] || typedChampion(idx)?.id
+          return id && reservedByOthers.has(id) && !lockedByOthers.has(id)
+        })
+        const prefix = allReserved
+          ? "Reserved as another player's returning champion"
+          : 'Already taken by another player in this game'
         return (
           <div role="alert" style={{ marginBottom: 12, padding: '10px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
             <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: 0 }}>
               {conflictNames.length > 0
-                ? `Already drafted by another player in this game: ${conflictNames.join(', ')}. Swap ${conflictNames.length > 1 ? 'those slots' : 'that slot'} before locking in.`
-                : 'One of your combatants is already drafted by another player in this game. Swap it before locking in.'}
+                ? `${prefix}: ${conflictNames.join(', ')}. Swap ${conflictNames.length > 1 ? 'those slots' : 'that slot'} before locking in.`
+                : 'One of your combatants is already taken in this game. Swap it before locking in.'}
             </p>
           </div>
         )

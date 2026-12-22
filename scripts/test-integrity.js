@@ -1386,19 +1386,74 @@ await check('a Classic game rejects duplicate combatant IDs across players and d
   await admin(`SELECT to_jsonb(1) FROM eights_private.apply_round_stats(${json(dupDrawRound)}, 1);`)
   assert.deepEqual(await statsOf(shared.id), { wins: 0, losses: 0, draws: 1, reactions_heart: 0 })
   await admin(`SELECT to_jsonb(1) FROM eights_private.apply_round_stats(${json(dupDrawRound)}, -1);`)
-  // Legacy room non-wedging check: a pre-existing room with duplicate IDs can still resolve rounds.
+  // Legacy room non-wedging check: a pre-existing room with duplicate IDs can still resolve,
+  // start another round with the pre-existing duplicate, undo/replay it, accept a 3rd player's
+  // valid roster, remove an uninvolved player, and let a Super Host resolve a round.
+  const [third, helper] = await table([newId('Third '), newId('DupHelper ')])
+  await admin(`UPDATE public.users SET is_super_host = true WHERE id = ${sql(helper.id)} RETURNING 'true'::jsonb;`)
+  const thirdA = await makeFighter(third, newId('dup-t1-'), 'ThirdOne')
+  const thirdB = await makeFighter(third, newId('dup-t2-'), 'ThirdTwo')
+  const helperA = await makeFighter(helper, newId('dup-h1-'), 'HelperOne')
+  const helperB = await makeFighter(helper, newId('dup-h2-'), 'HelperTwo')
+
+  // Returning champion reservation: host cannot draft guest's active prevWinner,
+  // but can once guest is removed from players.
+  const champRoomId = newId('CHAMP')
+  const guestChamp = await makeFighter(guest, newId('dup-champ-'), 'GuestChamp', 'published')
+  await save(host, { id: champRoomId, code: champRoomId, host: host.id, seriesOwnerId: host.id, phase: 'draft', players, combatants: {}, rounds: [], currentRound: 0, createdAt: 1, settings: { rosterSize: 2 }, prevWinners: { [guest.id]: [{ id: guestChamp.id, name: guestChamp.name, bio: 'b' }] } })
+  await assert.rejects(
+    save(host, { ...await load(champRoomId), combatants: { [host.id]: [{ ...guestChamp, ownerId: host.id, ownerName: host.name }, hostOther] } }),
+    /returning champion/,
+  )
+  await save(host, { ...await load(champRoomId), players: [{ id: host.id, name: host.name }], combatants: { [host.id]: [{ ...guestChamp, ownerId: host.id, ownerName: host.name }, hostOther] } })
+  assert.equal((await load(champRoomId)).combatants[host.id][0].id, guestChamp.id)
+
+  // Legacy draft: 3rd player can lock in a valid roster and an uninvolved player can be removed,
+  // while adding a 3rd copy of the duplicate ID is rejected.
+  const legacyDraftId = newId('LEGD')
+  const draftPlayers = [...players, { id: third.id, name: third.name }, { id: helper.id, name: helper.name }]
+  const legacyDraftData = { id: legacyDraftId, code: legacyDraftId, host: host.id, seriesOwnerId: host.id, phase: 'draft', players: draftPlayers, combatants: { [host.id]: [shared, hostOther], [guest.id]: [guestDup, guestOther] }, rounds: [], currentRound: 0, createdAt: 1, settings: { rosterSize: 2 }, _revision: 0 }
+  await admin(`ALTER TABLE public.rooms DISABLE TRIGGER guard_classic_combatants;`)
+  try {
+    await admin(`INSERT INTO public.rooms (id, data, revision, updated_at) VALUES (${sql(legacyDraftId)}, ${json(legacyDraftData)}, 0, now()) RETURNING 'true'::jsonb;`)
+  } finally {
+    await admin(`ALTER TABLE public.rooms ENABLE TRIGGER guard_classic_combatants;`)
+  }
+  await assert.rejects(
+    save(third, { ...await load(legacyDraftId), combatants: { ...(await load(legacyDraftId)).combatants, [third.id]: [{ ...shared, ownerId: third.id, ownerName: third.name }, thirdB] } }),
+    /already in this game/,
+  )
+  await save(third, { ...await load(legacyDraftId), combatants: { ...(await load(legacyDraftId)).combatants, [third.id]: [thirdA, thirdB] } })
+  const afterThird = await load(legacyDraftId)
+  await save(host, { ...afterThird, players: [...players, { id: third.id, name: third.name }] })
+  assert.equal((await load(legacyDraftId)).players.length, 3)
+
+  // Legacy active game: resolve round 1 via Super Host, start round 2 with [shared, shared], undo and replay it.
   const legacyId = newId('LEG')
-  const legacyRound = { id: newId('lr'), number: 1, combatants: [shared, { ...shared, ownerId: guest.id }], picks: {}, winner: null }
-  const legacyData = { id: legacyId, code: legacyId, host: host.id, seriesOwnerId: host.id, phase: 'voting', players, combatants: { [host.id]: [shared, hostOther], [guest.id]: [guestDup, guestOther] }, rounds: [legacyRound], currentRound: 1, createdAt: 1, settings: { rosterSize: 2 }, _revision: 0 }
+  const legacyRound = { id: newId('lr'), number: 1, combatants: [shared, { ...shared, ownerId: guest.id }, helperA], picks: {}, winner: null }
+  const legacyPlayers = [...players, { id: helper.id, name: helper.name }]
+  const legacyData = { id: legacyId, code: legacyId, host: host.id, seriesOwnerId: host.id, phase: 'voting', players: legacyPlayers, combatants: { [host.id]: [shared, hostOther], [guest.id]: [guestDup, guestOther], [helper.id]: [helperA, helperB] }, rounds: [legacyRound], currentRound: 1, createdAt: 1, settings: { rosterSize: 2 }, _revision: 0 }
   await admin(`ALTER TABLE public.rooms DISABLE TRIGGER guard_classic_combatants;`)
   try {
     await admin(`INSERT INTO public.rooms (id, data, revision, updated_at) VALUES (${sql(legacyId)}, ${json(legacyData)}, 0, now()) RETURNING 'true'::jsonb;`)
   } finally {
     await admin(`ALTER TABLE public.rooms ENABLE TRIGGER guard_classic_combatants;`)
   }
+  await admin(`UPDATE eights_private.host_watch SET since = now() - interval '5 minutes' WHERE room_id = ${sql(legacyId)} RETURNING 'true'::jsonb;`)
+  await admin(`DELETE FROM eights_private.room_presence WHERE room_id = ${sql(legacyId)} RETURNING 'true'::jsonb;`)
+  await helper.call(`public.eights_room_heartbeat(${sql(legacyId)})`)
+  const legClaim = await helper.call(`public.eights_claim_host_assistance(${sql(legacyId)})`)
+  assert.equal(legClaim.acting_host_id, helper.id)
   const loadedLegacy = await load(legacyId)
-  await save(host, { ...loadedLegacy, phase: 'battle', rounds: [{ ...legacyRound, winner: shared, resolvedAt: 1 }] })
+  const resolvedR1 = { ...legacyRound, winner: shared, resolvedAt: 1, picks: { [helper.id]: shared.id } }
+  await save(helper, { ...loadedLegacy, phase: 'battle', rounds: [resolvedR1], combatants: applyWinner(loadedLegacy, resolvedR1, shared.id) })
   assert.equal((await load(legacyId)).phase, 'battle')
+  // Start round 2 repeating the pre-existing duplicate ID, undo it, and start it again.
+  const legR2 = { id: newId('lr2'), number: 2, combatants: [shared, { ...shared, ownerId: guest.id }], picks: {}, winner: null }
+  await save(host, { ...await load(legacyId), phase: 'voting', currentRound: 2, rounds: [resolvedR1, legR2] })
+  await save(host, { ...await load(legacyId), phase: 'battle', currentRound: 1, rounds: [resolvedR1] })
+  await save(host, { ...await load(legacyId), phase: 'voting', currentRound: 2, rounds: [resolvedR1, legR2] })
+  assert.equal((await load(legacyId)).currentRound, 2)
 })
 
 harness.stop()

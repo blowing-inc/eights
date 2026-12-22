@@ -2703,6 +2703,19 @@ describe('findConflictingDraftSlots', () => {
     expect(findConflictingDraftSlots([{ id: 'x' }, { id: 'y' }], roomCombatants, 'p1')).toEqual([])
     expect(findConflictingDraftSlots(mine, null, 'p1')).toEqual([])
   })
+
+  it('reserves active non-bot returning champions, releases kicked players, and avoids mutual legacy deadlock', () => {
+    const mine = [{ id: 'champB' }, { id: 'champKicked' }, { id: 'sharedChamp' }, { id: 'ok' }]
+    const prevWinners = {
+      p1: [{ id: 'sharedChamp' }],
+      p2: [{ id: 'champB' }, { id: 'sharedChamp' }],
+      p3: [{ id: 'champKicked' }],
+    }
+    const players = [{ id: 'p1', name: 'P1' }, { id: 'p2', name: 'P2' }]
+    expect(findConflictingDraftSlots(mine, {}, 'p1', { prevWinners, players })).toEqual([0])
+    expect(findConflictingDraftSlots(mine, {}, 'p1', { prevWinners, players: [...players, { id: 'p3', name: 'P3' }] })).toEqual([0, 1])
+    expect(findConflictingDraftSlots([{ id: 'sharedChamp' }], {}, 'p2', { prevWinners, players })).toEqual([])
+  })
 })
 
 describe('duplicate combatant ID backstop', () => {
@@ -2774,5 +2787,17 @@ describe('duplicate combatant ID backstop', () => {
     expect(merged.p1[0].wins + merged.p2[0].wins).toBe(1)
     const undoneMerge = undoRound({ ...room, combatants: merged }, mergeRound)
     expect(undoneMerge.p1[0].wins + undoneMerge.p2[0].wins).toBe(0)
+  })
+
+  it('reverses every copy recorded for a pre-PR round (including benched copies)', () => {
+    const room = dupRoom()
+    room.combatants.p1[0] = { ...room.combatants.p1[0], wins: 1, battles: [{ roundId: 'old1', opponent: 'Clone', result: 'win' }] }
+    room.combatants.p2[0] = { ...room.combatants.p2[0], wins: 1, battles: [{ roundId: 'old1', opponent: 'Clone', result: 'win' }] }
+    room.combatants.p3 = [{ id: 'dup', name: 'Clone', ownerId: 'p3', wins: 1, losses: 0, draws: 0, battles: [{ roundId: 'old1', opponent: 'Clone', result: 'win' }] }]
+    const round = { id: 'old1', combatants: [room.combatants.p1[0], room.combatants.p2[0]], winner: room.combatants.p1[0] }
+    const undone = undoRound(room, round)
+    expect(undone.p1[0]).toMatchObject({ wins: 0, losses: 0, battles: [] })
+    expect(undone.p2[0]).toMatchObject({ wins: 0, losses: 0, battles: [] })
+    expect(undone.p3[0]).toMatchObject({ wins: 0, losses: 0, battles: [] })
   })
 })
