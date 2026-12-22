@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { computeCombatantRivalries } from './gameLogic.js'
 import {
   computeSuperlatives,
   getSeriesCombatantNominees,
@@ -48,6 +49,17 @@ describe('computeSuperlatives', () => {
   it('does not return Undefeated when there is at least one loss', () => {
     const sup = computeSuperlatives(makeCombatantStats({ wins: 3, losses: 1 }), null)
     expect(labels(sup)).not.toContain('Undefeated')
+  })
+
+  it('describes head-to-head opponent counts accurately for 3+ player rivalries', () => {
+    const f = id => ({ id, name: id.toUpperCase() })
+    const h2h = computeCombatantRivalries([
+      { rounds: [{ combatants: [f('a'), f('b')], winner: f('a') }] },
+      { rounds: [{ combatants: [f('a'), f('c'), f('d')], winner: f('c') }] },
+    ], 'a')
+    const sup = computeSuperlatives(makeCombatantStats({ wins: 1, losses: 1 }), h2h)
+    expect(sup.find(s => s.label === 'Beat 1 opponent')?.tooltip)
+      .toBe('Won at least one matchup against 1 of 2 distinct opponents with a head-to-head result')
   })
 
   it('Undefeated is still returned when there are draws alongside wins', () => {

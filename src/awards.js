@@ -33,7 +33,7 @@ export function computeSuperlatives(c, h2h) {
     if (beaten > 0) {
       superlatives.push({
         label:   `Beat ${beaten} ${beaten === 1 ? 'opponent' : 'opponents'}`,
-        tooltip: `Won at least one matchup against ${beaten} of ${faced} distinct ${faced === 1 ? 'opponent' : 'opponents'} faced`,
+        tooltip: `Won at least one matchup against ${beaten} of ${faced} distinct ${faced === 1 ? 'opponent' : 'opponents'} with a head-to-head result`,
       })
     }
   }

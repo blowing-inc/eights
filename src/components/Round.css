@@ -265,7 +265,6 @@ button.matchup-change:hover { border-color: currentColor; }
 .round-notice[data-tone=danger] p { color: inherit; }
 /* Layout resets when shared ActionUI panels sit inside Round containers. */
 :is(.round-panel, .round-delegated) .ui-panel { border: 0; border-radius: 0; }
-.round-actions .ui-panel[data-tone=danger] > p { color: var(--color-text-danger); }
 .round-reveal { display: flex; flex-direction: column; gap: var(--space-2); }
 /* Corrections stay reachable without competing with the next round. */
 .round-corrections { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-2); }
