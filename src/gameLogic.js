@@ -429,6 +429,18 @@ function roundHasRosterEntry(round, c, pid) {
   return (round.combatants || []).find(rc => rc.id === c.id && (!rc.ownerId || rc.ownerId === pid))
 }
 
+function distinctOpponentNames(combatants, selfId, filterFn) {
+  const seen = new Set([selfId])
+  const names = []
+  for (const rc of combatants || []) {
+    if (!rc?.id || seen.has(rc.id)) continue
+    if (filterFn && !filterFn(rc)) continue
+    seen.add(rc.id)
+    names.push(rc.name)
+  }
+  return names.join(', ')
+}
+
 /**
  * Given the full room object and a winning combatant id, returns updated
  * combatants map with wins/losses incremented and round records appended.
@@ -453,7 +465,7 @@ export function applyWinner(room, round, winnerId) {
           ...(c.battles || []),
           {
             roundId:  round.id,
-            opponent: round.combatants.filter(rc => rc.id !== c.id).map(rc => rc.name).join(', '),
+            opponent: distinctOpponentNames(round.combatants, c.id),
             result:   isWin ? 'win' : 'loss',
           },
         ],
@@ -528,7 +540,7 @@ export function applyDraw(room, round) {
           ...(c.battles || []),
           {
             roundId:  round.id,
-            opponent: round.combatants.filter(rc => rc.id !== c.id).map(rc => rc.name).join(', '),
+            opponent: distinctOpponentNames(round.combatants, c.id),
             result,
           },
         ],
@@ -622,9 +634,7 @@ export function applyMerge(room, round) {
     combatants[pid] = combatants[pid].map(c => {
       if (!roundHasRosterEntry(round, c, pid) || scoredIds.has(c.id) || roundResultFor(round, c.id) !== 'win') return c
       scoredIds.add(c.id)
-      const opponents = round.combatants
-        .filter(rc => rc.id !== c.id && roundResultFor(round, rc.id) === 'win')
-        .map(rc => rc.name)
+      const opponent = distinctOpponentNames(round.combatants, c.id, rc => roundResultFor(round, rc.id) === 'win')
       return {
         ...c,
         wins: (c.wins || 0) + 1,
@@ -632,7 +642,7 @@ export function applyMerge(room, round) {
           ...(c.battles || []),
           {
             roundId:  round.id,
-            opponent: opponents.join(', '),
+            opponent,
             result:   'win',
           },
         ],

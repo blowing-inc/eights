@@ -167,8 +167,8 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
   // Opens the draw flow at step 2 ("What happens?") for 2 combatants, or step 1 for 3+.
   function startDrawFlow() {
-    const allIds = round.combatants.map(c => c.id)
-    setDrawFlow({ step: round.combatants.length < 3 ? 2 : 1, selectedIds: allIds })
+    const allIds = [...new Set(round.combatants.map(c => c.id))]
+    setDrawFlow({ step: allIds.length < 3 ? 2 : 1, selectedIds: allIds })
   }
 
   // ── Merge flow ────────────────────────────────────────────────────────────

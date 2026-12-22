@@ -202,7 +202,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
       if (!prev.length) return prev
       const currentList = names.map((_, i) => ({ id: globalIds[i] || typedChampion(i)?.id || null }))
       const stillConflicting = new Set(findConflictingDraftSlots(currentList, room.combatants, playerId, { prevWinners: room.prevWinners, players: room.players }))
-      const next = prev.filter(idx => idx === -1 || stillConflicting.has(idx))
+      const next = prev.filter(idx => idx >= 0 && stillConflicting.has(idx))
       return next.length === prev.length ? prev : next
     })
   }, [room.combatants, room.players, room.prevWinners]) // eslint-disable-line react-hooks/exhaustive-deps

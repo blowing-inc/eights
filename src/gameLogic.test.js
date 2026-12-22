@@ -2748,6 +2748,7 @@ describe('duplicate combatant ID backstop', () => {
     const lost = applyWinner(room, lostRound, 'other')
     expect(lost.p1[0].losses + lost.p2[0].losses).toBe(1)
     expect(lost.p2[1].wins).toBe(1)
+    expect(lost.p2[1].battles[0].opponent).toBe('Clone')
     const undoneLoss = undoRound({ ...room, combatants: lost }, { ...lostRound, winner: room.combatants.p2[1] })
     expect(undoneLoss.p1[0].losses + undoneLoss.p2[0].losses).toBe(0)
     expect(undoneLoss.p2[1].wins).toBe(0)
@@ -2775,6 +2776,7 @@ describe('duplicate combatant ID backstop', () => {
     const partial = applyDraw(room, partialRound)
     expect(partial.p1[0].draws + partial.p2[0].draws).toBe(1)
     expect(partial.p2[1].losses).toBe(1)
+    expect(partial.p2[1].battles[0].opponent).toBe('Clone')
 
     const advanceRound = { id: 'd3', combatants: pair, draw: { combatantIds: ['dup'] }, drawOutcome: 'all_advance' }
     const advanced = applyDraw(room, advanceRound)
@@ -2782,9 +2784,10 @@ describe('duplicate combatant ID backstop', () => {
     const undoneAdv = undoRound({ ...room, combatants: advanced }, advanceRound)
     expect(undoneAdv.p1[0].wins + undoneAdv.p2[0].wins).toBe(0)
 
-    const mergeRound = { id: 'm1', combatants: pair, merge: { fromIds: ['dup'], toId: 'merged' } }
+    const mergeRound = { id: 'm1', combatants: [...pair, room.combatants.p2[1]], merge: { fromIds: ['dup', 'other'], toId: 'merged' } }
     const merged = applyMerge(room, mergeRound)
     expect(merged.p1[0].wins + merged.p2[0].wins).toBe(1)
+    expect(merged.p2[1].battles[0].opponent).toBe('Clone')
     const undoneMerge = undoRound({ ...room, combatants: merged }, mergeRound)
     expect(undoneMerge.p1[0].wins + undoneMerge.p2[0].wins).toBe(0)
   })

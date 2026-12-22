@@ -49,7 +49,9 @@ BEGIN
     -- Returning champion reservation: block adding a combatant ID that is
     -- listed in another active non-bot player's prevWinners (unless it is also
     -- in this player's own prevWinners, avoiding deadlock in legacy rooms).
-    IF jsonb_typeof(NEW.data->'prevWinners') = 'object' THEN
+    -- Skip during identity rewrites, which move an existing locked roster key.
+    IF jsonb_typeof(NEW.data->'prevWinners') = 'object'
+       AND current_setting('eights.identity_rewrite', true) IS DISTINCT FROM 'on' THEN
       IF EXISTS (
         WITH new_by_player AS (
           SELECT pid, id, count(*)::integer AS n
@@ -246,8 +248,13 @@ BEGIN
       IF COALESCE((new_fighter->>'wins')::integer,0) <> old_wins + add_wins OR
          COALESCE((new_fighter->>'losses')::integer,0) <> old_losses + add_losses OR
          COALESCE((new_fighter->>'draws')::integer,0) <> old_draws + add_draws THEN RETURN false; END IF;
-      SELECT COALESCE(string_agg(c->>'name', ', ' ORDER BY ord), '') INTO opponents
-        FROM jsonb_array_elements(old_round->'combatants') WITH ORDINALITY AS x(c,ord) WHERE c->>'id' <> fighter_id;
+      SELECT COALESCE(string_agg(name, ', ' ORDER BY ord), '') INTO opponents
+      FROM (
+        SELECT DISTINCT ON (c->>'id') c->>'name' AS name, ord
+        FROM jsonb_array_elements(old_round->'combatants') WITH ORDINALITY AS x(c, ord)
+        WHERE c->>'id' <> fighter_id
+        ORDER BY c->>'id', ord
+      ) opp;
       entry := jsonb_build_object('roundId', old_round->'id', 'opponent', opponents, 'result', outcome);
       expected_battles := COALESCE(old_fighter->'battles','[]'::jsonb) || jsonb_build_array(entry);
       IF new_fighter->'battles' IS DISTINCT FROM expected_battles THEN RETURN false; END IF;
@@ -263,6 +270,64 @@ BEGIN
       WHERE c->>'id' IS NOT NULL AND NOT (c->>'id' = ANY(scored_ids))) THEN RETURN false; END IF;
   RETURN true;
 EXCEPTION WHEN invalid_text_representation OR invalid_parameter_value OR datatype_mismatch OR numeric_value_out_of_range THEN
+  RETURN false;
+END;
+$$;
+
+-- Changed: deduplicate selected parents by ID in legacy duplicate rounds while
+-- passing all matching entries to assistant_result_allowed so either owner's
+-- single-copy score is accepted (started from 20261217000000_fresh_install.sql).
+CREATE OR REPLACE FUNCTION eights_private.delegated_merge_allowed(p_old jsonb, p_new jsonb, p_actor text) RETURNS boolean
+    LANGUAGE plpgsql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+DECLARE idx integer; old_round jsonb; new_round jsonb; pending jsonb; merge_record jsonb;
+DECLARE ids jsonb; selected jsonb; all_selected jsonb; names jsonb; primary_parent jsonb; co_ids jsonb; co_names jsonb;
+DECLARE normalized_old jsonb; normalized_new jsonb;
+BEGIN
+  IF p_actor IS NULL OR NOT COALESCE((p_old->'settings'->>'allowDraws')::boolean,true) OR
+     NOT COALESCE((p_old->'settings'->>'allowMerges')::boolean,true) THEN RETURN false; END IF;
+  idx := COALESCE((p_old->>'currentRound')::integer,0) - 1;
+  IF idx < 0 THEN RETURN false; END IF;
+  old_round := p_old->'rounds'->idx; new_round := p_new->'rounds'->idx;
+  pending := old_round->'mergePending'; merge_record := new_round->'merge'; ids := pending->'fromIds';
+  IF pending->>'requestedFrom' IS DISTINCT FROM p_actor OR pending->>'primaryOwnerId' IS DISTINCT FROM p_actor OR
+     jsonb_typeof(ids) IS DISTINCT FROM 'array' OR jsonb_array_length(ids) < 2 OR
+     merge_record->'fromIds' IS DISTINCT FROM ids OR new_round->'draw'->'combatantIds' IS DISTINCT FROM ids OR
+     new_round->>'drawOutcome' IS DISTINCT FROM 'all_advance' OR merge_record->>'primaryOwnerId' IS DISTINCT FROM p_actor OR
+     merge_record->>'authorId' IS DISTINCT FROM p_actor OR COALESCE(trim(merge_record->>'toId'),'') = '' OR
+     COALESCE(trim(merge_record->>'toName'),'') = '' OR jsonb_typeof(merge_record->'toBio') IS DISTINCT FROM 'string' OR
+     new_round ? 'mergePending' OR new_round ? 'evolution' OR new_round ? 'evolutionPending' THEN RETURN false; END IF;
+  IF (old_round - ARRAY['draw','drawOutcome','merge','mergePending','evolutionPending','winner','resolvedAt','picks']) IS DISTINCT FROM
+     (new_round - ARRAY['draw','drawOutcome','merge','mergePending','evolutionPending','winner','resolvedAt','picks']) THEN RETURN false; END IF;
+  IF (SELECT count(DISTINCT id) FROM jsonb_array_elements_text(ids) id) <> jsonb_array_length(ids) THEN RETURN false; END IF;
+  SELECT COALESCE(jsonb_agg(c ORDER BY ord),'[]'::jsonb) INTO all_selected
+    FROM jsonb_array_elements(old_round->'combatants') WITH ORDINALITY AS x(c,ord) WHERE ids ? (c->>'id');
+  SELECT COALESCE(jsonb_agg(parent.c ORDER BY parent.ord),'[]'::jsonb) INTO selected
+  FROM (
+    SELECT DISTINCT ON (c->>'id') c, ord
+    FROM jsonb_array_elements(old_round->'combatants') WITH ORDINALITY AS x(c,ord)
+    WHERE ids ? (c->>'id')
+    ORDER BY c->>'id', ord
+  ) parent;
+  IF jsonb_array_length(selected) <> jsonb_array_length(ids) OR
+     EXISTS (SELECT 1 FROM jsonb_array_elements(selected) c WHERE c->>'id' = merge_record->>'toId') THEN RETURN false; END IF;
+  SELECT c INTO primary_parent FROM jsonb_array_elements_text(ids) WITH ORDINALITY AS x(id,ord)
+    JOIN LATERAL (SELECT c FROM jsonb_array_elements(selected) c WHERE c->>'id' = x.id LIMIT 1) parent ON true
+    WHERE c->>'ownerId' = p_actor ORDER BY ord LIMIT 1;
+  IF primary_parent IS NULL OR merge_record->>'primaryOwnerName' IS DISTINCT FROM primary_parent->>'ownerName' THEN RETURN false; END IF;
+  SELECT COALESCE(jsonb_agg(c->>'name' ORDER BY ord),'[]'::jsonb) INTO names
+    FROM jsonb_array_elements_text(ids) WITH ORDINALITY AS x(id,ord)
+    JOIN LATERAL (SELECT c FROM jsonb_array_elements(selected) c WHERE c->>'id' = x.id LIMIT 1) parent ON true;
+  SELECT COALESCE(jsonb_agg(c->>'ownerId' ORDER BY ord),'[]'::jsonb), COALESCE(jsonb_agg(c->>'ownerName' ORDER BY ord),'[]'::jsonb)
+    INTO co_ids, co_names FROM jsonb_array_elements_text(ids) WITH ORDINALITY AS x(id,ord)
+    JOIN LATERAL (SELECT c FROM jsonb_array_elements(selected) c WHERE c->>'id' = x.id LIMIT 1) parent ON true
+    WHERE c->>'id' <> primary_parent->>'id';
+  IF merge_record->'fromNames' IS DISTINCT FROM names OR merge_record->'coOwnerIds' IS DISTINCT FROM co_ids OR merge_record->'coOwnerNames' IS DISTINCT FROM co_names THEN RETURN false; END IF;
+  normalized_old := jsonb_set(p_old, ARRAY['rounds',idx::text], jsonb_set(old_round - 'mergePending','{combatants}',all_selected));
+  normalized_new := jsonb_set(p_new, ARRAY['rounds',idx::text], jsonb_set(new_round - 'merge','{combatants}',all_selected));
+  RETURN eights_private.assistant_result_allowed(normalized_old,normalized_new,p_actor);
+EXCEPTION WHEN invalid_text_representation OR invalid_parameter_value OR datatype_mismatch THEN
   RETURN false;
 END;
 $$;
