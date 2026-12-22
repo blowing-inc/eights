@@ -1,5 +1,6 @@
 // Presentation rules for a matchup, live or resolved, shared by every view of it.
 // No React and no Supabase, so every view reaches the same answer.
+import { roundResultFor } from './gameLogic.js'
 
 // Columns for a matchup. Below 768px the phone value applies. Three combatants
 // become full-width rows there, which leaves room for longer names.
@@ -65,10 +66,12 @@ export function tiedCombatants(round) {
 }
 
 // How a round ended for one combatant: { tone, label, change }, or null for
-// anyone who neither won nor tied. change is the evolution or merge that followed.
+// anyone who lost or was left out of a merge. This is a UI highlight badge, so
+// losers intentionally return null while roundResultFor returns 'loss'.
 export function combatantResult(round, id) {
-  if (round.winner) return round.winner.id === id ? { tone: 'win', label: '🏆 Winner', change: round.evolution } : null
-  if (!tiedCombatants(round).some(c => c.id === id)) return null
-  if (round.merge && (round.merge.fromIds?.includes(id) ?? true)) return { tone: 'win', label: '⚡ Merged', change: round.merge }
-  return round.drawOutcome === 'all_advance' ? { tone: 'win', label: '🤝 Advances' } : { tone: 'draw', label: '🤝 Draw' }
+  const result = roundResultFor(round, id)
+  if (!result || result === 'loss') return null
+  if (round.winner) return { tone: 'win', label: '🏆 Winner', change: round.evolution }
+  if (round.merge) return { tone: 'win', label: '⚡ Merged', change: round.merge }
+  return result === 'win' ? { tone: 'win', label: '🤝 Advances' } : { tone: 'draw', label: '🤝 Draw' }
 }

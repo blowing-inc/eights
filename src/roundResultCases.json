@@ -1,0 +1,176 @@
+[
+  {
+    "name": "sole winner: winner",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }], "winner": { "id": "a" } },
+    "combatantId": "a",
+    "expected": "win"
+  },
+  {
+    "name": "sole winner: loser",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }], "winner": { "id": "a" } },
+    "combatantId": "b",
+    "expected": "loss"
+  },
+  {
+    "name": "full draw (no drawOutcome): first",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }], "draw": { "combatantIds": ["a", "b"] } },
+    "combatantId": "a",
+    "expected": "draw"
+  },
+  {
+    "name": "full draw (no_advance): second",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }], "draw": { "combatantIds": ["a", "b"] }, "drawOutcome": "no_advance" },
+    "combatantId": "b",
+    "expected": "draw"
+  },
+  {
+    "name": "legacy draw (true): combatant",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }], "draw": true },
+    "combatantId": "a",
+    "expected": "draw"
+  },
+  {
+    "name": "legacy draw (true, all_advance): combatant",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }], "draw": true, "drawOutcome": "all_advance" },
+    "combatantId": "a",
+    "expected": "win"
+  },
+  {
+    "name": "partial draw: tied combatant",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }, { "id": "c" }], "draw": { "combatantIds": ["a", "b"] } },
+    "combatantId": "a",
+    "expected": "draw"
+  },
+  {
+    "name": "partial draw: second tied combatant",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }, { "id": "c" }], "draw": { "combatantIds": ["a", "b"] } },
+    "combatantId": "b",
+    "expected": "draw"
+  },
+  {
+    "name": "partial draw: left-out combatant",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }, { "id": "c" }], "draw": { "combatantIds": ["a", "b"] } },
+    "combatantId": "c",
+    "expected": "loss"
+  },
+  {
+    "name": "shared advance: advancing combatant",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }, { "id": "c" }], "draw": { "combatantIds": ["a", "b"] }, "drawOutcome": "all_advance" },
+    "combatantId": "a",
+    "expected": "win"
+  },
+  {
+    "name": "shared advance: second advancing combatant",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }, { "id": "c" }], "draw": { "combatantIds": ["a", "b"] }, "drawOutcome": "all_advance" },
+    "combatantId": "b",
+    "expected": "win"
+  },
+  {
+    "name": "shared advance: left-out combatant",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }, { "id": "c" }], "draw": { "combatantIds": ["a", "b"] }, "drawOutcome": "all_advance" },
+    "combatantId": "c",
+    "expected": "loss"
+  },
+  {
+    "name": "merge (all combatants): parent a",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }], "draw": { "combatantIds": ["a", "b"] }, "drawOutcome": "all_advance", "merge": { "fromIds": ["a", "b"] } },
+    "combatantId": "a",
+    "expected": "win"
+  },
+  {
+    "name": "merge (all combatants): parent b",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }], "draw": { "combatantIds": ["a", "b"] }, "drawOutcome": "all_advance", "merge": { "fromIds": ["a", "b"] } },
+    "combatantId": "b",
+    "expected": "win"
+  },
+  {
+    "name": "merge (partial): parent a",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }, { "id": "c" }], "draw": { "combatantIds": ["a", "b"] }, "drawOutcome": "all_advance", "merge": { "fromIds": ["a", "b"] } },
+    "combatantId": "a",
+    "expected": "win"
+  },
+  {
+    "name": "merge (partial): parent b",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }, { "id": "c" }], "draw": { "combatantIds": ["a", "b"] }, "drawOutcome": "all_advance", "merge": { "fromIds": ["a", "b"] } },
+    "combatantId": "b",
+    "expected": "win"
+  },
+  {
+    "name": "merge (partial): left-out combatant",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }, { "id": "c" }], "draw": { "combatantIds": ["a", "b"] }, "drawOutcome": "all_advance", "merge": { "fromIds": ["a", "b"] } },
+    "combatantId": "c",
+    "expected": null
+  },
+  {
+    "name": "merge (empty merge object): included",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }, { "id": "c" }], "draw": { "combatantIds": ["a", "b"] }, "merge": {} },
+    "combatantId": "a",
+    "expected": "win"
+  },
+  {
+    "name": "merge (empty merge object): left-out",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }, { "id": "c" }], "draw": { "combatantIds": ["a", "b"] }, "merge": {} },
+    "combatantId": "c",
+    "expected": null
+  },
+  {
+    "name": "merge without draw object: included",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }, { "id": "c" }], "merge": { "fromIds": ["a", "b"] } },
+    "combatantId": "a",
+    "expected": "win"
+  },
+  {
+    "name": "merge without draw object: left-out",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }, { "id": "c" }], "merge": { "fromIds": ["a", "b"] } },
+    "combatantId": "c",
+    "expected": null
+  },
+  {
+    "name": "draw with null merge field: left-out still loses",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }, { "id": "c" }], "draw": { "combatantIds": ["a", "b"] }, "merge": null },
+    "combatantId": "c",
+    "expected": "loss"
+  },
+  {
+    "name": "unresolved: empty round",
+    "round": {},
+    "combatantId": "a",
+    "expected": null
+  },
+  {
+    "name": "unresolved: null winner",
+    "round": { "winner": null },
+    "combatantId": "a",
+    "expected": null
+  },
+  {
+    "name": "unresolved: false draw",
+    "round": { "winner": null, "draw": false },
+    "combatantId": "a",
+    "expected": null
+  },
+  {
+    "name": "unresolved: null draw",
+    "round": { "winner": null, "draw": null },
+    "combatantId": "a",
+    "expected": null
+  },
+  {
+    "name": "unresolved: missing combatantId",
+    "round": { "winner": { "id": "a" } },
+    "combatantId": null,
+    "expected": null
+  },
+  {
+    "name": "unresolved: null round",
+    "round": null,
+    "combatantId": "a",
+    "expected": null
+  },
+  {
+    "name": "merge with no parent lists (legacy): included",
+    "round": { "combatants": [{ "id": "a" }, { "id": "b" }], "draw": true, "merge": { "toName": "AB" } },
+    "combatantId": "a",
+    "expected": "win"
+  }
+]

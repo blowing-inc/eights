@@ -227,12 +227,15 @@ Status
     records regardless of stash status.
 
 Publish-on-game-completion
-  When a stashed combatant appears in a completed game, it auto-publishes at
-  room close. A completed game is a permanent record — a combatant that fought
-  is part of the story. Keeping it stashed after the fact would create a gap
-  in The Cast. If the game is abandoned before completion, the combatant
-  reverts to stash. No auto-deletion. Stash is the safe holding state.
-  Undoing a round returns the form it created to its owner's stash.
+  When a stashed combatant appears in a completed Classic game, it
+  auto-publishes when the final round resolves (or at room close). A completed
+  game is a permanent record — a combatant that fought is part of the story.
+  Keeping it stashed after the fact would create a gap in The Cast. If the game
+  is abandoned before completion, the combatant stays stashed. No
+  auto-deletion. Stash is the safe holding state. Undoing the final round
+  reverses that round's stats, clears any MVP ballot, and returns any evolution
+  or merge form it created to its owner's stash until the replayed final round
+  resolves.
 
 The Stash
   The owner's working collection. The UI filters stashed items out of
@@ -334,8 +337,8 @@ Arena
   there are no special cases at read time.
 
   Arenas follow the same stash/publish lifecycle as combatants and groups.
-  Publish-on-game-completion applies: a stashed arena used in a completed game
-  auto-publishes on room close.
+  Publish-on-game-completion applies: a stashed arena used in a completed
+  Classic game auto-publishes when the final round resolves (or at room close).
 
   Story record: arena data is denormalized into the round at the time it is
   assigned. If the arena is later edited or a variant is created, the round

@@ -3,7 +3,7 @@
 // The database alone deals, advances, hides and corrects. See docs/brackets.md.
 import { FIELD_SIZES, playerArenaSlots, stageName } from './brackets/bracketLayout.js'
 import { championsOf, finalRound, isPublished, isResolved, runnerUpOf } from './bracketStory.js'
-import { tiedCombatants } from './matchup.js'
+import { roundResultFor } from './gameLogic.js'
 
 export { FIELD_SIZES, playerArenaSlots, roundName, stageName } from './brackets/bracketLayout.js'
 export { advancingForm, bracketHeadline, championsOf, isBracket, isPublished, isResolved, runnerUpOf } from './bracketStory.js'
@@ -92,12 +92,6 @@ export function championLineage(room) {
 
 // ─── Careers ──────────────────────────────────────────────────────────────────
 
-function outcomeFor(round, id) {
-  if (round.winner) return round.winner.id === id ? 'win' : 'loss'
-  if (!tiedCombatants(round).some(c => c.id === id)) return null
-  return round.drawOutcome === 'all_advance' ? 'win' : 'draw'
-}
-
 /**
  * How far one form went in one bracket, or null if it never appeared.
  * A form counts only for what it did itself. Winning as Steve and then evolving
@@ -112,7 +106,7 @@ export function bracketAppearance(room, id) {
   const stage = last ? last.stage : Math.log2(size) - 1
   const tally = { win: 0, loss: 0, draw: 0 }
   for (const round of fought) {
-    const outcome = outcomeFor(round, id)
+    const outcome = roundResultFor(round, id)
     if (outcome) tally[outcome]++
   }
   const isFinal = stage === Math.log2(size) - 1

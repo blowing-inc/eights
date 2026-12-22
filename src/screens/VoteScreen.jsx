@@ -10,9 +10,9 @@ import MatchupGrid from '../components/MatchupGrid.jsx'
 import ArenaPanel from '../components/ArenaPanel.jsx'
 import { ChatCard, RoundEvents, RoundHeading, RoundLayout } from '../components/RoundLayout.jsx'
 import OwnCombatants from '../components/OwnCombatants.jsx'
-import { sget, sset, pickRound, saveRoomVariant, publishCombatants, publishArenas, publishPlaylist, subscribeToRoom, checkCombatantNameExists, getCombatant, trackRoomPresence, getArenaReaction, upsertArenaReaction, deleteArenaReaction, getGroupsForCombatants } from '../supabase.js'
+import { sget, sset, pickRound, saveRoomVariant, subscribeToRoom, checkCombatantNameExists, getCombatant, trackRoomPresence, getArenaReaction, upsertArenaReaction, deleteArenaReaction, getGroupsForCombatants } from '../supabase.js'
 import ContextStrip from '../components/ContextStrip.jsx'
-import { uid, canEditCombatant, simulateGameToEnd, applyWinner, applyDraw, applyMerge, toggleReaction, isFinalRound, normalizeRoomSettings, buildEvolutionRound, getCombatantsToPublish, resolveAllAdvanceSelection, totalRoundsFor } from '../gameLogic.js'
+import { uid, canEditCombatant, simulateGameToEnd, applyWinner, applyDraw, applyMerge, toggleReaction, normalizeRoomSettings, buildEvolutionRound, resolveAllAdvanceSelection, totalRoundsFor } from '../gameLogic.js'
 import { civilWars, sprungTrap, votingStatus } from '../matchup.js'
 
 // Form for naming a merged combatant. Used both by the host (inline) and
@@ -248,17 +248,6 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     // sset raises the shared save alert. Stay on this matchup for a retry.
     try { await sset('room:' + r.id, updated) } catch { return }
     setRoom(updated); onResult()
-
-    ;(async () => {
-      if (isFinalRound(r)) {
-        const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(r.settings)
-        await publishCombatants(getCombatantsToPublish(combatants, rounds, rosterSize), r.id)
-        // Publish every arena snapshotted into a round (handles single, random-pool, playlist modes)
-        const arenaIds = [...new Set(rounds.filter(rd => rd.arena?.id).map(rd => rd.arena.id))]
-        if (arenaIds.length) await publishArenas(arenaIds, r.id)
-        if (arenaMode === 'playlist' && arenaConfig?.playlistId) await publishPlaylist(arenaConfig.playlistId)
-      }
-    })()
   }
 
   // ── Evolution flow ────────────────────────────────────────────────────────
@@ -296,17 +285,6 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     try { await sset('room:' + r.id, updated) } catch { return }
     setDrawFlow(null)
     setRoom(updated); onResult()
-
-    ;(async () => {
-      if (isFinalRound(r)) {
-        const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(r.settings)
-        await publishCombatants(getCombatantsToPublish(combatants, rounds, rosterSize), r.id)
-        // Publish every arena snapshotted into a round (handles single, random-pool, playlist modes)
-        const arenaIds = [...new Set(rounds.filter(rd => rd.arena?.id).map(rd => rd.arena.id))]
-        if (arenaIds.length) await publishArenas(arenaIds, r.id)
-        if (arenaMode === 'playlist' && arenaConfig?.playlistId) await publishPlaylist(arenaConfig.playlistId)
-      }
-    })()
   }
 
   // Opens the draw flow at step 2 ("What happens?") for 2 combatants, or step 1 for 3+.
@@ -428,17 +406,6 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     await saveRoomVariant(updated, variant)
     setDrawFlow(null)
     setRoom(updated); onResult()
-
-    ;(async () => {
-      if (isFinalRound(r)) {
-        const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(r.settings)
-        await publishCombatants(getCombatantsToPublish(combatants, rounds, rosterSize), r.id)
-        // Publish every arena snapshotted into a round (handles single, random-pool, playlist modes)
-        const arenaIds = [...new Set(rounds.filter(rd => rd.arena?.id).map(rd => rd.arena.id))]
-        if (arenaIds.length) await publishArenas(arenaIds, r.id)
-        if (arenaMode === 'playlist' && arenaConfig?.playlistId) await publishPlaylist(arenaConfig.playlistId)
-      }
-    })()
     } finally { setMergeSubmitting(false) }
   }
 
@@ -530,17 +497,6 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     await saveRoomVariant(updated, variant)
     setEvolveFlow(null)
     setRoom(updated); onResult()
-
-    ;(async () => {
-      if (isFinalRound(r)) {
-        const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(r.settings)
-        await publishCombatants(getCombatantsToPublish(finalCombatants, rounds, rosterSize), r.id)
-        // Publish every arena snapshotted into a round (handles single, random-pool, playlist modes)
-        const arenaIds = [...new Set(rounds.filter(rd => rd.arena?.id).map(rd => rd.arena.id))]
-        if (arenaIds.length) await publishArenas(arenaIds, r.id)
-        if (arenaMode === 'playlist' && arenaConfig?.playlistId) await publishPlaylist(arenaConfig.playlistId)
-      }
-    })()
     } finally { setEvolveSubmitting(false) }
   }
 

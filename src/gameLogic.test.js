@@ -28,10 +28,18 @@ import {
   getEphemeralBadges,
   getCombatantsToPublish,
   getUndoGlobalStats,
+  roundResultFor,
   kickPlayerFromRoom,
   resolveVotingPhase,
   resolveAllAdvanceSelection,
 } from './gameLogic.js'
+import roundResultCases from './roundResultCases.json'
+
+describe('roundResultFor (shared cases)', () => {
+  it.each(roundResultCases)('$name', ({ round, combatantId, expected }) => {
+    expect(roundResultFor(round, combatantId)).toBe(expected)
+  })
+})
 
 describe('getUndoGlobalStats', () => {
   it('reverses the outcome recorded for ordinary and partial draws', () => {
@@ -40,6 +48,8 @@ describe('getUndoGlobalStats', () => {
     expect(getUndoGlobalStats({ draw: { combatantIds: ['a', 'b'] } }, 'c')).toEqual({ losses: -1 })
     expect(getUndoGlobalStats({ draw: { combatantIds: ['a', 'b'] }, drawOutcome: 'all_advance' }, 'a')).toEqual({ wins: -1 })
     expect(getUndoGlobalStats({ draw: { combatantIds: ['a', 'b'] }, merge: {} }, 'c')).toBeNull()
+    expect(getUndoGlobalStats({ draw: { combatantIds: ['a', 'b'] }, drawOutcome: 'all_advance', merge: { fromIds: ['a', 'b'] } }, 'a')).toEqual({ wins: -1 })
+    expect(getUndoGlobalStats({ draw: { combatantIds: ['a', 'b'] }, drawOutcome: 'all_advance', merge: { fromIds: ['a', 'b'] } }, 'c')).toBeNull()
   })
 })
 
@@ -1358,6 +1368,19 @@ describe('computeSeriesStandings', () => {
     // p1 gets a draw credit; bot1 is excluded from standings
     expect(alice).toMatchObject({ draws: 1 })
     expect(rows.find(r => r.playerId === 'bot1')).toBeUndefined()
+  })
+
+  it('scores partial draw, shared advance, and merge with someone left out', () => {
+    const p3 = { id: 'p3', name: 'Cara', isBot: false }
+    const combatants = [{ id: 'c1', ownerId: 'p1' }, { id: 'c2', ownerId: 'p2' }, { id: 'c3', ownerId: 'p3' }]
+    const rounds = [
+      { combatants, draw: { combatantIds: ['c1', 'c2'] } },
+      { combatants, draw: { combatantIds: ['c1', 'c2'] }, drawOutcome: 'all_advance' },
+      { combatants, draw: { combatantIds: ['c1', 'c2'] }, drawOutcome: 'all_advance', merge: { fromIds: ['c1', 'c2'] } },
+    ]
+    const rows = computeSeriesStandings([makeRoom([p1, p2, p3], rounds)])
+    expect(rows.find(r => r.playerId === 'p1')).toMatchObject({ wins: 2, losses: 0, draws: 1 })
+    expect(rows.find(r => r.playerId === 'p3')).toMatchObject({ wins: 0, losses: 2, draws: 0 })
   })
 })
 

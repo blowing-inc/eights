@@ -6,7 +6,6 @@ vi.mock('../supabase.js', () => ({
   sget: vi.fn(),
   sset: vi.fn(),
   incrementCombatantStats: vi.fn(),
-  publishCombatants: vi.fn(),
   subscribeToRoom: vi.fn(() => () => {}),
   createVariantCombatant: vi.fn(),
   checkCombatantNameExists: vi.fn(),
