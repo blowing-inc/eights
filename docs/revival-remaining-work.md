@@ -37,7 +37,7 @@ For the live playthrough in item 6:
 
 ## 4. Finish fresh installation and upgrades
 
-Verified locally on Node 24. The [fresh migration](../supabase/migrations/20261217000000_fresh_install.sql) replaces 61 steps. See [database setup](../supabase/README.md) for the isolated PostgreSQL and Supabase checks. CI runs the game, database and offline review checks separately. Hosted CI and actual PR commenting remain unverified.
+Verified locally on Node 24. The [MVP baseline](../supabase/migrations/20261225000000_mvp_baseline.sql) consolidates all pre-MVP migrations (including the 61 original steps and the 21 December migrations). See [database setup](../supabase/README.md) for the isolated PostgreSQL and Supabase checks. CI runs the game, database and offline review checks separately. Hosted CI and actual PR commenting remain unverified.
 
 `npm run test:review` uses a mocked SDK response. The PR workflow checks out the base commit for its script and lockfile, limits the diff to frontend code in `src/` and skips API calls without `OPENAI_API_KEY`. Set the optional repository variable `REVIEW_MODEL` to select a different model.
 

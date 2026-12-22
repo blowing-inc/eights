@@ -237,7 +237,7 @@ git checkout -b <branch-name>
 - Cross-reference any linked design docs in `docs/` before making decisions.
 - All game logic goes in `gameLogic.js` as pure functions — no Supabase, no React, fully unit-testable.
 - If the issue touches the schema, add a timestamped migration under `supabase/migrations/` and note any backfill requirements in the PR body.
-- When replacing a SQL function, always start from the newest definition across `supabase/migrations/` (search all migration files for the function name first; never copy from `20261217000000_fresh_install.sql` if a later migration replaced it). Add a `-- Changed: ...` comment above `CREATE OR REPLACE FUNCTION` stating what changed and why. Move shared rules into small helper functions rather than repeating logic across large function bodies.
+- When replacing a SQL function, always start from the newest definition across `supabase/migrations/` (search all migration files for the function name first; never copy from `20261225000000_mvp_baseline.sql` if a later migration replaced it). Add a `-- Changed: ...` comment above `CREATE OR REPLACE FUNCTION` stating what changed and why. Move shared rules into small helper functions rather than repeating logic across large function bodies.
 - Follow existing patterns in the file you're editing before introducing new ones.
 - The glossary (`docs/glossary.md`) is the canonical reference for all terminology — check it before naming anything.
 
