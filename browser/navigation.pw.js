@@ -679,3 +679,45 @@ test('an original changed elsewhere is not overwritten from the Workshop or its 
   await expect(page.locator('textarea')).toHaveValue('Also blind')
   expect(saves).toEqual([2, 'eq.2'])
 })
+
+test('an old link to an ended game offers the summary and eligible continuation', async ({ page }) => {
+  const rooms = {
+    DONE: { id: 'DONE', code: 'DONE', phase: 'ended', createdAt: 12345678, rounds: [], players: [{ id: 'p0', name: 'Robin' }], combatants: {} },
+    OLD1: { id: 'OLD1', code: 'OLD1', phase: 'ended', nextRoomId: 'NEXT', createdAt: 12345678, rounds: [], players: [{ id: 'p0', name: 'Robin' }], combatants: {} },
+    NEXT: { id: 'NEXT', code: 'NEXT', _revision: 1, host: 'p0', phase: 'draft', currentRound: 0, rounds: [], players: [{ id: 'p0', name: 'Robin' }], combatants: {}, settings: { rosterSize: 2 } },
+  }
+  let actor = 'p0'
+  await page.route('**/rpc/eights_session', route => route.fulfill({ json: { id: actor, username: actor === 'p0' ? 'Robin' : 'Guest' } }))
+  await page.route('**/rest/v1/rooms?*', route => {
+    const id = new URL(route.request().url()).searchParams.get('id')?.replace(/^eq\./, '')
+    const room = rooms[id]
+    return route.fulfill({ json: room ? [{ data: room }] : [] })
+  })
+
+  // Ended game without continuation: offers summary.
+  await page.goto('/?join=DONE')
+  await button(page, 'Join room').click()
+  await expect(page.getByText('This game has ended.')).toBeVisible()
+  await expect(button(page, 'Join the next game')).toHaveCount(0)
+  await button(page, 'See how it went').click()
+  await expect(heading(page, 'DONE')).toBeVisible()
+
+  // Ended game with continuation where player had a seat: offers both and enters NEXT.
+  await page.goto('/?join=OLD1')
+  await button(page, 'Join room').click()
+  await expect(button(page, 'See how it went')).toBeVisible()
+  await button(page, 'Join the next game').click()
+  await expect.poll(() => page.evaluate(() => history.state.eights.id)).toBe('NEXT')
+
+  // Stranger holding an old link: hidden when continuation is closed, offered when open lobby.
+  actor = 'stranger'
+  await page.goto('/?join=OLD1')
+  await button(page, 'Join room').click()
+  await expect(button(page, 'See how it went')).toBeVisible()
+  await expect(button(page, 'Join the next game')).toHaveCount(0)
+
+  rooms.NEXT.phase = 'lobby'
+  await page.getByRole('status').getByRole('button', { name: 'Back' }).click()
+  await button(page, 'Join room').click()
+  await expect(button(page, 'Join the next game')).toBeVisible()
+})
