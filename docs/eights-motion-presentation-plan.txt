@@ -1,7 +1,7 @@
 EIGHTS — GAMEPLAY PRESENTATION & ANIMATION
 MVP + FUTURE WORK PLAN
 
-Status — deferred until the core game has a working MVP. “MVP” below means the first presentation release. See docs/backlog.md and docs/eights-klecks-portrait-plan.txt. Use static sample portraits for experiments so the editor can ship independently.
+Status — the first presentation release is tracked in https://github.com/blowing-inc/eights/issues/181 and runs alongside the game MVP. That issue wins where it differs from this plan. Sections 10 and 11 stay deferred until the core game has a working MVP. “MVP” below means the first presentation release. See docs/backlog.md and docs/eights-klecks-portrait-plan.txt. Use static sample portraits for experiments so the editor can ship independently.
 
 1. PURPOSE
 

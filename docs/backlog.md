@@ -16,9 +16,9 @@ Before extracting a framework, walk through both modes from joining to revisitin
 
 General framework work stays deferred. Brackets shares the existing identity, invitations, recovery, ballots and records, and keeps its own rules and screens.
 
-## Motion after the game MVP
+## Motion alongside the MVP
 
-Defer the [motion presentation plan](eights-motion-presentation-plan.txt), including technical experiments, until the core game has a working MVP. Use feedback from the friends-only playthrough.
+[#181](https://github.com/blowing-inc/eights/issues/181) covers the technical spike, expanding cards, and the winner and merger reveals. It owns their scope and status, and wins where it differs from the [motion presentation plan](eights-motion-presentation-plan.txt). Defer the plan's future work in sections 10 and 11 until the core game has a working MVP. Use feedback from the friends-only playthrough.
 
 Portraits from the [Klecks portrait plan](eights-klecks-portrait-plan.txt) are built. Later portrait ideas are in its section 9. Both features meet at `CombatantCard.jsx`, which renders a combatant with or without artwork and needs neither the editor nor Motion. A game must still work with neither.
 
