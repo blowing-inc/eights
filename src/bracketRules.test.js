@@ -108,4 +108,27 @@ describe('careers', () => {
     expect(playerBracketCareer(rooms, 'zoe')).toMatchObject({ entered: 1, wins: 0, championships: 0, bestFinish: null, contributions: [{ kind: 'evolution', name: 'A2' }] })
     expect(playerBracketCareer(rooms, 'bot_1').entered).toBe(0)
   })
+  it('excludes removed players with no appearances or contributions from entered', () => {
+    const base = bracket(won)
+    const removedEmpty = { ...base, players: [...base.players, { id: 'rem', name: 'Rem', left: true }] }
+    expect(playerBracketCareer([removedEmpty], 'rem')).toMatchObject({ entered: 0, appearances: [], contributions: [] })
+
+    const seatedEmpty = { ...base, players: [...base.players, { id: 'sit', name: 'Sit' }] }
+    expect(playerBracketCareer([seatedEmpty], 'sit')).toMatchObject({ entered: 1, appearances: [], contributions: [] })
+
+    const removedCreator = { ...base, players: base.players.map(p => p.id === 'mike' ? { ...p, left: true } : p) }
+    expect(playerBracketCareer([removedCreator], 'mike')).toMatchObject({ entered: 1, wins: 3, championships: 1 })
+
+    const removedContributor = { ...base, players: base.players.map(p => p.id === 'zoe' ? { ...p, left: true } : p) }
+    expect(playerBracketCareer([removedContributor], 'zoe')).toMatchObject({ entered: 1, contributions: [{ kind: 'evolution', name: 'A2' }] })
+
+    const removedSubmitter = {
+      ...base,
+      players: [...base.players, { id: 'sub', name: 'Sub', left: true }],
+      rounds: base.rounds.map((r, i) => i === 0
+        ? { ...r, combatants: r.combatants.map((c, j) => j === 0 ? { ...c, submittedBy: 'sub' } : c) }
+        : r),
+    }
+    expect(playerBracketCareer([removedSubmitter], 'sub')).toMatchObject({ entered: 1, wins: 0, appearances: [], contributions: [] })
+  })
 })

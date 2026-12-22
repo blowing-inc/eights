@@ -1,4 +1,4 @@
-import { roomScreen } from '../roomNavigation.js'
+import { canOfferContinuation, findActiveContinuation, roomScreen } from '../roomNavigation.js'
 import { useState, useEffect } from 'react'
 import Screen from '../components/Screen.jsx'
 import { btn, inp, lbl } from '../styles.js'
@@ -85,22 +85,6 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
     }
   }
 
-  async function findActiveContinuation(room) {
-    let cursor = room
-    const seen = new Set([room.id])
-    for (let hop = 0; hop < 20 && cursor?.nextRoomId; hop++) {
-      const nextId = cursor.nextRoomId
-      if (seen.has(nextId)) break
-      seen.add(nextId)
-      let next = null
-      try { next = await sget('room:' + nextId) } catch { return null }
-      if (!next) return null
-      if (roomScreen(next.phase) && !next.nextRoomId) return next
-      cursor = next
-    }
-    return null
-  }
-
   async function join(overrideCode) {
     const targetCode = (typeof overrideCode === 'string' ? overrideCode : code).trim().toUpperCase()
     if (!targetCode || loading) return
@@ -109,11 +93,17 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
     if (!room) return
 
     if (!roomScreen(room.phase) || room.nextRoomId) {
-      const next = room.nextRoomId ? await findActiveContinuation(room) : null
-      const hadSeat = (room.players || []).some(p => p.id === playerId && !p.left)
-        || (next?.players || []).some(p => p.id === playerId && !p.left)
-      const canJoinNext = Boolean(next && (hadSeat || next.phase === 'lobby'))
-      setEndedRoom({ room, nextRoom: canJoinNext ? next : null })
+      let next = null
+      let nextLookupFailed = false
+      if (room.nextRoomId) {
+        try {
+          next = await findActiveContinuation(room, id => sget('room:' + id, { throwOnError: true }))
+        } catch {
+          nextLookupFailed = true
+        }
+      }
+      const canJoinNext = canOfferContinuation(room, next, playerId)
+      setEndedRoom({ room, nextRoom: canJoinNext ? next : null, nextLookupFailed })
       setLoading(false); return
     }
     const alreadyPlayer    = room.players.find(p => p.id === playerId && !p.left)
@@ -211,7 +201,11 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
       {endedRoom ? (
         <div role="status" style={{ marginTop: 12, padding: '12px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 12px' }}>
-            {endedRoom.nextRoom ? 'This game has ended. The series continued in a new game.' : 'This game has ended.'}
+            {endedRoom.nextRoom
+              ? 'This game has ended. The series continued in a new game.'
+              : endedRoom.nextLookupFailed
+                ? 'This game has ended. Could not check for the next game. Check your connection and try again.'
+                : 'This game has ended.'}
           </p>
           {endedRoom.nextRoom && (
             <button style={{ ...btn('primary'), marginBottom: 8 }} onClick={() => { const nextCode = endedRoom.nextRoom.code; setCode(nextCode); setEndedRoom(null); join(nextCode) }} disabled={loading}>

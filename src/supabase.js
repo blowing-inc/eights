@@ -1837,10 +1837,28 @@ export async function createSeason(season) {
   return data
 }
 
-export async function getSeasons(ownerId) {
-  const { data, error } = await supabase.from('seasons').select('*').eq('owner_id', ownerId).order('created_at', { ascending: false })
-  if (error) { console.error('getSeasons error', error); return [] }
-  return data || []
+export async function getSeasons(playerId) {
+  try {
+    const { data: ownedData, error } = await supabase.from('seasons').select('*').eq('owner_id', playerId).order('created_at', { ascending: false })
+    if (error) { console.error('getSeasons error', error); return [] }
+    const owned = ownedData || []
+    const ownedIds = new Set(owned.map(s => s.id))
+    let participantIds = []
+    try {
+      const { data: roomsData, error: roomsError } = await supabase.from('rooms').select('data').contains('data', { players: [{ id: playerId }] })
+      if (!roomsError && roomsData) {
+        participantIds = [...new Set(roomsData
+          .map(row => row.data)
+          .filter(r => r && !r.devMode && r.seasonId && !ownedIds.has(r.seasonId)
+            && (r.players || []).some(p => p.id === playerId && !p.isBot && !p.left))
+          .map(r => r.seasonId))]
+      }
+    } catch (e) { console.error('getSeasons rooms lookup exception', e) }
+    if (!participantIds.length) return owned
+    const { data: joinedData, error: joinedError } = await supabase.from('seasons').select('*').in('id', participantIds)
+    if (joinedError) { console.error('getSeasons participant lookup error', joinedError); return owned }
+    return [...owned, ...(joinedData || [])].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
+  } catch (e) { console.error('getSeasons exception', e); return [] }
 }
 
 export async function getSeason(id) {
