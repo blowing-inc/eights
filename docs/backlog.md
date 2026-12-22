@@ -207,8 +207,8 @@ The prerequisite release. Everything in 1.2.x and beyond builds on this schema a
 - ~~File renames: BestiaryScreen → CastScreen, HistoryScreen → ChroniclesScreen~~ ✓ done
 
 Remaining refactor work:
-- Confirm no "season" or "league" language appears prematurely in UI strings
-- Confirm "battle" and "tournament" are fully retired from all variable names and comments
+- ~~Confirm no "season" or "league" language appears prematurely in UI strings~~ ✓ superseded (Seasons shipped; league appears only as a preset arena pool label and host-transfer ownership note)
+- ~~Confirm "battle" and "tournament" are fully retired from all variable names and comments~~ ✓ done for prose comments and docs (data fields like `c.battles` and `BattleScreen` kept for compatibility)
 
 #### Schema migration (prerequisite — nothing else in this release ships without it)
 
@@ -627,14 +627,9 @@ leagues(
 
 ---
 
-### 1.5.x — Docs & UX Pass
+### 1.5.x — Docs & UX Pass ✓
 
-Dedicated pass to bring all user-facing and contributor-facing documentation in sync with what actually shipped. No new features. No schema changes.
-
-- **user-guide.md:** update all terminology, flow descriptions, and remove any remaining references to retired terms
-- **HelpModal.jsx:** full content audit against shipped features. Tone pass — voice should match the app, not a manual
-- **In-app onboarding copy, empty states, placeholder text:** audit for stale references and terminology drift
-- **CLAUDE.md:** audit against what actually shipped — remove anything that no longer reflects the codebase
+Completed on the `mvp-precheck` branch: updated `docs/user-guide.md`, `src/components/HelpModal.jsx`, `CLAUDE.md`, `docs/deployment.md`, and `README.md` to match shipped Classic, Brackets, Portraits, Arenas, Groups, Seasons, Archive, and Workshop behavior and cleaned up residual retired terminology in prose comments and empty states. No new features or schema changes.
 
 ---
 

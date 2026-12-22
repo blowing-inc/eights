@@ -7,79 +7,82 @@ import { btn } from '../styles.js'
 const SECTIONS = [
   {
     title: 'The basics',
-    content: `One player creates a room and shares the code. Everyone joins and drafts a roster of combatants — made-up characters, inside jokes, real people, anything goes.
+    content: `One player creates a room and shares the code. Everyone invents combatants — made-up characters, inside jokes, real people, anything goes — argues their case, and votes. The host makes the call.
 
-Each round, one combatant per player is matched up. Players vote on the winner. The host confirms the result. Repeat until all rounds are played.`
+Play Classic (everyone drafts a roster, one combatant each per round) or Brackets (one shared field fought down to a champion). The Chronicles keep the whole story so you can still explain why a traffic cone beat the moon.`
   },
   {
     title: 'Creating a room',
-    content: `Hit "Create a room" on the home screen and set your options:
+    content: `Choose "Create a room" on the home screen, pick Classic or Brackets, and set the table rules. Classic options:
 
-· Roster size — how many combatants each player drafts (3–12). Default is 8.
-· Allow spectators — lets people watch without playing.
-· Anonymous combatants — hides owner names during voting.
-· Blind voting — votes are hidden until everyone has picked.
-· Bios required — forces players to write a bio for each combatant.
+· Roster size — combatants each player drafts (3–12, default 8).
+· Open lobby — let anyone browse and join without a code.
+· Allow spectators — let friends watch and react without playing.
+· Anonymous combatants — hide owner names during voting.
+· Blind voting — hide picks until everyone has voted.
+· Bios required — require a bio before locking a draft.
+· Allow evolutions, draws & merges — shape how rounds resolve.
+· Arenas — none, single, random pool, or Playlist, plus optional arena evolution.
 
-Share the room code or spectator link with your group.`
+Share the 4-character code, invite link, or spectator link.`
   },
   {
     title: 'The draft',
-    content: `Fill your own roster and wait for Draft saved before leaving. In Classic, drafts and blind picks are hidden on screen but readable in room data. Keep sensitive information out of the game.
+    content: `Fill The Fight Card and wait for Draft saved before leaving. Tap Draw portrait on any slot to sketch your fighter — drawings are optional and never hold up play.
 
-If you've played a previous game in a series, your champions from the last game are required — you must place them in a slot before you can lock in your roster.
+Logged-in players see their Workshop Stash in autocomplete. In Classic, drafts and blind picks are hidden on screen but readable in room data, so keep personal secrets out of the game.
 
-The host can force-start an incomplete draft once at least two human players are ready.`
+In a series, your champions from the last game (or their latest evolved form) are required picks. The host can force-start an incomplete draft once at least two human players are ready.`
   },
   {
     title: 'Brackets',
-    content: `Choose Brackets when you create a room. The table fills one field of combatants together, then plays it down to a champion. You keep voting after your last creation goes out.
+    content: `Choose Brackets when you create a room. Set a field of 4, 8, 16, or 32 and choose player-created arenas, a Playlist, or a mix. The table fills the field together, and everyone keeps voting even after their creations go out.
 
-Pass off an assignment you can't finish and it goes on The Block for someone else. Only the host sees the field before the opening.
+Pass off an assignment you can't finish to The Block for someone else to take on. Only the host sees the full field before the opening. Live bios can be edited during a round without rewriting earlier rounds.
 
-A winner can evolve and carry on. A tie can become a merge, or the host picks a winner. Only the final can end in a draw.
-
-The host can correct any round until the championship is published. Titles and statistics count from then on.`
+A winner can evolve and carry on. A tie can become a merge, or the host picks a winner. Only the final can end in a draw. The host can Revise results or Replay rounds until Publish championship — titles and stats count from that moment.`
   },
   {
     title: 'Voting',
-    content: `Each round shows one combatant per player. Everyone votes for who they think should win. The host makes the final call. In a draw, the host chooses whether the tied combatants advance and, if enabled, whether they merge. With three or more, the host first chooses who tied.
+    content: `Each round shows one combatant per player. Tap Vote to pick — tap anywhere else on the card to expand its full bio, drawing, reactions, and Record. Spectators can open cards and react too.
 
-When confirming a winner, the host can choose to evolve them and give them a new name and updated bio to mark how the victory changed them.`
+Blind voting hides who picked whom until all human players lock in. Arenas sit below the matchup with their rules; if arena evolution is on, the host can evolve the arena forward after a round resolves.
+
+The host makes the final call. For draws, two combatants open straight at What happens? (regular draw, shared win, or merge); with three or more, pick who tied first. Undo reverses the last result before the next round starts. After the final round, the host can run an optional MVP ballot.`
   },
   {
     title: 'Evolution',
-    content: `When a combatant wins a round, the host can evolve them instead of just confirming. Evolution is a narrative moment — it documents what changed.
+    content: `When a combatant wins, the host can evolve them instead of confirming as-is. Evolution is the joke turning into lore — it records who they beat and what they became.
 
-The host can write the evolution themselves, or hand it to the combatant's owner. Either way, you pick a new name and write (or update) the bio for the evolved form.
+The host can write it themselves or hand it to the owner. Either side can skip, take back, or decline so nobody gets stuck. Give the new form a unique name and updated bio.
 
-The original combatant's stats and bio are preserved. The evolved variant is a new entry in The Cast with its own record. In a series, the evolved form appears as a required pick in the next draft.`
+The original keeps its stats and bio. The evolved variant is a new entry in The Cast with its full lineage. In a Classic series, the latest evolved form carries forward as a required pick in the next draft.`
   },
   {
     title: 'The Chronicles',
-    content: `Every game is saved in The Chronicles. Tap a room to see round-by-round results, combatant rosters, reactions, and chat.
+    content: `Every game lives in The Chronicles. Open a room to step through rounds, votes, reactions, chat, arenas, and rosters.
 
-If you hosted a completed game, you'll see a "Continue series" option — this starts a new draft with the same players, carrying forward champions and evolved forms.
+Series group connected games together with cumulative standings. If you hosted a completed Classic game, choose Continue series to start the next draft with returning champions and evolved forms.
 
-A series groups all connected games together and shows standings across every game played.`
+Seasons group multiple series under one run with standings, optional season tone, and automatic and voted awards.`
   },
   {
-    title: 'The Cast',
-    content: `The Cast lists published combatants. Search by name, bio text, or player name.
+    title: 'The Archive',
+    content: `Browse the world your games have built inside The Archive: The Cast (every published combatant, its record, bio history, lineage, and awards), Groups, Arenas, Tags, and the Hall of Fame.
 
-Each combatant page shows their win/loss record, bio history, reactions, and — if they evolved — the full lineage of what they became and why.`
+Use The Workshop to create and stash combatants, groups, arenas, Playlists, and drawings before a game. Stashed items auto-publish when they finish a Classic game. In Brackets, creations stay secret until revealed and return to your Stash if sent back.`
   },
   {
     title: 'Accounts & guests',
-    content: `Enter a name to play. The same browser can restore a guest session for up to 30 days. Choose Log in / Register to keep your identity with a username and five-digit PIN. Use My open lobbies to resume.
+    content: `Enter a name to play right away. The same browser keeps a guest session for up to 30 days. Choose Log in / Register to save your identity with a username and five-digit PIN — signing in from a guest seat links that seat and its creations from the game.
 
-A host can send a disconnected guest a one-use rejoin link. Share it privately. It grants access to that guest across games, including their creations. Use a spectator link to watch and react.`,
+Use My open lobbies to jump back into active games. A host can send a disconnected guest a one-use rejoin link (and revoke it later). Share it privately — it restores that guest across games. Use a spectator link for someone who just wants to watch.`
   },
   {
     title: 'When the host leaves',
-    content: `After 60 seconds without a host heartbeat, a participating Super Host can choose Assist absent host. One helper runs rounds until the host returns. The helper cannot remove players, force-start an incomplete draft, end the game or transfer hosting.
+    content: `After 60 seconds without a host heartbeat, a participating Super Host can choose Assist absent host. One helper keeps play moving until the host returns. They cannot remove players, force-start a draft, end the game, or transfer hosting — and in Brackets, they run rounds and ballots only.
 
-For a lasting handoff, the host can choose Transfer game host and confirm another human player. Series, season and league ownership stays the same.`
+For a lasting handoff, the host can choose Transfer game host and confirm another human player. Series, season, and league ownership stays the same.`
   },
 ]
 
