@@ -3,7 +3,8 @@ import Screen from '../components/Screen.jsx'
 import TagChips from '../components/TagChips.jsx'
 import TagInput from '../components/TagInput.jsx'
 import { btn } from '../styles.js'
-import { getArena, getArenaLineageTree, getArenaReaction, upsertArenaReaction, deleteArenaReaction, getArenaAppearances, hasPlayerEncounteredArena, getAwardsForArena, ARENA_DISLIKE_RATIO, superHostSetEntityTags, superHostSetArenaPools } from '../supabase.js'
+import { useArenaReaction } from '../hooks/useRoundTable.js'
+import { getArena, getArenaLineageTree, getArenaAppearances, hasPlayerEncounteredArena, getAwardsForArena, ARENA_DISLIKE_RATIO, superHostSetEntityTags, superHostSetArenaPools } from '../supabase.js'
 import { AWARD_TYPE_LABELS } from '../awards.js'
 import GameSummaryScreen from './GameSummaryScreen.jsx'
 
@@ -95,10 +96,11 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
   // full is the complete DB row; loaded in background for bio_history + lineage columns.
   const [full, setFull]               = useState(null)
   const [lineageTree, setLineageTree] = useState([])
-  const [reaction, setReaction]       = useState(null)   // 'like' | 'dislike' | null
   const [encountered, setEncountered] = useState(null)   // null = loading, true/false = resolved
-  const [reacting, setReacting]       = useState(false)
   const [counts, setCounts]           = useState({ likes: init.likes || 0, dislikes: init.dislikes || 0 })
+  const { reaction, busy: reacting, onReact: handleReaction } = useArenaReaction(init.id, playerId, updated => {
+    setCounts({ likes: updated.likes, dislikes: updated.dislikes })
+  })
   const [appearances, setAppearances] = useState(null)   // null = not yet loaded
   const [appearancesOpen, setAppearancesOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -124,7 +126,6 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
       getArenaLineageTree(rootId).then(setLineageTree)
     })
     if (playerId) {
-      getArenaReaction(init.id, playerId).then(setReaction)
       hasPlayerEncounteredArena(init.id, playerId).then(setEncountered)
     } else {
       setEncountered(false)
@@ -140,22 +141,6 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
     const allIds = lineageTree.length > 0 ? lineageTree.map(a => a.id) : [init.id]
     getArenaAppearances(allIds).then(setAppearances)
   }, [appearancesOpen, lineageTree, init.id, appearances])
-
-  async function handleReaction(value) {
-    if (!playerId || reacting) return
-    setReacting(true)
-    let updated
-    if (reaction === value) {
-      // Toggle off
-      updated = await deleteArenaReaction(init.id, playerId)
-      setReaction(null)
-    } else {
-      updated = await upsertArenaReaction(init.id, playerId, value)
-      setReaction(value)
-    }
-    if (updated) setCounts({ likes: updated.likes, dislikes: updated.dislikes })
-    setReacting(false)
-  }
 
   async function shSaveTags() {
     setShTagSaving(true)

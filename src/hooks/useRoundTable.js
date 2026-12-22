@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { deleteArenaReaction, getArenaReaction, getGroupsForCombatants, upsertArenaReaction } from '../supabase.js'
 
-// Tracks the current player's reaction on the active round's arena.
-export function useArenaReaction(arenaId, playerId) {
+// Tracks the current player's reaction on an arena.
+// Optional onUpdated receives the saved row (e.g. updated like/dislike counts).
+export function useArenaReaction(arenaId, playerId, onUpdated) {
   const [reaction, setReaction] = useState(null)
   const [busy, setBusy] = useState(false)
+  const updatedRef = useRef(onUpdated)
+  updatedRef.current = onUpdated
 
   useEffect(() => {
     if (!arenaId || !playerId) { setReaction(null); return }
@@ -17,13 +20,15 @@ export function useArenaReaction(arenaId, playerId) {
     if (!arenaId || !playerId || busy) return
     setBusy(true)
     try {
+      let updated
       if (reaction === value) {
-        await deleteArenaReaction(arenaId, playerId)
+        updated = await deleteArenaReaction(arenaId, playerId)
         setReaction(null)
       } else {
-        await upsertArenaReaction(arenaId, playerId, value)
+        updated = await upsertArenaReaction(arenaId, playerId, value)
         setReaction(value)
       }
+      if (updated && updatedRef.current) updatedRef.current(updated)
     } finally {
       setBusy(false)
     }

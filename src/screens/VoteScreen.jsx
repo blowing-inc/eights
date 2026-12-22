@@ -524,6 +524,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
             from={evolvingCombatant}
             autoFocus
             error={evolveError}
+            errorField="name"
             busy={evolveSubmitting}
             onBack={evolvingCombatant.ownerId !== playerId ? () => { setEvolveFlow({ stage: 'pending', combatantId: evolvingCombatant.id }); setEvolveError(null) } : null}
             cancelLabel="Never mind"
@@ -561,6 +562,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
             from={ownerPromptWinner}
             autoFocus
             error={evolveError}
+            errorField="name"
             busy={evolveSubmitting}
             cancelLabel="Decline evolution"
             onSubmit={({ name, bio }) => handleEvolution(evolutionPending.winnerId, name || ownerPromptWinner.name, bio, playerId)}
@@ -757,6 +759,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
             showTableNote
             autoFocus
             error={mergeError}
+            errorField="name"
             busy={mergeSubmitting}
             cancelLabel="Never mind"
             extraAction={!hostIsOwner ? (
@@ -801,6 +804,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
               showTableNote
               autoFocus
               error={mergeError}
+              errorField="name"
               busy={mergeSubmitting}
               cancelLabel="Decline — all just win"
               onSubmit={({ name, bio, note }) => handleMerge(mergeOwnerPrompt.fromIds, mergeOwnerPrompt.primaryOwnerId, name, bio, note || null, playerId)}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import PortraitRemoval from './PortraitRemoval.jsx'
+import { ConfirmPanel } from '../../components/ConfirmPrompt.jsx'
 import { btn, inp } from '../../styles.js'
 import { adminSearchAllCombatants, adminDeleteCombatant, adminUpdateCombatant, adminMergeTagsGlobal } from '../../supabase.js'
 
@@ -110,18 +111,17 @@ export default function CombatantsTab() {
               )}
 
               {isConfirm && (
-                <div style={{ padding: '8px 14px 12px', borderTop: '0.5px solid var(--color-border-danger)', background: 'var(--color-background-danger)' }}>
-                  <p style={{ fontSize: 12, color: 'var(--color-text-danger)', margin: '0 0 8px' }}>
-                    Delete "{c.name}" permanently? This removes it from The Cast and all stats.
-                  </p>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button onClick={() => doDelete(c)} disabled={saving}
-                      style={{ ...btn('primary'), flex: 1, background: 'var(--color-text-danger)', fontSize: 12, padding: '6px' }}>
-                      {saving ? '…' : 'Yes, delete'}
-                    </button>
-                    <button onClick={() => setConfirmDel(null)} style={{ ...btn(), flex: 1, fontSize: 12, padding: '6px' }}>Cancel</button>
-                  </div>
-                </div>
+                <ConfirmPanel
+                  compact
+                  label={`Delete ${c.name}`}
+                  question={`Delete "${c.name}" permanently?`}
+                  yes={saving ? '…' : 'Yes, delete'}
+                  disabled={saving}
+                  onConfirm={() => doDelete(c)}
+                  onCancel={() => setConfirmDel(null)}
+                >
+                  <p>This removes it from The Cast and all stats.</p>
+                </ConfirmPanel>
               )}
             </div>
           )

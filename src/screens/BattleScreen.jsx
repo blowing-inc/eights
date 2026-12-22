@@ -172,7 +172,7 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
     setArenaEvolving(true)
     setArenaEvolveError(null)
     try {
-      const r = await sget('room:' + room.id)
+      const r = await sget('room:' + room.id, { throwOnError: true })
       if (!r) return
 
       const rdIdx = r.currentRound - 1

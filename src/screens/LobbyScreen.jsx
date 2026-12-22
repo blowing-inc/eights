@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
+import { ConfirmPanel } from '../components/ConfirmPrompt.jsx'
 import AvatarWithHover from '../components/AvatarWithHover.jsx'
 import ShareLinkButton from '../components/ShareLinkButton.jsx'
 import SpectatorList from '../components/SpectatorList.jsx'
@@ -453,12 +454,8 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
 
           {!confirmCancel
             ? <button style={{ ...btn('ghost'), marginTop: 10, width: '100%', color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)', fontSize: 13 }} onClick={() => setConfirmCancel(true)}>Cancel room</button>
-            : <div style={{ marginTop: 10, padding: '12px 14px', background: 'var(--color-background-danger)', border: '0.5px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <span style={{ fontSize: 13, color: 'var(--color-text-danger)' }}>Remove this room?</span>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button style={{ ...btn('ghost'), fontSize: 13, padding: '4px 12px' }} onClick={() => setConfirmCancel(false)}>Never mind</button>
-                  <button style={{ ...btn('ghost'), fontSize: 13, padding: '4px 12px', color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }} onClick={cancelRoom}>Yes, cancel</button>
-                </div>
+            : <div style={{ marginTop: 10 }}>
+                <ConfirmPanel compact label="Cancel room" question="Remove this room?" yes="Yes, cancel" onConfirm={cancelRoom} onCancel={() => setConfirmCancel(false)} />
               </div>
           }
         </>

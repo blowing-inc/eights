@@ -1,6 +1,6 @@
-import { bracketHeadline, isBracket, isPublished } from './bracketStory.js'
+import { bracketHeadline, isBracket } from './bracketStory.js'
 import { activeSeat, LIVE_PHASES } from './roomNavigation.js'
-import { classicPlayerCareer } from './gameLogic.js'
+import { classicPlayerCareer, computeCombatantRivalries } from './gameLogic.js'
 import { createClient } from '@supabase/supabase-js'
 import { createSessionFetch } from './sessionFetch.js'
 import { readRoomPages } from './roomPages.js'
@@ -513,27 +513,7 @@ export async function getPublishedBrackets() {
 export async function getCombatantRoundHistory(combatantId) {
   try {
     const data = await fetchAllRoomRows('id, data')
-    const record = {}  // { [opponentId]: { opponentName, wins, losses, draws } }
-    ;(data || []).forEach(row => {
-      const r = row.data
-      if (!r || r.devMode || (isBracket(r) && !isPublished(r))) return
-      ;(r.rounds || []).forEach(round => {
-        const mine = (round.combatants || []).find(c => c.id === combatantId)
-        if (!mine) return
-        const opponents = (round.combatants || []).filter(c => c.id !== combatantId)
-        opponents.forEach(opp => {
-          if (!record[opp.id]) record[opp.id] = { opponentName: opp.name, wins: 0, losses: 0, draws: 0 }
-          if (round.draw) {
-            record[opp.id].draws++
-          } else if (round.winner) {
-            if (round.winner.id === combatantId) record[opp.id].wins++
-            else record[opp.id].losses++
-          }
-        })
-      })
-    })
-    return Object.values(record)
-      .sort((a, b) => (b.wins + b.losses + b.draws) - (a.wins + a.losses + a.draws))
+    return computeCombatantRivalries((data || []).map(row => row.data), combatantId)
   } catch (e) { console.error('getCombatantRoundHistory exception', e); return [] }
 }
 

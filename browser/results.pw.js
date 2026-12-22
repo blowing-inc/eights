@@ -156,7 +156,7 @@ test('an arena changes after its round while the original setting stays', async 
   await page.getByLabel('House rules (optional)').fill(evolvedArena.houseRules)
   await button(page, /Confirm arena evolution/).click()
   await expect(page.getByRole('region', { name: /How did .* change\?/ }).getByRole('alert')).toContainText('Arena save failed.')
-  await expect(page.getByLabel('New name')).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByLabel('New name')).not.toHaveAttribute('aria-invalid', 'true')
   await expect(button(page, 'Never mind')).toBeEnabled()
   failSave = false
   await button(page, /Confirm arena evolution/).click()

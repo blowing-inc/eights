@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { arenaText } from '../gameLogic.js'
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { ActionButton } from './ConfirmPrompt.jsx'
+import './ActionUI.css'
 
 // Words in progress survive a reload or an evening away when draftKey is supplied.
 const keyOf = id => 'eights_bracket_writing:' + id
@@ -36,6 +37,7 @@ export default function WritingForm({
   from,
   problem,
   error,
+  errorField = 'form',
   busy,
   submitLabel,
   cancelLabel = 'Never mind',
@@ -58,7 +60,8 @@ export default function WritingForm({
       : { name: source.name, bio: source.bio || '' }
   const [start] = useState(() => readKept(draftKey) || blank)
   const [text, setText] = useState(start)
-  const isDirty = JSON.stringify(text) !== JSON.stringify(blank)
+  const normalize = obj => Object.fromEntries(Object.entries(obj).map(([key, value]) => [key, value.trim()]))
+  const isDirty = JSON.stringify(normalize(text)) !== JSON.stringify(normalize(blank))
   useUnsavedWork(isDirty)
   useEffect(() => {
     if (!draftKey) return
@@ -86,7 +89,7 @@ export default function WritingForm({
   return <section className={panelClassName} aria-label={copy.title(source)}>
     <h3>{copy.title(source)}</h3>
     {kind === 'merge' && from.map(parent => <details key={parent.id}><summary>{parent.name}</summary><p className={noteClassName}>{parent.bio || 'No bio.'}</p></details>)}
-    <label className={fieldClassName}>{copy.name}<input value={text.name} onChange={event => set({ name: event.target.value })} placeholder={kind === 'merge' ? 'What are they called now?' : source.name} autoFocus={autoFocus} aria-invalid={Boolean(error) || undefined} /></label>
+    <label className={fieldClassName}>{copy.name}<input value={text.name} onChange={event => set({ name: event.target.value })} placeholder={kind === 'merge' ? 'What are they called now?' : source.name} autoFocus={autoFocus} aria-invalid={Boolean(error && errorField === 'name') || undefined} /></label>
     {error && <p className="ui-error" role="alert">{error}</p>}
     <label className={fieldClassName}>{copy.bio}<textarea rows={4} value={text.bio} onChange={event => set({ bio: event.target.value })} placeholder={copy.hint} /></label>
     {kind === 'arena' && <label className={fieldClassName}>House rules (optional)<textarea rows={2} value={text.houseRules} onChange={event => set({ houseRules: event.target.value })} placeholder="Any rule changes for this form?" /></label>}

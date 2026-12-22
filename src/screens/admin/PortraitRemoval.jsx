@@ -31,7 +31,7 @@ export default function PortraitRemoval({ combatant }) {
     {isConfirming ? <>
       <span style={{ fontSize: 12 }}>Delete this image for everyone?</span>
       <button onClick={remove} disabled={saving} style={small}>{saving ? 'Removing…' : 'Yes, remove'}</button>
-      <button onClick={() => setConfirming(null)} style={{ ...btn('ghost'), padding: '3px 9px', fontSize: 12 }}>Cancel</button>
+      <button onClick={() => setConfirming(null)} style={{ ...btn('ghost'), padding: '3px 9px', fontSize: 12 }}>Never mind</button>
     </> : <button aria-label={'Remove portrait of ' + combatant.name} onClick={() => setConfirming(image.id)} style={small}>Remove portrait</button>}
     {error && <p role="alert" style={{ fontSize: 12, color: 'var(--color-text-danger)', margin: 0 }}>{error}</p>}
   </div>

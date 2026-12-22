@@ -1,6 +1,7 @@
 import { RefreshCw } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { btn } from '../../styles.js'
+import { ConfirmPanel } from '../../components/ConfirmPrompt.jsx'
 import { isBracket, isPublished } from '../../bracketStory.js'
 import { slist, adminEndGame, adminDeleteGame, adminReopenBracket } from '../../supabase.js'
 
@@ -110,8 +111,10 @@ export default function GamesTab() {
 
               {confirmId === r.id && (
                 <ConfirmPanel
-                  message="End as no-contest? Unpublished combatants stay unpublished."
-                  confirmLabel={isWorking ? '…' : 'Yes, end it'}
+                  compact
+                  label={`End ${r.code}`}
+                  question="End as no-contest? Unpublished combatants stay unpublished."
+                  yes={isWorking ? '…' : 'Yes, end it'}
                   onConfirm={() => endGame(r)}
                   onCancel={() => setConfirmId(null)}
                   disabled={isWorking}
@@ -119,8 +122,10 @@ export default function GamesTab() {
               )}
               {confirmId === 'reopen-' + r.id && (
                 <ConfirmPanel
-                  message={isPublished(r) ? 'Reopen this championship? Its titles, awards and statistics are withdrawn until the host publishes again.' : 'Reopen this bracket? The table picks up where it left off.'}
-                  confirmLabel={isWorking ? '…' : 'Yes, reopen'}
+                  compact
+                  label={`Reopen ${r.code}`}
+                  question={isPublished(r) ? 'Reopen this championship? Its titles, awards and statistics are withdrawn until the host publishes again.' : 'Reopen this bracket? The table picks up where it left off.'}
+                  yes={isWorking ? '…' : 'Yes, reopen'}
                   onConfirm={() => reopenBracket(r)}
                   onCancel={() => setConfirmId(null)}
                   disabled={isWorking}
@@ -128,8 +133,10 @@ export default function GamesTab() {
               )}
               {confirmId === 'delete-' + r.id && (
                 <ConfirmPanel
-                  message={`Permanently delete room ${r.code}? All data will be removed.`}
-                  confirmLabel={isWorking ? '…' : 'Yes, delete'}
+                  compact
+                  label={`Delete ${r.code}`}
+                  question={`Permanently delete room ${r.code}? All data will be removed.`}
+                  yes={isWorking ? '…' : 'Yes, delete'}
                   onConfirm={() => deleteGame(r)}
                   onCancel={() => setConfirmId(null)}
                   disabled={isWorking}
@@ -160,21 +167,6 @@ function FilterBtn({ label, active, onClick }) {
     <button onClick={onClick} style={{ ...btn(active ? 'primary' : 'ghost'), padding: '5px 14px', fontSize: 13, width: 'auto', flex: 'none' }}>
       {label}
     </button>
-  )
-}
-
-function ConfirmPanel({ message, confirmLabel, onConfirm, onCancel, disabled }) {
-  return (
-    <div style={{ padding: '8px 14px 12px', borderTop: '0.5px solid var(--color-border-danger)', background: 'var(--color-background-danger)' }}>
-      <p style={{ fontSize: 12, color: 'var(--color-text-danger)', margin: '0 0 8px' }}>{message}</p>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button onClick={onConfirm} disabled={disabled}
-          style={{ ...btn('primary'), flex: 1, background: 'var(--color-text-danger)', fontSize: 12, padding: '6px' }}>
-          {confirmLabel}
-        </button>
-        <button onClick={onCancel} style={{ ...btn(), flex: 1, fontSize: 12, padding: '6px' }}>Cancel</button>
-      </div>
-    </div>
   )
 }
 

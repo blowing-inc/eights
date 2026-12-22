@@ -1,0 +1,37 @@
+/* Shared confirmation, button and writing form primitives (used by Classic, Brackets, Lobby, Draft and Admin). */
+.ui-panel { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
+.ui-panel[data-tone=warning] { background: var(--color-background-warning); border-color: var(--color-border-warning); }
+.ui-panel[data-tone=danger] { background: var(--color-background-danger); border-color: var(--color-border-danger); }
+.ui-panel[data-tone=success] { background: var(--surface-won); border-color: var(--color-border-success); }
+.ui-panel :is(h3, p) { margin: 0; overflow-wrap: anywhere; }
+.ui-panel h3 { font-size: var(--text-lg); font-weight: 700; }
+.ui-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ui-note { font-size: var(--text-sm); color: var(--color-text-secondary); line-height: 1.45; }
+.ui-panel .ui-error { font-size: var(--text-sm); color: var(--color-text-danger); }
+.ui-confirm { flex: 1 1 100%; }
+.ui-confirm p { font-size: var(--text-sm); }
+.ui-confirm[data-compact=true] { gap: var(--space-2); padding: 10px 14px; border-radius: var(--border-radius-md); }
+.ui-confirm[data-compact=true] p { font-size: 12px; }
+.ui-confirm[data-compact=true] .ui-button { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+.ui-confirm[data-tone=danger] > p { color: var(--color-text-danger); }
+.ui-button {
+  min-height: var(--control-height);
+  padding: 8px 18px;
+  font-size: var(--text-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  color: var(--color-text-primary);
+  background: var(--surface-card);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--border-radius-md);
+  cursor: pointer;
+}
+.ui-button:hover { border-color: currentColor; }
+.ui-button[data-kind=primary] { color: var(--color-background-primary); background: var(--color-text-primary); border-color: var(--color-text-primary); }
+.ui-button[data-kind=danger] { color: var(--color-text-danger); background: var(--surface-card); border-color: var(--color-border-danger); }
+.ui-button[data-kind=quiet] { font-weight: 400; color: var(--color-text-secondary); background: none; border-color: transparent; }
+.ui-button[data-wide=true] { width: 100%; }
+.ui-field { display: block; font-size: var(--text-sm); color: var(--color-text-secondary); }
+.ui-field :is(input, textarea, select) { display: block; width: 100%; min-height: var(--control-height); margin-top: 4px; padding: 10px 12px; }
+.ui-field textarea { resize: vertical; line-height: 1.4; }
+.ui-field [aria-invalid=true] { border-color: var(--color-border-danger); }

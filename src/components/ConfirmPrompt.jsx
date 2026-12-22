@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import './ActionUI.css'
 
 export function ActionButton({ kind, wide, className = 'ui-button', ...button }) {
   return <button type="button" className={className} data-kind={kind} data-wide={wide} {...button} />
@@ -13,6 +14,7 @@ export function ConfirmPanel({
   no = 'Never mind',
   kind = 'danger',
   disabled,
+  compact = false,
   onConfirm,
   onCancel,
   panelClassName = 'ui-panel ui-confirm',
@@ -20,7 +22,7 @@ export function ConfirmPanel({
   buttonClassName = 'ui-button',
   children,
 }) {
-  return <div className={panelClassName} data-tone={kind === 'danger' ? 'danger' : undefined} role="group" aria-label={label || question}>
+  return <div className={panelClassName} data-tone={kind === 'danger' ? 'danger' : undefined} data-compact={compact || undefined} role="group" aria-label={label || question}>
     <p><strong>{question}</strong></p>
     {children}
     <div className={rowClassName}>
@@ -39,6 +41,7 @@ export function Confirm({
   no = 'Never mind',
   kind = 'danger',
   disabled,
+  compact = false,
   onConfirm,
   panelClassName,
   rowClassName,
@@ -54,6 +57,7 @@ export function Confirm({
     no={no}
     kind={kind}
     disabled={disabled}
+    compact={compact}
     panelClassName={panelClassName}
     rowClassName={rowClassName}
     buttonClassName={buttonClassName}
