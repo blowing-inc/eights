@@ -265,6 +265,43 @@ export function prepareDraftLock({ names, bios, globalIds, traps }, playerId, ow
 }
 
 /**
+ * Returns 0-based slot indices in myCombatants whose id is already locked in
+ * by another player in roomCombatants or reserved as another active non-bot
+ * player's returning champion in prevWinners.
+ */
+export function findConflictingDraftSlots(myCombatants, roomCombatants, playerId, { prevWinners, players } = {}) {
+  const takenIds = new Set()
+  for (const [pid, list] of Object.entries(roomCombatants || {})) {
+    if (pid === playerId || !Array.isArray(list)) continue
+    for (const c of list) {
+      if (c?.id) takenIds.add(c.id)
+    }
+  }
+  if (prevWinners) {
+    const activeIds = Array.isArray(players)
+      ? new Set(players.filter(p => p && !p.isBot).map(p => p.id))
+      : null
+    const myChampionIds = new Set(
+      (Array.isArray(prevWinners[playerId]) ? prevWinners[playerId] : [])
+        .map(w => w?.id)
+        .filter(Boolean)
+    )
+    for (const [pid, list] of Object.entries(prevWinners)) {
+      if (pid === playerId || !Array.isArray(list)) continue
+      if (activeIds && !activeIds.has(pid)) continue
+      for (const w of list) {
+        if (w?.id && !myChampionIds.has(w.id)) takenIds.add(w.id)
+      }
+    }
+  }
+  const conflicts = []
+  ;(myCombatants || []).forEach((c, i) => {
+    if (c?.id && takenIds.has(c.id)) conflicts.push(i)
+  })
+  return conflicts
+}
+
+/**
  * Returns true when every real (non-bot) player has exactly rosterSize combatants submitted.
  * combatants map must already include the current player's freshly submitted list.
  */
@@ -388,6 +425,22 @@ export function matchupForRound(room, roundNum) {
 
 // ─── Round outcome stat mutations ─────────────────────────────────────────────
 
+function roundHasRosterEntry(round, c, pid) {
+  return (round.combatants || []).find(rc => rc.id === c.id && (!rc.ownerId || rc.ownerId === pid))
+}
+
+function distinctOpponentNames(combatants, selfId, filterFn) {
+  const seen = new Set([selfId])
+  const names = []
+  for (const rc of combatants || []) {
+    if (!rc?.id || seen.has(rc.id)) continue
+    if (filterFn && !filterFn(rc)) continue
+    seen.add(rc.id)
+    names.push(rc.name)
+  }
+  return names.join(', ')
+}
+
 /**
  * Given the full room object and a winning combatant id, returns updated
  * combatants map with wins/losses incremented and round records appended.
@@ -398,9 +451,11 @@ export function applyWinner(room, round, winnerId) {
   const winner = round.combatants.find(c => c.id === winnerId)
   if (!winner) return combatants
 
+  const scoredIds = new Set()
   Object.keys(combatants).forEach(pid => {
     combatants[pid] = combatants[pid].map(c => {
-      if (!round.combatants.find(rc => rc.id === c.id)) return c
+      if (!roundHasRosterEntry(round, c, pid) || scoredIds.has(c.id)) return c
+      scoredIds.add(c.id)
       const isWin = winner.id === c.id
       const updated = {
         ...c,
@@ -410,7 +465,7 @@ export function applyWinner(room, round, winnerId) {
           ...(c.battles || []),
           {
             roundId:  round.id,
-            opponent: round.combatants.filter(rc => rc.id !== c.id).map(rc => rc.name).join(', '),
+            opponent: distinctOpponentNames(round.combatants, c.id),
             result:   isWin ? 'win' : 'loss',
           },
         ],
@@ -430,9 +485,10 @@ export function applyWinner(room, round, winnerId) {
 // When merges are enabled the flow proceeds to the merge-name step (step 3).
 // When disabled it short-circuits to a plain all_advance confirmation.
 export function resolveAllAdvanceSelection(selectedIds, allowMerges) {
-  return allowMerges
-    ? { type: 'prompt_merge', drawFlow: { step: 3, selectedIds } }
-    : { type: 'confirm_draw', combatantIds: selectedIds, drawOutcome: 'all_advance' }
+  const distinct = [...new Set((selectedIds || []).filter(Boolean))]
+  return allowMerges && distinct.length >= 2
+    ? { type: 'prompt_merge', drawFlow: { step: 3, selectedIds: distinct } }
+    : { type: 'confirm_draw', combatantIds: distinct, drawOutcome: 'all_advance' }
 }
 
 /**
@@ -469,11 +525,13 @@ export function applyDraw(room, round) {
   const combatants = JSON.parse(JSON.stringify(room.combatants))
   const drawRound = round.draw ? round : { ...round, draw: true }
 
+  const scoredIds = new Set()
   Object.keys(combatants).forEach(pid => {
     combatants[pid] = combatants[pid].map(c => {
-      if (!round.combatants.find(rc => rc.id === c.id)) return c
+      if (!roundHasRosterEntry(round, c, pid) || scoredIds.has(c.id)) return c
       const result = roundResultFor(drawRound, c.id)
       if (!result) return c
+      scoredIds.add(c.id)
       return {
         ...c,
         wins:   (c.wins   || 0) + (result === 'win'  ? 1 : 0),
@@ -483,7 +541,7 @@ export function applyDraw(room, round) {
           ...(c.battles || []),
           {
             roundId:  round.id,
-            opponent: round.combatants.filter(rc => rc.id !== c.id).map(rc => rc.name).join(', '),
+            opponent: distinctOpponentNames(round.combatants, c.id),
             result,
           },
         ],
@@ -502,12 +560,45 @@ export function undoRound(room, round) {
   const combatants = JSON.parse(JSON.stringify(room.combatants))
   if (!round?.winner && !round?.draw && !round?.merge) return combatants
 
+  // Pre-PR rounds could score multiple copies (including benched copies). When
+  // battle entries exist for this round, reverse every copy that was scored.
+  const hasBattleRecords = Object.values(combatants).some(
+    list => Array.isArray(list) && list.some(c => (c.battles || []).some(b => b.roundId === round.id))
+  )
+
+  if (hasBattleRecords) {
+    Object.keys(combatants).forEach(pid => {
+      combatants[pid] = combatants[pid].map(c => {
+        const recorded = (c.battles || []).find(b => b.roundId === round.id)
+        if (!recorded) return c
+        const result = recorded.result || roundResultFor(round, c.id)
+        if (!result) return c
+        const before = roundHasRosterEntry(round, c, pid) || (round.combatants || []).find(rc => rc.id === c.id)
+        if (round.winner && !round.draw && !round.merge && before) {
+          if (before.trapTriggered === undefined) delete c.trapTriggered
+          else c.trapTriggered = before.trapTriggered
+        }
+        const updated = {
+          ...c,
+          battles: (c.battles || []).filter(b => b.roundId !== round.id),
+        }
+        if (result === 'win') updated.wins = Math.max(0, (c.wins || 0) - 1)
+        else if (result === 'draw') updated.draws = Math.max(0, (c.draws || 0) - 1)
+        else if (result === 'loss') updated.losses = Math.max(0, (c.losses || 0) - 1)
+        return updated
+      })
+    })
+    return combatants
+  }
+
+  const scoredIds = new Set()
   Object.keys(combatants).forEach(pid => {
     combatants[pid] = combatants[pid].map(c => {
-      const before = round.combatants.find(rc => rc.id === c.id)
-      if (!before) return c
+      const before = roundHasRosterEntry(round, c, pid)
+      if (!before || scoredIds.has(c.id)) return c
       const result = roundResultFor(round, c.id)
       if (!result) return c
+      scoredIds.add(c.id)
 
       if (round.winner && !round.draw && !round.merge) {
         // The round captured the pre-match state, including any earlier trap.
@@ -539,12 +630,12 @@ export function applyMerge(room, round) {
   const merge = round.merge
   if (!merge) return combatants
 
+  const scoredIds = new Set()
   Object.keys(combatants).forEach(pid => {
     combatants[pid] = combatants[pid].map(c => {
-      if (roundResultFor(round, c.id) !== 'win') return c
-      const opponents = round.combatants
-        .filter(rc => rc.id !== c.id && roundResultFor(round, rc.id) === 'win')
-        .map(rc => rc.name)
+      if (!roundHasRosterEntry(round, c, pid) || scoredIds.has(c.id) || roundResultFor(round, c.id) !== 'win') return c
+      scoredIds.add(c.id)
+      const opponent = distinctOpponentNames(round.combatants, c.id, rc => roundResultFor(round, rc.id) === 'win')
       return {
         ...c,
         wins: (c.wins || 0) + 1,
@@ -552,7 +643,7 @@ export function applyMerge(room, round) {
           ...(c.battles || []),
           {
             roundId:  round.id,
-            opponent: opponents.join(', '),
+            opponent,
             result:   'win',
           },
         ],

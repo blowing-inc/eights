@@ -9,7 +9,7 @@ import {
   authFlowFor,
   ownerLabel,
   slotMatchesPrevWinner, areAllPrevWinnersPlaced, getUnplacedWinners,
-  buildCombatantFromDraft, prepareDraftLock, isDraftComplete,
+  buildCombatantFromDraft, prepareDraftLock, findConflictingDraftSlots, isDraftComplete,
   getReadyPlayerCount, canForceStart,
   canUndoLastRound, canEditCombatant,
   extractPreviousWinners,
@@ -2513,6 +2513,19 @@ describe('resolveAllAdvanceSelection', () => {
       drawOutcome: 'all_advance',
     })
   })
+
+  it('skips the merge prompt when fewer than two distinct IDs are selected', () => {
+    expect(resolveAllAdvanceSelection(['c1'], true)).toEqual({
+      type: 'confirm_draw',
+      combatantIds: ['c1'],
+      drawOutcome: 'all_advance',
+    })
+    expect(resolveAllAdvanceSelection(['c1', 'c1'], true)).toEqual({
+      type: 'confirm_draw',
+      combatantIds: ['c1'],
+      drawOutcome: 'all_advance',
+    })
+  })
 })
 
 describe('retrying a draft lock', () => {
@@ -2688,5 +2701,119 @@ describe('computeCombatantRivalries', () => {
       { opponentName: 'C', wins: 1, losses: 1, draws: 0 },
       { opponentName: 'B', wins: 1, losses: 0, draws: 0 },
     ])
+  })
+})
+
+describe('findConflictingDraftSlots', () => {
+  it('returns indices matching combatant IDs locked by other players', () => {
+    const mine = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: null }, null]
+    const roomCombatants = {
+      p1: [{ id: 'a' }, { id: 'd' }],
+      p2: [{ id: 'b' }, { id: 'e' }],
+      p3: [{ id: 'c' }],
+    }
+    expect(findConflictingDraftSlots(mine, roomCombatants, 'p1')).toEqual([1, 2])
+    expect(findConflictingDraftSlots([{ id: 'x' }, { id: 'y' }], roomCombatants, 'p1')).toEqual([])
+    expect(findConflictingDraftSlots(mine, null, 'p1')).toEqual([])
+  })
+
+  it('reserves active non-bot returning champions, releases kicked players, and avoids mutual legacy deadlock', () => {
+    const mine = [{ id: 'champB' }, { id: 'champKicked' }, { id: 'sharedChamp' }, { id: 'ok' }]
+    const prevWinners = {
+      p1: [{ id: 'sharedChamp' }],
+      p2: [{ id: 'champB' }, { id: 'sharedChamp' }],
+      p3: [{ id: 'champKicked' }],
+    }
+    const players = [{ id: 'p1', name: 'P1' }, { id: 'p2', name: 'P2' }]
+    expect(findConflictingDraftSlots(mine, {}, 'p1', { prevWinners, players })).toEqual([0])
+    expect(findConflictingDraftSlots(mine, {}, 'p1', { prevWinners, players: [...players, { id: 'p3', name: 'P3' }] })).toEqual([0, 1])
+    expect(findConflictingDraftSlots([{ id: 'sharedChamp' }], {}, 'p2', { prevWinners, players })).toEqual([])
+  })
+})
+
+describe('duplicate combatant ID backstop', () => {
+  const dupRoom = () => ({
+    players: [{ id: 'p1', name: 'P1' }, { id: 'p2', name: 'P2' }],
+    combatants: {
+      p1: [
+        { id: 'dup', name: 'Clone', ownerId: 'p1', wins: 0, losses: 0, draws: 0, battles: [] },
+        { id: 'bench', name: 'Bench', ownerId: 'p1', wins: 0, losses: 0, draws: 0, battles: [] },
+      ],
+      p2: [
+        { id: 'dup', name: 'Clone', ownerId: 'p2', wins: 0, losses: 0, draws: 0, battles: [] },
+        { id: 'other', name: 'Other', ownerId: 'p2', wins: 0, losses: 0, draws: 0, battles: [] },
+      ],
+    },
+  })
+
+  it('scores duplicate winner or loser at most once and undoes symmetrically', () => {
+    const room = dupRoom()
+    const round = { id: 'r1', combatants: [room.combatants.p1[0], room.combatants.p2[0]] }
+    const won = applyWinner(room, round, 'dup')
+    expect(won.p1[0].wins + won.p2[0].wins).toBe(1)
+    expect(won.p1[0].losses + won.p2[0].losses).toBe(0)
+    expect(won.p1[0].battles.length + won.p2[0].battles.length).toBe(1)
+    const undoneWin = undoRound({ ...room, combatants: won }, { ...round, winner: room.combatants.p1[0] })
+    expect(undoneWin.p1[0].wins + undoneWin.p2[0].wins).toBe(0)
+    expect(undoneWin.p1[0].battles.length + undoneWin.p2[0].battles.length).toBe(0)
+
+    const lostRound = { id: 'r2', combatants: [room.combatants.p1[0], room.combatants.p2[0], room.combatants.p2[1]] }
+    const lost = applyWinner(room, lostRound, 'other')
+    expect(lost.p1[0].losses + lost.p2[0].losses).toBe(1)
+    expect(lost.p2[1].wins).toBe(1)
+    expect(lost.p2[1].battles[0].opponent).toBe('Clone')
+    const undoneLoss = undoRound({ ...room, combatants: lost }, { ...lostRound, winner: room.combatants.p2[1] })
+    expect(undoneLoss.p1[0].losses + undoneLoss.p2[0].losses).toBe(0)
+    expect(undoneLoss.p2[1].wins).toBe(0)
+  })
+
+  it('leaves another player copy untouched when only one owner fought', () => {
+    const room = dupRoom()
+    const round = { id: 'r1', combatants: [room.combatants.p1[0], room.combatants.p2[1]] }
+    const won = applyWinner(room, round, 'dup')
+    expect(won.p1[0]).toMatchObject({ wins: 1, losses: 0 })
+    expect(won.p2[0]).toMatchObject({ wins: 0, losses: 0, battles: [] })
+  })
+
+  it('scores duplicate IDs once in applyDraw (full, partial, all_advance) and applyMerge', () => {
+    const room = dupRoom()
+    const pair = [room.combatants.p1[0], room.combatants.p2[0]]
+
+    const fullDrawRound = { id: 'd1', combatants: pair, draw: true }
+    const fullDraw = applyDraw(room, fullDrawRound)
+    expect(fullDraw.p1[0].draws + fullDraw.p2[0].draws).toBe(1)
+    const undoneFull = undoRound({ ...room, combatants: fullDraw }, fullDrawRound)
+    expect(undoneFull.p1[0].draws + undoneFull.p2[0].draws).toBe(0)
+
+    const partialRound = { id: 'd2', combatants: [...pair, room.combatants.p2[1]], draw: { combatantIds: ['dup'] } }
+    const partial = applyDraw(room, partialRound)
+    expect(partial.p1[0].draws + partial.p2[0].draws).toBe(1)
+    expect(partial.p2[1].losses).toBe(1)
+    expect(partial.p2[1].battles[0].opponent).toBe('Clone')
+
+    const advanceRound = { id: 'd3', combatants: pair, draw: { combatantIds: ['dup'] }, drawOutcome: 'all_advance' }
+    const advanced = applyDraw(room, advanceRound)
+    expect(advanced.p1[0].wins + advanced.p2[0].wins).toBe(1)
+    const undoneAdv = undoRound({ ...room, combatants: advanced }, advanceRound)
+    expect(undoneAdv.p1[0].wins + undoneAdv.p2[0].wins).toBe(0)
+
+    const mergeRound = { id: 'm1', combatants: [...pair, room.combatants.p2[1]], merge: { fromIds: ['dup', 'other'], toId: 'merged' } }
+    const merged = applyMerge(room, mergeRound)
+    expect(merged.p1[0].wins + merged.p2[0].wins).toBe(1)
+    expect(merged.p2[1].battles[0].opponent).toBe('Clone')
+    const undoneMerge = undoRound({ ...room, combatants: merged }, mergeRound)
+    expect(undoneMerge.p1[0].wins + undoneMerge.p2[0].wins).toBe(0)
+  })
+
+  it('reverses every copy recorded for a pre-PR round (including benched copies)', () => {
+    const room = dupRoom()
+    room.combatants.p1[0] = { ...room.combatants.p1[0], wins: 1, battles: [{ roundId: 'old1', opponent: 'Clone', result: 'win' }] }
+    room.combatants.p2[0] = { ...room.combatants.p2[0], wins: 1, battles: [{ roundId: 'old1', opponent: 'Clone', result: 'win' }] }
+    room.combatants.p3 = [{ id: 'dup', name: 'Clone', ownerId: 'p3', wins: 1, losses: 0, draws: 0, battles: [{ roundId: 'old1', opponent: 'Clone', result: 'win' }] }]
+    const round = { id: 'old1', combatants: [room.combatants.p1[0], room.combatants.p2[0]], winner: room.combatants.p1[0] }
+    const undone = undoRound(room, round)
+    expect(undone.p1[0]).toMatchObject({ wins: 0, losses: 0, battles: [] })
+    expect(undone.p2[0]).toMatchObject({ wins: 0, losses: 0, battles: [] })
+    expect(undone.p3[0]).toMatchObject({ wins: 0, losses: 0, battles: [] })
   })
 })

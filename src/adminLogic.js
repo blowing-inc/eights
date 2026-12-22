@@ -18,8 +18,10 @@ export function recalcStatsFromRooms(rooms) {
     // A bracket earns nothing until its championship is published.
     if (!room || room.devMode || (isBracket(room) && !isPublished(room))) continue
     for (const round of room.rounds || []) {
+      const seen = new Set()
       for (const { id } of round.combatants || []) {
-        if (!id) continue
+        if (!id || seen.has(id)) continue
+        seen.add(id)
         const outcome = roundResultFor(round, id)
         if (!outcome) continue
         const totals = stats[id] ??= emptyStats()

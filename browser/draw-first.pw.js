@@ -49,6 +49,7 @@ async function start(page, { isGuest = false, room } = {}) {
     }
     if (endpoint === 'eights_save_room_authorized') {
       if (server.fail.has('room')) return route.fulfill({ status: 500, json: { message: 'unavailable' } })
+      if (server.fail.has('conflict')) return route.fulfill({ status: 409, json: { code: '23505', message: 'That combatant is already in this game' } })
       server.room = { ...body.p_data, _revision: server.room._revision + 1 }
       server.locks.push(server.room.combatants?.me)
       return route.fulfill({ json: server.room._revision })
@@ -392,4 +393,46 @@ test('Back closes the editor before the form, and works after a reload', async (
   await isClosed(page)
   await expect(drawing(page)).toBeVisible()
   expect(server.uploads).toBe(0)
+})
+
+test('draft lock blocks reserved champions and handles a 23505 conflict cleanly without a save-failed toast', async ({ page }) => {
+  const room = {
+    ...draftRoom(),
+    prevWinners: { you: [{ id: 'champ-robin', name: 'Robin Champ', bio: 'Defending champion' }] },
+  }
+  const server = await start(page, { room })
+  server.add({ id: 'champ-robin', name: 'Robin Champ', bio: 'Defending champion', owner_id: 'you', status: 'published' })
+  server.add({ id: 'raced-fox', name: 'Raced Fox', bio: 'Taken at the buzzer', owner_id: 'you', status: 'published' })
+
+  await fighter(page, 1).fill('Robin')
+  await button(page, /Robin Champ/).click()
+  await fighter(page, 2).fill('Raced')
+  await button(page, /Raced Fox/).click()
+  await fighter(page, 3).fill('Fresh Owl')
+  await button(page, /Lock in my 3/).click()
+  await expect(page.getByRole('alert').filter({ hasText: /Reserved as another player's returning champion: Robin Champ/ })).toBeVisible()
+  await expect(button(page, /Lock in my 3/)).toBeDisabled()
+  await expect(button(page, 'Dismiss')).toHaveCount(0)
+
+  // Swapping the reserved slot clears the conflict and lets lock proceed to the server race.
+  await fighter(page, 1).fill('New Sparrow')
+  await expect(button(page, /Lock in my 3/)).toBeEnabled()
+  server.fail.add('conflict')
+  server.room = {
+    ...server.room,
+    _revision: server.room._revision + 1,
+    combatants: { you: [{ id: 'raced-fox', name: 'Raced Fox', ownerId: 'you', wins: 0, losses: 0, draws: 0, battles: [] }] },
+  }
+  await button(page, /Lock in my 3/).click()
+  await expect(page.getByRole('alert').filter({ hasText: /Already taken by another player in this game: Raced Fox/ })).toBeVisible()
+  await expect(page.getByText(/Could not confirm your roster lock/)).toHaveCount(0)
+  await expect(button(page, 'Dismiss')).toHaveCount(0)
+  await expect(button(page, /Lock in my 3/)).toBeDisabled()
+
+  // Swapping the raced slot allows the lock to succeed.
+  server.fail.clear()
+  await fighter(page, 2).fill('Backup Hawk')
+  await expect(button(page, /Lock in my 3/)).toBeEnabled()
+  await button(page, /Lock in my 3/).click()
+  await expect(page.getByText('Draft submitted!')).toBeVisible()
 })
