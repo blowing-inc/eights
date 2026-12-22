@@ -199,10 +199,12 @@ export function playerBracketCareer(rooms, playerId) {
           roomContributions.push({ kind, id: change.toId, name: change.toName, roomId: room.id, code: room.code, createdAt: room.createdAt })
       }
     }
+    const submitted = (room.rounds || []).some(round =>
+      round.combatants?.some(c => c.submittedBy === playerId))
     appearances.push(...roomAppearances)
     contributions.push(...roomContributions)
     const seat = (room.players || []).find(p => p.id === playerId && !p.isBot)
-    if (!seat?.left || roomAppearances.length > 0 || roomContributions.length > 0) entered++
+    if (!seat?.left || submitted || roomAppearances.length > 0 || roomContributions.length > 0) entered++
   }
   return {
     ...summarize(appearances), entered,
