@@ -1,0 +1,9 @@
+#!/bin/sh
+# Lets the Supabase CLI use Podman. dev-stack.js puts this first on its PATH.
+# The test runners can use it the same way. See supabase/README.md.
+# Podman 5.8 can fail with a broken pipe when a padded tar is copied into a new container.
+if [ "$1" = cp ] && [ "$2" = - ]; then
+  node "$(dirname "$0")/trim-tar.js" | podman "$@"
+else
+  exec podman "$@"
+fi
