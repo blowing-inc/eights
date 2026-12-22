@@ -3,6 +3,17 @@ import { activeSeat, LIVE_PHASES } from './roomNavigation.js'
 import { classicPlayerCareer } from './gameLogic.js'
 import { createClient } from '@supabase/supabase-js'
 import { createSessionFetch } from './sessionFetch.js'
+import { readRoomPages } from './roomPages.js'
+
+const sortByUpdatedDesc = rows => [...rows].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''))
+
+function fetchAllRoomRows(columns = 'id, data', applyFilter = q => q) {
+  return readRoomPages((lastId, limit) => {
+    let q = applyFilter(supabase.from('rooms').select(columns)).order('id', { ascending: true }).limit(limit)
+    if (lastId !== null) q = q.gt('id', lastId)
+    return q
+  })
+}
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -180,19 +191,17 @@ export async function getRoomsByIds(ids) {
 // Fetch all rooms ordered by most recently updated
 export async function slist() {
   try {
-    const { data, error } = await supabase.from('rooms').select('data, updated_at').order('updated_at', { ascending: false })
-    if (error) { console.error('slist error', error); return [] }
-    return (data || []).map(row => row.data).filter(Boolean)
+    const data = sortByUpdatedDesc(await fetchAllRoomRows('id, data, updated_at'))
+    return data.map(row => row.data).filter(Boolean)
   } catch (e) { console.error('slist exception', e); return [] }
 }
 
 // Restored guests also need their seats on a device without saved codes.
 export async function getActiveRoomsForPlayer(playerId) {
   if (!playerId) return []
-  const { data, error } = await supabase.from('rooms').select('data')
+  const data = sortByUpdatedDesc(await fetchAllRoomRows('id, data, updated_at', q => q
     .in('data->>phase', LIVE_PHASES)
-    .contains('data', { players: [{ id: playerId }] }).order('updated_at', { ascending: false })
-  if (error) throw error
+    .contains('data', { players: [{ id: playerId }] })))
   return data.map(row => row.data).filter(r => !r.devMode && activeSeat(r, playerId))
 }
 
@@ -206,10 +215,8 @@ export async function leaveLobby(roomId) {
 // a returning player never needs to download old rosters, votes and chat here.
 export async function getPublicLobbies(playerId = null) {
   try {
-    const { data, error } = await supabase.from('rooms').select('data')
-      .eq('data->>phase', 'lobby').eq('data->settings->>isPublic', 'true')
-      .order('updated_at', { ascending: false })
-    if (error) throw error
+    const data = sortByUpdatedDesc(await fetchAllRoomRows('id, data, updated_at', q => q
+      .eq('data->>phase', 'lobby').eq('data->settings->>isPublic', 'true')))
     const hostFrequency = new Map()
     const publicLobbies = []
     for (const row of (data || [])) {
@@ -493,19 +500,18 @@ export async function getPlayerCombatants({ ownerId, query = '', sort = 'wins', 
 
 // Every bracket with a published championship. Anything else gives no credit yet.
 export async function getPublishedBrackets() {
-  const { data, error } = await supabase.from('rooms').select('data')
-    .eq('data->>mode', 'brackets').eq('data->>phase', 'ended').eq('data->>endedReason', 'published')
-  if (error) { console.error('getPublishedBrackets error', error); return [] }
-  return data.map(row => row.data).filter(room => !room.devMode)
+  try {
+    const data = await fetchAllRoomRows('id, data', q => q
+      .eq('data->>mode', 'brackets').eq('data->>phase', 'ended').eq('data->>endedReason', 'published'))
+    return data.map(row => row.data).filter(room => !room.devMode)
+  } catch (error) { console.error('getPublishedBrackets error', error); return [] }
 }
 
 // Aggregate head-to-head records for a global combatant across all rooms.
-// Full table scan — acceptable for current scale (see getPlayerRoomStats note below).
 // Returns rows sorted by total matchups descending.
 export async function getCombatantRoundHistory(combatantId) {
   try {
-    const { data, error } = await supabase.from('rooms').select('data')
-    if (error) { console.error('getCombatantRoundHistory error', error); return [] }
+    const data = await fetchAllRoomRows('id, data')
     const record = {}  // { [opponentId]: { opponentName, wins, losses, draws } }
     ;(data || []).forEach(row => {
       const r = row.data
@@ -534,9 +540,8 @@ export async function getCombatantRoundHistory(combatantId) {
 // NOTE: Full table scan — fine for hundreds of rooms, revisit if rooms table exceeds ~10k rows.
 export async function getPlayerRoomStats(playerId) {
   try {
-    const { data, error } = await supabase.from('rooms').select('data')
-    if (error) { console.error('getPlayerRoomStats error', error); return null }
-    const rooms = (data || []).map(row => row.data)
+    const data = await fetchAllRoomRows('id, data')
+    const rooms = data.map(row => row.data)
     const { games, wins, losses, draws, trapsSet, trapsTriggered } = classicPlayerCareer(rooms, playerId)
     const { playerBracketCareer } = await import('./bracketRules.js')
     const brackets = playerBracketCareer(rooms, playerId)
@@ -1018,9 +1023,8 @@ export async function adminMergeTagsGlobal(oldTag, newTag) {
 // NOTE: Full table scan — see getPlayerRoomStats note for scale caveat.
 export async function getPlayerRooms(playerId) {
   try {
-    const { data, error } = await supabase.from('rooms').select('data')
-    if (error) { console.error('getPlayerRooms error', error); return [] }
-    return (data || [])
+    const data = await fetchAllRoomRows('id, data')
+    return data
       .map(row => row.data)
       .filter(r =>
         r && !r.devMode &&
@@ -1797,10 +1801,9 @@ export async function getArenaAppearances(arenaIds) {
   if (!arenaIds.length) return []
   try {
     const idSet = new Set(arenaIds)
-    const { data, error } = await supabase.from('rooms').select('data').order('updated_at', { ascending: false })
-    if (error) { console.error('getArenaAppearances error', error); return [] }
+    const data = sortByUpdatedDesc(await fetchAllRoomRows('id, data, updated_at'))
     const appearances = []
-    for (const row of (data || [])) {
+    for (const row of data) {
       const r = row.data
       if (!r || r.devMode) continue
       for (const round of (r.rounds || [])) {
@@ -1818,8 +1821,8 @@ export async function getArenaAppearances(arenaIds) {
 export async function hasPlayerEncounteredArena(arenaId, playerId) {
   if (!arenaId || !playerId) return false
   try {
-    const { data, error } = await supabase.from('rooms').select('data').order('updated_at', { ascending: false })
-    if (error || !data?.length) return false
+    const data = await fetchAllRoomRows('id, data')
+    if (!data.length) return false
     return data.some(row => {
       const r = row.data
       if (!r || r.devMode) return false
