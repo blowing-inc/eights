@@ -309,13 +309,10 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     })()
   }
 
-  // Opens the draw flow for 3+ combatant rounds, or resolves immediately for 2.
+  // Opens the draw flow at step 2 ("What happens?") for 2 combatants, or step 1 for 3+.
   function startDrawFlow() {
-    if (round.combatants.length < 3) {
-      confirmDraw(round.combatants.map(c => c.id), 'no_advance')
-    } else {
-      setDrawFlow({ step: 1, selectedIds: round.combatants.map(c => c.id) })
-    }
+    const allIds = round.combatants.map(c => c.id)
+    setDrawFlow({ step: round.combatants.length < 3 ? 2 : 1, selectedIds: allIds })
   }
 
   // ── Merge flow ────────────────────────────────────────────────────────────
@@ -820,12 +817,14 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
               All advance
             </button>
           </div>
-          <button
-            onClick={() => setDrawFlow({ step: 1, selectedIds: drawFlow.selectedIds })}
-            style={{ ...btn('ghost'), width: '100%', fontSize: 12, color: 'var(--color-text-tertiary)', marginBottom: 4 }}
-          >
-            ← Back
-          </button>
+          {round.combatants.length >= 3 && (
+            <button
+              onClick={() => setDrawFlow({ step: 1, selectedIds: drawFlow.selectedIds })}
+              style={{ ...btn('ghost'), width: '100%', fontSize: 12, color: 'var(--color-text-tertiary)', marginBottom: 4 }}
+            >
+              ← Back
+            </button>
+          )}
           <button onClick={() => setDrawFlow(null)} style={{ ...btn('ghost'), width: '100%', fontSize: 12, color: 'var(--color-text-tertiary)' }}>
             Cancel
           </button>

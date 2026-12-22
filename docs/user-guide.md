@@ -149,7 +149,7 @@ Blind voting shows only how many players have picked until all human players hav
 
 ### Draws and merges
 
-With draws enabled, a two-combatant draw resolves immediately as a regular draw. With three or more combatants, the host can select who tied and decide whether they advance. A regular draw gives each selected combatant a draw. If they all advance, each gets a win. Those outside a partial draw take a loss unless the advancing fighters merge.
+With draws enabled, a two-combatant draw opens directly at **What happens?** so the host can pick a regular draw, shared win, or merge. With three or more combatants, the host first selects who tied. A regular draw gives each selected combatant a draw. If they all advance, each gets a win. Those outside a partial draw take a loss unless the advancing fighters merge.
 
 If merges are enabled, the host can combine advancing combatants. Choose the player who will control the new form. The host can write its name and bio or pass the writing to that player. The parents keep their own histories. On a completed merge, each parent receives a win and fighters outside the merge receive no result. Skipping a pending merge keeps the shared win. A temporary helper can settle a stalled request without creating a new merge.
 
