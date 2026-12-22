@@ -199,7 +199,10 @@ for (const count of [2, 3]) {
     await pick(host, 'Pine Owl').click()
     await expect(button(host, /Confirm .* as winner/)).toBeVisible()
     await expect(button(host, /Evolve/)).toHaveCount(0)
-    if (count === 2) await button(host, /Declare draw/).click()
+    if (count === 2) {
+      await button(host, /Declare draw/).click()
+      await button(host, /Neither advances/).click()
+    }
     else await draw(host, null, /All advance/)
     await expect(button(host, /Round 2/)).toBeVisible()
     const game = await read()

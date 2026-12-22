@@ -168,6 +168,7 @@ function formsIn(room) {
 /**
  * A player's published brackets, through the combatants they created.
  * Sitting at the table counts as entering, even with no assignments.
+ * Removed players (left: true) with no appearances or contributions are excluded.
  * Writing for someone else's combatant is listed apart and scores nothing.
  */
 export function playerBracketCareer(rooms, playerId) {
@@ -175,23 +176,32 @@ export function playerBracketCareer(rooms, playerId) {
     (room.players || []).some(p => p.id === playerId && !p.isBot))
   const appearances = []
   const contributions = []
+  let entered = 0
   for (const room of played) {
+    const roomAppearances = []
+    const roomContributions = []
     for (const form of formsIn(room)) {
       if (form.ownerId !== playerId) continue
       const appearance = bracketAppearance(room, form.id)
-      if (appearance) appearances.push({ ...appearance, id: form.id, name: form.name })
+      if (appearance) roomAppearances.push({ ...appearance, id: form.id, name: form.name })
     }
     for (const round of room.rounds || []) {
       for (const [kind, change] of [['evolution', round.evolution], ['merge', round.merge], ['arena', round.arenaEvolution]]) {
         const owner = change?.ownerId ?? change?.primaryOwnerId
         const author = change?.authorId ?? change?.mergedBy
         if (change?.toId && author === playerId && owner !== playerId)
-          contributions.push({ kind, id: change.toId, name: change.toName, roomId: room.id, code: room.code, createdAt: room.createdAt })
+          roomContributions.push({ kind, id: change.toId, name: change.toName, roomId: room.id, code: room.code, createdAt: room.createdAt })
       }
     }
+    const submitted = (room.rounds || []).some(round =>
+      round.combatants?.some(c => c.submittedBy === playerId))
+    appearances.push(...roomAppearances)
+    contributions.push(...roomContributions)
+    const seat = (room.players || []).find(p => p.id === playerId && !p.isBot)
+    if (!seat?.left || submitted || roomAppearances.length > 0 || roomContributions.length > 0) entered++
   }
   return {
-    ...summarize(appearances), entered: played.length,
+    ...summarize(appearances), entered,
     appearances: appearances.sort(byNewest), contributions: contributions.sort(byNewest),
   }
 }
