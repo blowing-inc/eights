@@ -2513,6 +2513,19 @@ describe('resolveAllAdvanceSelection', () => {
       drawOutcome: 'all_advance',
     })
   })
+
+  it('skips the merge prompt when fewer than two distinct IDs are selected', () => {
+    expect(resolveAllAdvanceSelection(['c1'], true)).toEqual({
+      type: 'confirm_draw',
+      combatantIds: ['c1'],
+      drawOutcome: 'all_advance',
+    })
+    expect(resolveAllAdvanceSelection(['c1', 'c1'], true)).toEqual({
+      type: 'confirm_draw',
+      combatantIds: ['c1'],
+      drawOutcome: 'all_advance',
+    })
+  })
 })
 
 describe('retrying a draft lock', () => {

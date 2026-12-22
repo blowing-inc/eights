@@ -210,9 +210,13 @@ BEGIN
     IF COALESCE(new_round->'winner','null'::jsonb) <> 'null'::jsonb OR NOT COALESCE((p_old->'settings'->>'allowDraws')::boolean,true) OR jsonb_typeof(new_round->'draw'->'combatantIds') IS DISTINCT FROM 'array' OR
        COALESCE(new_round->>'drawOutcome','no_advance') NOT IN ('no_advance','all_advance') THEN RETURN false; END IF;
     draw_ids := new_round->'draw'->'combatantIds';
-    IF jsonb_array_length(draw_ids) < 2 OR
-       (SELECT count(DISTINCT x) FROM jsonb_array_elements_text(draw_ids) x) <> jsonb_array_length(draw_ids) OR
-       EXISTS (SELECT 1 FROM jsonb_array_elements_text(draw_ids) x WHERE NOT EXISTS
+    IF (jsonb_array_length(draw_ids) < 2 AND NOT (
+          jsonb_array_length(draw_ids) = 1
+          AND jsonb_array_length(COALESCE(old_round->'combatants','[]'::jsonb)) >= 2
+          AND (SELECT count(DISTINCT c->>'id') FROM jsonb_array_elements(old_round->'combatants') c WHERE c->>'id' IS NOT NULL) = 1
+        ))
+       OR (SELECT count(DISTINCT x) FROM jsonb_array_elements_text(draw_ids) x) <> jsonb_array_length(draw_ids)
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(draw_ids) x WHERE NOT EXISTS
          (SELECT 1 FROM jsonb_array_elements(old_round->'combatants') c WHERE c->>'id' = x)) THEN RETURN false; END IF;
   END IF;
 
@@ -308,7 +312,7 @@ BEGIN
     SELECT DISTINCT ON (c->>'id') c, ord
     FROM jsonb_array_elements(old_round->'combatants') WITH ORDINALITY AS x(c,ord)
     WHERE ids ? (c->>'id')
-    ORDER BY c->>'id', ord
+    ORDER BY c->>'id', (c->>'ownerId' IS DISTINCT FROM p_actor), ord
   ) parent;
   IF jsonb_array_length(selected) <> jsonb_array_length(ids) OR
      EXISTS (SELECT 1 FROM jsonb_array_elements(selected) c WHERE c->>'id' = merge_record->>'toId') THEN RETURN false; END IF;
@@ -329,6 +333,90 @@ BEGIN
   RETURN eights_private.assistant_result_allowed(normalized_old,normalized_new,p_actor);
 EXCEPTION WHEN invalid_text_representation OR invalid_parameter_value OR datatype_mismatch THEN
   RETURN false;
+END;
+$$;
+
+-- Changed: prefer the delegated owner's copy of a duplicated ID in legacy
+-- rounds when checking the merge parent (started from 20261217000000_fresh_install.sql).
+CREATE OR REPLACE FUNCTION eights_private.delegated_variant_exists(p_old jsonb, p_new jsonb, p_actor text) RETURNS boolean
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+DECLARE idx integer := COALESCE((p_old->>'currentRound')::integer,0) - 1;
+DECLARE old_round jsonb; new_round jsonb; story jsonb; variant public.combatants%ROWTYPE;
+DECLARE expected_parent text;
+BEGIN
+  IF idx < 0 THEN RETURN false; END IF;
+  old_round := p_old->'rounds'->idx; new_round := p_new->'rounds'->idx;
+  IF eights_private.delegated_evolution_allowed(p_old,p_new,p_actor) THEN
+    story := new_round->'evolution'; expected_parent := story->>'fromId';
+  ELSIF eights_private.delegated_merge_allowed(p_old,p_new,p_actor) THEN
+    story := new_round->'merge';
+    SELECT c->>'id' INTO expected_parent
+      FROM jsonb_array_elements_text(story->'fromIds') WITH ORDINALITY AS ids(id,ord)
+      JOIN LATERAL (
+        SELECT c FROM jsonb_array_elements(old_round->'combatants') WITH ORDINALITY AS x(c, c_ord)
+        WHERE c->>'id' = ids.id
+        ORDER BY (c->>'ownerId' IS DISTINCT FROM p_actor), c_ord
+        LIMIT 1
+      ) parent ON true
+      WHERE c->>'ownerId' = p_actor ORDER BY ord LIMIT 1;
+  ELSE RETURN false;
+  END IF;
+  SELECT * INTO variant FROM public.combatants WHERE id = story->>'toId';
+  RETURN COALESCE(variant.id IS NOT NULL AND variant.owner_id = p_actor AND variant.name = story->>'toName'
+    AND variant.bio = story->>'toBio' AND variant.lineage->>'parentId' = expected_parent
+    AND variant.lineage->'bornFrom'->>'gameCode' = p_old->>'code', false);
+END;
+$$;
+
+-- Changed: prefer the story owner's copy of a duplicated ID in legacy rounds
+-- when checking the variant parent (started from 20261217000000_fresh_install.sql).
+CREATE OR REPLACE FUNCTION public.eights_save_room_variant_v1(p_room_id text, p_expected_revision bigint, p_data jsonb, p_variant jsonb) RETURNS bigint
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+DECLARE actor text := public.eights_current_actor(); existing public.rooms%ROWTYPE; idx integer;
+DECLARE old_round jsonb; story jsonb; parent jsonb; parent_ids jsonb; revision_out bigint;
+BEGIN
+  SELECT * INTO existing FROM public.rooms WHERE id = p_room_id FOR UPDATE;
+  IF existing.id IS NULL OR p_expected_revision IS NULL OR existing.revision IS DISTINCT FROM p_expected_revision THEN
+    RAISE EXCEPTION 'Room changed since it was loaded' USING ERRCODE = '40001';
+  END IF;
+  idx := COALESCE((existing.data->>'currentRound')::integer,0) - 1;
+  IF actor IS NULL OR idx < 0 OR p_data->>'id' IS DISTINCT FROM p_room_id OR
+     p_data->>'phase' IS DISTINCT FROM 'battle' OR NOT (
+       existing.data->>'host' = actor OR
+       eights_private.delegated_evolution_allowed(existing.data,p_data,actor) OR
+       eights_private.delegated_merge_allowed(existing.data,p_data,actor)
+     ) THEN RAISE EXCEPTION 'Variant action is not permitted' USING ERRCODE = '42501'; END IF;
+  old_round := existing.data->'rounds'->idx;
+  story := COALESCE(p_data->'rounds'->idx->'evolution', p_data->'rounds'->idx->'merge');
+  parent_ids := COALESCE(story->'fromIds',jsonb_build_array(story->>'fromId'));
+  IF jsonb_typeof(parent_ids) IS DISTINCT FROM 'array' OR EXISTS (
+    SELECT 1 FROM jsonb_array_elements_text(parent_ids) id WHERE NOT EXISTS (
+      SELECT 1 FROM jsonb_array_elements(COALESCE(old_round->'combatants','[]'::jsonb)) c WHERE c->>'id' = id
+    )
+  ) THEN RAISE EXCEPTION 'Variant parents are not in this round' USING ERRCODE = '22023'; END IF;
+  SELECT c INTO parent
+    FROM jsonb_array_elements(COALESCE(old_round->'combatants','[]'::jsonb)) WITH ORDINALITY AS x(c, c_ord)
+    WHERE c->>'id' = p_variant->'lineage'->>'parentId' AND parent_ids ? (c->>'id')
+    ORDER BY (c->>'ownerId' IS DISTINCT FROM COALESCE(story->>'ownerId', story->>'primaryOwnerId')), c_ord
+    LIMIT 1;
+  IF story IS NULL OR parent IS NULL OR p_variant->>'id' IS DISTINCT FROM story->>'toId' OR
+     p_variant->>'name' IS DISTINCT FROM story->>'toName' OR p_variant->>'bio' IS DISTINCT FROM story->>'toBio' OR
+     p_variant->>'ownerId' IS DISTINCT FROM parent->>'ownerId' OR p_variant->>'ownerName' IS DISTINCT FROM parent->>'ownerName' OR
+     COALESCE(story->>'ownerId',story->>'primaryOwnerId') IS DISTINCT FROM parent->>'ownerId' OR
+     p_variant->'lineage'->'bornFrom'->>'gameCode' IS DISTINCT FROM existing.data->>'code' THEN
+    RAISE EXCEPTION 'Variant does not match this round' USING ERRCODE = '22023';
+  END IF;
+  INSERT INTO public.combatants (id,name,bio,owner_id,owner_name,lineage,status,updated_at)
+    VALUES (p_variant->>'id',p_variant->>'name',p_variant->>'bio',p_variant->>'ownerId',p_variant->>'ownerName',p_variant->'lineage','stashed',now());
+  INSERT INTO public.combatant_groups (combatant_id,group_id,added_by)
+    SELECT DISTINCT p_variant->>'id',cg.group_id,actor FROM public.combatant_groups cg
+    WHERE parent_ids ? cg.combatant_id;
+  revision_out := public.eights_save_room_authorized(p_room_id,p_data,p_expected_revision);
+  RETURN revision_out;
 END;
 $$;
 

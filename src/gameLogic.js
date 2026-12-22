@@ -485,9 +485,10 @@ export function applyWinner(room, round, winnerId) {
 // When merges are enabled the flow proceeds to the merge-name step (step 3).
 // When disabled it short-circuits to a plain all_advance confirmation.
 export function resolveAllAdvanceSelection(selectedIds, allowMerges) {
-  return allowMerges
-    ? { type: 'prompt_merge', drawFlow: { step: 3, selectedIds } }
-    : { type: 'confirm_draw', combatantIds: selectedIds, drawOutcome: 'all_advance' }
+  const distinct = [...new Set((selectedIds || []).filter(Boolean))]
+  return allowMerges && distinct.length >= 2
+    ? { type: 'prompt_merge', drawFlow: { step: 3, selectedIds: distinct } }
+    : { type: 'confirm_draw', combatantIds: distinct, drawOutcome: 'all_advance' }
 }
 
 /**

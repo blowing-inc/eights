@@ -223,7 +223,9 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     const rdIdx = r.currentRound - 1
     const rd    = r.rounds[rdIdx]
 
-    const parents = fromIds.map(id => rd.combatants.find(c => c.id === id)).filter(Boolean)
+    const parents = fromIds
+      .map(id => rd.combatants.find(c => c.id === id && c.ownerId === primaryOwnerId) || rd.combatants.find(c => c.id === id))
+      .filter(Boolean)
     const primaryParent = parents.find(c => c.ownerId === primaryOwnerId) || parents[0]
     const coParents     = parents.filter(c => c.id !== primaryParent.id)
 
@@ -659,7 +661,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
               All advance
             </button>
           </div>
-          {round.combatants.length >= 3 && (
+          {new Set(round.combatants.map(c => c.id)).size >= 3 && (
             <button
               onClick={() => setDrawFlow({ step: 1, selectedIds: drawFlow.selectedIds })}
               style={{ ...btn('ghost'), width: '100%', fontSize: 12, color: 'var(--color-text-tertiary)', marginBottom: 4 }}
