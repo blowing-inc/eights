@@ -61,16 +61,26 @@ describe('readRoomPages', () => {
     expect(afterInsert.map(r => r.id)).toEqual(['b', 'c', 'd'])
   })
 
-  it('stops cleanly when offline fixtures omit id or ignore gt(id, lastId)', async () => {
+  it('returns all pages when database collation orders mixed-case ids differently from JS code units', async () => {
+    const pages = [
+      [{ id: 'Z999' }, { id: 'a100' }],
+      [{ id: 'B200' }],
+      [],
+    ]
+    let call = 0
+    const result = await readRoomPages(async () => ({ data: pages[call++], error: null }), 2)
+    expect(result.map(r => r.id)).toEqual(['Z999', 'a100', 'B200'])
+  })
+
+  it('stops cleanly for id-less offline fixtures and throws if the cursor repeats', async () => {
     const noId = await readRoomPages(async () => ({ data: [{ data: { code: 'A' } }], error: null }), 10)
     expect(noId).toEqual([{ data: { code: 'A' } }])
 
     let calls = 0
-    const repeated = await readRoomPages(async () => {
+    await expect(readRoomPages(async () => {
       calls++
       return { data: [{ id: 'r1' }, { id: 'r2' }], error: null }
-    }, 2)
+    }, 2)).rejects.toThrow('Room pagination cursor did not advance')
     expect(calls).toBe(2)
-    expect(repeated.map(r => r.id)).toEqual(['r1', 'r2'])
   })
 })

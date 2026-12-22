@@ -237,14 +237,15 @@ export async function getPublicLobbies(playerId = null) {
       }
     }
     if (playerId && publicLobbies.length) {
-      const { data: past, error: historyError } = await supabase.from('rooms')
-        .select('host:data->>host,dev:data->devMode')
-        .eq('data->>phase', 'ended').contains('data', { players: [{ id: playerId }] })
-        .not('data', 'cs', JSON.stringify({ players: [{ id: playerId, isBot: true }] }))
-        .order('updated_at', { ascending: false })
-      if (historyError) console.error('Could not rank familiar hosts', historyError)
-      for (const { host, dev } of past || []) {
-        if (!dev) hostFrequency.set(host, (hostFrequency.get(host) || 0) + 1)
+      try {
+        const past = await fetchAllRoomRows('id,host:data->>host,dev:data->devMode', q => q
+          .eq('data->>phase', 'ended').contains('data', { players: [{ id: playerId }] })
+          .not('data', 'cs', JSON.stringify({ players: [{ id: playerId, isBot: true }] })))
+        for (const { host, dev } of past) {
+          if (!dev) hostFrequency.set(host, (hostFrequency.get(host) || 0) + 1)
+        }
+      } catch (historyError) {
+        console.error('Could not rank familiar hosts', historyError)
       }
     }
     return publicLobbies
@@ -1848,14 +1849,12 @@ export async function getSeasons(playerId) {
     const ownedIds = new Set(owned.map(s => s.id))
     let participantIds = []
     try {
-      const { data: roomsData, error: roomsError } = await supabase.from('rooms').select('data').contains('data', { players: [{ id: playerId }] })
-      if (!roomsError && roomsData) {
-        participantIds = [...new Set(roomsData
-          .map(row => row.data)
-          .filter(r => r && !r.devMode && r.seasonId && !ownedIds.has(r.seasonId)
-            && (r.players || []).some(p => p.id === playerId && !p.isBot && !p.left))
-          .map(r => r.seasonId))]
-      }
+      const roomsData = await fetchAllRoomRows('id,data', q => q.contains('data', { players: [{ id: playerId }] }))
+      participantIds = [...new Set(roomsData
+        .map(row => row.data)
+        .filter(r => r && !r.devMode && r.seasonId && !ownedIds.has(r.seasonId)
+          && (r.players || []).some(p => p.id === playerId && !p.isBot && !p.left))
+        .map(r => r.seasonId))]
     } catch (e) { console.error('getSeasons rooms lookup exception', e) }
     if (!participantIds.length) return owned
     const { data: joinedData, error: joinedError } = await supabase.from('seasons').select('*').in('id', participantIds)

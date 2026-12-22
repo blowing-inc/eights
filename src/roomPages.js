@@ -10,13 +10,13 @@ export async function readRoomPages(fetchPage, pageSize = ROOM_PAGE_SIZE) {
     if (error) throw error
     const page = data || []
     if (!page.length) return rows
-    const firstId = page[0]?.id
-    const nextId = page[page.length - 1]?.id
-    // Guard against offline test fixtures that ignore gt('id', lastId) and repeat page 1.
-    if (lastId !== null && (firstId == null || firstId <= lastId)) return rows
+    if (lastId !== null && page.some(row => row.id === lastId)) {
+      throw new Error('Room pagination cursor did not advance')
+    }
     rows.push(...page)
     // Guard against offline test fixtures that omit `id` on mocked room rows.
-    if (nextId == null || (lastId !== null && nextId <= lastId)) return rows
+    const nextId = page[page.length - 1]?.id
+    if (nextId == null) return rows
     lastId = nextId
   }
 }
