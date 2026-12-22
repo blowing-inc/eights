@@ -721,3 +721,68 @@ test('a season participant can open the season and see ballots without owner con
     await expect(button(page, new RegExp(label))).toHaveCount(0)
   }
 })
+
+test('an old link to an ended game offers the summary and eligible continuation', async ({ page }) => {
+  const rooms = {
+    DONE: { id: 'DONE', code: 'DONE', phase: 'ended', createdAt: 12345678, rounds: [], players: [{ id: 'p0', name: 'Robin' }], combatants: {} },
+    BEND: { id: 'BEND', code: 'BEND', mode: 'brackets', phase: 'ended', endedReason: 'early', createdAt: 12345678, rounds: [], players: [{ id: 'p0', name: 'Robin' }], settings: { fieldSize: 4, arenaCount: 2 } },
+    OLD1: { id: 'OLD1', code: 'OLD1', phase: 'ended', nextRoomId: 'NEXT', createdAt: 12345678, rounds: [], players: [{ id: 'p0', name: 'Robin' }], combatants: {} },
+    NEXT: { id: 'NEXT', code: 'NEXT', _revision: 1, host: 'p0', phase: 'draft', currentRound: 0, rounds: [], players: [{ id: 'p0', name: 'Robin' }], combatants: {}, settings: { rosterSize: 2 } },
+  }
+  let actor = 'p0'
+  let failNext = false
+  await page.route('**/rpc/eights_session', route => route.fulfill({ json: { id: actor, username: actor === 'p0' ? 'Robin' : 'Guest' } }))
+  await page.route('**/rpc/eights_bracket_view', route => {
+    const id = route.request().postDataJSON()?.p_room_id
+    return route.fulfill({ json: rooms[id] || null })
+  })
+  await page.route('**/rest/v1/rooms?*', route => {
+    const id = new URL(route.request().url()).searchParams.get('id')?.replace(/^eq\./, '')
+    if (failNext && id === 'NEXT') return route.fulfill({ status: 500, json: { message: 'server error' } })
+    const room = rooms[id]
+    return route.fulfill({ json: room ? [{ data: room }] : [] })
+  })
+
+  // Ended game without continuation: offers summary.
+  await page.goto('/?join=DONE')
+  await button(page, 'Join room').click()
+  await expect(page.getByText('This game has ended.')).toBeVisible()
+  await expect(button(page, 'Join the next game')).toHaveCount(0)
+  await button(page, 'See how it went').click()
+  await expect(heading(page, 'DONE')).toBeVisible()
+
+  // Spectator link to an ended Brackets game: opens BracketHistory summary.
+  await page.goto('/?spectate=BEND')
+  await button(page, 'Join room').click()
+  await expect(button(page, 'See how it went')).toBeVisible()
+  await button(page, 'See how it went').click()
+  await expect(page.getByText(/Ended early|No champion/i).first()).toBeVisible()
+
+  // Lookup failure on continuation surfaces a connection message while keeping summary.
+  failNext = true
+  await page.goto('/?join=OLD1')
+  await button(page, 'Join room').click()
+  await expect(page.getByText(/Could not check for the next game/)).toBeVisible()
+  await expect(button(page, 'See how it went')).toBeVisible()
+  await expect(button(page, 'Join the next game')).toHaveCount(0)
+  failNext = false
+
+  // Ended game with continuation where player had a seat: offers both and enters NEXT.
+  await page.goto('/?join=OLD1')
+  await button(page, 'Join room').click()
+  await expect(button(page, 'See how it went')).toBeVisible()
+  await button(page, 'Join the next game').click()
+  await expect.poll(() => page.evaluate(() => history.state.eights.id)).toBe('NEXT')
+
+  // Stranger holding an old link: hidden when continuation is closed, offered when open lobby.
+  actor = 'stranger'
+  await page.goto('/?join=OLD1')
+  await button(page, 'Join room').click()
+  await expect(button(page, 'See how it went')).toBeVisible()
+  await expect(button(page, 'Join the next game')).toHaveCount(0)
+
+  rooms.NEXT.phase = 'lobby'
+  await page.getByRole('status').getByRole('button', { name: 'Back' }).click()
+  await button(page, 'Join room').click()
+  await expect(button(page, 'Join the next game')).toBeVisible()
+})
