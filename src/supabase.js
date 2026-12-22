@@ -1335,18 +1335,6 @@ export async function deleteWorkshopCombatant(id) {
   }
 }
 
-// Called once when the last round of a game is confirmed
-export async function publishCombatants(ids, roomId) {
-  if (!ids.length) return
-  try {
-    const { error } = await supabase.rpc('eights_publish_game_combatants', { p_room_id: roomId, p_ids: ids })
-    if (error) throw error
-  } catch (error) {
-    console.error('publishCombatants error', error)
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event('eights:room-save-failed'))
-  }
-}
-
 // ─── Arena config ─────────────────────────────────────────────────────────────
 
 // Arena suppression threshold: an arena is excluded from the weighted-liked pool
@@ -1431,16 +1419,6 @@ export async function deleteWorkshopArena(id) {
     if (error) console.error('deleteWorkshopArena error', error)
     return !error
   } catch (e) { console.error('deleteWorkshopArena exception', e); return false }
-}
-
-// Called on game completion for any arena used in the finished game.
-// Safe to call with already-published arenas — the update is idempotent.
-export async function publishArenas(ids, roomId) {
-  if (!ids.length) return
-  try {
-    const { error } = await supabase.rpc('eights_publish_game_arenas', { p_room_id: roomId, p_ids: ids })
-    if (error) console.error('publishArenas error', error)
-  } catch (e) { console.error('publishArenas exception', e) }
 }
 
 // Returns a random arena snapshot for random-pool delivery mode.
@@ -1636,17 +1614,6 @@ export async function getPlaylistForDelivery(playlistId) {
       return { id: a.id, name: a.name, description: a.bio || '', houseRules: a.rules || null, tags: a.tags || [] }
     }).filter(Boolean)
   } catch (e) { console.error('getPlaylistForDelivery exception', e); return [] }
-}
-
-// Called on game completion for the playlist used in the finished game.
-// Idempotent — safe to call on an already-published playlist.
-export async function publishPlaylist(id) {
-  if (!id) return
-  try {
-    const { error } = await supabase.from('arena_playlists')
-      .update({ status: 'published', updated_at: new Date().toISOString() }).eq('id', id)
-    if (error) console.error('publishPlaylist error', error)
-  } catch (e) { console.error('publishPlaylist exception', e) }
 }
 
 // ─── Archive listing functions ────────────────────────────────────────────────

@@ -436,6 +436,28 @@ export function resolveAllAdvanceSelection(selectedIds, allowMerges) {
 }
 
 /**
+ * Single source of truth for a combatant's scoring outcome in a round.
+ * Returns 'win' | 'loss' | 'draw' | null (null = unresolved, or left out of a merge).
+ */
+export function roundResultFor(round, combatantId) {
+  if (!round || !combatantId) return null
+  if (round.winner?.id) return round.winner.id === combatantId ? 'win' : 'loss'
+  if (round.merge) {
+    const parents = round.merge.fromIds ?? round.draw?.combatantIds
+    if (!Array.isArray(parents)) return 'win'
+    return parents.includes(combatantId) ? 'win' : null
+  }
+  if (round.draw) {
+    const isLegacy = round.draw === true
+    const drawIds = isLegacy ? null : (round.draw.combatantIds ?? [])
+    const tied = isLegacy || drawIds.includes(combatantId)
+    if (!tied) return 'loss'
+    return round.drawOutcome === 'all_advance' ? 'win' : 'draw'
+  }
+  return null
+}
+
+/**
  * Applies draw (and optional partial loss) outcomes and appends round records.
  * round.draw === true  → all combatants in round.combatants drew (legacy).
  * round.draw.combatantIds → those ids drew; remaining combatants in round took a loss.
@@ -445,25 +467,24 @@ export function resolveAllAdvanceSelection(selectedIds, allowMerges) {
  */
 export function applyDraw(room, round) {
   const combatants = JSON.parse(JSON.stringify(room.combatants))
-  const isLegacy   = !round.draw || round.draw === true
-  const drawIds    = isLegacy ? null : (round.draw?.combatantIds ?? [])
-  const allAdvance = round.drawOutcome === 'all_advance'
+  const drawRound = round.draw ? round : { ...round, draw: true }
 
   Object.keys(combatants).forEach(pid => {
     combatants[pid] = combatants[pid].map(c => {
       if (!round.combatants.find(rc => rc.id === c.id)) return c
-      const drew = isLegacy || drawIds.includes(c.id)
+      const result = roundResultFor(drawRound, c.id)
+      if (!result) return c
       return {
         ...c,
-        wins:   allAdvance && drew ? (c.wins   || 0) + 1 : (c.wins   || 0),
-        draws:  !allAdvance && drew ? (c.draws  || 0) + 1 : (c.draws  || 0),
-        losses: drew ? (c.losses || 0) : (c.losses || 0) + 1,
+        wins:   (c.wins   || 0) + (result === 'win'  ? 1 : 0),
+        draws:  (c.draws  || 0) + (result === 'draw' ? 1 : 0),
+        losses: (c.losses || 0) + (result === 'loss' ? 1 : 0),
         battles: [
           ...(c.battles || []),
           {
             roundId:  round.id,
             opponent: round.combatants.filter(rc => rc.id !== c.id).map(rc => rc.name).join(', '),
-            result:   drew ? (allAdvance ? 'win' : 'draw') : 'loss',
+            result,
           },
         ],
       }
@@ -483,43 +504,24 @@ export function undoRound(room, round) {
 
   Object.keys(combatants).forEach(pid => {
     combatants[pid] = combatants[pid].map(c => {
-      if (!round.combatants.find(rc => rc.id === c.id)) return c
-
-      if (round.merge) {
-        // Merge: all parents got wins. Reverse wins for each parent.
-        if (!round.merge.fromIds.includes(c.id)) return c
-        return {
-          ...c,
-          wins:    Math.max(0, (c.wins || 0) - 1),
-          battles: (c.battles || []).filter(b => b.roundId !== round.id),
-        }
-      }
-
-      if (round.draw) {
-        const isLegacy   = round.draw === true  // object draw is always non-legacy
-        const drawIds    = isLegacy ? null : (round.draw?.combatantIds ?? [])
-        const drew       = isLegacy || drawIds.includes(c.id)
-        const allAdvance = round.drawOutcome === 'all_advance'
-        return {
-          ...c,
-          wins:    allAdvance && drew ? Math.max(0, (c.wins   || 0) - 1) : (c.wins   || 0),
-          draws:   !allAdvance && drew ? Math.max(0, (c.draws  || 0) - 1) : (c.draws  || 0),
-          losses:  drew ? (c.losses || 0) : Math.max(0, (c.losses || 0) - 1),
-          battles: (c.battles || []).filter(b => b.roundId !== round.id),
-        }
-      }
-
-      // The round captured the pre-match state, including any earlier trap.
       const before = round.combatants.find(rc => rc.id === c.id)
-      if (before.trapTriggered === undefined) delete c.trapTriggered
-      else c.trapTriggered = before.trapTriggered
-      const wasWin = round.winner.id === c.id
-      return {
+      if (!before) return c
+      const result = roundResultFor(round, c.id)
+      if (!result) return c
+
+      if (round.winner && !round.draw && !round.merge) {
+        // The round captured the pre-match state, including any earlier trap.
+        if (before.trapTriggered === undefined) delete c.trapTriggered
+        else c.trapTriggered = before.trapTriggered
+      }
+      const updated = {
         ...c,
-        wins:    Math.max(0, c.wins   - (wasWin ? 1 : 0)),
-        losses:  Math.max(0, c.losses - (wasWin ? 0 : 1)),
         battles: (c.battles || []).filter(b => b.roundId !== round.id),
       }
+      if (result === 'win') updated.wins = Math.max(0, (c.wins || 0) - 1)
+      else if (result === 'draw') updated.draws = Math.max(0, (c.draws || 0) - 1)
+      else if (result === 'loss') updated.losses = Math.max(0, (c.losses || 0) - 1)
+      return updated
     })
   })
   return combatants
@@ -539,9 +541,9 @@ export function applyMerge(room, round) {
 
   Object.keys(combatants).forEach(pid => {
     combatants[pid] = combatants[pid].map(c => {
-      if (!merge.fromIds.includes(c.id)) return c
+      if (roundResultFor(round, c.id) !== 'win') return c
       const opponents = round.combatants
-        .filter(rc => rc.id !== c.id && merge.fromIds.includes(rc.id))
+        .filter(rc => rc.id !== c.id && roundResultFor(round, rc.id) === 'win')
         .map(rc => rc.name)
       return {
         ...c,
@@ -656,8 +658,7 @@ export function isFinalRound(room) {
  * Returns the deduplicated set of combatant IDs to publish when a game completes.
  * Includes every combatant from players who submitted a full roster, plus any
  * evolution variants created during the game. Stash/publish status is not checked
- * here — the caller (publishCombatants) performs the DB update unconditionally, which
- * is a no-op for already-published combatants.
+ * here — the publish_completed_game trigger handles publishing on completion.
  *
  * combatants — room.combatants map: { [playerId]: [combatant, ...] }
  * rounds     — resolved rounds array (should include the current round's result)
@@ -674,11 +675,11 @@ export function getCombatantsToPublish(combatants, rounds, rosterSize) {
 
 // Reverse the same global result that VoteScreen recorded for this fighter.
 export function getUndoGlobalStats(round, fighterId) {
-  if (!round.draw) return round.winner?.id === fighterId ? { wins: -1 } : { losses: -1 }
-  const selected = (round.draw.combatantIds || []).includes(fighterId)
-  if (round.merge && !selected) return null
-  if (!selected) return { losses: -1 }
-  return round.drawOutcome === 'all_advance' ? { wins: -1 } : { draws: -1 }
+  const result = roundResultFor(round, fighterId)
+  if (result === 'win') return { wins: -1 }
+  if (result === 'loss') return { losses: -1 }
+  if (result === 'draw') return { draws: -1 }
+  return null
 }
 
 // ─── Auth helpers ─────────────────────────────────────────────────────────────
@@ -901,23 +902,14 @@ export function computeSeriesStandings(rooms) {
     }
     // Tally round outcomes
     for (const round of (room.rounds || [])) {
-      if (round.draw) {
-        for (const c of (round.combatants || [])) {
-          const row = standings[c.ownerId]
-          if (!row) continue
-          // Match the in-room and published records. Only parents score on a merge.
-          if (round.merge) {
-            if (round.merge.fromIds.includes(c.id)) row.wins++
-          } else if (round.draw !== true && !round.draw.combatantIds?.includes(c.id)) {
-            row.losses++
-          } else if (round.drawOutcome === 'all_advance') row.wins++
-          else row.draws++
-        }
-      } else if (round.winner) {
-        if (standings[round.winner.ownerId]) standings[round.winner.ownerId].wins++
-        for (const c of (round.combatants || []).filter(c => c.id !== round.winner.id)) {
-          if (standings[c.ownerId]) standings[c.ownerId].losses++
-        }
+      if (!round.winner && !round.draw && !round.merge) continue
+      for (const c of (round.combatants || [])) {
+        const row = standings[c.ownerId]
+        if (!row) continue
+        const result = roundResultFor(round, c.id)
+        if (result === 'win') row.wins++
+        else if (result === 'loss') row.losses++
+        else if (result === 'draw') row.draws++
       }
     }
   }

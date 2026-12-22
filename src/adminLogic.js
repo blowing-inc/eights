@@ -4,11 +4,13 @@
  */
 
 import { isBracket, isPublished } from './bracketStory.js'
+import { roundResultFor } from './gameLogic.js'
 
 // ─── Stats recalculation ──────────────────────────────────────────────────────
 
 // Mirror eights_private.apply_round_stats. A merge only credits its parents.
 const emptyStats = () => ({ wins: 0, losses: 0, draws: 0, heart: 0, angry: 0, cry: 0 })
+const STAT_KEY = { win: 'wins', loss: 'losses', draw: 'draws' }
 
 export function recalcStatsFromRooms(rooms) {
   const stats = Object.create(null)
@@ -16,17 +18,12 @@ export function recalcStatsFromRooms(rooms) {
     // A bracket earns nothing until its championship is published.
     if (!room || room.devMode || (isBracket(room) && !isPublished(room))) continue
     for (const round of room.rounds || []) {
-      const winner = round.winner?.id
-      const drawn = round.draw?.combatantIds
-      if (!winner && !Array.isArray(drawn)) continue
       for (const { id } of round.combatants || []) {
         if (!id) continue
-        let result = 'losses'
-        if (winner) result = winner === id ? 'wins' : 'losses'
-        else if (drawn.includes(id)) result = round.drawOutcome === 'all_advance' ? 'wins' : 'draws'
-        else if (round.merge) continue
+        const outcome = roundResultFor(round, id)
+        if (!outcome) continue
         const totals = stats[id] ??= emptyStats()
-        totals[result]++
+        totals[STAT_KEY[outcome]]++
         for (const reactions of Object.values(round.playerReactions || {})) {
           const reaction = reactions[id]
           if (['heart', 'angry', 'cry'].includes(reaction)) totals[reaction]++

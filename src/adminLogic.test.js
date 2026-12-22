@@ -44,6 +44,13 @@ describe('recalcStatsFromRooms', () => {
     expect(diffStats(stats, [{ id: 'c1' }])[0].diffs.draws).toEqual({ was: 0, now: 1 })
   })
 
+  it('counts legacy boolean draw rounds consistently with standings and SQL', () => {
+    const legacy = { combatants: [c1, c2], draw: true }
+    const stats = recalcStatsFromRooms([makeRoom({ rounds: [legacy] })])
+    expect(stats.c1).toMatchObject({ wins: 0, draws: 1, losses: 0 })
+    expect(stats.c2).toMatchObject({ wins: 0, draws: 1, losses: 0 })
+  })
+
   it('skips unresolved rounds', () => {
     const round = makeRound({ combatants: [c1, c2], winnerId: null })
     const result = recalcStatsFromRooms([makeRoom({ rounds: [round] })])

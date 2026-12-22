@@ -254,10 +254,8 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
     // Override applies to all subsequent rounds regardless of delivery mode
     const updated = { ...r, rounds, arenaEvolutionOverride: { id: newId, snapshot: evolvedSnapshot } }
 
-    // If game is ending and variants need publishing, mark for publish-on-complete.
-    // Arena publish-on-game-completion handles stashed arenas used in the final round
-    // via publishArenas() in VoteScreen — the variant will be picked up there since
-    // it's now a DB record with an id.
+    // Classic publishing runs via the publish_completed_game trigger when the
+    // game ends (phase = 'ended').
 
     await saveArenaVariant(updated, variant)
     setRoom(updated)

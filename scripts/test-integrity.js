@@ -2,7 +2,8 @@
 // separate tally of what the table called. The tally never uses the app's scoring.
 // Runs every migration in a disposable PostgreSQL. Docker must be running.
 import assert from 'node:assert/strict'
-import { applyDraw, applyMerge, applyWinner, computeSeriesStandings, getCombatantsToPublish, undoRound } from '../src/gameLogic.js'
+import { readFileSync } from 'node:fs'
+import { applyDraw, applyMerge, applyWinner, computeSeriesStandings, getCombatantsToPublish, roundResultFor, undoRound } from '../src/gameLogic.js'
 import { json, startHarness } from './bracket-harness.js'
 
 let harness = await startHarness()
@@ -1074,6 +1075,139 @@ await check('a delegated writer holds the reveal until it expires or is released
     assert.deepEqual(await rows(`SELECT actor FROM eights_private.round_writers WHERE room_id = ${sql(game.id)}`), [], `${way}: the reveal clears every writer`)
     assert.match(await refusal(writers(kept, editor, mine)), /no longer editable/, `${way}: a screen left on the old round cannot hold the new one`)
   }
+})
+
+await check('JavaScript and SQL agree on every shared round-result case', async () => {
+  const cases = JSON.parse(readFileSync(new URL('../src/roundResultCases.json', import.meta.url), 'utf8'))
+  for (const tc of cases) {
+    const js = roundResultFor(tc.round, tc.combatantId)
+    const roundSql = tc.round === null ? 'NULL::jsonb' : json(tc.round)
+    const idSql = tc.combatantId === null ? 'NULL::text' : sql(tc.combatantId)
+    const [db] = await admin(`SELECT coalesce(to_jsonb(eights_private.round_result(${roundSql}, ${idSql})), 'null'::jsonb);`)
+    assert.equal(js, tc.expected, `JS mismatch for "${tc.name}"`)
+    assert.equal(db, tc.expected, `SQL mismatch for "${tc.name}"`)
+    assert.equal(js, db, `JS/SQL divergence for "${tc.name}"`)
+  }
+})
+
+// Every player-ID column in public and eights_private must either be moved during
+// an account merge or listed below with a reason it is not moved.
+const MERGED_PLAYER_ID_COLUMNS = {
+  'public.combatants.owner_id': 'eights_admin_merge_users',
+  'public.arenas.owner_id': 'eights_admin_merge_users',
+  'public.groups.owner_id': 'eights_admin_merge_users',
+  'public.arena_playlists.owner_id': 'eights_admin_merge_users',
+  'public.seasons.owner_id': 'eights_admin_merge_users',
+  'public.leagues.owner_id': 'eights_admin_merge_users',
+  'public.awards.recipient_id': 'eights_private.move_player_records (when recipient_type = player)',
+  'public.votes.voter_id': 'eights_private.move_player_records',
+  'public.arena_reactions.user_id': 'eights_private.move_player_records',
+  'public.room_invitations.invitee_id': 'eights_private.move_player_records',
+  'public.room_invitations.invited_by': 'eights_private.move_player_records',
+  'public.combatant_groups.added_by': 'eights_private.move_player_records',
+  'eights_private.round_writers.actor': 'eights_private.move_player_records',
+  'eights_private.bracket_forms.submitted_by': 'eights_private.relink_all_brackets',
+  'eights_private.bracket_slots.assignee': 'eights_private.relink_all_brackets',
+  'eights_private.bracket_slots.submitted_by': 'eights_private.relink_all_brackets',
+  'eights_private.bracket_work.author': 'eights_private.relink_all_brackets',
+  'eights_private.bracket_requests.actor': 'eights_private.relink_all_brackets',
+}
+const PLAYER_ID_COLUMN_EXCEPTIONS = {
+  'public.users.id': 'retired account row is deleted by eights_admin_merge_users',
+  'eights_private.identities.id': 'retired identity row is deleted by eights_admin_merge_users',
+  'eights_private.sessions.identity_id': 'ON DELETE CASCADE from eights_private.identities(id)',
+  'eights_private.guest_recovery.identity_id': 'ON DELETE CASCADE from eights_private.identities(id)',
+  'eights_private.host_assists.identity_id': 'ON DELETE CASCADE from eights_private.identities(id)',
+  'eights_private.room_presence.identity_id': 'ON DELETE CASCADE from eights_private.identities(id)',
+  'public.combatant_portraits.submitted_by': 'historical record of who submitted the portrait image',
+  'eights_private.portrait_saves.actor_id': 'idempotency log of who started a portrait save',
+  'public.combatants.inducted_by': 'stores display username (actor_name), not a player ID',
+  'public.combatants.removed_by': 'stores display username (actor_name), not a player ID',
+  'public.votes.nominee_id': 'current ballot RPCs only nominate combatants, rounds, or arenas',
+}
+const PLAYER_ID_COLUMN_PATTERN =
+  '(^|_)(user|owner|player|actor|author|assignee|voter|invitee|invited|submitted|added|identity|recipient|assistant|host|creator|created|updated|claimed|member|inducted|removed|nominee|writer|sender)(_id|_ids|_by)?$'
+
+const findPlayerIdColumns = async (run = admin) => {
+  return run(`
+    SELECT to_jsonb(col) FROM (
+      SELECT DISTINCT c.table_schema || '.' || c.table_name || '.' || c.column_name AS col
+      FROM information_schema.columns c
+      JOIN information_schema.tables t
+        ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
+      WHERE c.table_schema IN ('public', 'eights_private')
+        AND c.data_type IN ('text', 'character varying', 'uuid', 'ARRAY', 'jsonb')
+        AND (
+          c.column_name ~ ${sql(PLAYER_ID_COLUMN_PATTERN)}
+          OR (c.table_schema = 'public' AND c.table_name = 'users' AND c.column_name = 'id')
+          OR (c.table_schema = 'eights_private' AND c.table_name = 'identities' AND c.column_name = 'id')
+        )
+      UNION
+      SELECT DISTINCT n.nspname || '.' || cl.relname || '.' || a.attname AS col
+      FROM pg_constraint con
+      JOIN pg_class cl ON cl.oid = con.conrelid
+      JOIN pg_namespace n ON n.oid = cl.relnamespace
+      JOIN pg_class ref_cl ON ref_cl.oid = con.confrelid
+      JOIN pg_namespace ref_n ON ref_n.oid = ref_cl.relnamespace
+      JOIN unnest(con.conkey) AS k(attnum) ON true
+      JOIN pg_attribute a ON a.attrelid = cl.oid AND a.attnum = k.attnum
+      WHERE con.contype = 'f'
+        AND n.nspname IN ('public', 'eights_private')
+        AND ref_n.nspname || '.' || ref_cl.relname IN ('public.users', 'eights_private.identities')
+      ORDER BY 1
+    ) q;
+  `)
+}
+
+const unhandledPlayerIdColumns = columns =>
+  columns.filter(col => !Object.hasOwn(MERGED_PLAYER_ID_COLUMNS, col) && !Object.hasOwn(PLAYER_ID_COLUMN_EXCEPTIONS, col))
+
+await check('every player-ID column in public and eights_private is merged or has a documented exception', async () => {
+  const discovered = await findPlayerIdColumns()
+  const unhandled = unhandledPlayerIdColumns(discovered)
+  assert.deepEqual(unhandled, [], `Unhandled player-ID column(s): ${unhandled.join(', ')}`)
+  const discoveredSet = new Set(discovered)
+  const stale = [...Object.keys(MERGED_PLAYER_ID_COLUMNS), ...Object.keys(PLAYER_ID_COLUMN_EXCEPTIONS)].filter(col => !discoveredSet.has(col))
+  assert.deepEqual(stale, [], `Stale player-ID registry entries: ${stale.join(', ')}`)
+  for (const [col, reason] of Object.entries(PLAYER_ID_COLUMN_EXCEPTIONS)) {
+    assert.ok(typeof reason === 'string' && reason.trim().length > 0, `Exception missing reason: ${col}`)
+  }
+  // Prove that adding a new unhandled player-ID column fails the check.
+  const probe = harness.open()
+  await probe.send('BEGIN;')
+  try {
+    await probe.send('CREATE TABLE eights_private._merge_probe (player_id text);')
+    const withProbe = await findPlayerIdColumns(q => probe.rows(q))
+    assert.ok(unhandledPlayerIdColumns(withProbe).includes('eights_private._merge_probe.player_id'), 'probe column must be detected as unhandled')
+  } finally {
+    await probe.send('ROLLBACK;')
+  }
+})
+
+await check('Classic publishing runs solely from the publish_completed_game trigger', async () => {
+  const [host, guest] = await table(['Pub Host', 'Pub Guest'])
+  const arenaId = newId('pub-arena-')
+  await asPerson(host, `INSERT INTO public.arenas (id, name, owner_id, owner_name, status) VALUES (${sql(arenaId)}, 'Pub Arena', ${sql(host.id)}, 'Pub Host', 'stashed')`)
+  const [playlistId] = await admin(`INSERT INTO public.arena_playlists (name, owner_id, owner_name, status) VALUES ('Pub List', ${sql(host.id)}, 'Pub Host', 'stashed') RETURNING to_jsonb(id::text);`)
+  const game = await classic([host, guest], 2, [], { settings: { rosterSize: 2, arenaMode: 'playlist', arenaConfig: { playlistId } } })
+  // Round 1: win + evolution on Pub Arena.
+  await start(game)
+  const room1 = await load(game.id)
+  room1.rounds[0].arena = { id: arenaId, name: 'Pub Arena' }
+  await save(host, room1)
+  const evolved = await settle(game, { win: 0, evolve: true })
+  // Round 2: merge.
+  await start(game)
+  const merged = await settle(game, { merge: [0, 1] })
+  const fighters = [...game.tally.flat().map(f => f.id), evolved.id, merged.id]
+  assert.deepEqual(new Set(await Promise.all(fighters.map(statusOf))), new Set(['stashed']))
+  assert.equal((await rows(`SELECT status FROM public.arenas WHERE id = ${sql(arenaId)}`))[0].status, 'stashed')
+  assert.equal((await rows(`SELECT status FROM public.arena_playlists WHERE id = ${sql(playlistId)}`))[0].status, 'stashed')
+  // End the game without calling any client publish RPC.
+  await complete(game)
+  assert.deepEqual(new Set(await Promise.all(fighters.map(statusOf))), new Set(['published']))
+  assert.equal((await rows(`SELECT status FROM public.arenas WHERE id = ${sql(arenaId)}`))[0].status, 'published')
+  assert.equal((await rows(`SELECT status FROM public.arena_playlists WHERE id = ${sql(playlistId)}`))[0].status, 'published')
 })
 
 harness.stop()
