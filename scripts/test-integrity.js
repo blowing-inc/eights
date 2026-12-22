@@ -139,14 +139,16 @@ await check('a season of games: records, standings and awards all match what the
 
 await check('a finished game reaches The Cast even when the last call from the host is lost', async () => {
   const people = await table(['Lost', 'Reply'])
-  const game = await classic(people, 1)
+  const game = await classic(people, 2)
   await start(game)
-  const form = await settle(game, { win: 0, evolve: true })
-  const everyone = [...game.tally.flat().map(f => f.id), form.id]
-  assert.deepEqual(new Set(await Promise.all(everyone.map(statusOf))), new Set(['stashed']))
-  await complete(game)
-  assert.deepEqual(new Set(await Promise.all(everyone.map(statusOf))), new Set(['published']))
-  const early = await classic(people, 1)
+  const form1 = await settle(game, { win: 0, evolve: true })
+  const round1Ids = [...game.tally.flat().map(f => f.id), form1.id]
+  assert.deepEqual(new Set(await Promise.all(round1Ids.map(statusOf))), new Set(['stashed']), 'non-final round stays stashed')
+  await start(game)
+  await settle(game, { win: 1 })
+  const everyone = [...new Set([...game.tally.flat().map(f => f.id), form1.id])]
+  assert.deepEqual(new Set(await Promise.all(everyone.map(statusOf))), new Set(['published']), 'publishes on final-round resolution before room close')
+  const early = await classic(people, 2)
   await start(early); await settle(early, { win: 0 })
   await save(early.host, { ...await load(early.id), phase: 'ended', endedEarly: true })
   assert.equal(await statusOf(early.tally[0][0].id), 'stashed', 'an abandoned game leaves the Stash alone')
@@ -154,14 +156,26 @@ await check('a finished game reaches The Cast even when the last call from the h
 
 await check('undoing the final round takes its new form out of The Cast and keeps it in the Stash', async () => {
   const game = await classic(await table(['Second', 'Thoughts']), 1)
+  const statsOf = async id => (await rows(`SELECT wins, losses, draws, status FROM public.combatants WHERE id = ${sql(id)}`))[0]
   await start(game)
-  const form = await settle(game, { win: 0, evolve: true })
-  await publish(game)
-  assert.equal(await statusOf(form.id), 'published')
+  const form1 = await settle(game, { win: 0, evolve: true })
+  const id0 = game.tally[0][0].id, id1 = game.tally[0][1].id
+  assert.equal(await statusOf(form1.id), 'published')
+  assert.deepEqual(await statsOf(id0), { wins: 1, losses: 0, draws: 0, status: 'published' })
+  assert.deepEqual(await statsOf(id1), { wins: 0, losses: 1, draws: 0, status: 'published' })
   await undo(game)
-  assert.equal(await statusOf(form.id), 'stashed')
-  await start(game); await settle(game, { win: 1 }); await complete(game)
-  assert.equal(await statusOf(form.id), 'stashed')
+  assert.equal(await statusOf(form1.id), 'stashed')
+  assert.deepEqual(await statsOf(id0), { wins: 0, losses: 0, draws: 0, status: 'published' })
+  assert.deepEqual(await statsOf(id1), { wins: 0, losses: 0, draws: 0, status: 'published' })
+  await start(game)
+  const form2 = await settle(game, { win: 1, evolve: true })
+  assert.equal(await statusOf(form1.id), 'stashed')
+  assert.equal(await statusOf(form2.id), 'published')
+  assert.deepEqual(await statsOf(id0), { wins: 0, losses: 1, draws: 0, status: 'published' })
+  assert.deepEqual(await statsOf(id1), { wins: 1, losses: 0, draws: 0, status: 'published' })
+  await complete(game)
+  assert.equal(await statusOf(form1.id), 'stashed')
+  assert.equal(await statusOf(form2.id), 'published')
 })
 
 const everywhere = async id => {
@@ -1036,7 +1050,7 @@ await check('two games that resolve rounds with the same fighters at the same mo
   assert.ok(await queued(watcher, 1), 'the second result waits for the first')
   await a.connection.send('COMMIT;')
   await racing
-  assert.deepEqual(await record(), [[1, 1, 'stashed'], [1, 1, 'stashed']], 'each fighter has one win and one loss')
+  assert.deepEqual(await record(), [[1, 1, 'published'], [1, 1, 'published']], 'each fighter has one win and one loss and is published on final round')
   // Undo one while the other game ends and publishes both.
   await a.connection.send('BEGIN;')
   await undo(first)
@@ -1240,24 +1254,55 @@ await check('Classic publishing runs solely from the publish_completed_game trig
   await asPerson(host, `INSERT INTO public.arenas (id, name, owner_id, owner_name, status) VALUES (${sql(arenaId)}, 'Pub Arena', ${sql(host.id)}, 'Pub Host', 'stashed')`)
   const [playlistId] = await admin(`INSERT INTO public.arena_playlists (name, owner_id, owner_name, status) VALUES ('Pub List', ${sql(host.id)}, 'Pub Host', 'stashed') RETURNING to_jsonb(id::text);`)
   const game = await classic([host, guest], 2, [], { settings: { rosterSize: 2, arenaMode: 'playlist', arenaConfig: { playlistId } } })
-  // Round 1: win + evolution on Pub Arena.
+  const statsOf = async id => (await rows(`SELECT wins, losses, draws, status FROM public.combatants WHERE id = ${sql(id)}`))[0]
+  // Round 1 of 2: win + evolution on Pub Arena stays stashed.
   await start(game)
   const room1 = await load(game.id)
   room1.rounds[0].arena = { id: arenaId, name: 'Pub Arena' }
   await save(host, room1)
   const evolved = await settle(game, { win: 0, evolve: true })
-  // Round 2: merge.
-  await start(game)
-  const merged = await settle(game, { merge: [0, 1] })
-  const fighters = [...game.tally.flat().map(f => f.id), evolved.id, merged.id]
-  assert.deepEqual(new Set(await Promise.all(fighters.map(statusOf))), new Set(['stashed']))
+  const afterR1 = [...game.tally.flat().map(f => f.id), evolved.id]
+  assert.deepEqual(new Set(await Promise.all(afterR1.map(statusOf))), new Set(['stashed']))
   assert.equal((await rows(`SELECT status FROM public.arenas WHERE id = ${sql(arenaId)}`))[0].status, 'stashed')
   assert.equal((await rows(`SELECT status FROM public.arena_playlists WHERE id = ${sql(playlistId)}`))[0].status, 'stashed')
-  // End the game without calling any client publish RPC.
-  await complete(game)
+  // Round 2 of 2: merge publishes immediately while still in phase = 'battle'.
+  await start(game)
+  const merged = await settle(game, { merge: [0, 1] })
+  const fighters = [...new Set([...game.tally.flat().map(f => f.id), evolved.id, merged.id])]
+  assert.equal((await load(game.id)).phase, 'battle')
   assert.deepEqual(new Set(await Promise.all(fighters.map(statusOf))), new Set(['published']))
   assert.equal((await rows(`SELECT status FROM public.arenas WHERE id = ${sql(arenaId)}`))[0].status, 'published')
   assert.equal((await rows(`SELECT status FROM public.arena_playlists WHERE id = ${sql(playlistId)}`))[0].status, 'published')
+  const r2f0 = game.tally[1][0].id, r2f1 = game.tally[1][1].id
+  assert.deepEqual(await statsOf(r2f0), { wins: 1, losses: 0, draws: 0, status: 'published' })
+  assert.deepEqual(await statsOf(r2f1), { wins: 1, losses: 0, draws: 0, status: 'published' })
+  // Undo + fix + republish Round 2 without closing the room.
+  await undo(game)
+  assert.equal(await statusOf(merged.id), 'stashed')
+  assert.deepEqual(await statsOf(r2f0), { wins: 0, losses: 0, draws: 0, status: 'published' })
+  assert.deepEqual(await statsOf(r2f1), { wins: 0, losses: 0, draws: 0, status: 'published' })
+  await start(game)
+  const fixedForm = await settle(game, { win: 1, evolve: true })
+  assert.equal(await statusOf(merged.id), 'stashed')
+  assert.equal(await statusOf(fixedForm.id), 'published')
+  assert.deepEqual(await statsOf(r2f0), { wins: 0, losses: 1, draws: 0, status: 'published' })
+  assert.deepEqual(await statsOf(r2f1), { wins: 1, losses: 0, draws: 0, status: 'published' })
+  // Acting Super Host resolves the final round of an unclosed game -> publishes immediately.
+  const [silentHost, helper] = await table(['Silent Host', 'Super Helper'])
+  await admin(`UPDATE public.users SET is_super_host = true WHERE id = ${sql(helper.id)} RETURNING 'true'::jsonb;`)
+  const assisted = await classic([silentHost, helper], 1)
+  await start(assisted)
+  await admin(`UPDATE eights_private.host_watch SET since = now() - interval '5 minutes' WHERE room_id = ${sql(assisted.id)} RETURNING 'true'::jsonb;`)
+  await admin(`DELETE FROM eights_private.room_presence WHERE room_id = ${sql(assisted.id)} RETURNING 'true'::jsonb;`)
+  await helper.call(`public.eights_room_heartbeat(${sql(assisted.id)})`)
+  const claim = await helper.call(`public.eights_claim_host_assistance(${sql(assisted.id)})`)
+  assert.equal(claim.acting_host_id, helper.id)
+  const aRoom = await load(assisted.id)
+  const aRound = { ...aRoom.rounds[0], winner: aRoom.rounds[0].combatants[0], resolvedAt: 1, picks: { [helper.id]: aRoom.rounds[0].combatants[0].id } }
+  const aNext = { ...aRoom, rounds: [aRound], combatants: applyWinner(aRoom, aRound, aRound.winner.id), phase: 'battle' }
+  await save(helper, aNext)
+  assert.equal((await load(assisted.id)).phase, 'battle')
+  assert.deepEqual(new Set(await Promise.all(aRound.combatants.map(c => statusOf(c.id)))), new Set(['published']))
 })
 
 harness.stop()

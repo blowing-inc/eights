@@ -203,3 +203,107 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION eights_private.round_result(jsonb, text) FROM PUBLIC, anon, authenticated;
+
+-- True when a Classic room has completed all scheduled rounds (matching totalRoundsFor
+-- in src/gameLogic.js) or closed normally (phase = 'ended'), excluding dev/early/cancelled rooms.
+CREATE OR REPLACE FUNCTION eights_private.classic_game_complete(p_data jsonb) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  SELECT
+    p_data IS NOT NULL
+    AND p_data->>'mode' IS DISTINCT FROM 'brackets'
+    AND COALESCE(p_data->>'devMode', 'false') <> 'true'
+    AND COALESCE(p_data->>'endedEarly', 'false') <> 'true'
+    AND p_data->>'cancelledAt' IS NULL
+    AND jsonb_typeof(p_data->'rounds') = 'array'
+    AND p_data->'rounds' <> '[]'::jsonb
+    AND jsonb_typeof(p_data->'combatants') = 'object'
+    AND (
+      p_data->>'phase' = 'ended'
+      OR (
+        p_data->>'phase' = 'battle'
+        AND (
+          WITH roster_lengths AS (
+            SELECT CASE
+              WHEN jsonb_typeof(p_data->'combatants'->(p->>'id')) = 'array'
+                THEN jsonb_array_length(p_data->'combatants'->(p->>'id'))
+              ELSE 0
+            END AS len
+            FROM jsonb_array_elements(
+              CASE WHEN jsonb_typeof(p_data->'players') = 'array' THEN p_data->'players' ELSE '[]'::jsonb END
+            ) p
+          ),
+          bounds AS (
+            SELECT
+              count(*) FILTER (WHERE len > 0) AS ready_count,
+              min(len) FILTER (WHERE len > 0) AS min_ready,
+              count(*) AS total_players,
+              min(len) AS min_all
+            FROM roster_lengths
+          ),
+          target AS (
+            SELECT CASE
+              WHEN ready_count >= 2 THEN min_ready
+              WHEN total_players = 0 THEN 0
+              ELSE min_all
+            END AS total_rounds
+            FROM bounds
+          ),
+          resolved AS (
+            SELECT count(*) AS n
+            FROM jsonb_array_elements(p_data->'rounds') rd
+            WHERE rd#>>'{winner,id}' IS NOT NULL
+               OR rd->'draw' = 'true'::jsonb
+               OR jsonb_typeof(rd->'draw') = 'object'
+               OR jsonb_typeof(rd->'merge') = 'object'
+          )
+          SELECT target.total_rounds > 0 AND resolved.n >= target.total_rounds
+          FROM target, resolved
+        )
+      )
+    )
+$$;
+
+REVOKE ALL ON FUNCTION eights_private.classic_game_complete(jsonb) FROM PUBLIC, anon, authenticated;
+
+-- Changed: treat naturally completed Classic games in phase = 'battle' as finished via
+-- eights_private.classic_game_complete (started from 20261221000000_records_follow_the_player.sql).
+CREATE OR REPLACE FUNCTION eights_private.finished_games_with(p_kind text, p_id text, p_except text) RETURNS SETOF text
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$
+  SELECT r.id FROM public.rooms r
+  WHERE r.id <> p_except
+    AND (
+      eights_private.classic_game_complete(r.data)
+      OR (
+        r.data->>'mode' = 'brackets'
+        AND r.data->>'phase' = 'ended'
+        AND r.data->>'endedReason' = 'published'
+        AND r.data->>'cancelledAt' IS NULL
+        AND jsonb_typeof(r.data->'rounds') = 'array'
+        AND r.data->'rounds' <> '[]'::jsonb
+        AND NOT COALESCE((r.data->>'devMode')::boolean, false)
+        AND NOT COALESCE((r.data->>'endedEarly')::boolean, false)
+      )
+    )
+    AND CASE WHEN p_kind = 'playlist' THEN CASE WHEN r.data->>'mode' = 'brackets'
+        THEN r.data#>>'{settings,arenaSource}' IS DISTINCT FROM 'players' AND r.data#>>'{settings,playlistId}' = p_id
+        ELSE r.data#>>'{settings,arenaMode}' = 'playlist' AND r.data#>>'{settings,arenaConfig,playlistId}' = p_id END
+      WHEN p_kind = 'arena' THEN r.data->'rounds' @> jsonb_build_array(jsonb_build_object('arena', jsonb_build_object('id', p_id)))
+      ELSE r.data->'rounds' @> jsonb_build_array(jsonb_build_object('combatants', jsonb_build_array(jsonb_build_object('id', p_id))))
+        OR r.data->'rounds' @> jsonb_build_array(jsonb_build_object('evolution', jsonb_build_object('toId', p_id)))
+        OR r.data->'rounds' @> jsonb_build_array(jsonb_build_object('merge', jsonb_build_object('toId', p_id)))
+        OR EXISTS (SELECT FROM jsonb_each(COALESCE(NULLIF(r.data->'combatants', 'null'), '{}')) roster WHERE roster.value @> jsonb_build_array(jsonb_build_object('id', p_id))) END
+$$;
+
+DROP TRIGGER IF EXISTS publish_completed_game ON public.rooms;
+CREATE TRIGGER publish_completed_game AFTER UPDATE OF data ON public.rooms FOR EACH ROW
+  WHEN (eights_private.classic_game_complete(NEW.data) AND NOT eights_private.classic_game_complete(OLD.data))
+  EXECUTE FUNCTION eights_private.publish_completed_game();
+
+DROP TRIGGER IF EXISTS hold_publication ON public.rooms;
+CREATE TRIGGER hold_publication BEFORE UPDATE OF data ON public.rooms FOR EACH ROW
+  WHEN (eights_private.classic_game_complete(NEW.data) IS DISTINCT FROM eights_private.classic_game_complete(OLD.data))
+  EXECUTE FUNCTION eights_private.hold_publication();

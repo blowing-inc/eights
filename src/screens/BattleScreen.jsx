@@ -255,7 +255,7 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
     const updated = { ...r, rounds, arenaEvolutionOverride: { id: newId, snapshot: evolvedSnapshot } }
 
     // Classic publishing runs via the publish_completed_game trigger when the
-    // game ends (phase = 'ended').
+    // final round resolves (or when the room ends).
 
     await saveArenaVariant(updated, variant)
     setRoom(updated)
