@@ -1047,3 +1047,24 @@ export function resolveVotingPhase({ votes, voterCount, lockedVoterIds, phase, h
   return { outcome: 'co_award', winnerIds: leaders }
 }
 
+
+// A player's Classic record across rooms. A cancelled lobby or a draft whose rounds were never
+// decided is not a game anyone played, so it does not count. Brackets keep their own career.
+export function classicPlayerCareer(rooms, playerId) {
+  const career = { games: 0, wins: 0, losses: 0, draws: 0, trapsSet: 0, trapsTriggered: 0 }
+  for (const room of rooms || []) {
+    if (!room || room.devMode || room.mode === 'brackets') continue
+    if (!(room.players || []).some(p => p.id === playerId && !p.isBot)) continue
+    if ((room.rounds || []).some(rd => rd.winner || rd.draw)) career.games++
+    for (const c of room.combatants?.[playerId] || []) {
+      career.wins += c.wins || 0
+      career.losses += c.losses || 0
+      career.draws += c.draws || 0
+      if (c.trapTarget) {
+        career.trapsSet++
+        if (c.trapTriggered) career.trapsTriggered++
+      }
+    }
+  }
+  return career
+}

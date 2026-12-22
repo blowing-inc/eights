@@ -696,7 +696,9 @@ if (process.env.EIGHTS_TEST_ADMIN_PIN) {
     const incomplete = await client.functions.invoke('admin-action', { body: { action: 'link-guest', token: auth.data.token, params: {
       guestId: guestToLink.id, userId: host.id, ownerName: username, roomUpdates: [],
     } } })
-    assert.ok(incomplete.error)
+    // The admin is told to look again, not that the action failed.
+    assert.equal(incomplete.error?.context.status, 409)
+    assert.match((await incomplete.error.context.json()).error, /Refresh the preview/)
     assert.equal((await session(guestToLink)).id, guestToLink.id)
     assert.equal((await client.from('combatants').select('owner_id').eq('id', creationId).single()).data.owner_id, guestToLink.id)
     const preview = await client.from('rooms').select('id,revision', { count: 'exact' }).contains('data', { players: [{ id: guestToLink.id }] })

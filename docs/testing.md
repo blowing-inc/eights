@@ -21,7 +21,7 @@ Start here, then add whatever the diff shows is affected.
 
 | Change | Start with | Add when relevant |
 |---|---|---|
-| Game rules, lineage, awards, narrative | The matching `src/*.test.js`, plus `simulation` for `gameLogic.js` | `test:schema` and `test:stack` for outcomes or saved data. `mechanics.live.js` for draws, merges, evolutions or series |
+| Game rules, lineage, awards, narrative | The matching `src/*.test.js`, plus `simulation` for `gameLogic.js` | `test:integrity`, `test:schema` and `test:stack` for outcomes or saved data. `mechanics.live.js` for draws, merges, evolutions or series |
 | Voting, matchup or results UI | `matchup.pw.js`, `results.pw.js`, `round-editor.pw.js`, affected smoke tests | Visual and accessibility `-g matchup`. `resilience.live.js` for saves or live updates |
 | Navigation, `App.jsx`, joining, unsaved work | `roomNavigation.test.js`, `navigation.pw.js`, `workshop.pw.js` | `results.pw.js` for leaving a finished game. `resilience.live.js` for rejoining |
 | Workshop, sign-in, registration | `identity.test.js`, `workshop.pw.js`, `navigation.pw.js` | `test:stack` for identity, ownership or session changes |

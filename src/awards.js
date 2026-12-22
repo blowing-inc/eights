@@ -158,20 +158,8 @@ export function computeGameAutoAwards(room) {
   const scope = { layer: 'game', scopeId: room.id, scopeType: 'game' }
   const awards = []
 
-  // ── Per-player round tallies ─────────────────────────────────────────────
-  const tally = {}
-  for (const p of players) tally[p.id] = { wins: 0, losses: 0, name: p.name }
-
-  for (const round of resolvedRounds) {
-    if (round.winner) {
-      if (tally[round.winner.ownerId]) tally[round.winner.ownerId].wins++
-      for (const c of (round.combatants || []).filter(c => c.id !== round.winner.id)) {
-        if (tally[c.ownerId]) tally[c.ownerId].losses++
-      }
-    } else if (round.draw) {
-      // draws don't break undefeated; don't count as wins or losses
-    }
-  }
+  // The same wins and losses the standings show, so an award never contradicts them.
+  const tally = Object.fromEntries(computeSeriesStandings([room]).map(p => [p.playerId, { wins: p.wins, losses: p.losses, name: p.playerName }]))
 
   // most_wins
   const maxWins = Math.max(...Object.values(tally).map(p => p.wins))

@@ -1,6 +1,6 @@
 ﻿import { describe, it, expect, beforeEach } from 'vitest'
 import {
-  initials, playerColor, COLORS,
+  initials, playerColor, COLORS, classicPlayerCareer,
   BOT_COMBATANTS, BOT_BIOS, makeBotCombatants, makeBots,
   totalRoundsFor, matchupForRound,
   applyWinner, undoRound,
@@ -2554,4 +2554,30 @@ it('keeps series and season standings consistent with partial draw and merge sco
     { playerId: 'b', wins: 2, draws: 1, losses: 0 },
     { playerId: 'c', wins: 0, draws: 0, losses: 2 },
   ])
+})
+
+describe('classicPlayerCareer', () => {
+  const seat = (id, extra) => ({ id, name: id, ...extra })
+  const played = { id: 'A', players: [seat('ana'), seat('bot', { isBot: true })], rounds: [{ winner: { id: 'f1' } }],
+    combatants: { ana: [{ id: 'f1', wins: 1, losses: 0, trapTarget: 'x', trapTriggered: true }, { id: 'f2', losses: 1, draws: 1 }] } }
+  const drawn = { id: 'B', players: [seat('ana')], rounds: [{ draw: { combatantIds: ['f3'] } }], combatants: { ana: [{ id: 'f3', draws: 1, trapTarget: 'y' }] } }
+  const cancelledLobby = { id: 'C', phase: 'ended', cancelledAt: 1, players: [seat('ana')], rounds: [], combatants: {} }
+  const undecidedDraft = { id: 'D', phase: 'ended', players: [seat('ana')], rounds: [{ combatants: [{ id: 'f4' }] }], combatants: { ana: [{ id: 'f4' }] } }
+  const others = [
+    { id: 'E', players: [seat('zoe')], rounds: [{ winner: { id: 'z' } }], combatants: { zoe: [{ id: 'z', wins: 1 }] } },
+    { id: 'F', devMode: true, players: [seat('ana')], rounds: [{ winner: { id: 'f1' } }], combatants: { ana: [{ id: 'f1', wins: 5 }] } },
+    { id: 'G', mode: 'brackets', players: [seat('ana')], rounds: [{ winner: { id: 'f1' } }], combatants: {} },
+    null,
+  ]
+
+  it('counts only games with a decided round, and every result and trap the player drafted', () => {
+    expect(classicPlayerCareer([played, drawn, cancelledLobby, undecidedDraft, ...others], 'ana'))
+      .toEqual({ games: 2, wins: 1, losses: 1, draws: 2, trapsSet: 2, trapsTriggered: 1 })
+  })
+
+  it('gives a player who only sat in cancelled or undecided games no games', () => {
+    expect(classicPlayerCareer([cancelledLobby, undecidedDraft], 'ana')).toMatchObject({ games: 0, wins: 0 })
+    expect(classicPlayerCareer([played], 'bot')).toMatchObject({ games: 0 })
+    expect(classicPlayerCareer(undefined, 'ana')).toMatchObject({ games: 0 })
+  })
 })

@@ -347,6 +347,21 @@ describe('computeGameAutoAwards', () => {
     expect(sh.recipient_id).toBe('p2')
   })
 
+  it('counts merges, shared advances and partial draws as the standings do', () => {
+    const [a, b, c] = ['a', 'b', 'c'].map(owner => ({ id: 'f-' + owner, name: owner, ownerId: owner }))
+    const awards = computeGameAutoAwards({
+      id: 'G', players: [a, b, c].map(f => ({ id: f.ownerId, name: f.name })), combatants: {},
+      rounds: [
+        { combatants: [a, b, c], draw: { combatantIds: [a.id, b.id] }, drawOutcome: 'all_advance', merge: { fromIds: [a.id, b.id], toId: 'm' } },
+        { combatants: [a, b, c], draw: { combatantIds: [a.id, b.id] }, drawOutcome: 'all_advance' },
+        { combatants: [a, b, c], draw: { combatantIds: [b.id, c.id] } },
+      ],
+    })
+    const holders = type => awards.filter(award => award.type === type).map(award => award.recipient_id).sort()
+    // a: two wins, then left out of a partial draw. b: two wins and a draw. c: a loss and a draw.
+    expect([holders('most_wins'), holders('undefeated'), holders('shutout')]).toEqual([['a', 'b'], ['b'], ['c']])
+  })
+
   it('does not return shutout for a player who only drew', () => {
     const p1 = { id: 'p1', name: 'Alice', isBot: false }
     const p2 = { id: 'p2', name: 'Bob',   isBot: false }
