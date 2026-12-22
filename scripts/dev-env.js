@@ -17,6 +17,11 @@ export function pointsElsewhere(url) {
   return Boolean(url) && !placeholders.includes(url) && !isLocalUrl(url)
 }
 
+// Check both Vite's resolved URL and .env.local so a local shell variable cannot mask a hosted file.
+export function hasHostedFrontend(resolvedUrl, frontendText) {
+  return pointsElsewhere(resolvedUrl) || pointsElsewhere(parseEnv(frontendText).VITE_SUPABASE_URL)
+}
+
 // Keep every other line as the developer left it.
 export function setEnv(text, values) {
   let result = text

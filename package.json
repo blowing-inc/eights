@@ -28,7 +28,7 @@
     "test:authority": "node scripts/test-authority.js",
     "dev:setup": "node scripts/dev-stack.js setup",
     "supabase:start": "node scripts/dev-stack.js start",
-    "supabase:stop": "supabase stop",
+    "supabase:stop": "node scripts/dev-stack.js stop",
     "supabase:reset": "node scripts/dev-stack.js reset",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",

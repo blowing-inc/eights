@@ -1,6 +1,7 @@
 // The persistent local stack, on Docker or Podman. Only ever touches this computer.
 //   setup         create missing env files, start Supabase and connect the frontend
 //   start         start Supabase only
+//   stop          stop Supabase without deleting local data
 //   reset [--yes] delete the local database and files, then apply the migrations again
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -8,7 +9,7 @@ import { delimiter, dirname, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { loadEnv } from 'vite'
-import { addAdminSecrets, frontendValues, pointsElsewhere, setEnv } from './dev-env.js'
+import { addAdminSecrets, frontendValues, hasHostedFrontend, setEnv } from './dev-env.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const cli = resolve(root, 'node_modules/supabase/dist/supabase.js')
@@ -78,8 +79,8 @@ async function checkServices({ VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: k
 }
 
 async function setup() {
-  // Vite's own lookup, so shell variables and every .env variant count.
-  if (pointsElsewhere(loadEnv('development', root, 'VITE_').VITE_SUPABASE_URL)) {
+  // Vite's own lookup plus .env.local directly, so a local shell variable cannot mask a hosted file.
+  if (hasHostedFrontend(loadEnv('development', root, 'VITE_').VITE_SUPABASE_URL, read(frontendFile))) {
     throw new Error('VITE_SUPABASE_URL points to a hosted project. Remove it from your shell or .env files first. Nothing was changed.')
   }
   print('Starting Supabase with ' + findEngine() + '. The first run downloads several images.')
@@ -127,8 +128,11 @@ try {
   else if (command === 'start' && !args.length) {
     findEngine()
     supabase(...start)
+  } else if (command === 'stop' && !args.length) {
+    findEngine()
+    supabase('stop')
   } else if (command === 'reset') await reset(args)
-  else throw new Error('Usage: node scripts/dev-stack.js setup | start | reset [--yes]')
+  else throw new Error('Usage: node scripts/dev-stack.js setup | start | stop | reset [--yes]')
 } catch (error) {
   console.error('\n' + error.message)
   process.exitCode = 1

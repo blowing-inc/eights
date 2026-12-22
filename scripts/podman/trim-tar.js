@@ -8,10 +8,17 @@ export function trimTar(tar) {
   let offset = 0
   while (offset + block <= tar.length) {
     const header = tar.subarray(offset, offset + block)
-    if (header.every(byte => byte === 0)) return tar.subarray(0, offset + 2 * block)
-    const size = parseInt(header.toString('latin1', 124, 136), 8)
+    if (header.every(byte => byte === 0)) {
+      const next = offset + 2 * block
+      if (next <= tar.length && tar.subarray(offset + block, next).every(byte => byte === 0)) {
+        return tar.subarray(0, next)
+      }
+      return tar
+    }
+    const rawSize = header.toString('latin1', 124, 136)
+    const size = /^[0-7 \0]+$/.test(rawSize) ? parseInt(rawSize, 8) : NaN
     // Pass through anything unusual, such as sizes over 8 GB.
-    if (!Number.isSafeInteger(size)) return tar
+    if (!Number.isSafeInteger(size) || size < 0) return tar
     offset += block + Math.ceil(size / block) * block
   }
   return tar

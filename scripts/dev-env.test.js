@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseEnv } from 'node:util'
-import { addAdminSecrets, frontendValues, isLocalUrl, pointsElsewhere, setEnv } from './dev-env.js'
+import { addAdminSecrets, frontendValues, hasHostedFrontend, isLocalUrl, pointsElsewhere, setEnv } from './dev-env.js'
 
 const jwt = role => 'x.' + Buffer.from(JSON.stringify({ role })).toString('base64url') + '.x'
 const hosted = 'https://abcdefghijklmnopqrst.supabase.co'
@@ -16,6 +16,15 @@ describe('local targets', () => {
     expect(pointsElsewhere('not a url')).toBe(true)
     expect(pointsElsewhere('https://your-project-id.supabase.co')).toBe(false)
     expect(pointsElsewhere(undefined)).toBe(false)
+  })
+
+  it('spots a hosted project even when a local shell variable masks .env.local', () => {
+    const local = 'http://127.0.0.1:54321'
+    expect(hasHostedFrontend(local, `VITE_SUPABASE_URL=${hosted}\n`)).toBe(true)
+    expect(hasHostedFrontend(local, `export VITE_SUPABASE_URL=${hosted}\n`)).toBe(true)
+    expect(hasHostedFrontend(hosted, `VITE_SUPABASE_URL=${local}\n`)).toBe(true)
+    expect(hasHostedFrontend(local, `VITE_SUPABASE_URL=${local}\n`)).toBe(false)
+    expect(hasHostedFrontend(undefined, '')).toBe(false)
   })
 })
 

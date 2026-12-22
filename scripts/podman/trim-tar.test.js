@@ -22,3 +22,26 @@ it('passes through input it cannot read', () => {
   expect(trimTar(odd)).toBe(odd)
   expect(trimTar(Buffer.alloc(0))).toHaveLength(0)
 })
+
+function rawHeader(rawSize) {
+  const header = Buffer.alloc(512)
+  header.write('bad')
+  header.write(rawSize, 124, 'latin1')
+  return Buffer.concat([header, end])
+}
+
+it('passes through negative, non-octal, and blank sizes without looping', () => {
+  for (const rawSize of ['-1000\0', '00000000012x', '00000000089\0', '            ', '\0\0\0\0\0\0\0\0\0\0\0\0']) {
+    const tar = rawHeader(rawSize)
+    expect(trimTar(tar)).toBe(tar)
+  }
+})
+
+it('does not trim at a lone zero block', () => {
+  const file = entry('a', Buffer.from('hello'))
+  const atEof = Buffer.concat([file, Buffer.alloc(512)])
+  expect(trimTar(atEof)).toBe(atEof)
+
+  const nonZeroSecond = Buffer.concat([file, Buffer.alloc(512), Buffer.alloc(512, 0xaa), Buffer.alloc(1024)])
+  expect(trimTar(nonZeroSecond)).toBe(nonZeroSecond)
+})
