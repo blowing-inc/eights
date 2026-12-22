@@ -498,10 +498,18 @@ test.describe('The end', () => {
     await expect(button(page, 'Correct a round')).toHaveCount(0)
   })
 
+  test('Go to publishing scrolls to the host actions without sending anything', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const table = await serveBracket(page, review([]))
+    await button(page, 'Go to publishing').click()
+    await expect(button(page, 'Publish championship')).toBeInViewport()
+    expect(table.actions).toEqual([])
+  })
+
   test('a player reads the result but cannot change or publish it', async ({ page }) => {
     await serveBracket(page, { ...review([]), you: { id: 'p1', role: 'player', isHost: false, canHost: false, pick: null, writing: [] } })
     await expect(page.getByText('Waiting for the host to publish.')).toBeVisible()
-    for (const name of ['Publish championship', 'Correct a round', 'Open the vote']) await expect(button(page, name, false)).toHaveCount(0)
+    for (const name of ['Go to publishing', 'Publish championship', 'Correct a round', 'Open the vote']) await expect(button(page, name, false)).toHaveCount(0)
   })
 
   test('an early end is kept and the host can pick it up again', async ({ page }) => {
