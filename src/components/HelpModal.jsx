@@ -43,7 +43,7 @@ The host can correct any round until the championship is published. Titles and s
   },
   {
     title: 'Voting',
-    content: `Each round shows one combatant per player. Everyone votes for who they think should win. The host makes the final call. Two combatants can draw directly. With three or more, the host can choose who tied and whether they advance or merge, if enabled.
+    content: `Each round shows one combatant per player. Everyone votes for who they think should win. The host makes the final call. In a draw, the host chooses whether the tied combatants advance and, if enabled, whether they merge. With three or more, the host first chooses who tied.
 
 When confirming a winner, the host can choose to evolve them and give them a new name and updated bio to mark how the victory changed them.`
   },

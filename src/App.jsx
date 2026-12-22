@@ -11,6 +11,7 @@ import JoinRoom from './screens/JoinRoom.jsx'
 import PortraitEditor from './components/PortraitSheet.jsx'
 import PortraitQueue from './components/PortraitQueue.jsx'
 import { PageHeader } from './components/PageHeader.jsx'
+import Screen from './components/Screen.jsx'
 import { deferred } from './components/DeferredPart.jsx'
 import RoomAuthority from './components/RoomAuthority.jsx'
 import { revealedHistory, transformationRecord } from './revealedHistory.js'
@@ -122,7 +123,7 @@ function ArchiveDetail({ entry, back, open, draw, playerId, playerName, isSuperH
   const fighter = entry.page === 'fighter'
   const item = useRecord(entry, fighter ? getCombatant : getArena)
   if (item === undefined) return <p className="page-status" role="status">Loading...</p>
-  if (!item) return <div role="alert">This entry is unavailable. <button onClick={back}>Back</button></div>
+  if (!item) return <Screen title="Unavailable" onBack={back}><p role="alert" style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>This entry is unavailable.</p></Screen>
   const common = { playerId, isSuperHost, onBack: back }
   return fighter
     ? <GlobalCombatantDetail {...common} onDraw={draw} combatant={item} playerName={playerName} onViewCombatant={c => open('fighter', c.id, c)} />
@@ -162,7 +163,7 @@ const start = initialCode
 function Destination({ entry, load, back, children }) {
   const record = useRecord(entry, load)
   if (record === undefined) return <p className="page-status" role="status">Loading...</p>
-  return (record && children(record)) || <div role="alert">This entry is unavailable. <button onClick={back}>Back</button></div>
+  return (record && children(record)) || <Screen title="Unavailable" onBack={back}><p role="alert" style={{ fontSize: 14, color: 'var(--color-text-secondary)' }}>This entry is unavailable.</p></Screen>
 }
 
 export default function App({ initialActor, identity }) {
@@ -502,7 +503,7 @@ export default function App({ initialActor, identity }) {
     content = <CreateSeasonForm playerId={playerId} playerName={effectiveName} onBack={back} onCreate={s => replace('season', s.id)} />
   else if (screen === 'season' || (screen === 'create' && entry.id))
     content = <Destination key={entry.id} entry={entry} load={getSeason} back={back}>{season => {
-      if (season.owner_id !== playerId) return null
+      if (screen === 'create' && season.owner_id !== playerId) return null
       return screen === 'create' ? createRoom(season) :
         <SeasonDetail season={season} playerId={playerId} onBack={back} onStartSeries={s => open('create', s.id)} />
     }}</Destination>
@@ -533,7 +534,7 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'create')
     content = createRoom()
   else if (screen === 'join')
-    content = <JoinRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} initialCode={entry.id || ''} spectateMode={!!entry.watching} onJoined={r => enterGame(r)} onSpectated={r => enterGame(r, true)} onBack={back} onLogin={goAuth} openLobbies={openLobbies} onLobbies={() => open('lobbies')} />
+    content = <JoinRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} initialCode={entry.id || ''} spectateMode={!!entry.watching} onJoined={r => enterGame(r)} onSpectated={r => enterGame(r, true)} onViewSummary={r => open('summary', r.id, r)} onBack={back} onLogin={goAuth} openLobbies={openLobbies} onLobbies={() => open('lobbies')} />
   else if (inRoom && isBracket(room))
     content = <BracketsScreen key={room.id} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} isGuest={isGuest}
       holding={holding} sheet={sheet} showSheet={showSheet} onCloseSheet={back} manageRef={setManageSlot} onDraw={draw} onLogin={goAuth} onHome={goHome} onBack={leave}

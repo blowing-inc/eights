@@ -679,3 +679,110 @@ test('an original changed elsewhere is not overwritten from the Workshop or its 
   await expect(page.locator('textarea')).toHaveValue('Also blind')
   expect(saves).toEqual([2, 'eq.2'])
 })
+
+test('a season participant can open the season and see ballots without owner controls', async ({ page }) => {
+  const season = {
+    id: 'S1', name: 'Spring Season', owner_id: 'p1', owner_name: 'Owner',
+    status: 'ended', series_count: 1, series_played: 1, created_at: '2026-01-01T00:00:00Z',
+    players: [{ name: 'Owner' }, { name: 'Guest' }],
+    votes: { favoriteCombatantAwardId: 'A1', mostCreativeAwardId: 'A2' },
+  }
+  const room = {
+    id: 'RM1', code: 'RM1', seasonId: 'S1', phase: 'ended', createdAt: 12345678, rounds: [],
+    players: [{ id: 'p1', name: 'Owner' }, { id: 'p2', name: 'Guest' }], combatants: {},
+  }
+  const award = id => ({
+    id, type: 'favorite_combatant', layer: 'season', scope_id: 'S1', result: null, votes: [],
+    ballot_state: { phase: 'nomination', voters: { p1: 'Owner', p2: 'Guest' }, lockedVoterIds: [], nominees: [{ id: 'c1', name: 'Moss' }] },
+  })
+  await page.route('**/rpc/eights_session', route => route.fulfill({ json: { id: 'p2', username: 'Guest' } }))
+  await page.route('**/rest/v1/seasons?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    if (params.get('owner_id') === 'eq.p2') return route.fulfill({ json: [] })
+    if (params.get('id') === 'eq.S1') return route.fulfill({ json: season })
+    return route.fulfill({ json: [season] })
+  })
+  await page.route('**/rest/v1/rooms?*', route => route.fulfill({ json: [{ data: room }] }))
+  await page.route('**/rest/v1/awards?*', route => {
+    const id = new URL(route.request().url()).searchParams.get('id')?.replace(/^eq\./, '')
+    return route.fulfill({ json: id ? award(id) : [] })
+  })
+  await page.route('**/rest/v1/votes?*', route => route.fulfill({ json: [] }))
+
+  await page.reload()
+  await button(page, /The Chronicles/).click()
+  await button(page, /Seasons/).click()
+  await button(page, /Spring Season/).click()
+  await expect(heading(page, 'Spring Season')).toBeVisible()
+  await expect(page.getByText('This entry is unavailable.')).toHaveCount(0)
+  await expect(page.getByText('Favorite combatant of the season')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Moss' }).first()).toBeVisible()
+  for (const label of ['Start first series', 'Start next series', 'Close season early', 'Close ballot early', 'Season tone']) {
+    await expect(button(page, new RegExp(label))).toHaveCount(0)
+  }
+})
+
+test('an old link to an ended game offers the summary and eligible continuation', async ({ page }) => {
+  const rooms = {
+    DONE: { id: 'DONE', code: 'DONE', phase: 'ended', createdAt: 12345678, rounds: [], players: [{ id: 'p0', name: 'Robin' }], combatants: {} },
+    BEND: { id: 'BEND', code: 'BEND', mode: 'brackets', phase: 'ended', endedReason: 'early', createdAt: 12345678, rounds: [], players: [{ id: 'p0', name: 'Robin' }], settings: { fieldSize: 4, arenaCount: 2 } },
+    OLD1: { id: 'OLD1', code: 'OLD1', phase: 'ended', nextRoomId: 'NEXT', createdAt: 12345678, rounds: [], players: [{ id: 'p0', name: 'Robin' }], combatants: {} },
+    NEXT: { id: 'NEXT', code: 'NEXT', _revision: 1, host: 'p0', phase: 'draft', currentRound: 0, rounds: [], players: [{ id: 'p0', name: 'Robin' }], combatants: {}, settings: { rosterSize: 2 } },
+  }
+  let actor = 'p0'
+  let failNext = false
+  await page.route('**/rpc/eights_session', route => route.fulfill({ json: { id: actor, username: actor === 'p0' ? 'Robin' : 'Guest' } }))
+  await page.route('**/rpc/eights_bracket_view', route => {
+    const id = route.request().postDataJSON()?.p_room_id
+    return route.fulfill({ json: rooms[id] || null })
+  })
+  await page.route('**/rest/v1/rooms?*', route => {
+    const id = new URL(route.request().url()).searchParams.get('id')?.replace(/^eq\./, '')
+    if (failNext && id === 'NEXT') return route.fulfill({ status: 500, json: { message: 'server error' } })
+    const room = rooms[id]
+    return route.fulfill({ json: room ? [{ data: room }] : [] })
+  })
+
+  // Ended game without continuation: offers summary.
+  await page.goto('/?join=DONE')
+  await button(page, 'Join room').click()
+  await expect(page.getByText('This game has ended.')).toBeVisible()
+  await expect(button(page, 'Join the next game')).toHaveCount(0)
+  await button(page, 'See how it went').click()
+  await expect(heading(page, 'DONE')).toBeVisible()
+
+  // Spectator link to an ended Brackets game: opens BracketHistory summary.
+  await page.goto('/?spectate=BEND')
+  await button(page, 'Join room').click()
+  await expect(button(page, 'See how it went')).toBeVisible()
+  await button(page, 'See how it went').click()
+  await expect(page.getByText(/Ended early|No champion/i).first()).toBeVisible()
+
+  // Lookup failure on continuation surfaces a connection message while keeping summary.
+  failNext = true
+  await page.goto('/?join=OLD1')
+  await button(page, 'Join room').click()
+  await expect(page.getByText(/Could not check for the next game/)).toBeVisible()
+  await expect(button(page, 'See how it went')).toBeVisible()
+  await expect(button(page, 'Join the next game')).toHaveCount(0)
+  failNext = false
+
+  // Ended game with continuation where player had a seat: offers both and enters NEXT.
+  await page.goto('/?join=OLD1')
+  await button(page, 'Join room').click()
+  await expect(button(page, 'See how it went')).toBeVisible()
+  await button(page, 'Join the next game').click()
+  await expect.poll(() => page.evaluate(() => history.state.eights.id)).toBe('NEXT')
+
+  // Stranger holding an old link: hidden when continuation is closed, offered when open lobby.
+  actor = 'stranger'
+  await page.goto('/?join=OLD1')
+  await button(page, 'Join room').click()
+  await expect(button(page, 'See how it went')).toBeVisible()
+  await expect(button(page, 'Join the next game')).toHaveCount(0)
+
+  rooms.NEXT.phase = 'lobby'
+  await page.getByRole('status').getByRole('button', { name: 'Back' }).click()
+  await button(page, 'Join room').click()
+  await expect(button(page, 'Join the next game')).toBeVisible()
+})

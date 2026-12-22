@@ -405,6 +405,22 @@ test('a spectator keeps the last result when the game ends', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'Review', exact: true })).toBeVisible()
 })
 
+test('a two-combatant Classic draw opens What happens and allows merging', async ({ page }) => {
+  const table = createTable(buildRoom({ count: 2, settings: { allowDraws: true, allowMerges: true } }))
+  await table.seat(page, 'p0')
+  await button(page, /Declare draw/).click()
+  await expect(page.getByText('What happens?')).toBeVisible()
+  await expect(page.getByText('Who is drawing?')).toHaveCount(0)
+  await expect(button(page, '← Back')).toHaveCount(0)
+  expect(table.saves).toEqual([])
+  await button(page, 'All advance').click()
+  await expect(page.getByText('Merge into a new combatant?')).toBeVisible()
+  await button(page, '← Back').click()
+  await expect(page.getByText('What happens?')).toBeVisible()
+  await button(page, 'Neither advances').click()
+  await expect.poll(() => table.round().draw?.combatantIds).toHaveLength(2)
+})
+
 // Columns from docs/ui-refresh.md. One page per count covers every width.
 const columns = (count, width) => width < 768 ? (count === 3 ? 1 : 2) : [2, 4].includes(count) ? 2 : 3
 for (const count of [2, 3, 4, 6, 8]) {
