@@ -1092,6 +1092,7 @@ await check('JavaScript and SQL agree on every shared round-result case', async 
 
 // Every player-ID column in public and eights_private must either be moved during
 // an account merge or listed below with a reason it is not moved.
+// Adding a new entry here also requires seeding it in richHistory so traces() verifies it moves.
 const MERGED_PLAYER_ID_COLUMNS = {
   'public.combatants.owner_id': 'eights_admin_merge_users',
   'public.arenas.owner_id': 'eights_admin_merge_users',
@@ -1125,8 +1126,48 @@ const PLAYER_ID_COLUMN_EXCEPTIONS = {
   'public.combatants.removed_by': 'stores display username (actor_name), not a player ID',
   'public.votes.nominee_id': 'current ballot RPCs only nominate combatants, rounds, or arenas',
 }
+const NON_PLAYER_ID_COLUMNS = {
+  'eights_private.bracket_forms.room_id': 'room reference',
+  'eights_private.bracket_requests.request_id': 'client request idempotency key',
+  'eights_private.bracket_requests.room_id': 'room reference',
+  'eights_private.bracket_rounds.advance_id': 'advancing combatant reference',
+  'eights_private.bracket_rounds.arena_id': 'arena reference',
+  'eights_private.bracket_rounds.room_id': 'room reference',
+  'eights_private.bracket_slots.entity_id': 'combatant or arena reference',
+  'eights_private.bracket_slots.room_id': 'room reference',
+  'eights_private.bracket_work.slot_id': 'bracket slot reference',
+  'eights_private.brackets.room_id': 'room reference',
+  'eights_private.game_mvp_records.award_id': 'award reference',
+  'eights_private.game_mvp_records.combatant_id': 'combatant reference',
+  'eights_private.game_mvp_records.room_id': 'room reference',
+  'eights_private.guest_recovery.room_id': 'room reference',
+  'eights_private.host_assists.room_id': 'room reference',
+  'eights_private.host_watch.room_id': 'room reference',
+  'eights_private.portrait_drawings.combatant_id': 'combatant reference',
+  'eights_private.portrait_saves.combatant_id': 'combatant reference',
+  'eights_private.portrait_saves.request_id': 'client request idempotency key',
+  'eights_private.room_presence.room_id': 'room reference',
+  'eights_private.round_writers.room_id': 'room reference',
+  'eights_private.round_writers.round_id': 'round reference',
+  'eights_private.sessions.recovery_room_id': 'room reference',
+  'eights_private.withheld_creations.room_id': 'room reference',
+  'public.arena_playlist_slots.arena_id': 'arena reference',
+  'public.arena_playlist_slots.playlist_id': 'playlist reference',
+  'public.arena_reactions.arena_id': 'arena reference',
+  'public.arenas.parent_id': 'parent arena reference',
+  'public.arenas.root_id': 'root arena reference',
+  'public.awards.ballot_room_id': 'room reference',
+  'public.awards.scope_id': 'season, series, or room scope reference',
+  'public.combatant_groups.combatant_id': 'combatant reference',
+  'public.combatant_groups.group_id': 'group reference',
+  'public.combatant_portraits.combatant_id': 'combatant reference',
+  'public.room_invitations.room_id': 'room reference',
+  'public.seasons.league_id': 'league reference',
+  'public.users.favorite_combatant_id': 'combatant reference',
+  'public.votes.award_id': 'award reference',
+}
 const PLAYER_ID_COLUMN_PATTERN =
-  '(^|_)(user|owner|player|actor|author|assignee|voter|invitee|invited|submitted|added|identity|recipient|assistant|host|creator|created|updated|claimed|member|inducted|removed|nominee|writer|sender)(_id|_ids|_by)?$'
+  '(_id|_ids|_by)$|(^|_)(actor|author|assignee|owner|player|user|host)$'
 
 const findPlayerIdColumns = async (run = admin) => {
   return run(`
@@ -1160,25 +1201,34 @@ const findPlayerIdColumns = async (run = admin) => {
 }
 
 const unhandledPlayerIdColumns = columns =>
-  columns.filter(col => !Object.hasOwn(MERGED_PLAYER_ID_COLUMNS, col) && !Object.hasOwn(PLAYER_ID_COLUMN_EXCEPTIONS, col))
+  columns.filter(col =>
+    !Object.hasOwn(MERGED_PLAYER_ID_COLUMNS, col)
+    && !Object.hasOwn(PLAYER_ID_COLUMN_EXCEPTIONS, col)
+    && !Object.hasOwn(NON_PLAYER_ID_COLUMNS, col))
 
 await check('every player-ID column in public and eights_private is merged or has a documented exception', async () => {
   const discovered = await findPlayerIdColumns()
   const unhandled = unhandledPlayerIdColumns(discovered)
   assert.deepEqual(unhandled, [], `Unhandled player-ID column(s): ${unhandled.join(', ')}`)
   const discoveredSet = new Set(discovered)
-  const stale = [...Object.keys(MERGED_PLAYER_ID_COLUMNS), ...Object.keys(PLAYER_ID_COLUMN_EXCEPTIONS)].filter(col => !discoveredSet.has(col))
+  const stale = [
+    ...Object.keys(MERGED_PLAYER_ID_COLUMNS),
+    ...Object.keys(PLAYER_ID_COLUMN_EXCEPTIONS),
+    ...Object.keys(NON_PLAYER_ID_COLUMNS),
+  ].filter(col => !discoveredSet.has(col))
   assert.deepEqual(stale, [], `Stale player-ID registry entries: ${stale.join(', ')}`)
-  for (const [col, reason] of Object.entries(PLAYER_ID_COLUMN_EXCEPTIONS)) {
-    assert.ok(typeof reason === 'string' && reason.trim().length > 0, `Exception missing reason: ${col}`)
+  for (const [col, reason] of [...Object.entries(PLAYER_ID_COLUMN_EXCEPTIONS), ...Object.entries(NON_PLAYER_ID_COLUMNS)]) {
+    assert.ok(typeof reason === 'string' && reason.trim().length > 0, `Entry missing reason: ${col}`)
   }
-  // Prove that adding a new unhandled player-ID column fails the check.
+  // Prove that adding new unhandled player-ID columns fails the check.
   const probe = harness.open()
   await probe.send('BEGIN;')
   try {
-    await probe.send('CREATE TABLE eights_private._merge_probe (player_id text);')
+    await probe.send('CREATE TABLE eights_private._merge_probe (guest_id text, approved_by text);')
     const withProbe = await findPlayerIdColumns(q => probe.rows(q))
-    assert.ok(unhandledPlayerIdColumns(withProbe).includes('eights_private._merge_probe.player_id'), 'probe column must be detected as unhandled')
+    const unhandledProbe = unhandledPlayerIdColumns(withProbe)
+    assert.ok(unhandledProbe.includes('eights_private._merge_probe.guest_id'), 'guest_id probe column must be detected as unhandled')
+    assert.ok(unhandledProbe.includes('eights_private._merge_probe.approved_by'), 'approved_by probe column must be detected as unhandled')
   } finally {
     await probe.send('ROLLBACK;')
   }
