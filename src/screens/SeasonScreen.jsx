@@ -99,9 +99,10 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
     getAwardsForScope(season.id, 'season').then(setSeasonAwards).catch(() => setAwardError('Could not load season awards. Reopen the season to retry.'))
   }, [season.id, season.status])
 
-  useUnsavedWork(toneEnabled !== !!season.tone ||
+  const isOwner = playerId === season.owner_id
+  useUnsavedWork(isOwner && (toneEnabled !== !!season.tone ||
     JSON.stringify(toneTags) !== JSON.stringify(season.tone?.tags || []) ||
-    tonePremise !== (season.tone?.premise || ''))
+    tonePremise !== (season.tone?.premise || '')))
 
   async function handleSaveTone() {
     setSavingTone(true)
@@ -141,9 +142,9 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
   const seriesItems = seasonRooms ? groupRoomsForHistory(seasonRooms).filter(i => i.type === 'series') : []
   const standaloneItems = seasonRooms ? groupRoomsForHistory(seasonRooms).filter(i => i.type === 'standalone') : []
 
-  const canStartFirst = season.status === 'active' && !hasRooms
-  const canStartNext  = season.status === 'active' && allEnded && season.series_played < season.series_count
-  const canCloseEarly = season.status === 'active' && (allEnded || !hasRooms)
+  const canStartFirst = isOwner && season.status === 'active' && !hasRooms
+  const canStartNext  = isOwner && season.status === 'active' && allEnded && season.series_played < season.series_count
+  const canCloseEarly = isOwner && season.status === 'active' && (allEnded || !hasRooms)
 
   const firstDate = seasonRooms && hasRooms
     ? new Date(Math.min(...seasonRooms.map(r => r.createdAt))).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
