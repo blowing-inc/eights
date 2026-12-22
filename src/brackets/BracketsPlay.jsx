@@ -1,36 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import ArenaPanel from '../components/ArenaPanel.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import MatchupGrid from '../components/MatchupGrid.jsx'
 import { ChatCard, RoundEvents, RoundLayout } from '../components/RoundLayout.jsx'
 import { RoundResult } from '../components/RoundRecord.jsx'
 import SpectatorList from '../components/SpectatorList.jsx'
+import { useArenaReaction, useCombatantGroups } from '../hooks/useRoundTable.js'
 import { civilWars } from '../matchup.js'
-import { deleteArenaReaction, getArenaReaction, getGroupsForCombatants, upsertArenaReaction } from '../supabase.js'
 import { Button, Confirm, EndEarly, Problem } from './Bits.jsx'
 import { bracketVoting, isResolved, nextRound, roundName, stageName } from './bracketLayout.js'
 import Decision, { ChooseWriter, Pending, hasPendingResult } from './Decision.jsx'
 import { useActions } from './useActions.js'
 import Writing from './Writing.jsx'
-
-function useArenaLike(arenaId, playerId) {
-  const [like, setLike] = useState(null)
-  const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    if (!arenaId) return
-    let active = true
-    getArenaReaction(arenaId, playerId).then(found => { if (active) setLike(found) })
-    return () => { active = false }
-  }, [arenaId, playerId])
-  async function react(value) {
-    setBusy(true)
-    if (like === value) await deleteArenaReaction(arenaId, playerId)
-    else await upsertArenaReaction(arenaId, playerId, value)
-    setLike(like === value ? null : value)
-    setBusy(false)
-  }
-  return { reaction: like, busy, onReact: react }
-}
 
 export function RoundRecord({ view, round, showSheet, open, titled }) {
   return <RoundResult room={view} round={round} voting={bracketVoting(round, view.players)} isHistory showSheet={showSheet} open={open} titled={titled} />
@@ -90,15 +71,8 @@ export default function BracketsPlay({ view, act, playerId, presentIds, manageRe
   const isPlayer = you.role === 'player'
   const voting = round && bracketVoting(round, view.players)
   const next = nextRound(rounds.filter(r => r.id !== round?.id || r.status === 'affected'))
-  const [groups, setGroups] = useState({})
-  const ids = round?.combatants.map(c => c.id).join()
-  useEffect(() => {
-    if (!ids) return
-    let active = true
-    getGroupsForCombatants(ids.split(',')).then(found => { if (active) setGroups(found) })
-    return () => { active = false }
-  }, [ids])
-  const arenaLike = useArenaLike(round?.arena?.id, playerId)
+  const groups = useCombatantGroups(round?.combatants)
+  const arenaLike = useArenaReaction(round?.arena?.id, playerId)
   const send = (action, payload) => run(action, payload)
   // Votes and reactions name the matchup they are for, so a late one is refused.
   const pick = combatantId => votes.run('pick', { roundId: round.id, voteNumber: round.voteNumber, combatantId: you.pick === combatantId ? null : combatantId })

@@ -17,7 +17,7 @@ vi.mock('../components/AvatarWithHover.jsx', () => ({ default: ({ player }) => <
 vi.mock('../components/Pill.jsx', () => ({ default: ({ children }) => <span>{children}</span> }))
 vi.mock('../components/DevBanner.jsx', () => ({ default: () => <div>DevBanner</div> }))
 vi.mock('../components/RoundChat.jsx', () => ({ default: () => <div>RoundChat</div> }))
-vi.mock('../components/EvolutionForm.jsx', () => ({ default: () => <div>EvolutionForm</div> }))
+vi.mock('../components/WritingForm.jsx', () => ({ default: () => <div>WritingForm</div> }))
 vi.mock('../components/ConnectionStatus.jsx', () => ({ default: () => <div>ConnectionStatus</div> }))
 vi.mock('../portraitStore.js', () => ({ usePortrait: () => null, usePortraits: ids => ids.map(() => null) }))
 vi.mock('../components/SpectatorList.jsx', () => ({ default: () => <div>SpectatorList</div> }))

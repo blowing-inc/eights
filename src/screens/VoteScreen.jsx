@@ -1,118 +1,21 @@
-import { ChevronDown, ChevronUp, FlaskConical, X } from 'lucide-react'
+import { FlaskConical, X } from 'lucide-react'
 import { PageBack } from '../components/PageHeader.jsx'
-import { confirmLeave, useUnsavedWork } from '../navigation.js'
+import { confirmLeave } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
 import DevBanner from '../components/DevBanner.jsx'
-import EvolutionForm from '../components/EvolutionForm.jsx'
+import { ActionButton } from '../components/ConfirmPrompt.jsx'
+import WritingForm from '../components/WritingForm.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
-import { btn, inp } from '../styles.js'
+import { btn } from '../styles.js'
 import MatchupGrid from '../components/MatchupGrid.jsx'
 import ArenaPanel from '../components/ArenaPanel.jsx'
 import { ChatCard, RoundEvents, RoundHeading, RoundLayout } from '../components/RoundLayout.jsx'
 import OwnCombatants from '../components/OwnCombatants.jsx'
-import { sget, sset, pickRound, saveRoomVariant, subscribeToRoom, checkCombatantNameExists, getCombatant, trackRoomPresence, getArenaReaction, upsertArenaReaction, deleteArenaReaction, getGroupsForCombatants } from '../supabase.js'
+import { useArenaReaction, useCombatantGroups } from '../hooks/useRoundTable.js'
+import { sget, sset, pickRound, saveRoomVariant, subscribeToRoom, checkCombatantNameExists, getCombatant, trackRoomPresence } from '../supabase.js'
 import ContextStrip from '../components/ContextStrip.jsx'
 import { uid, canEditCombatant, simulateGameToEnd, applyWinner, applyDraw, applyMerge, toggleReaction, normalizeRoomSettings, buildEvolutionRound, resolveAllAdvanceSelection, totalRoundsFor } from '../gameLogic.js'
 import { civilWars, sprungTrap, votingStatus } from '../matchup.js'
-
-// Form for naming a merged combatant. Used both by the host (inline) and
-// by the primary owner when the host delegates. Parent bios are shown as
-// collapsible reference cards, collapsed by default.
-function MergeForm({ parents, primaryOwnerName, hostIsOwner, error, submitting, onSubmit, onDelegate, onBack, onCancel, cancelLabel = 'Cancel' }) {
-  const [name,      setName]      = useState('')
-  const [bio,       setBio]       = useState('')
-  const [mergeNote, setMergeNote] = useState('')
-  const [expanded,  setExpanded]  = useState({})
-  useUnsavedWork(Boolean(name || bio || mergeNote))
-
-  return (
-    <div style={{ padding: '12px 16px 14px', borderTop: '0.5px solid var(--color-border-tertiary)' }}>
-      <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', margin: '0 0 10px' }}>
-        Name the merged combatant
-      </p>
-
-      {/* Parent bio reference cards — collapsed by default */}
-      {parents.length > 0 && (
-        <div style={{ marginBottom: 10 }}>
-          {parents.map(c => (
-            <div key={c.id} style={{ marginBottom: 6, border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
-              <button
-                aria-expanded={!!expanded[c.id]} onClick={() => setExpanded(prev => ({ ...prev, [c.id]: !prev[c.id] }))}
-                style={{ width: '100%', background: 'var(--color-background-tertiary)', border: 'none', padding: '8px 12px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: 'var(--color-text-secondary)' }}
-              >
-                <span>{c.name}</span>
-                {expanded[c.id] ? <ChevronUp /> : <ChevronDown />}
-              </button>
-              {expanded[c.id] && (
-                <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--color-text-secondary)', background: 'var(--color-background-secondary)' }}>
-                  {c.bio || <em style={{ color: 'var(--color-text-tertiary)' }}>No bio</em>}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginBottom: 3 }}>Name (required)</div>
-      <input
-        style={{ ...inp(), margin: '0 0 4px', borderColor: error ? 'var(--color-border-danger)' : undefined }}
-        value={name}
-        onChange={e => setName(e.target.value)}
-        placeholder="What are they called now?"
-        autoFocus
-      />
-      {error && (
-        <p style={{ fontSize: 12, color: 'var(--color-text-danger)', margin: '0 0 8px', lineHeight: 1.4 }}>{error}</p>
-      )}
-
-      <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginBottom: 3 }}>Bio</div>
-      <textarea
-        style={{ ...inp(), margin: '0 0 8px', resize: 'vertical', height: 96, width: '100%' }}
-        value={bio}
-        onChange={e => setBio(e.target.value)}
-        placeholder="What did the combination produce?"
-      />
-
-      <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginBottom: 3 }}>Table note <span style={{ fontStyle: 'italic' }}>(optional)</span></div>
-      <textarea
-        style={{ ...inp(), margin: '0 0 10px', resize: 'vertical', height: 64, width: '100%' }}
-        value={mergeNote}
-        onChange={e => setMergeNote(e.target.value)}
-        placeholder="What was the table's reaction?"
-      />
-
-      {!hostIsOwner && onDelegate && (
-        <button
-          onClick={() => { if (confirmLeave()) onDelegate() }}
-          style={{ ...btn('ghost'), width: '100%', fontSize: 13, marginBottom: 8 }}
-        >
-          Let {primaryOwnerName || 'the owner'} write it
-        </button>
-      )}
-
-      <div style={{ display: 'flex', gap: 8, marginBottom: onBack ? 6 : 0 }}>
-        <button
-          onClick={() => onSubmit(name.trim(), bio.trim(), mergeNote.trim() || null)}
-          disabled={!name.trim() || submitting}
-          style={{ ...btn('primary'), flex: 1, fontSize: 13, padding: '9px' }}
-        >
-          {submitting ? 'Checking…' : 'Confirm merge ⚡'}
-        </button>
-        <button onClick={() => { if (confirmLeave()) onCancel() }} style={{ ...btn('ghost'), fontSize: 13, padding: '9px 14px' }}>
-          {cancelLabel}
-        </button>
-      </div>
-      {onBack && (
-        <button
-          onClick={() => { if (confirmLeave()) onBack() }}
-          style={{ ...btn('ghost'), width: '100%', fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 6 }}
-        >
-          ← Back
-        </button>
-      )}
-    </div>
-  )
-}
 
 export default function VoteScreen({ room, review, showSheet, playerId, setRoom, isAssistant, onResult, onViewPlayer, onHome, isGuest, onLogin, onDraw, manageRef }) {
   const [simulating, setSimulating] = useState(false)
@@ -128,9 +31,6 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
   const [hostOnline,       setHostOnline]       = useState(null)   // null = not yet synced; false = host absent
   const [presentIds,       setPresentIds]       = useState([])
   const [voteNudgeDone,    setVoteNudgeDone]    = useState(false)  // one-time guest nudge after first pick
-  const [arenaReaction,    setArenaReaction]    = useState(null)   // 'like' | 'dislike' | null
-  const [arenaReacting,    setArenaReacting]    = useState(false)
-  const [combatantGroups,  setCombatantGroupsState] = useState({})  // { [combatantId]: [{ id, name }] }
 
   // Draw / merge flow state machine.
   // null                                                           — no flow in progress
@@ -166,30 +66,8 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
   }, [room.id, room.host, playerId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const arenaId = round?.arena?.id
-
-  useEffect(() => {
-    if (!arenaId || !playerId) { setArenaReaction(null); return }
-    getArenaReaction(arenaId, playerId).then(setArenaReaction)
-  }, [arenaId, playerId])
-
-  useEffect(() => {
-    if (!round?.combatants?.length) return
-    const ids = round.combatants.map(c => c.id)
-    getGroupsForCombatants(ids).then(setCombatantGroupsState)
-  }, [round?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  async function handleArenaReaction(value) {
-    if (!arenaId || !playerId || arenaReacting) return
-    setArenaReacting(true)
-    if (arenaReaction === value) {
-      await deleteArenaReaction(arenaId, playerId)
-      setArenaReaction(null)
-    } else {
-      await upsertArenaReaction(arenaId, playerId, value)
-      setArenaReaction(value)
-    }
-    setArenaReacting(false)
-  }
+  const { reaction: arenaReaction, busy: arenaReacting, onReact: handleArenaReaction } = useArenaReaction(arenaId, playerId)
+  const combatantGroups = useCombatantGroups(round?.combatants)
 
   // ── Voting ────────────────────────────────────────────────────────────────
 
@@ -632,7 +510,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
             </button>
           </div>
           <button onClick={() => setEvolveFlow(null)} style={{ ...btn('ghost'), width: '100%', fontSize: 12, color: 'var(--color-text-tertiary)' }}>
-            Cancel
+            Never mind
           </button>
         </div>
       )}
@@ -640,13 +518,17 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       {/* Evolve: writing form (host writes) */}
       {isHost && evolvingCombatant && evolveFlow.stage === 'writing' && (
         <div className="round-panel">
-          <EvolutionForm
+          <WritingForm
             key={evolvingCombatant.id}
-            winner={evolvingCombatant}
-            onSubmit={(name, bio) => handleEvolution(evolvingCombatant.id, name, bio, playerId)}
-            onCancel={() => { setEvolveFlow(null); setEvolveError(null) }}
+            kind="evolution"
+            from={evolvingCombatant}
+            autoFocus
             error={evolveError}
-            submitting={evolveSubmitting}
+            busy={evolveSubmitting}
+            onBack={evolvingCombatant.ownerId !== playerId ? () => { setEvolveFlow({ stage: 'pending', combatantId: evolvingCombatant.id }); setEvolveError(null) } : null}
+            cancelLabel="Never mind"
+            onSubmit={({ name, bio }) => handleEvolution(evolvingCombatant.id, name || evolvingCombatant.name, bio, playerId)}
+            onCancel={() => { setEvolveFlow(null); setEvolveError(null) }}
           />
         </div>
       )}
@@ -674,13 +556,15 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
             <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2 }}>The host wants to know — how did this change <strong>{ownerPromptWinner.name}</strong>?</div>
             <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginTop: 4 }}>Decline to keep the win without an evolution.</div>
           </div>
-          <EvolutionForm
-            winner={ownerPromptWinner}
-            onSubmit={(name, bio) => handleEvolution(evolutionPending.winnerId, name, bio, playerId)}
-            onCancel={() => { skipEvolution(evolutionPending.winnerId); setEvolveError(null) }}
-            cancelLabel="Decline evolution"
+          <WritingForm
+            kind="evolution"
+            from={ownerPromptWinner}
+            autoFocus
             error={evolveError}
-            submitting={evolveSubmitting}
+            busy={evolveSubmitting}
+            cancelLabel="Decline evolution"
+            onSubmit={({ name, bio }) => handleEvolution(evolutionPending.winnerId, name || ownerPromptWinner.name, bio, playerId)}
+            onCancel={() => { skipEvolution(evolutionPending.winnerId); setEvolveError(null) }}
           />
         </div>
       )}
@@ -739,7 +623,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
               Next →
             </button>
             <button onClick={() => setDrawFlow(null)} style={{ ...btn('ghost'), flex: 1, fontSize: 13, padding: '8px' }}>
-              Cancel
+              Never mind
             </button>
           </div>
         </div>
@@ -778,11 +662,11 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
               onClick={() => setDrawFlow({ step: 1, selectedIds: drawFlow.selectedIds })}
               style={{ ...btn('ghost'), width: '100%', fontSize: 12, color: 'var(--color-text-tertiary)', marginBottom: 4 }}
             >
-              ← Back
+              Back
             </button>
           )}
           <button onClick={() => setDrawFlow(null)} style={{ ...btn('ghost'), width: '100%', fontSize: 12, color: 'var(--color-text-tertiary)' }}>
-            Cancel
+            Never mind
           </button>
         </div>
       )}
@@ -812,10 +696,10 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
             onClick={() => setDrawFlow({ step: 2, selectedIds: drawFlow.selectedIds })}
             style={{ ...btn('ghost'), width: '100%', fontSize: 12, color: 'var(--color-text-tertiary)', marginBottom: 4 }}
           >
-            ← Back
+            Back
           </button>
           <button onClick={() => setDrawFlow(null)} style={{ ...btn('ghost'), width: '100%', fontSize: 12, color: 'var(--color-text-tertiary)' }}>
-            Cancel
+            Never mind
           </button>
         </div>
       )}
@@ -852,10 +736,10 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
               onClick={() => setDrawFlow({ step: 3, selectedIds: drawFlow.selectedIds })}
               style={{ ...btn('ghost'), width: '100%', fontSize: 12, color: 'var(--color-text-tertiary)', marginBottom: 4 }}
             >
-              ← Back
+              Back
             </button>
             <button onClick={() => setDrawFlow(null)} style={{ ...btn('ghost'), width: '100%', fontSize: 12, color: 'var(--color-text-tertiary)' }}>
-              Cancel
+              Never mind
             </button>
           </div>
         )
@@ -867,14 +751,20 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
         const primaryOwner    = room.players.find(p => p.id === drawFlow.primaryOwnerId)
         const hostIsOwner     = drawFlow.primaryOwnerId === playerId
         return (
-          <MergeForm
-            parents={parents}
-            primaryOwnerName={primaryOwner?.name || ''}
-            hostIsOwner={hostIsOwner}
+          <WritingForm
+            kind="merge"
+            from={parents}
+            showTableNote
+            autoFocus
             error={mergeError}
-            submitting={mergeSubmitting}
-            onSubmit={(name, bio, note) => handleMerge(drawFlow.selectedIds, drawFlow.primaryOwnerId, name, bio, note, playerId)}
-            onDelegate={() => pushMergeToOwner(drawFlow.selectedIds, drawFlow.primaryOwnerId)}
+            busy={mergeSubmitting}
+            cancelLabel="Never mind"
+            extraAction={!hostIsOwner ? (
+              <ActionButton wide onClick={() => { if (confirmLeave()) pushMergeToOwner(drawFlow.selectedIds, drawFlow.primaryOwnerId) }}>
+                Let {primaryOwner?.name || 'the owner'} write it
+              </ActionButton>
+            ) : null}
+            onSubmit={({ name, bio, note }) => handleMerge(drawFlow.selectedIds, drawFlow.primaryOwnerId, name, bio, note || null, playerId)}
             onBack={() => setDrawFlow({ step: 4, selectedIds: drawFlow.selectedIds, primaryOwnerId: drawFlow.primaryOwnerId })}
             onCancel={() => { setDrawFlow(null); setMergeError(null) }}
           />
@@ -905,17 +795,16 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
               <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-info)' }}>⚡ Your combatants are merging</div>
               <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2 }}>The host wants you to name the merged combatant.</div>
             </div>
-            <MergeForm
-              parents={parents}
-              primaryOwnerName={room.players.find(p => p.id === playerId)?.name || ''}
-              hostIsOwner={true}
+            <WritingForm
+              kind="merge"
+              from={parents}
+              showTableNote
+              autoFocus
               error={mergeError}
-              submitting={mergeSubmitting}
-              onSubmit={(name, bio, note) => handleMerge(mergeOwnerPrompt.fromIds, mergeOwnerPrompt.primaryOwnerId, name, bio, note, playerId)}
-              onDelegate={null}
-              onBack={null}
-              onCancel={() => skipMerge(mergeOwnerPrompt.fromIds)}
+              busy={mergeSubmitting}
               cancelLabel="Decline — all just win"
+              onSubmit={({ name, bio, note }) => handleMerge(mergeOwnerPrompt.fromIds, mergeOwnerPrompt.primaryOwnerId, name, bio, note || null, playerId)}
+              onCancel={() => skipMerge(mergeOwnerPrompt.fromIds)}
             />
           </div>
         )

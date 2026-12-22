@@ -1060,3 +1060,13 @@ export function classicPlayerCareer(rooms, playerId) {
   }
   return career
 }
+
+/**
+ * Normalizes an arena in either shape (Workshop row or round snapshot).
+ */
+export function arenaText(arena) {
+  return {
+    description: arena?.description ?? arena?.bio ?? '',
+    houseRules: arena?.houseRules ?? arena?.rules ?? '',
+  }
+}
