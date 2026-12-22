@@ -503,6 +503,7 @@ test.describe('The end', () => {
     const table = await serveBracket(page, review([]))
     await button(page, 'Go to publishing').click()
     await expect(button(page, 'Publish championship')).toBeInViewport()
+    await expect(page.getByRole('group', { name: 'Publishing' })).toBeFocused()
     expect(table.actions).toEqual([])
   })
 

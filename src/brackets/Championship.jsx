@@ -117,7 +117,7 @@ export function ChampionshipReview({ view, act, playerId, showSheet, onOpenRound
   return <div className="bk-page" data-wide="true">
     <header className="bk-head"><h2>Championship review</h2>
       <p>{isHost ? 'Read it back before it goes into The Chronicles. You can still correct anything.' : 'The host is checking the record before it goes into The Chronicles.'}</p>
-      {isHost && <div className="bk-row"><Button kind="quiet" onClick={() => publishRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Go to publishing</Button></div>}
+      {isHost && <div className="bk-row"><Button kind="quiet" onClick={() => { publishRef.current?.scrollIntoView({ block: 'start' }); publishRef.current?.focus({ preventScroll: true }) }}>Go to publishing</Button></div>}
     </header>
     {repair && <section className="bk-panel" data-tone="warning" aria-label="Rounds to repair"><h3>{roundName(repair, view.settings.fieldSize)} needs a result</h3>
       {isHost && repair.combatants.length === 2 ? <Decision key={repair.id} view={view} round={repair} send={run} busy={busy} problem={problem} mode="revise" />
@@ -132,7 +132,7 @@ export function ChampionshipReview({ view, act, playerId, showSheet, onOpenRound
     {(canHost || awards.length > 0) && <section className="bk-stack" aria-label="Awards"><div><h3>Awards</h3>{canHost && <p className="bk-note">All optional. Skip straight to publishing if the table is done.</p>}</div>
       <ul className="bk-ballots">{BALLOTS.map(([type, label, hint]) => <Ballot key={type} {...{ type, label, hint, view, playerId, run, busy, onPendingChange }} award={awards.find(a => a.type === type)} />)}</ul></section>}
     {!isWritingProblem && <Problem problem={problem} onDismiss={dismiss} />}
-    {isHost ? <div className="bk-stack bk-host" ref={publishRef}>
+    {isHost ? <div className="bk-stack bk-host" ref={publishRef} tabIndex={-1} role="group" aria-label="Publishing">
       <div className="bk-row">
         <Button kind="primary" disabled={Boolean(blocked || busy)} onClick={() => setPublishing(true)}>Publish championship</Button>
         {publishing && <Modal label="Publish this championship?" onDismiss={() => setPublishing(false)}>
