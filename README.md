@@ -141,7 +141,7 @@ Run `npm run test:coverage`, `npm run test:review`, `npm run lint`, `npm audit` 
 
 Run `npm test -- simulation` for 500 seeded two-game series. They also run under `npm test` and coverage. To replay a failure, use the seed printed in the test name, for example `npm test -- simulation -t "series seed 42$"`. The final dollar sign matches the end of the seed.
 
-The simulation varies 2?8 players, 3?12 roster slots, rule switches, sitting out, draft retries, traps, round outcomes and undo. It checks the game logic against independently counted results, verifies which fighters and variants should publish, then follows the champions into a second draft and checks series history. These in-memory tests use no accounts or network. The multiplayer rehearsal below exercises the UI and actual database writes.
+The simulation varies 2–8 players, 3–12 roster slots, rule switches, sitting out, draft retries, traps, round outcomes and undo. It checks the game logic against independently counted results, verifies which fighters and variants should publish, then follows the champions into a second draft and checks series history. These in-memory tests use no accounts or network. The multiplayer rehearsal below exercises the UI and actual database writes.
 
 ### Phone performance
 

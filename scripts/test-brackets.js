@@ -1641,9 +1641,16 @@ await check('a live edit and a Workshop save never overwrite each other', async 
 await check('a host’s bracket-only bio does not get in its owner’s way', async () => {
   const table = await playing()
   const { id, host, people } = table
-  const round = await next(table)
-  const rows = await Promise.all(round.combatants.map(c => stats(c.id)))
-  const row = rows.find(r => r.owner_id !== host.id)
+  let round = await next(table)
+  let rows = await Promise.all(round.combatants.map(c => stats(c.id)))
+  let row = rows.find(r => r.owner_id !== host.id)
+  if (!row) {
+    // Round 1 paired both host combatants together; advance to Round 2 for a non-host entry.
+    await host.now(id, 'resolve', { roundId: round.id, winnerId: round.combatants[0].id })
+    round = await next(table)
+    rows = await Promise.all(round.combatants.map(c => stats(c.id)))
+    row = rows.find(r => r.owner_id !== host.id)
+  }
   if (!row) return assert.fail('the round needs a combatant the host does not own')
   const owner = people.find(p => p.id === row.owner_id)
   const opened = (await owner.view(id)).you.bios[row.id]
@@ -1652,7 +1659,7 @@ await check('a host’s bracket-only bio does not get in its owner’s way', asy
   assert.deepEqual([now.version, now.bio], [opened.version, row.bio], 'the original did not move')
   await register(owner, `Owner ${id}`)
   await workshopSave(owner, await stats(row.id), 'Owner words')
-  assert.equal(bioIn(byNumber(await host.view(id), 1), row.id), 'House words')
+  assert.equal(bioIn(byNumber(await host.view(id), round.number), row.id), 'House words')
   await editBio(owner, table, round, row.id, 'Settled words', 'House words')
   assert.deepEqual([(await stats(row.id)).bio, (await stats(row.id)).bio_history.map(h => h.bio)], ['Settled words', [row.bio, 'Owner words']])
 })

@@ -4,7 +4,7 @@ These principles apply to every feature decision. When in doubt, refer back here
 
 **Canonical terminology:** `docs/glossary.md` is the single source of truth for all game layer names, entity names, UI destination names, and lifecycle states. When this file conflicts with the glossary, the glossary wins.
 
-**Planned features and open tickets:** `docs/backlog.md` — read this before picking up any issue not already in the GitHub tracker. Contains open bugs, settings/admin items, the draw+merge design spec, and the full release roadmap (1.1.x–1.6.x).
+**Planned features and open tickets:** `docs/backlog.md` — holds design context for future game modes, deferred post-MVP plans, the draw+merge design spec, and the historical release roadmap. GitHub issues are the source of truth for open tasks.
 
 **Testing:** `docs/testing.md` — the canonical policy for choosing, running and reporting checks. When this file conflicts with it on testing, the testing policy wins.
 
@@ -15,13 +15,13 @@ These principles apply to every feature decision. When in doubt, refer back here
 The app is a record of something that happened between real people. Every feature should contribute to a story that can be read back.
 
 - Round outcomes, combatant histories, reactions, votes, and player moments are the **substance** — not decoration. Surface them.
-- UI copy, structure, and flow should feel like chapters of a tournament, not screens of an app.
+- UI copy, structure, and flow should feel like chapters of a game or series, not screens of an app.
 - When adding a feature, ask: *does this make the story richer, or does it add noise?*
 - The ticker messages, bot personality, combatant bios — these are part of the voice. Maintain that voice.
 
 ## Data Conservative
 
-The goal is that years from now, you and your friends can look at a completed tournament and reconstruct the full drama of it.
+The goal is that years from now, you and your friends can look at a completed game or series and reconstruct the full drama of it.
 
 - **Don't throw things away.** Undo is better than delete. Soft-end is better than hard-wipe. History is better than nothing.
 - Preserve: reactions, picks, round order, combatant lineage, player names, bios, timestamps.
@@ -94,7 +94,7 @@ The Cast is the public face of the game's accumulated culture. A stranger who ne
 
 The codebase should be readable by someone who didn't write it — including future contributors with no prior context.
 
-- **Pure functions for game logic.** `gameLogic.js` and `adminLogic.js` have no Supabase imports, no side effects, no React. All meaningful logic lives there and is unit-testable in isolation.
+- **Pure functions for game logic.** Core logic lives in pure, side-effect-free modules with no Supabase imports and no React, unit-testable in isolation. The covered pure modules listed in `vite.config.js` are `gameLogic.js`, `lineage.js`, `awards.js`, `narrative.js`, `matchup.js`, `bracketRules.js`, `bracketStory.js`, `brackets/bracketLayout.js`, `portraits.js`, `portraitSave.js`, `deferred.js`, and `adminLogic.js`.
 - **Thin screens.** React components handle display and user interaction. They call pure functions and Supabase helpers — they don't contain business logic inline.
 - **Test what matters.** Every pure function should have tests. UI components don't need unit tests by default, apart from the smoke tests below. Browser, visual and accessibility checks cover UI changes according to [their risk](docs/testing.md). If logic drifts into a component, move it to `gameLogic.js` first, then test it.
   - *Exception — settings-gate smoke tests:* A small number of screen-level tests are intentional. These don't test rendering behavior; they verify that a room setting (e.g. `allowEvolutions`, `allowDraws`) wires through to the expected conditional UI. The gate logic lives in the component and can't be tested in isolation without mocking away the point. Keep these tests scoped to one `describe` per screen, clearly labeled, and limited to `renderToStaticMarkup` + `toContain` assertions — no interaction, no state transitions.
@@ -108,7 +108,9 @@ The codebase should be readable by someone who didn't write it — including fut
   `ContextStrip` (context visibility paths), `CombatantCard` (portrait,
   placeholder and Then/Now paths), `MatchupGrid` (portrait treatment, voting
   and spectator paths), `ArenaPanel` (absent and partial arenas), `RoundResult` (outcomes, and what stays
-  private at the table), `RoomAuthority` (who can transfer the game host), `Career` (champion, lineage and no-bracket paths). Add to this list when a new
+  private at the table), `RoomAuthority` (who can transfer the game host), `Career` (champion, lineage and no-bracket paths), and
+  `Brackets` (`src/brackets/Brackets.test.jsx`: `BracketTree`, `Decision`,
+  `Pending`, `Champions`, and `BracketHistory`). Add to this list when a new
   component qualifies — do not add tests simply because a component is complex.
   Smoke tests run with the unit tests. Coverage thresholds apply only to the pure
   modules listed in `vite.config.js`.
@@ -120,19 +122,19 @@ The codebase should be readable by someone who didn't write it — including fut
 
 ---
 
-## Draft Roster is Immutable
+## Draft Roster is Immutable (Classic)
 
-Once a draft is locked in, the roster for that tournament is fixed for every round.
+In Classic, once a draft is locked in, the roster for that game is fixed for every round. (In Brackets, winners advance in their evolved or merged form into later stages of the same bracket.)
 
-- An evolution is a **record and a heritage signal** — it documents what happened and carries the variant forward into the next battle's draft. It is not a mid-game roster change.
-- The evolved variant does **not** enter play until the next heritage "next battle" draft, where it becomes a prerequisite combatant for the owner.
-- In a standalone game with no next battle, the evolution is still recorded — it becomes part of the round's story and the combatant's permanent history.
-- No round outcome may alter the combatants fighting in any other round of the same tournament.
+- An evolution is a **record and a heritage signal** — it documents what happened and carries the variant forward into the next game's draft. It is not a mid-game roster change.
+- The evolved variant does **not** enter play until the next heritage "next game" draft, where it becomes a prerequisite combatant for the owner.
+- In a standalone game with no next game, the evolution is still recorded — it becomes part of the round's story and the combatant's permanent history.
+- No round outcome may alter the combatants fighting in any other round of the same Classic game.
 
 | Situation | Principle in action |
 |---|---|
 | Host confirms evolution mid-game | Record it on the round; do not replace original in future round slots |
-| Heritage next battle draft | Variant appears as prevWinner prerequisite via `applyActiveFormMap` |
+| Heritage next game draft | Variant appears as prevWinner prerequisite via `applyActiveFormMap` |
 | Standalone game with evolution | Evolution narrative appears in history; variant exists in The Cast but never fought in that game |
 
 ---
@@ -159,7 +161,7 @@ Every screen and flow must have a clear way out. Players and hosts should never 
 
 ## What this app is
 
-A lightweight, offline-assisted tournament tool for friends. Not a platform. Not a product. A shared artifact — the kind of thing you open years later and it still makes sense.
+A lightweight, offline-assisted game tool for friends. Not a platform. Not a product. A shared artifact — the kind of thing you open years later and it still makes sense.
 
 Keep it small. Keep it whole.
 

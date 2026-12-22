@@ -342,7 +342,7 @@ export function canEditCombatant(ownerId, playerId, hostId) {
 // ─── Ephemeral badges ─────────────────────────────────────────────────────────
 
 /**
- * Derives ephemeral system badges from a combatant's in-game battle record.
+ * Derives ephemeral system badges from a combatant's in-game round record.
  * Not stored — computed fresh from the combatant's battles array each render.
  *
  * Returns an array of badge objects, each with a `type` and optional fields:
@@ -561,7 +561,7 @@ export function undoRound(room, round) {
   if (!round?.winner && !round?.draw && !round?.merge) return combatants
 
   // Pre-PR rounds could score multiple copies (including benched copies). When
-  // battle entries exist for this round, reverse every copy that was scored.
+  // round entries exist for this round, reverse every copy that was scored.
   const hasBattleRecords = Object.values(combatants).some(
     list => Array.isArray(list) && list.some(c => (c.battles || []).some(b => b.roundId === round.id))
   )
@@ -621,7 +621,7 @@ export function undoRound(room, round) {
 // ─── Merge evolution ─────────────────────────────────────────────────────────
 
 /**
- * Applies wins to all N merge parent combatants and appends their battle records.
+ * Applies wins to all N merge parent combatants and appends their round records.
  * Does NOT create the merged combatant — that is handled by the caller via
  * createVariantCombatant. Does NOT mutate the input — returns a new deep-copied map.
  */
@@ -738,7 +738,7 @@ export function toggleReaction(playerReactions, playerId, combatantId, emoji) {
 
 /**
  * Returns true if the just-confirmed round is the final one, meaning all
- * combatants should be published to the global bestiary.
+ * combatants should be published to The Cast.
  */
 export function isFinalRound(room) {
   const total = totalRoundsFor(room)

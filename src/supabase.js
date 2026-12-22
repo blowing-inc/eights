@@ -535,7 +535,7 @@ export async function getPlayerRoomStats(playerId) {
   } catch (e) { console.error('getPlayerRoomStats exception', e); return null }
 }
 
-// ─── Global combatants (bestiary) ────────────────────────────────────────────
+// ─── Global combatants (The Cast) ────────────────────────────────────────────
 
 // Create or update name/bio only — never clobbers stats
 export async function upsertGlobalCombatant({ id, name, bio, ownerId, ownerName }) {

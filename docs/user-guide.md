@@ -63,6 +63,7 @@ Choose **Classic** or **Brackets** first. The settings below are for Classic. Se
 | Setting | Description |
 |---|---|
 | Roster size (3–12, default 8) | How many combatants each player drafts. This determines the number of rounds — one round per combatant slot. |
+| Open lobby | Makes the lobby visible in the public browser on **Join a room** so friends can join without typing a code. |
 | Allow spectators | People can join with a spectate link and watch without playing. They can react during deliberation. |
 | Anonymous combatants | Hides the owner's name on each combatant card during the voting round. Useful if you want voting to be purely on the combatant, not the player. |
 | Blind voting | The voting screen hides picker names until all human players have picked. |
@@ -70,12 +71,13 @@ Choose **Classic** or **Brackets** first. The settings below are for Classic. Se
 | Allow evolutions | When off, the Evolve option is hidden after wins. Winners are confirmed as-is. Evolutions are a fun ceremony — turn this off for faster games. |
 | Allow draws | When off, the host can only confirm a winner each round — no draw option. |
 | Allow merges | When draws are on, combatants that draw can merge into a new combined form. Turn this off to keep draws simple. |
+| Arenas | Choose **None**, **Single**, **Random pool** (`Standard`, `Wacky`, `League`, or `Fan favourites`), or a **Playlist** from The Workshop. You can also turn on **Arena evolution** so the host can evolve the arena after a round. |
 
 Once the room is created, share the 4-character code or use the copy-link buttons to invite players and spectators.
 
 ### Joining a Room
 
-Tap "Join a room" and enter the room code. If the game is already in progress, you may be offered a spectate option instead of joining as a player.
+Tap "Join a room" and enter the room code, or browse **Open lobbies** (sortable by **Familiar**, **Players**, or **Newest**). If the game is already in progress, you may be offered a spectate option instead of joining as a player.
 
 You can also join via a shared link, which will pre-fill the code.
 
@@ -146,6 +148,10 @@ Each round shows one combatant per player. Choose **Vote** on your favorite. Tap
 Small drawings appear on the cards once every combatant in the round has one. Until then, a picture icon marks the cards with a drawing inside.
 
 Blind voting shows only how many players have picked until all human players have picked. The host decides the result. If a save fails, check the current round and your saved pick before trying again.
+
+### Arenas
+
+When a game uses arenas, each round snapshots its arena (name, description, and optional house rules) below the matchup. Editing an arena later does not rewrite past rounds. Players can like or dislike an arena after playing in it. If **Arena evolution** is enabled, the host can evolve the current arena after a round resolves; previous rounds keep the form that was played and future rounds use the new form.
 
 ### Draws and merges
 
@@ -231,7 +237,7 @@ Evolution is the narrative heart of the game. When the host confirms a winner, t
 
 - A new entry in The Cast — the evolved variant is a distinct combatant with its own win/loss record, reactions, and bio
 - A permanent evolution record on the round — storing who evolved from whom, what opponent caused it, and the game it happened in
-- The original keeps its bio and its own battle record. A new form does not overwrite earlier round snapshots.
+- The original keeps its bio and its own round record. A new form does not overwrite earlier round snapshots.
 
 ### What evolution does not do
 
@@ -275,9 +281,22 @@ If you hosted a completed game, you'll see a "Continue series" callout in the ga
 
 The series owner can end the series from a continuation draft. Completed games stay in history. Transferring a game does not grant that control.
 
+### Seasons
+
+Tap **Seasons ↗** inside **The Chronicles** to group multiple series into one run. Create a season with a player list and target series count, then start each series between runs (with an optional season tone). The season screen tracks cumulative standings, automatic awards, and voted season awards when the season closes. A season cannot be closed mid-series.
+
 ---
 
-## The Cast
+## The Archive
+
+Tap **The Archive** from the home screen to browse the world your games have built:
+- **The Cast** — every published combatant, its record, reactions, bio history, lineage, and awards
+- **Groups** — named collectives, member lists, and combined records (shared membership in a matchup flags a rivalry)
+- **Arenas** — published arenas, filterable by tag and preset pool, with likes/dislikes and update history
+- **Tags** — browse tags across combatants, groups, and arenas
+- **Hall of Fame** — published combatants inducted by a Super Host
+
+### The Cast
 
 The Cast shows published combatants. The Workshop also lets registered players prepare creations in the Stash. Stashing keeps a creation out of the usual public lists. Its data remains readable through the API, except for creations Brackets is keeping secret.
 
@@ -313,6 +332,18 @@ Tap any combatant to see their full profile:
 
 ---
 
+## The Workshop
+
+Logged-in players can tap **The Workshop** to prepare creations ahead of time. Everything starts in your **Stash** until you publish it:
+- **Combatants** — name, bio, tags, group memberships, and optional portrait drawing
+- **Groups** — named collectives with member lists
+- **Arenas** — name, description, optional house rules, and tags
+- **Playlists** — ordered lists of arenas for round-by-round delivery in Classic or Brackets
+
+Stashed creations appear in your own draft autocomplete (never in other players' suggestions). A stashed combatant, arena, or playlist used in a completed Classic game auto-publishes when the game finishes. In Brackets, creations enter your Stash immediately on submit and return there hidden if sent back during review.
+
+---
+
 ## Spectators
 
 If the host allowed spectators, a separate share link is available in the lobby. Spectators join via that link and see:
@@ -331,5 +362,6 @@ Spectators can react to combatants during deliberation. They cannot draft, cast 
 |---|---|
 | Game host | Start the draft, remove players, force-start an incomplete draft, run rounds, undo a result, issue or revoke guest recovery, transfer hosting and end the game. |
 | Acting Super Host | Start the draft from the lobby, start rounds, settle votes and close an open MVP ballot while the host is absent. The original host retains the seat. In Brackets they run rounds and ballots only. |
+| Super Host (curation) | Merge duplicate tags, edit published combatant tags and Hall of Fame status, manage eligible group memberships, and update arena tags and preset pools. |
 | Series, season or league owner | Manage their own layer. Series and season ballots stay with that layer's owner. |
 | Admin | Grant or revoke Super Host status, reset a PIN, link guest history and correct records. |

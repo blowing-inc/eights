@@ -1,20 +1,29 @@
 # Eights fresh deployment checklist
 
-For the operator of a private friends-only game. Use an empty Supabase project for first installation. The shared Cloudflare Pages project serves the SPA. A separate Worker build is also available.
+For the operator of a private friends-only game. Use an empty Supabase project for first installation. Any static SPA host (such as Vercel, configured with `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and SPA fallback to `index.html`) can serve the frontend. The shared Cloudflare Pages project and a separate Worker build are also documented below.
 
 ## 1. Before going online
 
 - [ ] Record the release commit, operator, intended Supabase project reference, Cloudflare account, Worker name and domain. Keep secrets out of this record.
-- [ ] Use the Node version in [the runtime pin](../.nvmrc), Docker and a clean checkout. Run the following from the repository root. The final command is a dry run.
+- [ ] Use the Node version in [the runtime pin](../.nvmrc), Docker and a clean checkout. Run the following from the repository root. `npm run deploy:check` is a Cloudflare dry run; run `test:stack`, `test:playthrough` and `test:portraits` one at a time, and run `test:perf` alone.
 
 ```sh
 npm ci
 npm run lint
 npm run test:coverage
 npm run test:review
-npm audit
+npm audit --audit-level=high
+npm run build
 npm run test:schema
+npm run test:integrity
+npm run test:brackets
+npm run test:browser
+npm run test:visual
+npm run test:a11y
+npm run test:perf
 npm run test:stack
+npm run test:playthrough
+npm run test:portraits
 npm run deploy:check
 ```
 
@@ -32,7 +41,7 @@ npx supabase login
 npx supabase db push --remote=NEW_PROJECT_REF --dry-run
 ```
 
-- [ ] Expect [the baseline](../supabase/migrations/20261217000000_fresh_install.sql) and any later reviewed migrations. Stop if the target has existing game objects, conflicting history or unexpected changes. Leave `legacy-migrations/` alone. For the approved empty project, apply the reviewed list once.
+- [ ] Expect [the baseline](../supabase/migrations/20261217000000_fresh_install.sql) followed by all later reviewed timestamped migrations in `supabase/migrations/` (applied in order). Stop if the target has existing game objects, conflicting history or unexpected changes. Leave `legacy-migrations/` alone. For the approved empty project, apply the reviewed list once.
 
 ```sh
 npx supabase db push --remote=NEW_PROJECT_REF
