@@ -4,6 +4,7 @@ import FighterAutocomplete from '../components/FighterAutocomplete.jsx'
 import LiveCombatantCard from '../components/LiveCombatantCard.jsx'
 import PortraitEditor from '../components/PortraitSheet.jsx'
 import { draftSlot, heldPortraits, useHeldPortraits } from '../heldPortraits.js'
+import { arenaText } from '../gameLogic.js'
 import { useUnsavedWork } from '../navigation.js'
 import { Button, Confirm, Problem } from './Bits.jsx'
 import { useActions, useAutosave } from './useActions.js'
@@ -15,8 +16,8 @@ const STATUS = {
   approved: ['Approved', 'It is in the field. Keep it to yourself.'],
 }
 
-// An arena in either shape: a Workshop row or a saved entry.
-export const arenaText = arena => ({ description: arena.description ?? arena.bio ?? '', houseRules: arena.houseRules ?? arena.rules ?? '' })
+// Re-export the shared normalizer for existing bracket callers.
+export { arenaText }
 
 export function EntryCard({ kind, entry, children }) {
   if (kind === 'combatant') return <LiveCombatantCard combatant={entry}>{children}</LiveCombatantCard>

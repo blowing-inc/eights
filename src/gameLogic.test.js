@@ -1,6 +1,6 @@
 ﻿import { describe, it, expect, beforeEach } from 'vitest'
 import {
-  initials, playerColor, COLORS, classicPlayerCareer,
+  arenaText, computeCombatantRivalries, initials, playerColor, COLORS, classicPlayerCareer,
   BOT_COMBATANTS, BOT_BIOS, makeBotCombatants, makeBots,
   totalRoundsFor, matchupForRound,
   applyWinner, undoRound,
@@ -2602,5 +2602,91 @@ describe('classicPlayerCareer', () => {
     expect(classicPlayerCareer([cancelledLobby, undecidedDraft], 'ana')).toMatchObject({ games: 0, wins: 0 })
     expect(classicPlayerCareer([played], 'bot')).toMatchObject({ games: 0 })
     expect(classicPlayerCareer(undefined, 'ana')).toMatchObject({ games: 0 })
+  })
+})
+
+describe('arenaText', () => {
+  it('reads either round snapshot or Workshop row fields', () => {
+    expect(arenaText({ description: 'Foggy dock', houseRules: 'No fire' })).toEqual({ description: 'Foggy dock', houseRules: 'No fire' })
+    expect(arenaText({ bio: 'Sunny roof', rules: 'Wind blows' })).toEqual({ description: 'Sunny roof', houseRules: 'Wind blows' })
+    expect(arenaText({ description: 'Only desc' })).toEqual({ description: 'Only desc', houseRules: '' })
+    expect(arenaText(null)).toEqual({ description: '', houseRules: '' })
+    expect(arenaText(undefined)).toEqual({ description: '', houseRules: '' })
+  })
+})
+
+describe('computeCombatantRivalries', () => {
+  const f = (id, name = id.toUpperCase()) => ({ id, name })
+
+  it('records 2-player wins and losses', () => {
+    const rooms = [{ rounds: [{ combatants: [f('a', 'Alpha'), f('b', 'Beta')], winner: f('a', 'Alpha') }] }]
+    expect(computeCombatantRivalries(rooms, 'a')).toEqual([{ opponentName: 'Beta', wins: 1, losses: 0, draws: 0 }])
+    expect(computeCombatantRivalries(rooms, 'b')).toEqual([{ opponentName: 'Alpha', wins: 0, losses: 1, draws: 0 }])
+  })
+
+  it('does not record losses between two non-winners in 3+ player rounds', () => {
+    const round = { combatants: [f('a'), f('b'), f('c')], winner: f('a') }
+    const rooms = [{ rounds: [round] }]
+    expect(computeCombatantRivalries(rooms, 'a')).toEqual([
+      { opponentName: 'B', wins: 1, losses: 0, draws: 0 },
+      { opponentName: 'C', wins: 1, losses: 0, draws: 0 },
+    ])
+    expect(computeCombatantRivalries(rooms, 'b')).toEqual([{ opponentName: 'A', wins: 0, losses: 1, draws: 0 }])
+  })
+
+  it('handles full draws, legacy draw:true, and full all_advance draws', () => {
+    const rooms = [{
+      rounds: [
+        { combatants: [f('a'), f('b')], draw: { combatantIds: ['a', 'b'] } },
+        { combatants: [f('a'), f('b')], draw: true },
+        { combatants: [f('a'), f('b')], draw: { combatantIds: ['a', 'b'] }, drawOutcome: 'all_advance' },
+      ],
+    }]
+    expect(computeCombatantRivalries(rooms, 'a')).toEqual([{ opponentName: 'B', wins: 0, losses: 0, draws: 3 }])
+  })
+
+  it('handles partial draws (no_advance and all_advance) and excludes loser-vs-loser', () => {
+    const partialDraw = { combatants: [f('a'), f('b'), f('c'), f('d')], draw: { combatantIds: ['a', 'b'] } }
+    const partialAdvance = { combatants: [f('a'), f('b'), f('c'), f('d')], draw: { combatantIds: ['a', 'b'] }, drawOutcome: 'all_advance' }
+    const rooms = [{ rounds: [partialDraw, partialAdvance] }]
+    expect(computeCombatantRivalries(rooms, 'a')).toEqual([
+      { opponentName: 'B', wins: 0, losses: 0, draws: 2 },
+      { opponentName: 'C', wins: 2, losses: 0, draws: 0 },
+      { opponentName: 'D', wins: 2, losses: 0, draws: 0 },
+    ])
+    expect(computeCombatantRivalries(rooms, 'c')).toEqual([
+      { opponentName: 'A', wins: 0, losses: 2, draws: 0 },
+      { opponentName: 'B', wins: 0, losses: 2, draws: 0 },
+    ])
+  })
+
+  it('handles merge rounds by drawing parents together and omitting left-out combatants', () => {
+    const merge = {
+      combatants: [f('a'), f('b'), f('c')],
+      draw: { combatantIds: ['a', 'b'] },
+      drawOutcome: 'all_advance',
+      merge: { fromIds: ['a', 'b'] },
+    }
+    const rooms = [{ rounds: [merge] }]
+    expect(computeCombatantRivalries(rooms, 'a')).toEqual([{ opponentName: 'B', wins: 0, losses: 0, draws: 1 }])
+    expect(computeCombatantRivalries(rooms, 'c')).toEqual([])
+  })
+
+  it('ignores devMode, unpublished brackets, and unresolved rounds, includes published brackets, and sorts descending', () => {
+    const rooms = [
+      { devMode: true, rounds: [{ combatants: [f('a'), f('z')], winner: f('a') }] },
+      { mode: 'brackets', phase: 'review', rounds: [{ combatants: [f('a'), f('z')], winner: f('a') }] },
+      { mode: 'brackets', phase: 'ended', endedReason: 'published', rounds: [{ combatants: [f('a'), f('c')], winner: f('c') }] },
+      { rounds: [
+        { combatants: [f('a'), f('b')], winner: null },
+        { combatants: [f('a'), f('c')], winner: f('a') },
+        { combatants: [f('a'), f('b')], winner: f('a') },
+      ] },
+      null,
+    ]
+    expect(computeCombatantRivalries(rooms, 'a')).toEqual([
+      { opponentName: 'C', wins: 1, losses: 1, draws: 0 },
+      { opponentName: 'B', wins: 1, losses: 0, draws: 0 },
+    ])
   })
 })

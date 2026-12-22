@@ -263,13 +263,9 @@ button.matchup-change:hover { border-color: currentColor; }
 .round-actions > .round-button { min-height: var(--control-height); }
 .round-notice[data-tone=danger] { color: var(--color-text-danger); background: var(--color-background-danger); border-color: var(--color-border-danger); }
 .round-notice[data-tone=danger] p { color: inherit; }
-.round-notice .round-decide { margin-top: var(--space-3); }
-.round-notice[data-tone=danger] .round-decide button { flex: 1 1 120px; }
-.round-notice[data-tone=danger] .round-decide button:first-child { color: var(--color-background-primary); background: var(--color-text-danger); border-color: var(--color-text-danger); }
+/* Layout resets when shared ActionUI panels sit inside Round containers. */
+:is(.round-panel, .round-delegated) .ui-panel { border: 0; border-radius: 0; }
 .round-reveal { display: flex; flex-direction: column; gap: var(--space-2); }
-.round-form { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
-.round-form label { font-size: var(--text-sm); color: var(--color-text-secondary); }
-.round-form :is(input, textarea) { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; resize: vertical; }
 /* Corrections stay reachable without competing with the next round. */
 .round-corrections { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-2); }
 .round-corrections:empty { display: none; }

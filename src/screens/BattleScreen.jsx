@@ -2,7 +2,8 @@ import { PageBack } from '../components/PageHeader.jsx'
 import { Suspense, lazy, useState, useEffect, useRef } from 'react'
 import { RoundResult } from '../components/RoundRecord.jsx'
 import RevealButton from '../components/RevealButton.jsx'
-import { useUnsavedWork } from '../navigation.js'
+import { ConfirmPanel } from '../components/ConfirmPrompt.jsx'
+import WritingForm from '../components/WritingForm.jsx'
 import DevBanner from '../components/DevBanner.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { ChatCard, RoundHeading, RoundLayout } from '../components/RoundLayout.jsx'
@@ -16,45 +17,6 @@ import { totalRoundsFor, uid, canUndoLastRound, undoRound, normalizeRoomSettings
 const VotingPanel = lazy(() => import('../components/VotingPanel.jsx').catch(() => ({
   default: () => <p role="alert">Could not load the ballot. Check your connection, then reload Eights.</p>,
 })))
-
-// Inline form for evolving the current arena after a round resolves.
-// Pre-fills house rules from the parent arena; name and description start blank.
-function ArenaEvolveForm({ currentArena, onSubmit, onCancel, error, submitting }) {
-  const [name,       setName]       = useState('')
-  const [description, setDescription] = useState('')
-  const [houseRules,  setHouseRules]  = useState(currentArena.houseRules || '')
-  useUnsavedWork(Boolean(name || description || houseRules !== (currentArena.houseRules || '')))
-
-  return <div className="round-panel round-form">
-    <p>How did <strong>{currentArena.name}</strong> change?</p>
-    <label>New name (required)
-      <input value={name} onChange={e => setName(e.target.value)} placeholder="What is this arena called now?" autoFocus />
-    </label>
-    {error && <p role="alert">{error}</p>}
-    <label>Description (required)
-      <textarea rows={3} value={description} onChange={e => setDescription(e.target.value)} placeholder="What's different about this version?" />
-    </label>
-    <label>House rules (optional)
-      <textarea rows={2} value={houseRules} onChange={e => setHouseRules(e.target.value)} placeholder="Any rule changes for this form?" />
-    </label>
-    <div className="round-decide">
-      <button type="button" onClick={() => onSubmit(name.trim(), description.trim(), houseRules.trim() || null)}
-        disabled={!name.trim() || !description.trim() || submitting}>{submitting ? 'Saving…' : 'Save evolution 🏟️'}</button>
-      <button type="button" onClick={onCancel}>Cancel</button>
-    </div>
-  </div>
-}
-
-// A question before something the host cannot easily take back.
-function Confirm({ yes, onYes, onNo, children }) {
-  return <div className="round-notice" data-tone="danger">
-    {children}
-    <div className="round-decide">
-      <button type="button" onClick={onYes}>{yes}</button>
-      <button type="button" onClick={onNo}>Cancel</button>
-    </div>
-  </div>
-}
 
 export default function BattleScreen({ room, review, showSheet, playerId, setRoom, isAssistant, onVote, onChronicles, onHome, onNextGame, onRejoinNextGame, onDraw, manageRef }) {
   const [confirmUndo, setConfirmUndo] = useState(false)
@@ -209,58 +171,63 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
   async function handleArenaEvolution(newName, newDescription, newHouseRules) {
     setArenaEvolving(true)
     setArenaEvolveError(null)
-    const r = await sget('room:' + room.id)
-    if (!r) { setArenaEvolving(false); return }
+    try {
+      const r = await sget('room:' + room.id, { throwOnError: true })
+      if (!r) return
 
-    const rdIdx = r.currentRound - 1
-    const rd = r.rounds[rdIdx]
-    if (!rd?.arena) { setArenaEvolving(false); return }
+      const rdIdx = r.currentRound - 1
+      const rd = r.rounds[rdIdx]
+      if (!rd?.arena) return
 
-    // Fetch parent from DB for accurate lineage (snapshot doesn't carry root_id/generation)
-    const parentRow = await getArena(rd.arena.id)
+      // Fetch parent from DB for accurate lineage (snapshot doesn't carry root_id/generation)
+      const parentRow = await getArena(rd.arena.id)
 
-    const newId = uid()
-    const hostPlayer = r.players.find(p => p.id === r.host)
-    const rootId     = parentRow?.root_id || rd.arena.id
-    const generation = (parentRow?.generation || 0) + 1
-    const bornFrom   = { gameCode: r.code, roundNumber: rd.number, seriesId: r.seriesId || null }
+      const newId = uid()
+      const hostPlayer = r.players.find(p => p.id === r.host)
+      const rootId     = parentRow?.root_id || rd.arena.id
+      const generation = (parentRow?.generation || 0) + 1
+      const bornFrom   = { gameCode: r.code, roundNumber: rd.number, seriesId: r.seriesId || null }
 
-    const variant = {
-      id: newId,
-      name: newName,
-      bio: newDescription,
-      rules: newHouseRules || '',
-      tags: parentRow?.tags || rd.arena.tags || [],
-      ownerId: r.host,
-      ownerName: hostPlayer?.name || '',
-      rootId, parentId: rd.arena.id, generation, bornFrom,
+      const variant = {
+        id: newId,
+        name: newName,
+        bio: newDescription,
+        rules: newHouseRules || '',
+        tags: parentRow?.tags || rd.arena.tags || [],
+        ownerId: r.host,
+        ownerName: hostPlayer?.name || '',
+        rootId, parentId: rd.arena.id, generation, bornFrom,
+      }
+
+      const evolvedSnapshot = {
+        id:          newId,
+        name:        newName,
+        description: newDescription,
+        houseRules:  newHouseRules || null,
+        tags:        parentRow?.tags || rd.arena.tags || [],
+      }
+
+      // Record evolution on the round (includes snapshot so undo can restore it)
+      const updatedRound = {
+        ...rd,
+        arenaEvolution: { variantId: newId, variantName: newName, snapshot: evolvedSnapshot },
+      }
+      const rounds = [...r.rounds]; rounds[rdIdx] = updatedRound
+
+      // Override applies to all subsequent rounds regardless of delivery mode
+      const updated = { ...r, rounds, arenaEvolutionOverride: { id: newId, snapshot: evolvedSnapshot } }
+
+      // Classic publishing runs via the publish_completed_game trigger when the
+      // final round resolves (or when the room ends).
+
+      await saveArenaVariant(updated, variant)
+      setRoom(updated)
+      setArenaEvolveFlow(null)
+    } catch (err) {
+      setArenaEvolveError(err?.message || 'Could not save the arena evolution. Try again.')
+    } finally {
+      setArenaEvolving(false)
     }
-
-    const evolvedSnapshot = {
-      id:          newId,
-      name:        newName,
-      description: newDescription,
-      houseRules:  newHouseRules || null,
-      tags:        parentRow?.tags || rd.arena.tags || [],
-    }
-
-    // Record evolution on the round (includes snapshot so undo can restore it)
-    const updatedRound = {
-      ...rd,
-      arenaEvolution: { variantId: newId, variantName: newName, snapshot: evolvedSnapshot },
-    }
-    const rounds = [...r.rounds]; rounds[rdIdx] = updatedRound
-
-    // Override applies to all subsequent rounds regardless of delivery mode
-    const updated = { ...r, rounds, arenaEvolutionOverride: { id: newId, snapshot: evolvedSnapshot } }
-
-    // Classic publishing runs via the publish_completed_game trigger when the
-    // final round resolves (or when the room ends).
-
-    await saveArenaVariant(updated, variant)
-    setRoom(updated)
-    setArenaEvolveFlow(null)
-    setArenaEvolving(false)
   }
 
   const isRunning = isHost || isAssistant
@@ -341,17 +308,18 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
 
         {/* After the final round this records the change. There is no later round to carry it. */}
         {isHost && arenaEvolutionEnabled && round.arena && isResolved && !round.arenaEvolution && (arenaEvolveFlow
-          ? <ArenaEvolveForm currentArena={round.arena} onSubmit={handleArenaEvolution}
-              onCancel={() => { setArenaEvolveFlow(null); setArenaEvolveError(null) }} error={arenaEvolveError} submitting={arenaEvolving} />
+          ? <WritingForm kind="arena" from={round.arena} autoFocus error={arenaEvolveError} busy={arenaEvolving} cancelLabel="Never mind"
+              onSubmit={({ name, bio, houseRules }) => handleArenaEvolution(name, bio, houseRules || null)}
+              onCancel={() => { setArenaEvolveFlow(null); setArenaEvolveError(null) }} />
           : <button type="button" className="round-button" onClick={() => { setArenaEvolveFlow({ stage: 'form' }); setArenaEvolveError(null) }}>🏟️ Evolve arena</button>)}
 
-        {confirmUndo && isHost && <Confirm yes="Yes, undo it" onYes={undoLastRound} onNo={() => setConfirmUndo(false)}>
-          <p>Undo Round {room.currentRound}? This will reverse {round.draw ? 'the draw' : `${round.winner?.name}'s win`} and remove that round from the record.
+        {confirmUndo && isHost && <ConfirmPanel label="Undo last round" question={`Undo Round ${room.currentRound}?`} yes="Yes, undo it" onConfirm={undoLastRound} onCancel={() => setConfirmUndo(false)}>
+          <p>This will reverse {round.draw ? 'the draw' : `${round.winner?.name}'s win`} and remove that round from the record.
             {room.mvpVote && ' This also removes the MVP ballot, votes and any MVP credit for this game.'}</p>
-        </Confirm>}
-        {confirmEnd && isHost && <Confirm yes="Yes, end it" onYes={endGameEarly} onNo={() => setConfirmEnd(false)}>
-          <p><strong>End the game early?</strong> The game will end as no-contest. Unpublished combatants stay unpublished. This can't be undone.</p>
-        </Confirm>}
+        </ConfirmPanel>}
+        {confirmEnd && isHost && <ConfirmPanel label="End game early" question="End the game early?" yes="Yes, end it" onConfirm={endGameEarly} onCancel={() => setConfirmEnd(false)}>
+          <p>The game will end as no-contest. Unpublished combatants stay unpublished. This can&apos;t be undone.</p>
+        </ConfirmPanel>}
         {isHost && !arenaEvolveFlow && <div className="round-corrections">
           {canUndo && !confirmUndo && <button type="button" onClick={() => setConfirmUndo(true)}>↩ Undo last round</button>}
           {hasMore && !confirmEnd && <button type="button" onClick={() => setConfirmEnd(true)}>End game early</button>}

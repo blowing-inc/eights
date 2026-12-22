@@ -4,6 +4,7 @@ import { useUnsavedWork } from '../navigation.js'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
+import { ConfirmPanel } from '../components/ConfirmPrompt.jsx'
 import AvatarWithHover from '../components/AvatarWithHover.jsx'
 import Pill from '../components/Pill.jsx'
 import DevBanner from '../components/DevBanner.jsx'
@@ -468,14 +469,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
           <div style={{ marginTop: 16 }}>
             {!confirmCancel
               ? <button onClick={() => setConfirmCancel(true)} style={{ ...btn('ghost'), width: '100%', fontSize: 13, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>{cancelLabel}</button>
-              : <div style={{ padding: '12px 14px', background: 'var(--color-background-danger)', border: '0.5px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)' }}>
-                  <p style={{ fontSize: 13, color: 'var(--color-text-danger)', margin: '0 0 4px', fontWeight: 500 }}>{cancelLabel}?</p>
-                  <p style={{ fontSize: 12, color: 'var(--color-text-danger)', margin: '0 0 10px' }}>{cancelBody}</p>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button onClick={isSeries ? enterSeriesAwards : onEndSeries} style={{ ...btn('ghost'), flex: 2, fontSize: 13, padding: '8px', color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Yes, {isSeries ? 'end it' : 'cancel'}</button>
-                    <button onClick={() => setConfirmCancel(false)} style={{ ...btn('ghost'), flex: 1, fontSize: 13, padding: '8px' }}>Never mind</button>
-                  </div>
-                </div>
+              : <ConfirmPanel compact label={cancelLabel} question={`${cancelLabel}?`} yes={isSeries ? 'Yes, end it' : 'Yes, cancel'} onConfirm={isSeries ? enterSeriesAwards : onEndSeries} onCancel={() => setConfirmCancel(false)}><p>{cancelBody}</p></ConfirmPanel>
             }
           </div>
         )}
@@ -695,14 +689,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         <div style={{ marginTop: 12 }}>
           {!confirmCancel
             ? <button onClick={() => setConfirmCancel(true)} style={{ ...btn('ghost'), width: '100%', fontSize: 13, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>{cancelLabel}</button>
-            : <div style={{ padding: '12px 14px', background: 'var(--color-background-danger)', border: '0.5px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)' }}>
-                <p style={{ fontSize: 13, color: 'var(--color-text-danger)', margin: '0 0 4px', fontWeight: 500 }}>{cancelLabel}?</p>
-                <p style={{ fontSize: 12, color: 'var(--color-text-danger)', margin: '0 0 10px' }}>{cancelBody}</p>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button onClick={isSeries ? enterSeriesAwards : onEndSeries} style={{ ...btn('ghost'), flex: 2, fontSize: 13, padding: '8px', color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Yes, {isSeries ? 'end it' : 'cancel'}</button>
-                  <button onClick={() => setConfirmCancel(false)} style={{ ...btn('ghost'), flex: 1, fontSize: 13, padding: '8px' }}>Never mind</button>
-                </div>
-              </div>
+            : <ConfirmPanel compact label={cancelLabel} question={`${cancelLabel}?`} yes={isSeries ? 'Yes, end it' : 'Yes, cancel'} onConfirm={isSeries ? enterSeriesAwards : onEndSeries} onCancel={() => setConfirmCancel(false)}><p>{cancelBody}</p></ConfirmPanel>
           }
         </div>
       )}

@@ -1060,3 +1060,47 @@ export function classicPlayerCareer(rooms, playerId) {
   }
   return career
 }
+
+/**
+ * Normalizes an arena in either shape (Workshop row or round snapshot).
+ */
+export function arenaText(arena) {
+  return {
+    description: arena?.description ?? arena?.bio ?? '',
+    houseRules: arena?.houseRules ?? arena?.rules ?? '',
+  }
+}
+
+const RIVALRY_RANK = { win: 2, draw: 1, loss: 0 }
+
+/**
+ * Aggregates head-to-head rivalry records for a combatant across rooms using
+ * roundResultFor. In 3+ player rounds, two non-winners do not record losses
+ * against each other; co-advancing combatants (all_advance or merge parents)
+ * record draws against each other, and unscored combatants are omitted.
+ */
+export function computeCombatantRivalries(rooms, combatantId) {
+  const record = {}
+  for (const room of rooms || []) {
+    if (!room || room.devMode) continue
+    if (room.mode === 'brackets' && !(room.phase === 'ended' && room.endedReason === 'published')) continue
+    for (const round of room.rounds || []) {
+      const combatants = round?.combatants || []
+      if (!combatants.some(c => c.id === combatantId)) continue
+      const myResult = roundResultFor(round, combatantId)
+      if (!myResult) continue
+      for (const opp of combatants) {
+        if (opp.id === combatantId) continue
+        const oppResult = roundResultFor(round, opp.id)
+        if (!oppResult) continue
+        if (myResult === 'loss' && oppResult === 'loss') continue
+        if (!record[opp.id]) record[opp.id] = { opponentName: opp.name, wins: 0, losses: 0, draws: 0 }
+        if (RIVALRY_RANK[myResult] > RIVALRY_RANK[oppResult]) record[opp.id].wins++
+        else if (RIVALRY_RANK[myResult] < RIVALRY_RANK[oppResult]) record[opp.id].losses++
+        else record[opp.id].draws++
+      }
+    }
+  }
+  return Object.values(record)
+    .sort((a, b) => (b.wins + b.losses + b.draws) - (a.wins + a.losses + a.draws))
+}

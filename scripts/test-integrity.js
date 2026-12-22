@@ -1305,19 +1305,24 @@ await check('Classic publishing runs solely from the publish_completed_game trig
   assert.deepEqual(new Set(await Promise.all(aRound.combatants.map(c => statusOf(c.id)))), new Set(['published']))
   // Admin "End game" updates public.rooms directly as service_role (no eights_private schema grant).
   // Match hosted Supabase where service_role has BYPASSRLS (reset immediately afterwards).
-  // Resolve Round 1 of 2 so the room is in phase = 'battle' (guard_round_picks is pre-existing on voting).
-  const adminGame = await classic([host, guest], 2)
-  await start(adminGame)
-  await settle(adminGame, { win: 0 })
-  const adminEndedData = { ...(await load(adminGame.id)), phase: 'ended', endedEarly: true, endedByAdmin: true }
+  // Test both phase = 'voting' (guard_round_picks is SECURITY DEFINER) and phase = 'battle'.
+  const adminBattle = await classic([host, guest], 2)
+  await start(adminBattle)
+  await settle(adminBattle, { win: 0 })
+  const adminVoting = await classic([host, guest], 2)
+  await start(adminVoting)
+  const adminBattleEnded = { ...(await load(adminBattle.id)), phase: 'ended', endedEarly: true, endedByAdmin: true }
+  const adminVotingEnded = { ...(await load(adminVoting.id)), phase: 'ended', endedEarly: true, endedByAdmin: true }
   await admin(`ALTER ROLE service_role BYPASSRLS;`)
   try {
-    await admin(`DO $do$ BEGIN SET LOCAL ROLE service_role; UPDATE public.rooms SET data = ${json(adminEndedData)}, updated_at = now() WHERE id = ${sql(adminGame.id)}; END $do$;`)
+    await admin(`DO $do$ BEGIN SET LOCAL ROLE service_role; UPDATE public.rooms SET data = ${json(adminBattleEnded)}, updated_at = now() WHERE id = ${sql(adminBattle.id)}; UPDATE public.rooms SET data = ${json(adminVotingEnded)}, updated_at = now() WHERE id = ${sql(adminVoting.id)}; END $do$;`)
   } finally {
     await admin(`ALTER ROLE service_role NOBYPASSRLS;`)
   }
-  assert.equal((await load(adminGame.id)).phase, 'ended')
-  assert.deepEqual(new Set(await Promise.all((await load(adminGame.id)).combatants[host.id].map(c => statusOf(c.id)))), new Set(['stashed']))
+  assert.equal((await load(adminBattle.id)).phase, 'ended')
+  assert.deepEqual(new Set(await Promise.all((await load(adminBattle.id)).combatants[host.id].map(c => statusOf(c.id)))), new Set(['stashed']))
+  assert.equal((await load(adminVoting.id)).phase, 'ended')
+  assert.deepEqual(new Set(await Promise.all((await load(adminVoting.id)).combatants[host.id].map(c => statusOf(c.id)))), new Set(['stashed']))
   // Pre-upgrade already-complete game still in battle with stashed creations publishes when closed to ended.
   const preUpgrade = await classic([host, guest], 1)
   await start(preUpgrade)
