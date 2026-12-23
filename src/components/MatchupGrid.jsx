@@ -4,6 +4,7 @@ import Pill from './Pill.jsx'
 import Portrait from './Portrait.jsx'
 import { ChevronDown, Image as PictureIcon } from 'lucide-react'
 import { getEphemeralBadges, tallyReactions } from '../gameLogic.js'
+import { useReadyMotion } from '../hooks/useCardMotion.js'
 import { combatantResult, matchupColumns, portraitTreatment } from '../matchup.js'
 import { usePortraits } from '../portraitStore.js'
 
@@ -94,9 +95,10 @@ export default function MatchupGrid({ combatants, players, playerId, anonymous, 
   const [openIds, setOpenIds] = useState(startOpen)
   const images = usePortraits(combatants.map(c => c.id), round)
   const treatment = portraitTreatment(images)
+  const motion = useReadyMotion()
   const { phone, wide } = matchupColumns(combatants.length)
 
-  return <ul className="matchup" data-portraits={treatment} data-phone={phone} data-wide={wide}>
+  return <ul className="matchup" data-portraits={treatment} data-phone={phone} data-wide={wide} data-motion={motion}>
     {combatants.map((c, i) => <MatchupCard key={c.id} combatant={c} image={images[i]} treatment={treatment}
       open={openIds.includes(c.id)} result={round && combatantResult(round, c.id)} onShowForm={onRecord}
       onToggle={() => setOpenIds(ids => ids.includes(c.id) ? ids.filter(id => id !== c.id) : [...ids, c.id])}

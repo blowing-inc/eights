@@ -17,6 +17,10 @@ function lateGame() {
     settings: { rosterSize: 8 }, rounds, currentRound: 7, _revision: 1 }
 }
 
+// Known by its own code as well as its file name, so new chunking cannot hide it.
+const withMotion = scripts => scripts.filter(({ path, code }) =>
+  path.includes('motionEngine') || /__MOTION_INSPECT__|iterationDuration/.test(code)).map(script => script.path)
+
 async function runTable(page) {
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Performance.enable')
@@ -78,14 +82,17 @@ async function runTable(page) {
       layouts: after.LayoutCount - before.LayoutCount,
     }
   }
-  const scriptGzip = async () => {
-    const scripts = await page.evaluate(() => performance.getEntriesByType('resource')
+  const loadedScripts = async () => {
+    const paths = await page.evaluate(() => performance.getEntriesByType('resource')
       .map(r => new URL(r.name).pathname).filter(path => path.endsWith('.js')))
-    return [...new Set(scripts)].reduce((sum, path) => sum + gzipSync(readFileSync('dist' + path)).length, 0)
+    return [...new Set(paths)].map(path => ({ path, code: readFileSync('dist' + path) }))
   }
+  const gzipSize = scripts => scripts.reduce((sum, { code }) => sum + gzipSync(code).length, 0)
   await measure('startup', () => page.goto('/?join=MOON'), button('Join room'))
-  const startupGzip = await scriptGzip()
+  const startupScripts = await loadedScripts()
+  const startupGzip = gzipSize(startupScripts)
   expect(startupGzip).toBeGreaterThan(0)
+  expect(withMotion(startupScripts), 'Motion before joining').toEqual([])
   await measure('join', () => button('Join room').click(), button('Vote for Sage 7'))
   await measure('vote', () => button('Vote for Sage 7').click(), button(/Confirm .* as winner/))
   await button('Sage 7').click()
@@ -97,7 +104,10 @@ async function runTable(page) {
   expect(game.rounds[6].winner.id).toBe('p16')
   const requests = Object.values(calls).reduce((sum, count) => sum + count, 0)
   // The table downloads after the first screen. Report it so a saving is not just a delay.
-  const sessionGzip = await scriptGzip()
+  const sessionScripts = await loadedScripts()
+  const sessionGzip = gzipSize(sessionScripts)
+  // Also proves that the check above still recognizes Motion.
+  expect(withMotion(sessionScripts), 'Motion by the end of the session').toHaveLength(1)
   return { startupGzip, sessionGzip, responseBytes, requests, calls, timings, rendering }
 }
 

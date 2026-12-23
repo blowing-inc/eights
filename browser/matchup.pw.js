@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { motion } from './motion.js'
 import { layoutIssues } from './visual-checks.js'
 import { arena, artwork, buildRoom, card, cards, createTable, disclosure, expand, expansion, indicator, laundromat,
   longText, portrait, reaction, sidebar, vote } from './matchup-fixtures.js'
@@ -95,6 +96,40 @@ test('a table that fails to download offers another try and keeps the seat', asy
   await vote(moss).click()
   await expect(vote(moss)).toHaveAttribute('aria-pressed', 'true')
   expect(table.round().picks).toEqual({ p1: 'f0' })
+})
+
+test.describe('on Full', () => {
+  test.use({ storageState: motion('full') })
+
+  test('the table works without Motion and asks for it again next round', async ({ page }) => {
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    let blocked = true
+    await page.route('**/src/motionEngine.js*', route => blocked ? route.abort() : route.continue())
+    const failed = page.waitForEvent('requestfailed', request => request.url().includes('/src/motionEngine.js'))
+    const table = createTable(buildRoom())
+    await table.seat(page, 'p1')
+    await table.live(page)
+    await failed
+    const grid = page.locator('.matchup'), moss = card(page, 'Moss')
+    await expand(moss)
+    await expect(moss).toContainText('Grows on the north side')
+    await vote(moss).click()
+    await expect(vote(moss)).toHaveAttribute('aria-pressed', 'true')
+    await disclosure(moss).click()
+    await expect(page.getByText('Grows on the north side')).toBeHidden()
+    expect(table.round().picks).toEqual({ p1: 'f0' })
+    await expect(grid).not.toHaveAttribute('data-motion')
+    expect(errors).toEqual([])
+
+    blocked = false
+    table.update((round, room) => {
+      room.rounds.push({ ...round, id: 'r2', number: 2, picks: {} })
+      Object.assign(round, { winner: round.combatants[0], resolvedAt: 2 })
+      room.currentRound = 2
+    })
+    await expect(grid).toHaveAttribute('data-motion', 'full')
+  })
 })
 
 // A record opens over the table, so its missing download is explained there too.

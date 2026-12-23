@@ -63,6 +63,17 @@ Brackets Realtime only says that something changed, then each device reads its o
 
 **Several changes at once.** If a result and the next round arrive together, show the newest state and play nothing.
 
+## Download sizes
+
+Gzip bytes from `test:perf`, highest of three samples.
+
+| | Startup (cap 185,000) | Session |
+|---|---:|---:|
+| Before the branch | 167,570 | 199,494 |
+| With the setting and Motion loading | 168,162 (+592) | 203,457 (+3,963) |
+
+Motion's own file is about 3,200 of the session increase and none of the startup. The rest is this stage's code.
+
 ## Bugs
 
 Found checking task 1 at `5407c5b`. Both are fixed, with assertions in `navigation.pw.js`.
