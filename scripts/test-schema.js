@@ -900,7 +900,136 @@ try {
        has_table_privilege('authenticated','public.rooms','DELETE') THEN
       RAISE EXCEPTION 'Unrestricted room writes remain available';
     END IF;
+    IF EXISTS (SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+      WHERE n.nspname='eights_private' AND has_function_privilege('service_role', p.oid, 'EXECUTE')) THEN
+      RAISE EXCEPTION 'service_role has EXECUTE privilege on an eights_private function';
+    END IF;
+    IF has_function_privilege('service_role', 'eights_private.bracket_act(text,text,jsonb,uuid,bigint)', 'EXECUTE') OR
+       has_function_privilege('service_role', 'eights_private.classic_admin_link_guest(text,text,text,jsonb)', 'EXECUTE') THEN
+      RAISE EXCEPTION 'service_role still has EXECUTE privilege on leftover eights_private functions';
+    END IF;
   END $$;` })
+  // Room invitations: host creates/deletes in lobby, invitee updates status from pending only.
+  run(psql, { input: `
+    SET ROLE anon;
+    DO $$
+    DECLARE host jsonb; invitee jsonb; outsider jsonb; inv_delete uuid; inv_accept uuid; inv_decline uuid;
+    BEGIN
+      host := public.eights_guest_session();
+      invitee := public.eights_guest_session();
+      outsider := public.eights_guest_session();
+
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', host->>'token')::text, true);
+      PERFORM public.eights_save_room_authorized('INV-LOBBY', jsonb_build_object(
+        'id', 'INV-LOBBY', 'host', host->>'id', 'phase', 'lobby',
+        'players', jsonb_build_array(jsonb_build_object('id', host->>'id'), jsonb_build_object('id', outsider->>'id'))
+      ), NULL);
+      PERFORM public.eights_save_room_authorized('INV-BATTLE', jsonb_build_object(
+        'id', 'INV-BATTLE', 'host', host->>'id', 'phase', 'battle',
+        'players', jsonb_build_array(jsonb_build_object('id', host->>'id'), jsonb_build_object('id', outsider->>'id'))
+      ), NULL);
+
+      -- Host can insert pending invites in a lobby room.
+      INSERT INTO public.room_invitations (room_id, invitee_id, invitee_name, invited_by)
+        VALUES ('INV-LOBBY', invitee->>'id', 'Invitee', host->>'id') RETURNING id INTO inv_delete;
+      INSERT INTO public.room_invitations (room_id, invitee_id, invitee_name, invited_by)
+        VALUES ('INV-LOBBY', invitee->>'id', 'Invitee', host->>'id') RETURNING id INTO inv_accept;
+      INSERT INTO public.room_invitations (room_id, invitee_id, invitee_name, invited_by)
+        VALUES ('INV-LOBBY', invitee->>'id', 'Invitee', host->>'id') RETURNING id INTO inv_decline;
+
+      -- Unauthenticated INSERT rejected.
+      PERFORM set_config('request.headers', '{}', true);
+      BEGIN
+        INSERT INTO public.room_invitations (room_id, invitee_id, invitee_name, invited_by)
+          VALUES ('INV-LOBBY', invitee->>'id', 'Invitee', host->>'id');
+        RAISE EXCEPTION 'Unauthenticated caller inserted invitation';
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+
+      -- Non-host player INSERT rejected.
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', outsider->>'token')::text, true);
+      BEGIN
+        INSERT INTO public.room_invitations (room_id, invitee_id, invitee_name, invited_by)
+          VALUES ('INV-LOBBY', invitee->>'id', 'Invitee', outsider->>'id');
+        RAISE EXCEPTION 'Non-host inserted invitation';
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+
+      -- Forged invited_by rejected (even by host).
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', host->>'token')::text, true);
+      BEGIN
+        INSERT INTO public.room_invitations (room_id, invitee_id, invitee_name, invited_by)
+          VALUES ('INV-LOBBY', invitee->>'id', 'Invitee', outsider->>'id');
+        RAISE EXCEPTION 'Host inserted invitation with forged invited_by';
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+
+      -- Non-pending initial status rejected.
+      BEGIN
+        INSERT INTO public.room_invitations (room_id, invitee_id, invitee_name, invited_by, status)
+          VALUES ('INV-LOBBY', invitee->>'id', 'Invitee', host->>'id', 'accepted');
+        RAISE EXCEPTION 'Invitation inserted with non-pending status';
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+
+      -- Non-lobby room phase rejected.
+      BEGIN
+        INSERT INTO public.room_invitations (room_id, invitee_id, invitee_name, invited_by)
+          VALUES ('INV-BATTLE', invitee->>'id', 'Invitee', host->>'id');
+        RAISE EXCEPTION 'Invitation inserted for non-lobby room';
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+
+      -- Non-invitee (host and outsider) cannot update status.
+      UPDATE public.room_invitations SET status = 'accepted' WHERE id = inv_accept;
+      IF FOUND THEN RAISE EXCEPTION 'Host updated invitation status'; END IF;
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', outsider->>'token')::text, true);
+      UPDATE public.room_invitations SET status = 'accepted' WHERE id = inv_accept;
+      IF FOUND THEN RAISE EXCEPTION 'Outsider updated invitation status'; END IF;
+
+      -- Invitee cannot update non-status columns.
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', invitee->>'token')::text, true);
+      BEGIN
+        UPDATE public.room_invitations SET room_id = 'INV-BATTLE' WHERE id = inv_accept;
+        RAISE EXCEPTION 'Invitee updated room_id';
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+      BEGIN
+        UPDATE public.room_invitations SET invitee_id = outsider->>'id' WHERE id = inv_accept;
+        RAISE EXCEPTION 'Invitee updated invitee_id';
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+      BEGIN
+        UPDATE public.room_invitations SET invited_by = outsider->>'id' WHERE id = inv_accept;
+        RAISE EXCEPTION 'Invitee updated invited_by';
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+
+      -- Invitee can accept or decline pending invites.
+      UPDATE public.room_invitations SET status = 'accepted' WHERE id = inv_accept;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Invitee could not accept pending invitation'; END IF;
+      UPDATE public.room_invitations SET status = 'declined' WHERE id = inv_decline;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Invitee could not decline pending invitation'; END IF;
+
+      -- Invitee cannot update invites that are no longer pending.
+      UPDATE public.room_invitations SET status = 'declined' WHERE id = inv_accept;
+      IF FOUND THEN RAISE EXCEPTION 'Invitee updated already-accepted invitation'; END IF;
+      UPDATE public.room_invitations SET status = 'accepted' WHERE id = inv_decline;
+      IF FOUND THEN RAISE EXCEPTION 'Invitee updated already-declined invitation'; END IF;
+
+      -- Non-host (invitee and outsider) cannot delete an invite.
+      DELETE FROM public.room_invitations WHERE id = inv_delete;
+      IF FOUND THEN RAISE EXCEPTION 'Invitee deleted invitation'; END IF;
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', outsider->>'token')::text, true);
+      DELETE FROM public.room_invitations WHERE id = inv_delete;
+      IF FOUND THEN RAISE EXCEPTION 'Outsider deleted invitation'; END IF;
+
+      -- Host can delete an invite.
+      PERFORM set_config('request.headers', json_build_object('x-eights-session', host->>'token')::text, true);
+      DELETE FROM public.room_invitations WHERE id = inv_delete;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Host could not delete invitation'; END IF;
+    END $$;
+  ` })
   // Portraits: only the combatant's own record grants access, whatever a room says.
   run(psql, { input: `
     DO $$

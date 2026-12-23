@@ -41,7 +41,7 @@ npx supabase login
 npx supabase db push --remote=NEW_PROJECT_REF --dry-run
 ```
 
-- [ ] Expect [the MVP baseline](../supabase/migrations/20261225000000_mvp_baseline.sql) followed by any later reviewed timestamped migrations in `supabase/migrations/` (applied in order). Stop if the target has existing game objects, conflicting history or unexpected changes. Leave `legacy-migrations/` alone. For the approved empty project, apply the reviewed list once.
+- [ ] Expect [the MVP baseline](../supabase/migrations/20261222000000_mvp_baseline.sql) followed by any later reviewed timestamped migrations in `supabase/migrations/` (applied in order). Stop if the target has existing game objects, conflicting history or unexpected changes. Leave `legacy-migrations/` alone. For the approved empty project, apply the reviewed list once.
 
 ```sh
 npx supabase db push --remote=NEW_PROJECT_REF

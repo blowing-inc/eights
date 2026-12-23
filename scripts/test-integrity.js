@@ -529,7 +529,10 @@ async function richHistory(person, rival, label) {
   const [list] = await rows(`SELECT id FROM public.arena_playlists WHERE owner_id = ${sql(person.id)}`)
   await person.call(`public.eights_replace_playlist_slots(${sql(list.id)}::uuid, ARRAY[${sql(made.arena)}])`)
   await asPerson(person, `UPDATE public.users SET favorite_combatant_id = ${sql(made.published)} WHERE id = ${sql(person.id)}`).catch(() => {})
-  await asPerson(rival, `INSERT INTO public.room_invitations (room_id, invitee_id, invitee_name, invited_by) VALUES (${sql(hosted)}, ${sql(person.id)}, ${sql(person.name)}, ${sql(rival.id)})`)
+  const invited = newId('IN')
+  await save(rival, lobby(invited, rival, [rival]))
+  await asPerson(rival, `INSERT INTO public.room_invitations (room_id, invitee_id, invitee_name, invited_by) VALUES (${sql(invited)}, ${sql(person.id)}, ${sql(person.name)}, ${sql(rival.id)})`)
+  await asPerson(person, `INSERT INTO public.room_invitations (room_id, invitee_id, invitee_name, invited_by) VALUES (${sql(hosted)}, ${sql(rival.id)}, ${sql(rival.name)}, ${sql(person.id)})`)
   // A portrait started on their own fighter.
   const own = (await rows(`SELECT id FROM public.combatants WHERE owner_id = ${sql(person.id)} ORDER BY id LIMIT 1`))[0]
   // The portraits edge function makes this call with the player's token.
