@@ -26,6 +26,9 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
   const tally = tallyReactions(reactions, c.id)
   const mine = reactions?.[playerId]?.[c.id]
   const isAside = Boolean(place) && Math.abs(place.turn) > 0.5
+  // Only a card right beside the front one shows enough to be worth a stop on the keyboard.
+  // The names below the cards reach every one.
+  const isBuried = Boolean(place?.past)
   const badges = getEphemeralBadges(c)
   const form = result?.change
   const became = form?.toName && <>{'fromIds' in form ? 'Merged into' : 'Evolved into'} <strong>{form.toName}</strong></>
@@ -36,7 +39,7 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
       <div className="matchup-head-row">
         {treatment === 'all' && <div className="matchup-thumb"><Portrait name={c.name} image={image && { src: image.src }} size="100%" /></div>}
         <div className="matchup-title">
-          <h3><button type="button" className="matchup-toggle" aria-expanded={open && !isAside} aria-controls={detailsId} onClick={onToggle}>{c.name}</button></h3>
+          <h3><button type="button" className="matchup-toggle" aria-expanded={open && !isAside} aria-controls={detailsId} tabIndex={isBuried ? -1 : undefined} onClick={onToggle}>{c.name}</button></h3>
           {/* Always takes a line, so a first reaction or portrait never moves Vote. */}
           <div className="matchup-marks">
             {result && <strong className="matchup-result">{result.label}</strong>}
@@ -93,6 +96,7 @@ function useOpensOnArrival(open, closed) {
   return [value, setValue]
 }
 
+// A swipe is for touch. A mouse drag still selects text, and has the names to click.
 const SWIPE_START = 8
 const SWIPE_CARD = 160 // how far a finger travels to bring the next card forward
 
@@ -110,7 +114,7 @@ function Coverflow({ combatants, frontId, startsOpen, motion, treatment, childre
 
   function move(event) {
     const start = swipe.current
-    if (!start) return
+    if (!start || start.moved && drag === null) return
     const across = event.clientX - start.x
     if (drag === null) {
       if (Math.abs(across) < SWIPE_START || Math.abs(across) < Math.abs(event.clientY - start.y)) return
@@ -124,12 +128,19 @@ function Coverflow({ combatants, frontId, startsOpen, motion, treatment, childre
     setDrag(null)
   }
 
+  // The click that ends a swipe, if there is one, comes straight after this.
+  function lift() {
+    drop()
+    const ended = swipe.current
+    setTimeout(() => { if (swipe.current === ended) swipe.current = null })
+  }
+
   return <div className="coverflow">
     <ul className="matchup" data-coverflow data-portraits={treatment} data-motion={motion} data-dragging={drag !== null || undefined}
-      onPointerDown={event => { swipe.current = event.isPrimary && event.button === 0 ? { x: event.clientX, y: event.clientY } : null }}
-      onPointerMove={move} onPointerUp={() => { drop(); if (!swipe.current?.moved) swipe.current = null }}
+      onPointerDown={event => { swipe.current = event.isPrimary && event.pointerType !== 'mouse' ? { x: event.clientX, y: event.clientY } : null }}
+      onPointerMove={move} onPointerUp={lift}
       onPointerCancel={() => { drop(); swipe.current = null }}
-      onClickCapture={event => { if (swipe.current?.moved) { event.stopPropagation(); event.preventDefault() } swipe.current = null }}>
+      onClickCapture={event => { if (swipe.current?.moved) { event.stopPropagation(); event.preventDefault() } }}>
       {/* Read out with the winner first, wherever each card stands. */}
       {[order.find(c => c.id === frontId), ...combatants.filter(c => c.id !== frontId)].map(c => children(c, {
         place: coverflowPlace(order.indexOf(c) - position),

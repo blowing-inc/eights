@@ -110,13 +110,22 @@ test.describe('on Full', () => {
 
   test('a result missed while away is there on return, without a replay', async ({ page }) => {
     const table = await sit(page)
-    // The live message never arrives. The read after reconnecting brings it.
-    const lost = table.drop(page)
+    // The live message never arrives. A later read brings it, either once the channel
+    // is back or from the check a device makes the moment it is online again.
+    await table.drop(page)
     land(table)
-    await lost
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
     await expect(outcome(page)).toContainText('Moss wins', { timeout: 20_000 })
     expect(await moved(page)).toEqual([])
     await expect(page.locator('p.sr-only[role=status]')).toHaveText('Moss wins') // still news to them
+  })
+
+  test('a result missed while the channel was down is there when it rejoins, without a replay', async ({ page }) => {
+    const table = await sit(page)
+    await table.drop(page)
+    land(table)
+    await expect(outcome(page)).toContainText('Moss wins', { timeout: 20_000 })
+    expect(await moved(page)).toEqual([])
   })
 
   test('a hidden page, or one that just came back, settles instead', async ({ page }) => {
@@ -185,16 +194,21 @@ test.describe('on Full', () => {
     await expect(outcome(page)).toContainText('wins')
     await settled(page)
     expect((await moved(page)).filter(m => m[1] === 'travel')).toHaveLength(2)
+    const said = page.locator('p.sr-only[role=status]')
+    await expect(said).toContainText('wins')
+    await table.update({ ...buildBracket({ decided: 5, live: true, as: 'p1' }), _revision: 50 }) // an undo opens the same round
+    await expect(page.locator('.matchup-vote')).toHaveCount(2)
+    await expect(said).toHaveText('')
     await forget(page)
     await table.update(buildBracket({ decided: 14, live: true, as: 'p1' }))
-    await expect(page.locator('.matchup-card')).toHaveCount(2)
+    await expect(page.getByRole('heading', { name: /15 of 15/ })).toBeVisible()
     await table.update(buildBracket({ decided: 15, as: 'p1', phase: 'review', championship: { champions: [], runnerUp: null, awards: [] } }))
     await expect(page.getByRole('region', { name: 'Champion', exact: true })).toBeVisible()
     await settled(page)
     expect(await moved(page)).toHaveLength(1)
   })
 
-  test('anyone who fought can be brought forward by a tap, a name, a key or a swipe', async ({ page }) => {
+  test('anyone who fought can be brought forward by a tap, a name, a key or a swipe', async ({ page }, info) => {
     const table = await sit(page)
     land(table)
     await settled(page)
@@ -211,11 +225,29 @@ test.describe('on Full', () => {
     await page.mouse.click(box.x + box.width - 25, box.y + 60) // the part of it that shows
     await front('Wet Sock')
     await settled(page)
-    const { x, y, width } = await card(page, 'Wet Sock').boundingBox()
-    await page.mouse.move(x + width / 2, y + 120)
-    await page.mouse.down()
-    await page.mouse.move(x + width / 2 + 170, y + 125, { steps: 5 })
-    await page.mouse.up()
+    const { x, y } = await card(page, 'Wet Sock').boundingBox()
+    const across = Array.from({ length: 6 }, (_, i) => ({ x: x + 40 + i * 34, y: y + 150 + i }))
+    if (info.project.use.hasTouch) {
+      const touch = await page.context().newCDPSession(page)
+      const send = (type, point) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] })
+      await send('touchStart', across[0])
+      for (const point of across.slice(1)) await send('touchMove', point)
+      await send('touchEnd')
+      await front('Moss')
+      // A swipe leaves nothing behind that would eat the next key or tap.
+      await disclosure(card(page, 'Wet Sock')).press('Enter')
+      await front('Wet Sock')
+    } else {
+      // A mouse drag is for selecting text.
+      const bio = await card(page, 'Wet Sock').locator('.matchup-bio').boundingBox()
+      await page.mouse.move(bio.x + 1, bio.y + 8)
+      await page.mouse.down()
+      await page.mouse.move(bio.x + bio.width - 2, bio.y + 10, { steps: 5 })
+      await page.mouse.up()
+      expect(await page.evaluate(() => getSelection().toString().length)).toBeGreaterThan(5)
+      await front('Wet Sock')
+    }
+    await bringForward(page, 'Moss')
     await front('Moss')
     // The front card still opens and closes, and the rest follow it.
     await disclosure(card(page, 'Moss')).click()

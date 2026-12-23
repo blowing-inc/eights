@@ -7,6 +7,9 @@
 - **Results no longer keep round order.** Whoever won or tied is first, for sighted players and screen readers alike. Voting still uses round order.
 - **`SpectateScreen` reads the shared room.** It kept a second copy, which could show a result a render before the rest of the app.
 
+- **Every read made while catching up settles**, the presence check's included. If that check happens to deliver a result before the live message does, the reveal is missed rather than risked twice.
+- **Swiping is for touch.** A mouse drag selects text, as anywhere else.
+
 ## Not checked
 
 A real phone, a slower phone, Safari and a screen reader. These are the owner's checks.

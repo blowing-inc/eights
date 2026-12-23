@@ -4,7 +4,7 @@ import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, useScrollResto
 import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { isBracket } from './bracketStory.js'
 import { isCatchUp } from './catchUp.js'
-import { newResult } from './resultEvents.js'
+import { isUndecided, newResult } from './resultEvents.js'
 import { revealResult } from './resultReveal.js'
 import { roundOutcome } from './narrative.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
@@ -252,10 +252,10 @@ export default function App({ initialActor, identity }) {
     if (step && lastStep.current) window.scrollTo(0, 0)
     lastStep.current = step
   }, [step])
-  // RoomAuthority depends on this callback. A new identity on every render
-  // would restart its timer after each successful heartbeat.
   // Outlives every screen, so a screen reader hears a result as the screens change under it.
   const [announcement, setAnnouncement] = useState('')
+  // RoomAuthority depends on this callback. A new identity on every render
+  // would restart its timer after each successful heartbeat.
   const setRoom = useCallback(value => {
     const current = latestRoom.current
     const next = typeof value === 'function' ? value(current) : value
@@ -265,7 +265,7 @@ export default function App({ initialActor, identity }) {
     revealResult(isCatchUp(next) ? null : result, () => {
       updateRoom(next)
       if (result) setAnnouncement(roundOutcome(result.round).title)
-      else if (current?.id !== next?.id || current?.currentRound !== next?.currentRound) setAnnouncement('')
+      else if (isUndecided(next)) setAnnouncement('') // so the same winner after an undo is said again
     })
   }, [])
   const isAssistant = !!room && room.host !== playerId && assistance?.roomId === room.id && assistance.hostId === room.host && assistance.actingHostId === playerId

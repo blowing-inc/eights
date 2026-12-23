@@ -1,6 +1,7 @@
 import { roomScreen } from '../roomNavigation.js'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { markCatchUp } from '../catchUp.js'
 import { sget, supabase } from '../supabase.js'
 
 // manageSlot is the page's own place for controls the host rarely needs, such as a
@@ -47,6 +48,7 @@ export default function RoomAuthority({ room, playerId, setRoom, spectating, onN
             return
           }
           if (latest._revision > revision.current) {
+            markCatchUp(latest)
             setRoom(latest)
             onNavigate(roomScreen(latest.phase))
           }

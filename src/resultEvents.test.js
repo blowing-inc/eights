@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { newResult, resultKey } from './resultEvents.js'
+import { isUndecided, newResult, resultKey } from './resultEvents.js'
 
 const a = { id: 'a' }, b = { id: 'b' }
 const deal = (extra = {}) => ({ id: 'r1', number: 1, combatants: [a, b], ...extra })
@@ -43,6 +43,12 @@ describe('newResult', () => {
   })
   it('settles when the next round arrives in the same update', () => {
     expect(newResult(live, room(deal({ winner: a }), { currentRound: 2, rounds: [deal({ winner: a }), deal({ id: 'r2', number: 2 })] }))).toBeNull()
+  })
+  it('knows when nothing is decided on the table, so an old announcement can go', () => {
+    expect(isUndecided(null)).toBe(true)
+    expect(isUndecided(live)).toBe(true)
+    expect(isUndecided(won)).toBe(false)
+    expect(isUndecided(room(deal({ winner: a, status: 'affected' }), { mode: 'brackets' }))).toBe(true)
   })
   describe('in Brackets', () => {
     const bracket = round => room(deal(round), { mode: 'brackets', phase: 'play' })
