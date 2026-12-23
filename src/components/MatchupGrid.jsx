@@ -147,6 +147,8 @@ function Coverflow({ combatants, frontId, startsOpen, motion, treatment, childre
       {/* Read out with the winner first, wherever each card stands. */}
       {[order.find(c => c.id === frontId), ...combatants.filter(c => c.id !== frontId)].map(c => children(c, {
         place: coverflowPlace(order.indexOf(c) - position),
+        // Mostly out of sight behind another card, so it opens at once and costs a slow phone nothing.
+        ...(Math.abs(order.indexOf(c) - focus) > 1 && { motion: undefined }),
         isFront: c.id === frontId,
         open: isOpen,
         onToggle: () => c.id === focusId ? (endReveal(), setIsOpen(!isOpen)) : bringForward(c.id),

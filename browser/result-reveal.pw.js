@@ -187,6 +187,24 @@ test.describe('on Full', () => {
     expect(await stuck()).toBe(0)
   })
 
+  test('each card is as tall as its own story, and only the nearest three animate opening', async ({ page }) => {
+    const table = await sit(page, { count: 6 })
+    table.update(round => { round.combatants[1].bio = 'It never ends. '.repeat(120) })
+    land(table)
+    await settled(page)
+    const height = name => card(page, name).evaluate(el => el.offsetHeight)
+    expect(await height('Nova')).toBeGreaterThan(await height('Moss') + 100)
+    await page.evaluate(() => {
+      window.opening = new Set()
+      new MutationObserver(all => all.forEach(({ target }) => { if (target.hasAttribute('data-moving')) window.opening.add(target.dataset.combatant) }))
+        .observe(document.querySelector('.matchup'), { subtree: true, attributeFilter: ['data-moving'] })
+    })
+    await disclosure(card(page, 'Moss')).click()
+    await expect(page.locator('.matchup-card[data-open=true]')).toHaveCount(0)
+    await expect(page.locator('[data-moving]')).toHaveCount(0)
+    expect(await page.evaluate(() => window.opening.size)).toBe(3)
+  })
+
   test('a corrected result puts the new winner in front, without a replay', async ({ page }) => {
     const table = await sit(page)
     land(table)
