@@ -52,24 +52,19 @@ The table must not wait for Motion or fail because of it. Until it is ready, car
 
 ### How a card moves
 
-One number per card, `--open`, runs from 0 to 1. The surface, the details and the chevron all read it, so they cannot drift apart. **Nothing is scaled.** Motion animates the number and the browser lays the card out at its real size.
+One number per card, `--open`, runs from 0 to 1. Every part reads it, so they cannot drift apart. The card is laid out open throughout, and its height runs between the two sizes. Names, borders and the bar keep their true size.
 
 | Part | On Full |
 |---|---|
-| Thumbnail, name, marks, Vote or result | Still |
-| Card surface (`::before`) | Its bottom edge moves. Border, corners and picked or won colors keep their true thickness and shape. |
-| Details | Uncovered from the top at their final width and position. They do not slide or rewrap. Opacity is `clamp(0, 2 × --open − 0.4, 1)`, so text appears once there is room for it. |
+| Picture | One picture in both states. It grows from the closed one, evenly in both directions. Where a closed card shows none, it grows from its corner. |
+| Name and result | Slide to where the open card has them |
+| Bio | Grows from the closed preview to its full size and length |
+| Details | Appear once there is room. Opacity is `clamp(0, 2 × --open − 0.4, 1)`. |
+| Bar | Rides the bottom edge of the card, usable on every frame |
 | Chevron | Turns 180° with the card |
-| Reaction counts, `Then` label in the marks line | Swap on the tap, as today |
 | Later rows, arena, host controls | Pushed down or drawn up by ordinary layout, never drawn over |
 
-**Neighbors in the same row.** Details share the row's third subgrid track, which is as tall as its tallest open card.
-
-- *A closed neighbor* keeps its size. Page background shows below it, as today.
-- *An open neighbor* stays open and stretches with the row, as today.
-- *Opening beside a taller open card:* the row has room already, so only the tapped card's surface grows, to the row's full height. Nothing below moves.
-- *Closing the taller of two:* the row shrinks only to the shorter card's height, then stops while the closing card finishes.
-- *One column:* the same rules, with one card in each row.
+A closed neighbor keeps its place, and closed bars in a row stay level. An open card is a box of its own, so opening one never stretches another.
 
 **Interruption.** A second tap runs `--open` to the other end from its current value, for the full duration. No queue, no jump. Each card has its own number, so cards never wait for each other.
 
@@ -92,25 +87,13 @@ One shared preset, `cardOpen`:
 
 ### Portraits
 
-| Matchup | Closed | Opening |
-|---|---|---|
-| None | Name only | Story is uncovered |
-| Some | Picture mark | Large art, if any, is uncovered above or beside the story. The mark stays. |
-| All | Thumbnail | The thumbnail stays. The large art is uncovered below it. |
-
-**The thumbnail does not grow into the large art.** At rest an open card shows both, so a morph would leave a hole or need a second copy. The two can also be different pictures once **Then / Now** is used. The large art keeps its square box from the first frame, so a slow image causes no jump. A portrait that arrives mid-movement updates the measured height and does not restart it.
+The closed picture is the open one, so it grows in place. It keeps its square box from the first frame, so a slow image causes no jump. A portrait that arrives mid-movement updates the measured sizes and does not restart it.
 
 ### Building it
 
 - **Why not Motion's `layout`.** It animates size with a scale transform. Names, bios, borders and portraits would stretch unless each were a counter-scaled layout child, and everything below the grid, across several screens, would need to join in. It also needs the larger `domMax` feature set. Animating `--open` should need only `domAnimation`; confirm in the bundle comparison.
 - **Cost.** This lays out the page on each frame for 280 ms. It is a small page, but check a slow phone. If it stutters, shorten it before trying `layout`.
-- **Surface height.** Measure two heights once per movement: `--closed` (tracks 1 and 2) and `--natural` (this card's own details with margins). While moving, details are `calc(var(--open) * var(--natural))` tall and clipped, aligned to the start of the track. The surface is absolutely placed in the card's whole grid area, at
-
-  ```css
-  height: calc(var(--closed) + var(--open) * max(100% - var(--closed), var(--natural)));
-  ```
-
-  The `max()` keeps the surface around its own details in every neighbor case. A throwaway page with today's `Round.css` matched the current open and closed positions exactly at 390px and 1000px, alone and beside a taller open card. That was Chromium only, so check Safari.
+- **Measuring.** Once per movement, `useCardMotion` reads the card laid out closed and laid out open, before anything is painted. Each `[data-moves]` part then starts from its closed place. If the name wraps onto more lines when open, the parts below it start that much lower.
 - **At rest, none of this applies.** Moving styles hang off one attribute, removed on completion. Closed and open cards then use today's rules, with no clipping around popovers and focus rings.
 - The number starts at its end state on mount, which covers results, Review, history and a new round.
 - If toggling a crowded marks line changes its wrapping, the name row changes height at once, as today. Check 320px with a result, a `Then` label and three counts.

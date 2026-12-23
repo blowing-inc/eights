@@ -119,7 +119,7 @@ for (const state of ['voting', 'blind', 'assisting', 'disconnected']) {
     await open(page, { room: { ...game, settings: { ...game.settings, blindVoting: blind } },
       actor: 'p1', assisting: state === 'assisting', disconnected: state === 'disconnected' })
     await expect(page.getByText(longName, { exact: true })).toBeVisible()
-    await expect(page.getByText('❤️ 1')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^❤️ 1 love/ })).toBeVisible()
     await expect(page.getByText('Votes hidden until everyone picks')).toHaveCount(blind ? 1 : 0)
     if (state === 'assisting') {
       await expect(page.getByText(/temporarily acting/)).toBeVisible()
@@ -140,7 +140,7 @@ test('matchup · host compares open cards', async ({ page }) => {
   await open(page, { room: four })
   await expect(button(page, 'Confirm ' + longName + ' as winner')).toBeVisible()
   await expect(page.locator('.matchup-drawn')).toHaveCount(2)
-  for (const name of [longName, 'Wet Sock']) await page.getByRole('button', { name, exact: true }).click()
+  for (const name of [longName, 'Wet Sock']) await page.getByRole('button', { name: 'More about ' + name, exact: true }).click()
   await expect(page.getByRole('img', { name: 'Portrait of ' + longName })).toBeVisible()
   await expect(page.getByText('No bio yet.')).toBeVisible()
   await inspect(page, 'Round', 'compare', ['Add a message…'])
@@ -149,7 +149,7 @@ test('matchup · host compares open cards', async ({ page }) => {
 test('matchup · everyone illustrated', async ({ page }) => {
   const pair = { ...round, arena, combatants: fighters.slice(0, 2) }
   await open(page, { room: { ...game, players: players.slice(0, 2), rounds: [pair] }, actor: 'p1' })
-  await expect(page.locator('.matchup-thumb')).toHaveCount(2)
+  await expect(page.locator('.matchup-art')).toHaveCount(2)
   await inspect(page, 'Round', 'illustrated', ['Add a message…'])
 })
 
@@ -157,13 +157,13 @@ test('matchup · everyone illustrated', async ({ page }) => {
 test('matchup · three illustrated', async ({ page }) => {
   const third = { ...portraits[2], id: 'f2first', combatant_id: 'f2' }
   await open(page, { room: { ...game, rounds: [{ ...round, arena }] }, actor: 'p1', drawings: [...portraits, third] })
-  await expect(page.locator('.matchup-thumb')).toHaveCount(3)
+  await expect(page.locator('.matchup-art')).toHaveCount(3)
   await inspect(page, 'Round', 'illustrated-three', ['Add a message…'])
 })
 
 test('matchup · spectating', async ({ page }) => {
   await open(page, { room: four, actor: 's' })
-  await page.getByRole('button', { name: 'Nova ⚡', exact: true }).click()
+  await page.getByRole('button', { name: 'More about Nova ⚡', exact: true }).click()
   await expect(button(page, /Vote for|as winner|Declare draw|Edit/)).toHaveCount(0)
   await expect(button(page, /❤️.*for Nova/)).toBeVisible()
   await inspect(page, 'Round', 'spectating')
@@ -291,7 +291,7 @@ test('transformed cards preserve opponents and open the new form', async ({ page
   await expect(review.locator('.matchup-card[data-result=win]')).toContainText('Moss')
   await inspect(page, 'Round', 'evolved-form')
   await button(review, /Evolved into Fern/).click()
-  const sheet = page.getByRole('dialog', { name: 'Combatant record' })
+  const sheet = page.getByRole('dialog', { name: 'Combatant stats' })
   await expect(sheet).toContainText('Fern')
   await expect(sheet).toContainText('Finally grew leaves.')
   await page.goBack()
@@ -308,7 +308,7 @@ test('revealed matchups and battle review', async ({ page }) => {
   await expect(button(page, 'Reveal Round 3')).toBeVisible()
   await expect(page.getByText('Unrevealed')).toHaveCount(0)
   await inspect(page, 'Round', 'resolved')
-  await button(page, 'View record for ' + longName).click()
+  await button(page, 'View stats for ' + longName).click()
   await expect(button(page, /Draw portrait/)).toBeVisible()
   await inspect(page, 'Round', 'record')
   await page.route('**/functions/v1/portraits', route => route.fulfill({ status: 403, json: { error: 'not_owner' } }))
@@ -316,17 +316,17 @@ test('revealed matchups and battle review', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Drawing unavailable' })).toBeVisible()
   await inspect(page, 'Round', 'drawing-unavailable')
   await button(page, 'Close').last().click()
-  await button(page, 'Close record').click()
+  await button(page, 'Close stats').click()
   await button(page, 'Review').click()
   const review = page.getByRole('dialog', { name: 'Game review' })
   await review.getByRole('button', { name: /Round 1/ }).click()
   await expect(review.getByText('No gravity.', { exact: false })).toBeVisible()
   await expect(review.getByText('Unrevealed')).toHaveCount(0)
   for (const c of fighters) {
-    const toggle = review.getByRole('button', { name: c.name, exact: true })
+    const toggle = review.getByRole('button', { name: 'More about ' + c.name, exact: true })
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await toggle.click()
-    await expect(button(review, 'View record for ' + c.name)).toBeVisible()
+    await expect(button(review, 'View stats for ' + c.name)).toBeVisible()
     if (c !== fighters[1]) await toggle.click()
   }
   await review.locator('.review-list').evaluate(list => { list.scrollTop = 0 })
