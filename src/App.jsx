@@ -532,7 +532,7 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'admin')
     content = <AdminScreen key={entry.index} tab={entry.id || 'Games'} onTab={tab => open('admin', tab)} onBack={back} />
   else if (screen === 'home' || screen === 'superhost')
-    content = <HomeScreen onCreate={() => open('create')} onJoin={() => open('join')} onChronicles={() => open('chronicles')} onArchive={() => open('archive')} onPlayers={() => open('players')} onWorkshop={() => open('workshop')} onSuperHost={() => open('superhost')} onDev={startDevMode} currentUser={currentUser} onLogin={goAuth} onLogout={logout} onAdmin={() => open('admin')} openLobbies={openLobbies} onLobbies={() => open('lobbies')} onHelp={() => open('help')} />
+    content = <HomeScreen onCreate={() => open('create')} onJoin={() => open('join')} onChronicles={() => open('chronicles')} onArchive={() => open('archive')} onPlayers={() => open('players')} onWorkshop={() => open('workshop')} onSuperHost={() => open('superhost')} onDev={startDevMode} currentUser={currentUser} onLogin={goAuth} onAdmin={() => open('admin')} openLobbies={openLobbies} onLobbies={() => open('lobbies')} onHelp={() => open('help')} />
   else if (screen === 'create')
     content = createRoom()
   else if (screen === 'join')
