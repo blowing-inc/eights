@@ -26,19 +26,21 @@ const IN_REPO = `The project is the git repo at ${REPO}: cd into it before any c
 const ON_BRANCH = `Work on git branch ${branch}: switch to it, creating it from origin/main (after git fetch) if it does not exist. ` +
   `Commit there. Never push, never merge.`
 
-// Runs one role. A session started outside this repo has no roles registered, so
-// fall back to an agent that reads the role file itself.
+// Runs one role. It can fail to start when the session has no roles registered or the
+// model its file names is unavailable. Then an agent on the session's own model reads
+// the role file instead.
 async function role(name, prompt, opts) {
   const full = `${IN_REPO} ${prompt}`
   try {
     const result = await agent(full, { ...opts, agentType: name })
     if (result !== null) return result
+    log(`${name} did not finish; using the role file on the session's model instead`)
   } catch (e) {
-    log(`${name} could not start (${e && e.message}); using the role file instead`)
+    log(`${name} could not start (${e && e.message}); using the role file on the session's model instead`)
   }
   return agent(
     `You are the ${name} for this project. First read ${REPO}/.claude/agents/${name}.md and follow it as your role. ${full}`,
-    { ...opts, model: 'fable' })
+    opts)
 }
 
 const strings = { type: 'array', items: { type: 'string' } }
