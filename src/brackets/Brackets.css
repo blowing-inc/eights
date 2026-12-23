@@ -243,6 +243,7 @@ button.tree-card:hover { border-color: var(--color-text-secondary); }
   .bk-champions ul[data-shared=true] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .bk-path { list-style: none; display: grid; gap: var(--space-3); padding: 0; }
+@media (min-width: 1000px) { .bk-path { grid-template-columns: 1fr 1fr; } }
 .bk-path li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); padding: var(--space-4); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
 .bk-path :is(p, blockquote) { margin: 0; overflow-wrap: anywhere; }
 .bk-path li > div:last-child { display: grid; gap: 6px; max-width: 72ch; }
@@ -251,6 +252,9 @@ button.tree-card:hover { border-color: var(--color-text-secondary); }
 .bk-path-art { display: flex; flex-direction: column; gap: 6px; }
 .bk-ballots { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: start; gap: var(--space-3); padding: 0; }
 .bk-ballots h4 { margin: 0; font-size: var(--text-md); }
+.bk-host > .bk-confirm > .bk-button, .bk-host > .bk-button { align-self: flex-start; }
+/* On a phone the host's choices fill the row, so none is left hanging. */
+@media (max-width: 599px) { .round-actions .bk-row > .bk-button { flex: 1 1 140px; } }
 @media (max-width: 599px) { .bk-path li { grid-template-columns: minmax(0, 1fr); } .bk-path-art { flex-direction: row; } }
 
 /* Stage names are longer than "Round 4", so the tools move below them when short of room. */

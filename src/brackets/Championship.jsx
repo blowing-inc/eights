@@ -117,7 +117,7 @@ export function ChampionshipReview({ view, act, playerId, showSheet, onOpenRound
   return <div className="bk-page" data-wide="true">
     <header className="bk-head"><h2>Championship review</h2>
       <p>{isHost ? 'Read it back before it goes into The Chronicles. You can still correct anything.' : 'The host is checking the record before it goes into The Chronicles.'}</p>
-      {isHost && <div className="bk-row"><Button kind="quiet" onClick={() => { publishRef.current?.scrollIntoView({ block: 'start' }); publishRef.current?.focus({ preventScroll: true }) }}>Go to publishing</Button></div>}
+      {isHost && <div className="bk-row"><Button onClick={() => { publishRef.current?.scrollIntoView({ block: 'start' }); publishRef.current?.focus({ preventScroll: true }) }}>Go to publishing</Button></div>}
     </header>
     {repair && <section className="bk-panel" data-tone="warning" aria-label="Rounds to repair"><h3>{roundName(repair, view.settings.fieldSize)} needs a result</h3>
       {isHost && repair.combatants.length === 2 ? <Decision key={repair.id} view={view} round={repair} send={run} busy={busy} problem={problem} mode="revise" />

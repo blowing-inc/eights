@@ -590,7 +590,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
       {/* ── Declare draw (host only, no evolution in progress) ───────────── */}
       {(isHost || isAssistant) && allowDraws && !evolvingCombatant && !evolutionPending && !drawFlow && !mergePending && (
-        <button onClick={startDrawFlow} style={{ ...btn('ghost'), width: '100%', fontSize: 13, marginTop: 8, color: 'var(--color-text-tertiary)', borderColor: 'var(--color-border-tertiary)' }}>
+        <button onClick={startDrawFlow} style={{ ...btn(), marginTop: 8 }}>
           🤝 Declare draw
         </button>
       )}
