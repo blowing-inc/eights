@@ -233,6 +233,8 @@ git checkout -b <branch-name>
 ### Doing the work
 
 - Read the full issue body before writing any code.
+- For a UI change, read the `eights-ui` skill first, and `eights-motion` when anything moves. [The skills index](.claude/skills/README.md) lists the rest.
+- For an issue large enough to need a spec and a plan, run it as a [sprint](docs/sprints/README.md). Agents and workflows cost more, so use them only when the user asks for a sprint.
 - Classify the change and plan its checks with `docs/testing.md`. Run focused checks while iterating.
 - Cross-reference any linked design docs in `docs/` before making decisions.
 - All game logic goes in `gameLogic.js` as pure functions — no Supabase, no React, fully unit-testable.

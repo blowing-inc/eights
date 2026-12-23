@@ -5,7 +5,12 @@ dist
 .DS_Store
 
 .vercel
-.claude
+# Shared skills, roles and workflows are tracked. The rest of .claude is personal.
+.claude/*
+!.claude/agents/
+!.claude/scripts/
+!.claude/skills/
+!.claude/workflows/
 coverage
 test-results/
 playwright-report/
