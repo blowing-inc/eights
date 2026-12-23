@@ -48,6 +48,117 @@ It applies wherever `MatchupGrid` appears: Classic voting, results, spectating, 
 
 The table must not wait for Motion or fail because of it. Until it is ready, cards open immediately.
 
+## Design
+
+### How a card moves
+
+One number per card, `--open`, runs from 0 to 1. The surface, the details and the chevron all read it, so they cannot drift apart. **Nothing is scaled.** Motion animates the number and the browser lays the card out at its real size.
+
+| Part | On Full |
+|---|---|
+| Thumbnail, name, marks, Vote or result | Still |
+| Card surface (`::before`) | Its bottom edge moves. Border, corners and picked or won colors keep their true thickness and shape. |
+| Details | Uncovered from the top at their final width and position. They do not slide or rewrap. Opacity is `clamp(0, 2 × --open − 0.4, 1)`, so text appears once there is room for it. |
+| Chevron | Turns 180° with the card |
+| Reaction counts, `Then` label in the marks line | Swap on the tap, as today |
+| Later rows, arena, host controls | Pushed down or drawn up by ordinary layout, never drawn over |
+
+**Neighbors in the same row.** Details share the row's third subgrid track, which is as tall as its tallest open card.
+
+- *A closed neighbor* keeps its size. Page background shows below it, as today.
+- *An open neighbor* stays open and stretches with the row, as today.
+- *Opening beside a taller open card:* the row has room already, so only the tapped card's surface grows, to the row's full height. Nothing below moves.
+- *Closing the taller of two:* the row shrinks only to the shorter card's height, then stops while the closing card finishes.
+- *One column:* the same rules, with one card in each row.
+
+**Interruption.** A second tap runs `--open` to the other end from its current value, for the full duration. No queue, no jump. Each card has its own number, so cards never wait for each other.
+
+**Closing.** Details become `inert` on the tap but stay mounted until `--open` reaches 0, then unmount and take `hidden`. If the card is reopened first, they lose `inert` and were never remounted.
+
+### Timing
+
+One shared preset, `cardOpen`:
+
+| | Opening | Closing |
+|---|---|---|
+| **Full** | 280 ms, `cubic-bezier(0.2, 0, 0, 1)` | The same |
+| **Reduced** | Size and chevron change at once. Details fade in over 150 ms, `ease-out`. | Immediate. A fade would hold a gap open. |
+| **Off** | Immediate | Immediate |
+
+- No spring. A bounce would shake the text and everything below it, and this is an ordinary tap. The first spring belongs to stage 2.
+- Closing uses the same curve. Easing in would feel like a late response to the tap.
+- Duration does not depend on bio length or the number of cards.
+- Changing the setting, or resizing or rotating the screen, finishes a moving card at once.
+
+### Portraits
+
+| Matchup | Closed | Opening |
+|---|---|---|
+| None | Name only | Story is uncovered |
+| Some | Picture mark | Large art, if any, is uncovered above or beside the story. The mark stays. |
+| All | Thumbnail | The thumbnail stays. The large art is uncovered below it. |
+
+**The thumbnail does not grow into the large art.** At rest an open card shows both, so a morph would leave a hole or need a second copy. The two can also be different pictures once **Then / Now** is used. The large art keeps its square box from the first frame, so a slow image causes no jump. A portrait that arrives mid-movement updates the measured height and does not restart it.
+
+### Building it
+
+- **Why not Motion's `layout`.** It animates size with a scale transform. Names, bios, borders and portraits would stretch unless each were a counter-scaled layout child, and everything below the grid, across several screens, would need to join in. It also needs the larger `domMax` feature set. Animating `--open` should need only `domAnimation`; confirm in the bundle comparison.
+- **Cost.** This lays out the page on each frame for 280 ms. It is a small page, but check a slow phone. If it stutters, shorten it before trying `layout`.
+- **Surface height.** Measure two heights once per movement: `--closed` (tracks 1 and 2) and `--natural` (this card's own details with margins). While moving, details are `calc(var(--open) * var(--natural))` tall and clipped, aligned to the start of the track. The surface is absolutely placed in the card's whole grid area, at
+
+  ```css
+  height: calc(var(--closed) + var(--open) * max(100% - var(--closed), var(--natural)));
+  ```
+
+  The `max()` keeps the surface around its own details in every neighbor case. A throwaway page with today's `Round.css` matched the current open and closed positions exactly at 390px and 1000px, alone and beside a taller open card. That was Chromium only, so check Safari.
+- **At rest, none of this applies.** Moving styles hang off one attribute, removed on completion. Closed and open cards then use today's rules, with no clipping around popovers and focus rings.
+- The number starts at its end state on mount, which covers results, Review, history and a new round.
+- If toggling a crowded marks line changes its wrapping, the name row changes height at once, as today. Check 320px with a result, a `Then` label and three counts.
+
+### Motion setting
+
+```text
+┌──────────────────────────────┐
+│ Motion                       │
+│ ┌────────┬─────────┬───────┐ │
+│ │  Full  │ Reduced │  Off  │ │
+│ └────────┴─────────┴───────┘ │
+│ Following your device        │
+├──────────────────────────────┤
+│ Log in / Register            │
+└──────────────────────────────┘
+```
+
+**Layout.** The same at 320, 390 and 1440px: 240px wide, right-aligned under the account button. At 320px it leaves 64px on the left. Three equal segments, `--control-height` tall. The menu opens over the page and does not animate. No icons.
+
+**Copy.** Exactly the words above. The line under the choices is:
+
+| State | Line |
+|---|---|
+| No choice | `Following your device` |
+| Chosen | `Your choice on this device` |
+
+It is always present, so choosing does not move Log in. It is true even when storage fails.
+
+**Look, both themes**
+
+| Part | Variables |
+|---|---|
+| Menu | Today's surface, border and shadow |
+| Label | `--text-sm`, 600, `--color-text-primary` |
+| Segments | `--color-border-primary` outside, `--color-border-secondary` between, `--border-radius-md`, `--text-sm` |
+| Selected | `--color-accent` with `--color-on-accent`, weight 600. Looks the same whether chosen or followed; the line says which. |
+| Line below | `--text-xs`, `--color-text-secondary` |
+| Divider | `--color-border-tertiary` |
+
+**Semantics**
+
+- `fieldset` with legend **Motion**, holding three native radio inputs. The line is its `aria-describedby`. The radio fills its segment invisibly, so the whole segment is the target.
+- Tab reaches the selected option and arrow keys choose. Show the usual focus ring on the segment, not clipped by the group's corners.
+- Tapping the followed option again also saves it as a choice. A checked radio sends no `change`, so handle the click.
+- A tap inside the group must not reach the window listener that closes the menu. Escape, tapping outside and tabbing away work as today.
+- The menu stays a disclosure. Do not add `role="menu"`, which cannot hold a radio group.
+
 ## Acceptance checks
 
 **Build and bundle**
