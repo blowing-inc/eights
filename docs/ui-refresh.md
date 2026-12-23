@@ -233,7 +233,7 @@ Reuse the shared round presentation. Implement TV mode in a separate pass. See t
 - [x] Verify historical portrait switching and arena snapshots in resolved rounds.
 - [x] Add unit tests for shared helpers and smoke tests for conditional rendering paths. Run existing unit, accessibility, browser and visual regression checks.
 
-The round styles have no animations or transitions, so there is no motion to reduce. Checks ran in Chromium. Real phones and screen readers were not tried.
+At the time of that check, the round styles had no motion. Cards have opened and closed with movement since [#181](https://github.com/blowing-inc/eights/issues/181), and the Motion setting can reduce it or turn it off. Checks ran in Chromium. Real phones and screen readers were not tried.
 
 The first pass is complete when typical three- and four-player rounds are easy to understand at a glance, player-created content remains the focal point and desktop gameplay makes productive use of the available space.
 
