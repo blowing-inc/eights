@@ -56,11 +56,13 @@ export function useNavigation(start, onTravel) {
   const [sheet, setSheet] = useState(entry.sheet)
   const depth = sheet?.depth || 0
 
-  function showSheet(combatant, kind = 'record', roundId) {
+  // `over` is the editor sheet that stays open below this one, with its unsaved text.
+  function showSheet(combatant, kind = 'record', roundId, over) {
     const current = readEntry(window.history.state)
-    if (!stillHere() || (depth && !confirmLeave('sheet'))) return
+    if (!stillHere() || (depth && !over && !confirmLeave('sheet'))) return
     const next = { id: combatant?.id, depth: depth + 1, kind, roundId,
-      review: kind === 'review' || sheet?.review }
+      review: kind === 'review' || sheet?.review,
+      ...(over && { over: { id: over.id, kind: over.kind, roundId: over.roundId } }) }
     storeEntry({ ...current, sheet: next }, true)
     setSheet({ ...next, combatant })
   }

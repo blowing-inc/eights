@@ -454,9 +454,11 @@ export default function App({ initialActor, identity }) {
   const canHold = screen === 'workshop-form' || (screen === 'draft' && !room?.combatants?.[playerId]?.length)
 
   function renderSheet(game) {
+    const editing = sheet?.over || sheet
+    if (game && editing?.kind === 'edit')
+      return <RoundEditor room={game} sheet={editing} isCovered={Boolean(sheet.over)} playerId={playerId} setRoom={setRoom}
+        onDraw={c => showSheet(c, 'draw', undefined, editing)} onClose={back} />
     if (!sheet || !game || sheet.kind === 'draw' || sheet.kind === 'hold' || sheet.kind.startsWith('bracket')) return null
-    if (sheet.kind === 'edit')
-      return <RoundEditor room={game} sheet={sheet} setRoom={setRoom} onClose={back} />
     const rounds = game.rounds || []
     const bracket = isBracket(game)
     const current = !bracket && rounds.at(-1)?.combatants.find(c => c.id === sheet.id)

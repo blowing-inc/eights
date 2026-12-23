@@ -134,11 +134,11 @@ export function createTable(room, { portraits = [], actingHost = null, season = 
 // The only place that knows the markup of a live round.
 export const cards = page => page.locator('.matchup > li')
 export const card = (page, name) => cards(page).filter({ has: page.getByRole('heading', { name, exact: true }) })
-export const disclosure = scope => scope.getByRole('heading').locator('button[aria-expanded]')
+export const disclosure = scope => scope.locator('.matchup-expand')
 export const vote = scope => scope.getByRole('button', { name: /^Vote|Your pick/ })
 export const reaction = (scope, emoji) => scope.getByRole('button', { name: new RegExp(emoji) })
 export const artwork = scope => scope.locator('.portrait img[data-loaded=true]')
-export const indicator = scope => scope.getByText('Portrait available')
+export const indicator = scope => scope.locator('.matchup-drawn')
 export const sidebar = page => page.getByRole('complementary', { name: 'Around the table' })
 export const arena = page => page.getByRole('region', { name: 'Arena' })
 

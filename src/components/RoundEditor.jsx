@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import EditPortrait from './EditPortrait.jsx'
 import Modal from './Modal.jsx'
 import { btn, inp } from '../styles.js'
 import { useUnsavedWork } from '../navigation.js'
 import { roundWriters, sget, sset } from '../supabase.js'
 
-export default function RoundEditor({ room, sheet, setRoom, onClose }) {
+// isCovered: the portrait editor is open above. Leaving that one must not ask about this text.
+export default function RoundEditor({ room, sheet, isCovered, playerId, setRoom, onDraw, onClose }) {
   const round = room.rounds.at(-1)
   const fighter = round?.combatants.find(c => c.id === sheet.id)
   const current = fighter && round.id === sheet.roundId
@@ -16,7 +18,7 @@ export default function RoundEditor({ room, sheet, setRoom, onClose }) {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const changed = original && (name !== original.name || bio !== (original.bio || ''))
-  useUnsavedWork(!saved && changed, 'sheet')
+  useUnsavedWork(!saved && changed, isCovered ? undefined : 'sheet')
 
   useEffect(() => {
     if (!current || saved) return
@@ -80,6 +82,7 @@ export default function RoundEditor({ room, sheet, setRoom, onClose }) {
         <header><h2>Edit combatant</h2><button style={btn('ghost')} onClick={onClose}>Cancel</button></header>
         {!current ? <p role="alert">The round changed. Copy any unsaved text before closing.</p>
           : !held && <p role="status">Waiting for an editing hold. The host may still reveal the next round.</p>}
+        {fighter && <EditPortrait combatant={fighter} playerId={playerId} onDraw={onDraw} />}
         <label>Name<input style={inp()} value={name} readOnly={saving || !current} onChange={e => setName(e.target.value)} /></label>
         <label>Bio<textarea style={{ ...inp(), height: 120 }} value={bio} readOnly={saving || !current} onChange={e => setBio(e.target.value)} /></label>
         {error && <p role="alert">{error}</p>}

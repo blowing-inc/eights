@@ -1,3 +1,4 @@
+import EditPortrait from '../components/EditPortrait.jsx'
 import { useEffect, useState } from 'react'
 import { useUnsavedWork } from '../navigation.js'
 import { Button, Confirm, Problem } from './Bits.jsx'
@@ -6,7 +7,7 @@ import { useActions } from './useActions.js'
 
 // Change a bio while its round is being played. If the table moves on, the words stay
 // here to copy, and the server refuses to save them over anything newer.
-export default function EditBio({ view, act, combatantId, roundId, onClose }) {
+export default function EditBio({ view, act, combatantId, roundId, isCovered, playerId, onDraw, onClose }) {
   const { run, busy, problem } = useActions(act)
   const round = view.rounds.find(r => r.id === roundId)
   const combatant = round?.combatants.find(c => c.id === combatantId)
@@ -17,7 +18,7 @@ export default function EditBio({ view, act, combatantId, roundId, onClose }) {
   const [startVersion] = useState(own?.version)
   const [bio, setBio] = useState(start)
   const [isSaved, setIsSaved] = useState(false)
-  useUnsavedWork(!isSaved && bio !== start, 'sheet')
+  useUnsavedWork(!isSaved && bio !== start, isCovered ? undefined : 'sheet')
   useEffect(() => { if (isSaved) onClose() }, [isSaved]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const isChanged = !isSaved && !busy && (combatant?.bio || '') !== start
@@ -29,6 +30,7 @@ export default function EditBio({ view, act, combatantId, roundId, onClose }) {
   }
 
   return <Sheet label={combatant ? 'Edit the bio of ' + combatant.name : 'Edit a bio'} onClose={onClose}>
+    {combatant && <EditPortrait combatant={combatant} playerId={playerId} onDraw={onDraw} />}
     <label className="bk-field">Bio<textarea rows={5} maxLength={5000} value={bio} readOnly={Boolean(busy)} onChange={event => setBio(event.target.value)} /></label>
     {!isSaved && !busy && !reach ? <p className="round-notice" data-tone="warning" role="status">This round is over, so the bio stands. Copy anything you want to keep.</p>
       : isChanged ? <p className="round-notice" data-tone="warning" role="status">Someone changed this bio while you were writing. Copy your words, then open it again.</p>
