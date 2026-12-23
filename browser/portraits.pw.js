@@ -197,7 +197,7 @@ test('a see-through portrait hides the placeholder only once it is there', async
 test('a failed read recovers while Realtime stays connected, and live updates continue', async ({ page }) => {
   const server = await start(page, { images: [portrait('a', 1)], prepare: server => { server.failing = true } })
   await openCard(page)
-  await expect(page.getByText('Hoots.')).toBeVisible()
+  await expect(page.locator('[data-open=true]').getByText('Hoots.')).toBeVisible() // closed cards preview theirs
   await expect(page.locator('.portrait')).toHaveCount(0)
   await expect.poll(() => server.joined.length).toBe(1)
   // The connection's own read fails too. Only a retry can ask after that.
