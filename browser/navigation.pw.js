@@ -840,7 +840,8 @@ test.describe('the Motion setting', () => {
     expect(await logIn.boundingBox()).toEqual(before)
     await tapOrClick(group(page).getByText('Motion', { exact: true }), hasTouch)
     await expect(group(page)).toBeVisible()
-    await tapOrClick(heading(page, 'Eights'), hasTouch)
+    // The open menu covers the title at this width.
+    await tapOrClick(page.getByText('The game of improbable battles'), hasTouch)
     await expect(group(page)).toHaveCount(0)
   })
 
@@ -916,7 +917,7 @@ test.describe('the Motion setting', () => {
     await expect(account(page)).toContainText('Finch')
     await isKept()
     await page.locator('.account-menu').getByRole('button', { name: 'Log out' }).click()
-    await expect(account(page)).toContainText('guest')
+    await expect(account(page)).toContainText('Guest')
     await isKept()
   })
 
