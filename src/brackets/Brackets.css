@@ -61,6 +61,7 @@
 fieldset:is(.bk-choices, .bk-sizes, .bk-switches):disabled { opacity: .6; }
 .bk-setting { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 56px; padding: 6px 0; border-bottom: 1px solid var(--color-border-tertiary); font-size: var(--text-md); }
 .bk-setting > div:first-child { min-width: 0; }
+.bk-setting small { display: block; margin-top: 2px; font-size: var(--text-sm); line-height: 1.35; color: var(--color-text-secondary); }
 .bk-stepper { flex: none; display: flex; align-items: center; gap: var(--space-2); }
 .bk-stepper button { width: 40px; height: 40px; font-size: 18px; color: var(--color-text-primary); background: var(--surface-control); border: 1px solid var(--color-border-secondary); border-radius: 50%; cursor: pointer; }
 .bk-stepper output { min-width: 2ch; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }

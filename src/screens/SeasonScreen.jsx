@@ -3,34 +3,17 @@ import { useUnsavedWork } from '../navigation.js'
 import { useState, useEffect } from 'react'
 import Screen from '../components/Screen.jsx'
 import TagInput from '../components/TagInput.jsx'
+import { Disclosure } from '../components/Detail.jsx'
+import { Stepper, Toggle } from '../brackets/BracketsSettings.jsx'
 import { btn, inp, lbl, sectionTitle } from '../styles.js'
 import { createSeason, getSeasons, updateSeason, getSeasonRooms, getAwardsForScope } from '../supabase.js'
 import { uid, computeSeriesStandings, groupRoomsForHistory, computeSeasonToneDisplay } from '../gameLogic.js'
 import { AWARD_TYPE_LABELS } from '../awards.js'
 import VotingPanel from '../components/VotingPanel.jsx'
 
-function ToggleRow({ label, description, value, onToggle }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid var(--color-border-tertiary)' }}>
-      <div>
-        <div style={{ fontSize: 14, color: 'var(--color-text-primary)' }}>{label}</div>
-        {description && <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 1 }}>{description}</div>}
-      </div>
-      <button type="button" className="setting-switch" role="switch" aria-label={label} aria-checked={value} onClick={onToggle} />
-    </div>
-  )
-}
-
 function StatusBadge({ status }) {
-  const style = {
-    fontSize: 11, padding: '2px 8px', borderRadius: 99, fontWeight: 500, whiteSpace: 'nowrap', flexShrink: 0,
-    ...(status === 'active'
-      ? { background: 'var(--color-background-success)', color: 'var(--color-text-success)', border: '1px solid var(--color-border-success)' }
-      : status === 'ended'
-        ? { background: 'var(--color-background-tertiary)', color: 'var(--color-text-tertiary)', border: '1px solid var(--color-border-tertiary)' }
-        : { background: 'var(--color-background-danger)', color: 'var(--color-text-danger)', border: '1px solid var(--color-border-danger)' })
-  }
-  return <span style={style}>{status}</span>
+  const tone = { active: 'success', ended: undefined }
+  return <span className="badge" data-tone={status in tone ? tone[status] : 'danger'}>{status[0].toUpperCase() + status.slice(1)}</span>
 }
 
 function StandingsTable({ rooms }) {
@@ -43,10 +26,10 @@ function StandingsTable({ rooms }) {
         <thead>
           <tr>
             <th style={{ textAlign: 'left', fontWeight: 400, color: 'var(--color-text-tertiary)', paddingBottom: 4, paddingRight: 8 }}>Player</th>
-            <th style={{ textAlign: 'right', fontWeight: 400, color: 'var(--color-text-tertiary)', paddingBottom: 4, paddingRight: 8 }}>W</th>
-            <th style={{ textAlign: 'right', fontWeight: 400, color: 'var(--color-text-tertiary)', paddingBottom: 4, paddingRight: 8 }}>D</th>
-            <th style={{ textAlign: 'right', fontWeight: 400, color: 'var(--color-text-tertiary)', paddingBottom: 4, paddingRight: 8 }}>L</th>
-            <th style={{ textAlign: 'right', fontWeight: 400, color: 'var(--color-text-tertiary)', paddingBottom: 4 }}>G</th>
+            <th style={{ textAlign: 'right', fontWeight: 400, color: 'var(--color-text-tertiary)', paddingBottom: 4, paddingRight: 8 }}>Wins</th>
+            <th style={{ textAlign: 'right', fontWeight: 400, color: 'var(--color-text-tertiary)', paddingBottom: 4, paddingRight: 8 }}>Draws</th>
+            <th style={{ textAlign: 'right', fontWeight: 400, color: 'var(--color-text-tertiary)', paddingBottom: 4, paddingRight: 8 }}>Losses</th>
+            <th style={{ textAlign: 'right', fontWeight: 400, color: 'var(--color-text-tertiary)', paddingBottom: 4 }}>Games</th>
           </tr>
         </thead>
         <tbody>
@@ -74,6 +57,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
   const [awardError, setAwardError] = useState('')
 
   // Tone edit state (season creator only, between games)
+  const [toneOpen,     setToneOpen]     = useState(false)
   const [toneEnabled,  setToneEnabled]  = useState(() => !!initialSeason.tone)
   const [toneTags,     setToneTags]     = useState(() => initialSeason.tone?.tags || [])
   const [tonePremise,  setTonePremise]  = useState(() => initialSeason.tone?.premise || '')
@@ -154,7 +138,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
     : null
 
   return (
-    <Screen title={season.name} onBack={onBack}>
+    <Screen wide="form" title={season.name} onBack={onBack}>
       {awardError && <p role="alert">{awardError}</p>}
       {/* Header meta */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: '1rem', flexWrap: 'wrap' }}>
@@ -180,6 +164,8 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
         </div>
       )}
 
+      <div className="detail">
+      <div>
       {/* Standings */}
       {seasonRooms === null && (
         <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', marginBottom: '1rem' }}>Loading…</p>
@@ -187,30 +173,6 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
       {seasonRooms !== null && seasonRooms.length > 0 && (
         <StandingsTable rooms={seasonRooms} />
       )}
-
-      {/* Derived tone display */}
-      {seasonRooms !== null && (() => {
-        const display = computeSeasonToneDisplay(seasonRooms)
-        if (!display) return null
-        return (
-          <div style={{ marginBottom: '1rem', padding: '10px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
-            <div style={{ ...sectionTitle, marginBottom: 7 }}>Tone</div>
-            {display.type === 'varied'
-              ? <span style={{ fontSize: 13, color: 'var(--color-text-secondary)', fontStyle: 'italic' }}>So Many Tones</span>
-              : <>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: display.premise ? 6 : 0 }}>
-                    {display.tags.map(t => (
-                      <span key={t} style={{ fontSize: 12, padding: '2px 8px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-secondary)' }}>{t}</span>
-                    ))}
-                  </div>
-                  {display.premise && (
-                    <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>{display.premise}</p>
-                  )}
-                </>
-            }
-          </div>
-        )
-      })()}
 
       {/* Series history */}
       {[...seriesItems, ...standaloneItems].length > 0 && (
@@ -223,14 +185,14 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
               const dateStr   = new Date(firstGame.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
               const totalRounds = item.rooms.reduce((n, r) => n + (r.rounds || []).filter(rd => rd.winner || rd.draw).length, 0)
               return (
-                <div key={item.seriesId} style={{ padding: '12px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-info)', borderRadius: 'var(--border-radius-md)' }}>
+                <div key={item.seriesId} style={{ padding: '12px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ fontSize: 11, padding: '1px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', borderRadius: 99, border: '1px solid var(--color-border-info)', fontWeight: 500 }}>Series {idx + 1}</span>
                       <span style={{ fontSize: 13, color: 'var(--color-text-primary)' }}>{item.rooms.length} game{item.rooms.length !== 1 ? 's' : ''} · {totalRounds} rounds</span>
                     </div>
                     <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                      {!allDone && <span style={{ fontSize: 11, padding: '1px 6px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', borderRadius: 99, border: '1px solid var(--color-border-warning)' }}>active</span>}
+                      {!allDone && <span style={{ fontSize: 11, padding: '1px 6px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', borderRadius: 99, border: '1px solid var(--color-border-warning)' }}>Active</span>}
                       {dateStr}
                     </span>
                   </div>
@@ -263,45 +225,6 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
         </div>
       )}
 
-      {/* Tone settings (season creator, between games) */}
-      {season.status === 'active' && playerId === season.owner_id && !anyActive && (
-        <div style={{ marginBottom: '1.5rem', padding: '12px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: toneEnabled ? 12 : 0 }}>
-            <div style={{ fontSize: 14, color: 'var(--color-text-primary)' }}>Season tone</div>
-            <button type="button" className="setting-switch" role="switch" aria-label="Season tone" aria-checked={toneEnabled} onClick={() => setToneEnabled(v => !v)} />
-          </div>
-          {toneEnabled && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div>
-                <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginBottom: 5 }}>Tags (2–3)</div>
-                <TagInput value={toneTags} onChange={setToneTags} />
-              </div>
-              <div>
-                <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginBottom: 5 }}>Premise <span style={{ opacity: 0.6 }}>(optional)</span></div>
-                <textarea
-                  value={tonePremise}
-                  onChange={e => setTonePremise(e.target.value)}
-                  placeholder="Set the scene in a sentence or two…"
-                  maxLength={280}
-                  rows={2}
-                  style={{ ...inp(), resize: 'vertical', margin: 0 }}
-                />
-              </div>
-            </div>
-          )}
-          <button
-            onClick={handleSaveTone}
-            disabled={savingTone || (toneEnabled && toneTags.length < 2)}
-            style={{ ...btn('primary'), marginTop: toneEnabled ? 12 : 10, fontSize: 13, padding: '7px 14px' }}
-          >
-            {savingTone ? 'Saving…' : 'Save tone'}
-          </button>
-          {toneEnabled && toneTags.length < 2 && (
-            <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '6px 0 0' }}>Add at least 2 tags to save.</p>
-          )}
-        </div>
-      )}
-
       {/* Action buttons */}
       {canStartFirst && (
         <div style={{ marginBottom: '1rem' }}>
@@ -316,28 +239,6 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
           <button style={btn('primary')} onClick={() => onStartSeries(season)}>
             Start next series ({season.series_played + 1} of {season.series_count})
           </button>
-        </div>
-      )}
-
-      {canCloseEarly && !confirmClose && (
-        <button style={{ ...btn('ghost'), color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }} onClick={() => setConfirmClose(true)}>
-          Close season early
-        </button>
-      )}
-
-      {confirmClose && (
-        <div style={{ padding: '14px 16px', background: 'var(--color-background-danger)', border: '1px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)' }}>
-          <p style={{ fontSize: 13, color: 'var(--color-text-danger)', margin: '0 0 12px' }}>
-            Close this season early? Standings and history are preserved. This cannot be undone.
-          </p>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button style={{ ...btn('ghost'), flex: 1, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }} onClick={handleCloseEarly} disabled={closing}>
-              {closing ? 'Closing…' : 'Yes, close season'}
-            </button>
-            <button style={{ ...btn('ghost'), flex: 1 }} onClick={() => setConfirmClose(false)}>
-              Cancel
-            </button>
-          </div>
         </div>
       )}
 
@@ -407,6 +308,94 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
           </div>
         )
       })()}
+      </div>
+      <aside aria-label="Season settings">
+      {/* Derived tone display */}
+      {seasonRooms !== null && (() => {
+        const display = computeSeasonToneDisplay(seasonRooms)
+        if (!display) return null
+        return (
+          <div style={{ marginBottom: '1rem', padding: '10px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
+            <div style={{ ...sectionTitle, marginBottom: 7 }}>Tone</div>
+            {display.type === 'varied'
+              ? <span style={{ fontSize: 13, color: 'var(--color-text-secondary)', fontStyle: 'italic' }}>So Many Tones</span>
+              : <>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: display.premise ? 6 : 0 }}>
+                    {display.tags.map(t => (
+                      <span key={t} style={{ fontSize: 12, padding: '2px 8px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-secondary)' }}>{t}</span>
+                    ))}
+                  </div>
+                  {display.premise && (
+                    <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>{display.premise}</p>
+                  )}
+                </>
+            }
+          </div>
+        )
+      })()}
+
+      {/* Tone settings (season creator, between games) */}
+      {season.status === 'active' && playerId === season.owner_id && !anyActive && (
+        <Disclosure label="Edit season tone" open={toneOpen} onToggle={() => setToneOpen(open => !open)}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: toneEnabled ? 12 : 0 }}>
+            <span style={{ fontSize: 'var(--text-md)' }}>Use a tone</span>
+            <button type="button" className="setting-switch" role="switch" aria-label="Season tone" aria-checked={toneEnabled} onClick={() => setToneEnabled(v => !v)} />
+          </div>
+          {toneEnabled && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div>
+                <div style={lbl}>Tags (2–3)</div>
+                <TagInput value={toneTags} onChange={setToneTags} />
+              </div>
+              <div>
+                <div style={lbl}>Premise <span style={{ opacity: 0.6 }}>(optional)</span></div>
+                <textarea
+                  value={tonePremise}
+                  onChange={e => setTonePremise(e.target.value)}
+                  placeholder="Set the scene in a sentence or two…"
+                  maxLength={280}
+                  rows={2}
+                  style={{ ...inp(), resize: 'vertical', margin: 0 }}
+                />
+              </div>
+            </div>
+          )}
+          <button
+            onClick={handleSaveTone}
+            disabled={savingTone || (toneEnabled && toneTags.length < 2)}
+            style={{ ...btn('primary'), marginTop: toneEnabled ? 12 : 10, width: 'auto' }}
+          >
+            {savingTone ? 'Saving…' : 'Save tone'}
+          </button>
+          {toneEnabled && toneTags.length < 2 && (
+            <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '6px 0 0' }}>Add at least 2 tags to save.</p>
+          )}
+        </Disclosure>
+      )}
+
+      {canCloseEarly && !confirmClose && (
+        <button style={{ ...btn('ghost'), color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }} onClick={() => setConfirmClose(true)}>
+          Close season early
+        </button>
+      )}
+
+      {confirmClose && (
+        <div style={{ padding: '14px 16px', background: 'var(--color-background-danger)', border: '1px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)' }}>
+          <p style={{ fontSize: 13, color: 'var(--color-text-danger)', margin: '0 0 12px' }}>
+            Close this season early? Standings and history are preserved. This cannot be undone.
+          </p>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button style={{ ...btn('ghost'), flex: 1, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }} onClick={handleCloseEarly} disabled={closing}>
+              {closing ? 'Closing…' : 'Yes, close season'}
+            </button>
+            <button style={{ ...btn('ghost'), flex: 1 }} onClick={() => setConfirmClose(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      </aside>
+      </div>
     </Screen>
   )
 }
@@ -493,33 +482,21 @@ export function CreateSeasonForm({ playerId, playerName, onBack, onCreate }) {
       {players.length > 0 && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16 }}>
           {players.map((p, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, padding: '3px 8px 3px 10px', borderRadius: 99, background: 'var(--surface-card)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-primary)' }}>
+            <span key={i} className="tag-chip">
               {p.name}
-              <button aria-label={`Remove ${p.name}`} onClick={() => removePlayer(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-tertiary)', fontSize: 14, lineHeight: 1, padding: '0 2px' }}><X /></button>
-            </div>
+              <button aria-label={`Remove ${p.name}`} onClick={() => removePlayer(i)}><X /></button>
+            </span>
           ))}
         </div>
       )}
 
       <div style={{ marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid var(--color-border-tertiary)' }}>
-          <div>
-            <div style={{ fontSize: 14, color: 'var(--color-text-primary)' }}>Series count</div>
-            <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 1 }}>How many series make up this season</div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, marginLeft: 16 }}>
-            <button onClick={() => setSeriesCount(n => Math.max(1, n - 1))} disabled={seriesCount <= 1}
-              style={{ width: 28, height: 28, borderRadius: '50%', border: '1px solid var(--color-border-tertiary)', background: 'var(--color-background-tertiary)', color: 'var(--color-text-primary)', fontSize: 16, cursor: seriesCount <= 1 ? 'default' : 'pointer', opacity: seriesCount <= 1 ? 0.35 : 1, lineHeight: 1 }}>−</button>
-            <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)', minWidth: 18, textAlign: 'center' }}>{seriesCount}</span>
-            <button onClick={() => setSeriesCount(n => Math.min(12, n + 1))} disabled={seriesCount >= 12}
-              style={{ width: 28, height: 28, borderRadius: '50%', border: '1px solid var(--color-border-tertiary)', background: 'var(--color-background-tertiary)', color: 'var(--color-text-primary)', fontSize: 16, cursor: seriesCount >= 12 ? 'default' : 'pointer', opacity: seriesCount >= 12 ? 0.35 : 1, lineHeight: 1 }}>+</button>
-          </div>
-        </div>
-        <ToggleRow
+        <Stepper label="Series count" hint="How many series make up this season" value={seriesCount} min={1} max={12} onChange={setSeriesCount} />
+        <Toggle
           label="Latest evolutions only"
-          description="Saved as a preference. Players can still draft earlier forms."
+          hint="Saved as a preference. Players can still draft earlier forms."
           value={latestEvosOnly}
-          onToggle={() => setLatestEvosOnly(v => !v)}
+          onChange={setLatestEvosOnly}
         />
       </div>
 
@@ -567,7 +544,7 @@ export default function SeasonScreen({ playerId, onBack, onSelect, onCreate }) {
       title="Seasons"
       onBack={onBack}
       right={
-        <button style={{ ...btn('ghost'), padding: '5px 12px', fontSize: 13 }} onClick={onCreate}>
+        <button style={{ ...btn(), width: 'auto', minHeight: 44, padding: '7px 14px', fontSize: 'var(--text-sm)' }} onClick={onCreate}>
           + New season
         </button>
       }

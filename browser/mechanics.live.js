@@ -176,7 +176,7 @@ test('force start, season continuation, heritage trap and second generation evol
   await button(host, /The Chronicles/).click()
   await button(host, /Seasons/).click()
   await text(host, 'Winter').click()
-  await expect(text(host, 'ended')).toBeVisible()
+  await expect(text(host, 'Ended')).toBeVisible()
   await expect(host.getByRole('row').filter({ hasText: 'Cleo' }).first().getByRole('cell'))
     .toHaveText(['Cleo', '4', '0', '2', '2'])
   await capture(host, 'Final season standings after heritage replay')
