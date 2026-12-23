@@ -1,6 +1,6 @@
 import { RefreshCw } from 'lucide-react'
 import { useState, useEffect } from 'react'
-import { btn } from '../../styles.js'
+import { btn, tab } from '../../styles.js'
 import { ConfirmPanel } from '../../components/ConfirmPrompt.jsx'
 import { isBracket, isPublished } from '../../bracketStory.js'
 import { slist, adminEndGame, adminDeleteGame, adminReopenBracket } from '../../supabase.js'
@@ -164,7 +164,7 @@ function PhasePill({ phase }) {
 
 function FilterBtn({ label, active, onClick }) {
   return (
-    <button onClick={onClick} style={{ ...btn(active ? 'primary' : 'ghost'), padding: '5px 14px', fontSize: 13, width: 'auto', flex: 'none' }}>
+    <button onClick={onClick} aria-pressed={active} style={{ ...tab(active), flex: 'none' }}>
       {label}
     </button>
   )

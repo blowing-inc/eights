@@ -1,7 +1,7 @@
 import { canOfferContinuation, findActiveContinuation, roomScreen } from '../roomNavigation.js'
 import { useState, useEffect } from 'react'
 import Screen from '../components/Screen.jsx'
-import { btn, inp, lbl, sectionTitle } from '../styles.js'
+import { btn, inp, lbl, sectionTitle, tab } from '../styles.js'
 import { sget, sset, getPublicLobbies } from '../supabase.js'
 import { playerColor } from '../gameLogic.js'
 import { isBracket } from '../bracketStory.js'
@@ -245,7 +245,8 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
                 <button
                   key={key}
                   onClick={() => setSort(key)}
-                  style={{ fontSize: 11, padding: '2px 8px', borderRadius: 99, border: sort === key ? 'none' : '1px solid var(--color-border-secondary)', background: sort === key ? 'var(--color-text-info)' : 'var(--color-background-tertiary)', color: sort === key ? '#fff' : 'var(--color-text-secondary)', cursor: 'pointer' }}
+                  aria-pressed={sort === key}
+                  style={{ ...tab(sort === key), padding: '6px 10px' }}
                 >
                   {label}
                 </button>

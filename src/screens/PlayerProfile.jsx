@@ -137,7 +137,7 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
       <input style={{ ...inp(), marginBottom: 10 }} value={query} onChange={e => handleQuery(e.target.value)} placeholder="Search combatants…" />
       <div style={{ display: 'flex', gap: 6, marginBottom: '1rem', flexWrap: 'wrap' }}>
         {PROFILE_SORTS.map(s => (
-          <button key={s.key} onClick={() => { setSort(s.key); setPage(0) }} style={tab(sort === s.key)}>{s.label}</button>
+          <button key={s.key} onClick={() => { setSort(s.key); setPage(0) }} aria-pressed={sort === s.key} style={tab(sort === s.key)}>{s.label}</button>
         ))}
       </div>
 

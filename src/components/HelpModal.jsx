@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, X } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 import { useBrowseState } from '../navigation.js'
 import Modal from './Modal.jsx'
-import { btn, sectionTitle } from '../styles.js'
+import { btn, sectionTitle, tab } from '../styles.js'
 
 const SECTIONS = [
   {
@@ -124,12 +124,7 @@ export default function HelpModal({ onClose }) {
               ref={i === section ? activeTopic : null}
               aria-current={i === section ? 'step' : undefined}
               onClick={() => setSection(i)}
-              style={{
-                whiteSpace: 'nowrap', fontSize: 12, padding: '4px 10px', borderRadius: 99, border: '1px solid', cursor: 'pointer', flexShrink: 0,
-                background:   i === section ? 'var(--color-background-info)' : 'transparent',
-                color:        i === section ? 'var(--color-text-info)'       : 'var(--color-text-secondary)',
-                borderColor:  i === section ? 'var(--color-border-info)'     : 'var(--color-border-tertiary)',
-              }}
+              style={{ ...tab(i === section), whiteSpace: 'nowrap', flexShrink: 0 }}
             >
               {sec.title}
             </button>

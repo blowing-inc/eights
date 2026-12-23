@@ -22,15 +22,18 @@ export function btn(variant) {
   return { ...base, background: 'var(--surface-card)', color: 'var(--color-text-primary)', border: '1px solid var(--color-border-secondary)' }
 }
 
-// Active/inactive toggle used in sort bars, view toggles, and filter tabs.
-// Renders as a ghost button with info-color highlight when active.
+// One choice in a row: tabs, sorts, filters and small either-or settings.
+// Pair it with aria-pressed, so the choice does not rest on color alone.
 export function tab(isActive) {
   return {
-    ...btn('ghost'),
-    padding: '4px 12px',
-    fontSize: 12,
-    background:  isActive ? 'var(--color-background-info)' : 'transparent',
-    color:       isActive ? 'var(--color-text-info)'       : 'var(--color-text-secondary)',
-    borderColor: isActive ? 'var(--color-border-info)'     : 'var(--color-border-secondary)',
+    ...btn(),
+    width: 'auto',
+    minHeight: 'var(--control-compact)',
+    padding: '6px 14px',
+    fontSize: 'var(--text-sm)',
+    fontWeight: 500,
+    background:  isActive ? 'var(--surface-picked)' : 'var(--surface-card)',
+    color:       isActive ? 'var(--color-text-info)' : 'var(--color-text-secondary)',
+    borderColor: isActive ? 'var(--color-accent)' : 'var(--color-border-secondary)',
   }
 }

@@ -222,12 +222,13 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
               key={value}
               onClick={() => !disabled && selectArenaMode(value)}
               disabled={disabled}
+              aria-pressed={settings.arenaMode === value}
               style={{
                 ...tab(settings.arenaMode === value),
                 flex: 1,
                 opacity: disabled ? 0.4 : 1,
                 cursor: disabled ? 'default' : 'pointer',
-                fontSize: 12,
+                padding: '6px 8px',
               }}
               title={disabled ? 'Coming soon' : undefined}
             >
@@ -320,7 +321,8 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
                 <button
                   key={value}
                   onClick={() => setPool(value)}
-                  style={{ ...tab(settings.arenaConfig?.pool === value), fontSize: 12 }}
+                  aria-pressed={settings.arenaConfig?.pool === value}
+                  style={tab(settings.arenaConfig?.pool === value)}
                 >
                   {label}
                 </button>

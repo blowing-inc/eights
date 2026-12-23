@@ -13,9 +13,9 @@ const PAGE_SIZE = 20
 const CAST_SORTS = [
   { key: 'wins',            label: 'Wins',   asc: false },
   { key: 'losses',          label: 'Losses', asc: false },
-  { key: 'reactions_heart', label: '❤️',     asc: false },
-  { key: 'reactions_angry', label: '😡',     asc: false },
-  { key: 'reactions_cry',   label: '😂',     asc: false },
+  { key: 'reactions_heart', label: '❤️',     name: 'Most ❤️ reactions', asc: false },
+  { key: 'reactions_angry', label: '😡',     name: 'Most 😡 reactions', asc: false },
+  { key: 'reactions_cry',   label: '😂',     name: 'Most 😂 reactions', asc: false },
   { key: 'name',            label: 'A–Z',    asc: true  },
 ]
 
@@ -47,13 +47,13 @@ function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage
 
       <div style={{ display: 'flex', gap: 6, marginBottom: '1rem' }}>
         {[['characters', 'Characters'], ['all', 'All forms']].map(([key, label]) => (
-          <button key={key} onClick={() => { setView(key); setPage(0) }} style={tab(view === key)}>{label}</button>
+          <button key={key} onClick={() => { setView(key); setPage(0) }} aria-pressed={view === key} style={tab(view === key)}>{label}</button>
         ))}
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: '1.25rem' }}>
         {CAST_SORTS.map(s => (
-          <button key={s.key} onClick={() => changeSort(s.key)} style={tab(sort === s.key)}>{s.label}</button>
+          <button key={s.key} aria-label={s.name} onClick={() => changeSort(s.key)} aria-pressed={sort === s.key} style={tab(sort === s.key)}>{s.label}</button>
         ))}
       </div>
 
@@ -260,7 +260,7 @@ function ArenasTab({ query, activeTag, activePool, onFilterTag, onFilterPool, on
       {/* Pool filter row */}
       <div style={{ display: 'flex', gap: 6, marginBottom: '1rem', flexWrap: 'wrap' }}>
         {ARENA_POOLS.map(p => (
-          <button key={p} onClick={() => onFilterPool(activePool === p ? null : p)} style={tab(activePool === p)}>
+          <button key={p} onClick={() => onFilterPool(activePool === p ? null : p)} aria-pressed={activePool === p} style={tab(activePool === p)}>
             {POOL_LABEL[p]}
           </button>
         ))}
@@ -492,7 +492,7 @@ export default function ArchiveScreen({ onBack, onViewCombatant, onViewArena, is
 
       <div style={{ display: 'flex', gap: 6, marginBottom: '1.25rem', flexWrap: 'wrap' }}>
         {TABS.map(t => (
-          <button key={t.key} onClick={() => { setActiveTab(t.key); setPage(0) }} style={tab(activeTab === t.key)}>{t.label}</button>
+          <button key={t.key} onClick={() => { setActiveTab(t.key); setPage(0) }} aria-pressed={activeTab === t.key} style={tab(activeTab === t.key)}>{t.label}</button>
         ))}
       </div>
 

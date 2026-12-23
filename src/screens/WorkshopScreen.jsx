@@ -92,14 +92,8 @@ function GroupPicker({ selectedIds, onChange, ownerId }) {
           <button
             key={g.id}
             onClick={() => toggle(g.id)}
-            style={{
-              ...btn('ghost'),
-              padding: '4px 12px',
-              fontSize: 12,
-              background:  active ? 'var(--color-background-info)' : 'transparent',
-              color:       active ? 'var(--color-text-info)'       : 'var(--color-text-secondary)',
-              borderColor: active ? 'var(--color-border-info)'     : 'var(--color-border-tertiary)',
-            }}
+            aria-pressed={active}
+            style={tab(active)}
           >
             {g.name}
           </button>
@@ -272,13 +266,13 @@ function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={() => setStatus('stashed')}
-              style={{ ...tab(status === 'stashed'), fontSize: 13, padding: '6px 14px' }}
+              aria-pressed={status === 'stashed'} style={tab(status === 'stashed')}
             >
               Stash (unpublished)
             </button>
             <button
               onClick={() => setStatus('published')}
-              style={{ ...tab(status === 'published'), fontSize: 13, padding: '6px 14px' }}
+              aria-pressed={status === 'published'} style={tab(status === 'published')}
             >
               Publish now
             </button>
@@ -447,13 +441,13 @@ function ArenaForm({ existing, onSave, onCancel, currentUser }) {
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={() => setStatus('stashed')}
-              style={{ ...tab(status === 'stashed'), fontSize: 13, padding: '6px 14px' }}
+              aria-pressed={status === 'stashed'} style={tab(status === 'stashed')}
             >
               Stash (unpublished)
             </button>
             <button
               onClick={() => setStatus('published')}
-              style={{ ...tab(status === 'published'), fontSize: 13, padding: '6px 14px' }}
+              aria-pressed={status === 'published'} style={tab(status === 'published')}
             >
               Publish now
             </button>
@@ -842,10 +836,10 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
         <div style={{ marginBottom: 16 }}>
           <label style={{ ...lbl, marginBottom: 8 }}>Visibility</label>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={() => setStatus('stashed')} style={{ ...tab(status === 'stashed'), fontSize: 13, padding: '6px 14px' }}>
+            <button onClick={() => setStatus('stashed')} aria-pressed={status === 'stashed'} style={tab(status === 'stashed')}>
               Stash (unpublished)
             </button>
-            <button onClick={() => setStatus('published')} style={{ ...tab(status === 'published'), fontSize: 13, padding: '6px 14px' }}>
+            <button onClick={() => setStatus('published')} aria-pressed={status === 'published'} style={tab(status === 'published')}>
               Publish now
             </button>
           </div>
@@ -1163,13 +1157,13 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={() => setStatus('stashed')}
-              style={{ ...tab(status === 'stashed'), fontSize: 13, padding: '6px 14px' }}
+              aria-pressed={status === 'stashed'} style={tab(status === 'stashed')}
             >
               Stash (unpublished)
             </button>
             <button
               onClick={() => setStatus('published')}
-              style={{ ...tab(status === 'published'), fontSize: 13, padding: '6px 14px' }}
+              aria-pressed={status === 'published'} style={tab(status === 'published')}
             >
               Publish now
             </button>
@@ -1496,10 +1490,10 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
 
       {/* ── Section tabs: Combatants / Arenas / Playlists / Groups ── */}
       <div style={{ display: 'flex', gap: 6, marginBottom: '1.25rem', flexWrap: 'wrap' }}>
-        <button onClick={() => setSection('combatants')} style={tab(section === 'combatants')}>Combatants</button>
-        <button onClick={() => setSection('arenas')}     style={tab(section === 'arenas')}>Arenas</button>
-        <button onClick={() => setSection('playlists')}  style={tab(section === 'playlists')}>Playlists</button>
-        <button onClick={() => setSection('groups')}     style={tab(section === 'groups')}>Groups</button>
+        <button onClick={() => setSection('combatants')} aria-pressed={section === 'combatants'} style={tab(section === 'combatants')}>Combatants</button>
+        <button onClick={() => setSection('arenas')}     aria-pressed={section === 'arenas'} style={tab(section === 'arenas')}>Arenas</button>
+        <button onClick={() => setSection('playlists')}  aria-pressed={section === 'playlists'} style={tab(section === 'playlists')}>Playlists</button>
+        <button onClick={() => setSection('groups')}     aria-pressed={section === 'groups'} style={tab(section === 'groups')}>Groups</button>
       </div>
 
       {/* ── Groups section ── */}
@@ -1514,9 +1508,9 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
 
           {groupItems.length > 0 && (
             <div style={{ display: 'flex', gap: 6, marginBottom: '1rem', flexWrap: 'wrap' }}>
-              <button onClick={() => setGroupFilter('all')}       style={tab(groupFilter === 'all')}>All ({groupItems.length})</button>
-              <button onClick={() => setGroupFilter('stashed')}   style={tab(groupFilter === 'stashed')}>Stashed ({groupStashedCount})</button>
-              <button onClick={() => setGroupFilter('published')} style={tab(groupFilter === 'published')}>Published ({groupPublishedCount})</button>
+              <button onClick={() => setGroupFilter('all')}       aria-pressed={groupFilter === 'all'} style={tab(groupFilter === 'all')}>All ({groupItems.length})</button>
+              <button onClick={() => setGroupFilter('stashed')}   aria-pressed={groupFilter === 'stashed'} style={tab(groupFilter === 'stashed')}>Stashed ({groupStashedCount})</button>
+              <button onClick={() => setGroupFilter('published')} aria-pressed={groupFilter === 'published'} style={tab(groupFilter === 'published')}>Published ({groupPublishedCount})</button>
             </div>
           )}
 
@@ -1559,9 +1553,9 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
 
           {items.length > 0 && (
             <div style={{ display: 'flex', gap: 6, marginBottom: '1rem', flexWrap: 'wrap' }}>
-              <button onClick={() => setFilter('all')}       style={tab(filter === 'all')}>All ({items.length})</button>
-              <button onClick={() => setFilter('stashed')}   style={tab(filter === 'stashed')}>Stashed ({stashedCount})</button>
-              <button onClick={() => setFilter('published')} style={tab(filter === 'published')}>Published ({publishedCount})</button>
+              <button onClick={() => setFilter('all')}       aria-pressed={filter === 'all'} style={tab(filter === 'all')}>All ({items.length})</button>
+              <button onClick={() => setFilter('stashed')}   aria-pressed={filter === 'stashed'} style={tab(filter === 'stashed')}>Stashed ({stashedCount})</button>
+              <button onClick={() => setFilter('published')} aria-pressed={filter === 'published'} style={tab(filter === 'published')}>Published ({publishedCount})</button>
             </div>
           )}
 
@@ -1605,9 +1599,9 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
 
           {arenaItems.length > 0 && (
             <div style={{ display: 'flex', gap: 6, marginBottom: '1rem', flexWrap: 'wrap' }}>
-              <button onClick={() => setArenaFilter('all')}       style={tab(arenaFilter === 'all')}>All ({arenaItems.length})</button>
-              <button onClick={() => setArenaFilter('stashed')}   style={tab(arenaFilter === 'stashed')}>Stashed ({arenaStashedCount})</button>
-              <button onClick={() => setArenaFilter('published')} style={tab(arenaFilter === 'published')}>Published ({arenaPublishedCount})</button>
+              <button onClick={() => setArenaFilter('all')}       aria-pressed={arenaFilter === 'all'} style={tab(arenaFilter === 'all')}>All ({arenaItems.length})</button>
+              <button onClick={() => setArenaFilter('stashed')}   aria-pressed={arenaFilter === 'stashed'} style={tab(arenaFilter === 'stashed')}>Stashed ({arenaStashedCount})</button>
+              <button onClick={() => setArenaFilter('published')} aria-pressed={arenaFilter === 'published'} style={tab(arenaFilter === 'published')}>Published ({arenaPublishedCount})</button>
             </div>
           )}
 
@@ -1650,9 +1644,9 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
 
           {playlistItems.length > 0 && (
             <div style={{ display: 'flex', gap: 6, marginBottom: '1rem', flexWrap: 'wrap' }}>
-              <button onClick={() => setPlaylistFilter('all')}       style={tab(playlistFilter === 'all')}>All ({playlistItems.length})</button>
-              <button onClick={() => setPlaylistFilter('stashed')}   style={tab(playlistFilter === 'stashed')}>Stashed ({playlistStashedCount})</button>
-              <button onClick={() => setPlaylistFilter('published')} style={tab(playlistFilter === 'published')}>Published ({playlistPublishedCount})</button>
+              <button onClick={() => setPlaylistFilter('all')}       aria-pressed={playlistFilter === 'all'} style={tab(playlistFilter === 'all')}>All ({playlistItems.length})</button>
+              <button onClick={() => setPlaylistFilter('stashed')}   aria-pressed={playlistFilter === 'stashed'} style={tab(playlistFilter === 'stashed')}>Stashed ({playlistStashedCount})</button>
+              <button onClick={() => setPlaylistFilter('published')} aria-pressed={playlistFilter === 'published'} style={tab(playlistFilter === 'published')}>Published ({playlistPublishedCount})</button>
             </div>
           )}
 

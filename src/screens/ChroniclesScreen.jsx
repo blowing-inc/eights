@@ -51,9 +51,9 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
 
         {rosterPlayers.length > 1 && (
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-            <button onClick={() => setRosterPlayer(null)} style={tab(rosterPlayer === null)}>All</button>
+            <button onClick={() => setRosterPlayer(null)} aria-pressed={rosterPlayer === null} style={tab(rosterPlayer === null)}>All</button>
             {rosterPlayers.map(p => (
-              <button key={p.id} onClick={() => setRosterPlayer(p.id)} style={tab(rosterPlayer === p.id)}>{p.name}</button>
+              <button key={p.id} onClick={() => setRosterPlayer(p.id)} aria-pressed={rosterPlayer === p.id} style={tab(rosterPlayer === p.id)}>{p.name}</button>
             ))}
           </div>
         )}
