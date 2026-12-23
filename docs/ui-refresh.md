@@ -237,4 +237,4 @@ At the time of that check, the round styles had no motion. Cards have opened and
 
 The first pass is complete when typical three- and four-player rounds are easy to understand at a glance, player-created content remains the focal point and desktop gameplay makes productive use of the available space.
 
-Home, The Archive, The Workshop and broader navigation redesigns remain separate follow-up work.
+Every other page got its own pass afterward. Before and after pictures are in [ui-pass](ui-pass), numbered in the order of the commits.
