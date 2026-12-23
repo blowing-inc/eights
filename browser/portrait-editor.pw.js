@@ -65,18 +65,20 @@ const reopen = async (page, psd = 'sent') => {
   await page.waitForFunction(() => window.heard.some(m => m.opened))
 }
 const layerRow = (page, name) => editor(page).locator('#layers .kl-layer').filter({ hasText: name })
+const layersSettled = page => editor(page).locator('#layers .kl-layer').evaluateAll(rows =>
+  Promise.allSettled(rows.flatMap(row => row.getAnimations().map(slide => slide.finished))))
 // A dropped row slides back into place. Until it settles it can cover its neighbors, where
 // it would take the next drag, and its position does not yet show the order.
 async function dragLayer(page, name, dy) {
   const at = await layerRow(page, name).locator('.kl-layer__label').boundingBox()
   await page.mouse.move(at.x + 20, at.y + 8); await page.mouse.down()
   await page.mouse.move(at.x + 20, at.y + 8 + dy, { steps: 8 }); await page.mouse.up()
-  await editor(page).locator('#layers .kl-layer').evaluateAll(rows =>
-    Promise.allSettled(rows.flatMap(row => row.getAnimations().map(slide => slide.finished))))
+  await layersSettled(page)
 }
 // Opens Layers if needed and lists it from the top down.
 async function layers(page) {
   if (await editor(page).locator('#layers').isHidden()) await tool(page, 'Layers').click()
+  await layersSettled(page)
   const rows = await editor(page).locator('#layers .kl-layer').evaluateAll(all => all
     .map(row => [row.getBoundingClientRect().top, row.querySelector('.kl-layer__label').textContent]).sort((a, b) => a[0] - b[0]))
   await tool(page, 'Layers').click()
