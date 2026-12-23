@@ -46,7 +46,7 @@ Open the account menu at the top of any screen to choose how much moves.
 - **Reduced** opens a card at once with a brief fade. The ticker stays still.
 - **Off** stops all of it.
 
-Until you choose, Eights follows your device's reduced-motion setting. Your choice stays on that device, whether or not you are logged in. It changes nothing for anyone else at the table.
+Until you choose, Eights follows your device's reduced-motion setting. **Reset** goes back to that. Your choice stays on that device, whether or not you are logged in. It changes nothing for anyone else at the table.
 
 ### Returning to a game
 
