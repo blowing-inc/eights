@@ -4,6 +4,8 @@ import { cardOpen, reducedFade } from '../motionPresets.js'
 import { useMotionSetting } from './useMotionSetting.js'
 
 let animate = null
+// Motion once it has downloaded, for effects that start outside a component.
+export const loadedAnimate = () => animate
 const request = onDemand(() => import('../motionEngine.js').then(engine => { animate = engine.animate }))
 
 // Downloads Motion once something on screen could use it. Returns 'full' or
@@ -25,6 +27,12 @@ export function useReadyMotion() {
 // The styles in Round.css read three values from a moving card: how open it is,
 // its height without details, and the height of its details.
 function measure(card, details) {
+  // A card turned in depth is drawn smaller than it is laid out.
+  if (card.closest('[data-coverflow]')) {
+    card.style.setProperty('--closed', details.offsetTop + 'px')
+    card.style.setProperty('--natural', details.firstElementChild.offsetHeight + 'px')
+    return
+  }
   card.style.setProperty('--closed', details.getBoundingClientRect().top - card.getBoundingClientRect().top + 'px')
   card.style.setProperty('--natural', details.firstElementChild.getBoundingClientRect().height + 'px')
 }

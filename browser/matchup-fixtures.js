@@ -61,6 +61,8 @@ export function createTable(room, { portraits = [], actingHost = null, season = 
     // Later updates would be missed by a page whose channels are still joining.
     live: page => expect.poll(() => ['rooms', 'combatant_portraits'].every(name =>
       channels.some(c => c.page === page && c.changes.some(change => change.table === name)))).toBe(true),
+    // Cuts one page off. Its live messages are lost, and it reads the room again when it reconnects.
+    drop: page => Promise.all(channels.splice(0, Infinity, ...channels.filter(c => c.page !== page)).map(c => c.socket.close())),
     seat,
   }
 
@@ -146,4 +148,6 @@ export async function expand(scope) {
   await disclosure(scope).click()
   await expect(disclosure(scope)).toHaveAttribute('aria-expanded', 'true')
 }
+// After a win the other cards stand turned away behind the front one, which can cover them.
+export const bringForward = (page, name) => page.getByRole('group', { name: 'Bring to the front' }).getByRole('button', { name, exact: true }).click()
 export const expansion = page => disclosure(cards(page)).evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-expanded') === 'true'))

@@ -62,6 +62,8 @@
   --surface-control: #f5f5f4;
   --surface-picked: #f0f6fd;
   --surface-won: #f0faf6;
+  --surface-back: #f3f3f2;
+  --shadow-front: 0 2px 4px rgb(0 0 0 / .05), 0 14px 32px -8px rgb(0 0 0 / .18);
   --color-accent: #185FA5;
   --color-on-accent: #ffffff;
 
@@ -108,6 +110,8 @@
     --surface-control: #2e2e2c;
     --surface-picked: #10233a;
     --surface-won: #0c2620;
+    --surface-back: #252523;
+    --shadow-front: 0 2px 4px rgb(0 0 0 / .3), 0 14px 32px -8px rgb(0 0 0 / .6);
     --color-accent: #85B7EB;
     --color-on-accent: #06182b;
   }
@@ -299,6 +303,9 @@ button:disabled {
 .record-stats dd { margin: 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .disclosure { margin-bottom: var(--space-2); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); background: var(--surface-card); }
 .disclosure > button { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; background: none; color: var(--color-text-primary); font: inherit; font-size: var(--text-md); text-align: left; cursor: pointer; }
+/* Cards a result can move. resultReveal.js runs transform from the top edge and ends at
+   --place, where the card rests. */
+[data-combatant] { --place: translate3d(0px, 0px, 0px) rotateY(0deg) scale(1); transform-origin: 50% 0; }
 .disclosure > button .lucide { transition: transform .15s; }
 .disclosure > button[aria-expanded=true] .lucide { transform: rotate(180deg); }
 .disclosure > div { padding: 4px 14px 14px; }

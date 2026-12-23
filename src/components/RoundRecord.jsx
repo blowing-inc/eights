@@ -12,6 +12,7 @@ import { roundOutcome } from '../narrative.js'
 //   open       'result' opens whoever won or tied, 'all' opens every card, 'none' opens nothing
 //   isHistory  shows owners and picks once a round is resolved. At the table the
 //              room's anonymous and blind voting settings still apply.
+//   The announcement of a live result is made in App.jsx, which outlives this.
 //   titled     false where the title is already on screen
 //   showSheet  omitted where records cannot be opened
 //   voting     given by a mode that counts its votes differently
@@ -25,12 +26,12 @@ export function RoundResult({ room, round: source, showSheet, open = 'result', i
   const openIds = { all: round.combatants, result: featured, none: [] }[open].map(c => c.id)
 
   return <>
-    {(titled || story) && <div className="round-outcome" role="status" data-tone={featured[0] && combatantResult(round, featured[0].id).tone}>
+    {(titled || story) && <div className="round-outcome" data-arrives data-tone={featured[0] && combatantResult(round, featured[0].id).tone}>
       {titled && <h3>{title}</h3>}
       {story && <p>{story}</p>}
       {quotes.map(quote => <blockquote key={quote}>{quote}</blockquote>)}
     </div>}
-    <MatchupGrid key={round.id} round={round} combatants={round.combatants} players={room.players} openIds={openIds}
+    <MatchupGrid key={round.id} round={round} combatants={round.combatants} players={room.players} openIds={openIds} isListed={open === 'all'}
       anonymous={anonymousCombatants && isPrivate} voting={voting || votingStatus(round, room.players, { blindVoting: blindVoting && isPrivate })}
       reactions={round.playerReactions} onRecord={showSheet} />
     <ArenaPanel arena={round.arena} evolution={round.arenaEvolution} />

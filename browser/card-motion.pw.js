@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { motion } from './motion.js'
 import { buildBracket, serveBracket } from './bracket-fixtures.js'
-import { buildRoom, card, cards, createTable, disclosure, expand, expansion, laundromat, longText, portrait, reaction, vote } from './matchup-fixtures.js'
+import { bringForward, buildRoom, card, cards, createTable, disclosure, expand, expansion, laundromat, longText, portrait, reaction, vote } from './matchup-fixtures.js'
 import { buildResolved, goHome, openChronicle, outcome, outcomes, resolvedAt, review } from './results-fixtures.js'
 
 // The rest of the browser suite runs on Off. These hold a card partway by pausing
@@ -43,12 +43,16 @@ const expectSizes = async (scope, expected) => {
 }
 
 async function atRest(page) {
-  await expect.poll(() => grid(page).evaluate(el => ({
-    moving: el.querySelectorAll('[data-moving]').length,
-    animations: el.getAnimations({ subtree: true }).length,
-    styles: [...el.querySelectorAll('.matchup-card, .matchup-details')].map(node => node.getAttribute('style')).filter(Boolean),
-    inert: el.querySelectorAll('[inert]').length,
-  }))).toEqual({ moving: 0, animations: 0, styles: [], inert: 0 })
+  await expect.poll(() => grid(page).evaluateAll(grids => {
+    const inside = selector => grids.flatMap(el => [...el.querySelectorAll(selector)])
+    return {
+      moving: inside('[data-moving]').length,
+      animations: grids.flatMap(el => el.getAnimations({ subtree: true })).length,
+      // Where a card stands after a win is a style of its own. Only leftovers count.
+      styles: inside('.matchup-card, .matchup-details').map(node => node.getAttribute('style')).filter(style => /transform|opacity|--(open|closed|natural)/.test(style)),
+      inert: inside('.matchup-card:not([data-aside]) [inert]').length,
+    }
+  })).toEqual({ moving: 0, animations: 0, styles: [], inert: 0 })
 }
 
 test.describe('on Full', () => {
@@ -284,7 +288,7 @@ test.describe('on Full, around a moving card', () => {
     return room
   }
   const result = () => {
-    const room = buildResolved('winner', { count: 4, round: { playerReactions: { p1: { f0: 'heart' }, p2: { f0: 'cry' }, s: { f0: 'angry' } } } })
+    const room = buildResolved('draw', { count: 4, round: { playerReactions: { p1: { f0: 'heart' }, p2: { f0: 'cry' }, s: { f0: 'angry' } } } })
     room.rounds[0].combatants[0].bio = longText.bio
     return room
   }
@@ -302,7 +306,7 @@ test.describe('on Full, around a moving card', () => {
       await ready(page)
       const tall = cards(page).nth(0), short = cards(page).nth(1)
       if (await disclosure(tall).getAttribute('aria-expanded') === 'true') { await disclosure(tall).click(); await atRest(page) }
-      if (build === result) await expect(tall.locator('.matchup-marks')).toHaveText(/Winner.*Then.*1.*1.*1/)
+      if (build === result) await expect(tall.locator('.matchup-marks')).toHaveText(/Draw.*Then.*1.*1.*1/)
       const isBeside = (await look(tall)).top === (await look(short)).top
 
       for (const [scope, opens, step] of [
@@ -449,13 +453,15 @@ test.describe('on Full, around a moving card', () => {
       await leave(page, table)
       // The held cards would wait for ever, so this also shows that nothing waits for them.
       await arrive(page)
-      await expect(page.locator('[data-moving], [inert]')).toHaveCount(0)
+      if (name === 'a result') await atRest(page) // the result has its own movement, in result-reveal.pw.js
+      await expect(page.locator('[data-moving], .matchup-card:not([data-aside]) [inert]')).toHaveCount(0)
       expect(await page.evaluate(() => document.getAnimations().filter(a => a.effect.target?.closest('.matchup')).length)).toBe(0)
-      expect(await starts(page)).toBe(played)
+      if (name !== 'a result') expect(await starts(page)).toBe(played)
       if (name === 'Home') return
       await atRest(page)
       expect(await expansion(page)).toEqual([name === 'a result', false, false])
-      await disclosure(nova).click()
+      if (name === 'a result') await bringForward(page, 'Nova')
+      else await disclosure(nova).click()
       await atRest(page)
       await expect(details(nova)).toBeVisible()
     })
@@ -466,7 +472,7 @@ test.describe('on Full, around a moving card', () => {
     await ready(page)
     const settled = async (scope, open) => {
       await expect(cards(scope)).toHaveCount(3)
-      await expect(scope.locator('.matchup')).toHaveAttribute('data-motion', 'full')
+      await expect(scope.locator('.matchup').first()).toHaveAttribute('data-motion', 'full')
       expect(await expansion(scope)).toEqual(open)
       expect(await starts(page)).toBe(0)
     }

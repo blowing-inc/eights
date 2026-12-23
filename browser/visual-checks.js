@@ -11,7 +11,10 @@ export function layoutIssues() {
   if (over > 1) issues.add('Page exceeds viewport by ' + over + 'px')
   // A native modal makes the rest of the document inert and intentionally covers it.
   const surface = Array.from(document.querySelectorAll('dialog[open]')).at(-1) || document.body
-  const elements = surface.querySelectorAll('button,input,textarea,select,a[href],[role=button],h1,h2,h3,label,p')
+  // After a win the other cards stand partly behind the front one on purpose. Each comes
+  // forward from the names below the cards, which are checked like any control.
+  const isBehind = el => Boolean(el.closest('[data-aside]'))
+  const elements = [...surface.querySelectorAll('button,input,textarea,select,a[href],[role=button],h1,h2,h3,label,p')].filter(el => !isBehind(el))
   const boxes = []
   // Content scrolled out of a panel is not drawn, so it cannot collide with anything.
   const visible = (el, { left, right, top, bottom }) => {
@@ -63,7 +66,7 @@ export function layoutIssues() {
   const range = document.createRange()
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement
-    if (!node.textContent.trim() || parent.closest('button,input,textarea,select,a,[role=button],style,script') ||
+    if (!node.textContent.trim() || isBehind(parent) || parent.closest('button,input,textarea,select,a,[role=button],style,script') ||
         !parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
     range.selectNodeContents(node)
     // Clipped text is not drawn outside its box.

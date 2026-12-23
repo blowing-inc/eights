@@ -1,0 +1,12 @@
+# Notes: winner reveal
+
+## Decisions
+
+- **Owner:** sleek and reactive rather than gamified, with the coverflow as the example. This replaces the comic impact in the plan. The owner asked for the whole issue to be built as one sprint, so stage 3 follows without waiting. Each stage still has its own draft PR to review.
+- **Losers turn back instead of only dimming.** The issue asks for readable cards that can still be opened. On a phone a card at the side is partly covered, so every name is a button below the cards and brings its card forward whole.
+- **Results no longer keep round order.** Whoever won or tied is first, for sighted players and screen readers alike. Voting still uses round order.
+- **`SpectateScreen` reads the shared room.** It kept a second copy, which could show a result a render before the rest of the app.
+
+## Not checked
+
+A real phone, a slower phone, Safari and a screen reader. These are the owner's checks.

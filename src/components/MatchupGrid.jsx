@@ -1,11 +1,12 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import AvatarWithHover from './AvatarWithHover.jsx'
 import Pill from './Pill.jsx'
 import Portrait from './Portrait.jsx'
 import { ArrowUpRight, ChevronDown, Image as PictureIcon } from 'lucide-react'
 import { getEphemeralBadges, tallyReactions } from '../gameLogic.js'
 import { useCardMotion, useReadyMotion } from '../hooks/useCardMotion.js'
-import { combatantResult, matchupColumns, portraitTreatment } from '../matchup.js'
+import { combatantResult, coverflowOrder, coverflowPlace, matchupColumns, matchupDepth, portraitTreatment } from '../matchup.js'
+import { isResultRevealing } from '../resultReveal.js'
 import { usePortraits } from '../portraitStore.js'
 
 const REACTIONS = [['heart', '❤️', 'love'], ['angry', '😡', 'anger'], ['cry', '😂', 'laughter']]
@@ -19,21 +20,23 @@ const BADGES = {
 // Expanding, voting, reacting and opening a record are separate controls. Only
 // the Vote button may ever cast a vote.
 function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open, onToggle, owner, anonymous, pickers, votesHidden,
-  picked, voteDisabled, onVote, reactions, playerId, onReact, onRecord, onEdit, onDraw, groups, onViewPlayer, motion }) {
+  picked, voteDisabled, onVote, reactions, playerId, onReact, onRecord, onEdit, onDraw, groups, onViewPlayer, motion, place, isFront }) {
   const { cardRef, detailsRef, isClosing } = useCardMotion(open, motion)
   const detailsId = useId()
   const tally = tallyReactions(reactions, c.id)
   const mine = reactions?.[playerId]?.[c.id]
+  const isAside = Boolean(place) && Math.abs(place.turn) > 0.5
   const badges = getEphemeralBadges(c)
   const form = result?.change
   const became = form?.toName && <>{'fromIds' in form ? 'Merged into' : 'Evolved into'} <strong>{form.toName}</strong></>
 
-  return <li ref={cardRef} className="matchup-card" data-open={open} data-picked={picked} data-result={result?.tone}>
+  return <li ref={cardRef} className="matchup-card" data-combatant={c.id} data-front={isFront || undefined} data-aside={isAside || undefined}
+    style={place && { '--turn': place.turn, '--past': place.past, zIndex: place.layer }} data-open={open} data-picked={picked} data-result={result?.tone}>
     <div className="matchup-head">
       <div className="matchup-head-row">
         {treatment === 'all' && <div className="matchup-thumb"><Portrait name={c.name} image={image && { src: image.src }} size="100%" /></div>}
         <div className="matchup-title">
-          <h3><button type="button" className="matchup-toggle" aria-expanded={open} aria-controls={detailsId} onClick={onToggle}>{c.name}</button></h3>
+          <h3><button type="button" className="matchup-toggle" aria-expanded={open && !isAside} aria-controls={detailsId} onClick={onToggle}>{c.name}</button></h3>
           {/* Always takes a line, so a first reaction or portrait never moves Vote. */}
           <div className="matchup-marks">
             {result && <strong className="matchup-result">{result.label}</strong>}
@@ -53,7 +56,7 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
       ? <button type="button" className="matchup-change" onClick={() => onShowForm({ id: form.toId })}><span>{became}</span><ArrowUpRight aria-hidden="true" /></button>
       : <p className="matchup-change">{became}</p>)}
 
-    <div ref={detailsRef} className="matchup-details" id={detailsId} hidden={!open && !isClosing} inert={isClosing}>{(open || isClosing) && <div className="matchup-details-row">
+    <div ref={detailsRef} className="matchup-details" id={detailsId} hidden={!open && !isClosing} inert={isClosing || isAside}>{(open || isClosing) && <div className="matchup-details-row">
       {image && <div className="matchup-art"><Portrait name={c.name} image={image} alt={'Portrait of ' + c.name} size="100%" /></div>}
       <div className="matchup-story">
         {c.bio ? <p className="matchup-bio">{c.bio}</p> : <p className="matchup-quiet">No bio yet.</p>}
@@ -82,25 +85,84 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
   </li>
 }
 
-// The combatants of one round, in round order. Key it by round, so open cards
+// Cards that start open, except on a live result, where they open as they travel.
+function useOpensOnArrival(open, closed) {
+  const [wasRevealing] = useState(isResultRevealing)
+  const [value, setValue] = useState(wasRevealing ? closed : open)
+  useEffect(() => { if (wasRevealing) setValue(open) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return [value, setValue]
+}
+
+const SWIPE_START = 8
+const SWIPE_CARD = 160 // how far a finger travels to bring the next card forward
+
+// One winner in front with the rest turned back at its sides. Tapping a card, its name
+// or swiping brings it forward, so everyone who fought can still be read. They open and
+// close together, so a card arrives whole.
+function Coverflow({ combatants, frontId, startsOpen, motion, treatment, children }) {
+  const order = coverflowOrder(combatants, frontId)
+  const [focusId, setFocusId] = useState(frontId)
+  const [isOpen, setIsOpen] = useOpensOnArrival(startsOpen, false)
+  const [drag, setDrag] = useState(null)
+  const swipe = useRef(null)
+  const focus = order.findIndex(c => c.id === focusId)
+  const position = Math.max(-0.4, Math.min(order.length - 0.6, focus - (drag || 0)))
+
+  function move(event) {
+    const start = swipe.current
+    if (!start) return
+    const across = event.clientX - start.x
+    if (drag === null) {
+      if (Math.abs(across) < SWIPE_START || Math.abs(across) < Math.abs(event.clientY - start.y)) return
+      event.currentTarget.setPointerCapture(event.pointerId)
+      start.moved = true
+    }
+    setDrag(across / SWIPE_CARD)
+  }
+  function drop() {
+    if (drag !== null) setFocusId(order[Math.max(0, Math.min(order.length - 1, Math.round(position)))].id)
+    setDrag(null)
+  }
+
+  return <div className="coverflow">
+    <ul className="matchup" data-coverflow data-portraits={treatment} data-motion={motion} data-dragging={drag !== null || undefined}
+      onPointerDown={event => { swipe.current = event.isPrimary && event.button === 0 ? { x: event.clientX, y: event.clientY } : null }}
+      onPointerMove={move} onPointerUp={() => { drop(); if (!swipe.current?.moved) swipe.current = null }}
+      onPointerCancel={() => { drop(); swipe.current = null }}
+      onClickCapture={event => { if (swipe.current?.moved) { event.stopPropagation(); event.preventDefault() } swipe.current = null }}>
+      {/* Read out with the winner first, wherever each card stands. */}
+      {[order.find(c => c.id === frontId), ...combatants.filter(c => c.id !== frontId)].map(c => children(c, {
+        place: coverflowPlace(order.indexOf(c) - position),
+        isFront: c.id === frontId,
+        open: isOpen,
+        onToggle: () => c.id === focusId ? setIsOpen(!isOpen) : setFocusId(c.id),
+      }))}
+    </ul>
+    <div className="coverflow-names" role="group" aria-label="Bring to the front">
+      {order.map(c => <button type="button" key={c.id} aria-pressed={c.id === focusId} onClick={() => setFocusId(c.id)}>{c.name}</button>)}
+    </div>
+  </div>
+}
+
+// The combatants of one round, in round order. Once it has ended, whoever won or tied
+// comes to the front and the rest sink back. Key it by round, so open cards
 // survive every update to that round and close when the next one begins.
 //   voting     from votingStatus
 //   round      the resolved round, to show how each one ended and looked then
 //   openIds    cards to open at first
+//   isListed   keeps every card facing forward, where a whole round is read at once
 //   onVote     omitted for anyone without a vote
 //   onReact    omitted once the round is resolved
 //   onRecord   omitted where there is no record to open
 //   canEdit    (combatant) => bool, omitted for spectators
-export default function MatchupGrid({ combatants, players, playerId, anonymous, reactions, voting, myPick, lockedId, round,
+export default function MatchupGrid({ combatants, players, playerId, anonymous, reactions, voting, myPick, lockedId, round, isListed = false,
   openIds: startOpen = [], groups = {}, onVote, onReact, onRecord, onEdit, canEdit, onDraw, onViewPlayer }) {
-  const [openIds, setOpenIds] = useState(startOpen)
+  const [openIds, setOpenIds] = useOpensOnArrival(startOpen, [])
   const images = usePortraits(combatants.map(c => c.id), round)
   const treatment = portraitTreatment(images)
   const motion = useReadyMotion()
-  const { phone, wide } = matchupColumns(combatants.length)
-
-  return <ul className="matchup" data-portraits={treatment} data-phone={phone} data-wide={wide} data-motion={motion}>
-    {combatants.map((c, i) => <MatchupCard key={c.id} combatant={c} image={images[i]} treatment={treatment}
+  const rows = matchupDepth(combatants, round)
+  const renderCard = (c, own) => <MatchupCard key={c.id} combatant={c} image={images[combatants.indexOf(c)]} treatment={treatment}
       open={openIds.includes(c.id)} result={round && combatantResult(round, c.id)} onShowForm={onRecord}
       onToggle={() => setOpenIds(ids => ids.includes(c.id) ? ids.filter(id => id !== c.id) : [...ids, c.id])}
       owner={players.find(p => p.id === c.ownerId)} anonymous={anonymous}
@@ -109,6 +171,16 @@ export default function MatchupGrid({ combatants, players, playerId, anonymous, 
       reactions={reactions} playerId={playerId} onReact={onReact && (emoji => onReact(c.id, emoji))}
       onRecord={onRecord && (() => onRecord(c))} onEdit={canEdit?.(c) ? () => onEdit(c) : undefined}
       onDraw={onDraw && playerId && c.ownerId === playerId ? () => onDraw(c) : undefined}
-      groups={groups[c.id]} onViewPlayer={onViewPlayer} motion={motion} />)}
-  </ul>
+      groups={groups[c.id]} onViewPlayer={onViewPlayer} motion={motion} {...own} />
+  const [front] = rows
+  if (!isListed && front.depth && front.combatants.length === 1) {
+    const frontId = front.combatants[0].id
+    return <Coverflow combatants={combatants} frontId={frontId} startsOpen={startOpen.includes(frontId)} motion={motion} treatment={treatment}>{renderCard}</Coverflow>
+  }
+  return rows.map(({ depth, combatants: row }) => {
+    const { phone, wide } = matchupColumns(row.length)
+    return <ul key={depth || 'level'} className="matchup" data-depth={depth} data-portraits={treatment} data-phone={phone} data-wide={wide} data-motion={motion}>
+      {row.map(c => renderCard(c, { isFront: depth !== 'back' }))}
+    </ul>
+  })
 }

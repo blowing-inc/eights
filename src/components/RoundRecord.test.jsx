@@ -17,7 +17,7 @@ describe('RoundResult render paths', () => {
   it('leads with the outcome and opens the winner', () => {
     const html = render()
     for (const text of ['Moss wins', 'Moss beat Nova.', 'Moss hoots.']) expect(html).toContain(text)
-    expect(html).not.toContain('Nova hoots.')
+    expect(html.match(/aria-expanded="true"/g)).toHaveLength(1) // Nova stands behind, turned away
     expect(html).not.toContain('arena-panel')
   })
   it('keeps owners and unfinished blind picks hidden at the table', () => expect(render({ open: 'all' })).not.toMatch(/Robin|Sage/))

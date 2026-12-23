@@ -182,7 +182,8 @@ One presentation serves all of them. They differ in what is open and what is pri
 | Game review, during a game | None | Room settings still apply |
 | The Chronicles and the game summary | All | Shown once a round is resolved |
 
-- The result sits where the Vote button was, so the matchup keeps its shape when a round ends. A new form is named and linked there, with its story above the matchup.
+- Whoever won or tied comes to the front and the rest sink back. A single winner stands before the others, which turn away at its sides like a coverflow. A tap, a swipe or a name below the cards brings any of them forward. The Chronicles keeps every card facing forward. The movement between the vote and the result is described in the [winner reveal](sprints/181-winner-reveal/spec.md).
+- The result sits beside the name. A new form is named and linked there, with its story above the matchup.
 - **Then / Now** stays inside the open card. A small label marks an old image on a closed one.
 - On a tablet, three columns put the thumbnail above the name. Long names keep the full width of the card.
 

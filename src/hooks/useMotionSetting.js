@@ -48,4 +48,5 @@ const store = createMotionStore()
 const withoutBrowser = resolveMotion(null, false)
 
 export const chooseMotion = store.choose
+export const currentMotion = () => store.read().level
 export const useMotionSetting = () => useSyncExternalStore(store.subscribe, store.read, () => withoutBrowser)

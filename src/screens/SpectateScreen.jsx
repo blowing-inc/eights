@@ -12,11 +12,9 @@ import { getGroupsForCombatants, sget, sset, subscribeToRoom } from '../supabase
 import { totalRoundsFor, normalizeRoomSettings, toggleReaction } from '../gameLogic.js'
 import { civilWars, sprungTrap, votingStatus } from '../matchup.js'
 
-export default function SpectateScreen({ room: init, review, showSheet, playerId, setRoom, onHome }) {
-  const [room, setLocal] = useState(init)
-
+export default function SpectateScreen({ room, review, showSheet, playerId, setRoom, onHome }) {
   useEffect(() => {
-    return subscribeToRoom(room, r => { setLocal(r); setRoom(r) })
+    return subscribeToRoom(room, setRoom)
   }, [room.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const spectators   = room.spectators || []
@@ -40,7 +38,7 @@ export default function SpectateScreen({ room: init, review, showSheet, playerId
     const rounds = [...r.rounds]; rounds[r.currentRound - 1] = rd
     const updated = { ...r, rounds }
     await sset('room:' + r.id, updated)
-    setLocal(updated); setRoom(updated)
+    setRoom(updated)
   }
 
   // ── Phase views ───────────────────────────────────────────────────────────────

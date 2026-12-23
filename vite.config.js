@@ -33,6 +33,7 @@ export default defineConfig({
         'src/narrative.js',
         'src/portraits.js',
         'src/portraitSave.js',
+        'src/resultEvents.js',
       ],
       thresholds: {
         lines: 80,

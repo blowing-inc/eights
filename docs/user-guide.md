@@ -42,11 +42,15 @@ In round chat, press Enter or use the send arrow. If a message is unconfirmed, c
 
 Open the account menu at the top of any screen to choose how much moves.
 
-- **Full** opens and closes combatant cards smoothly and scrolls the ticker on Home.
-- **Reduced** opens a card at once with a brief fade. The ticker stays still.
+- **Full** moves the cards when a round ends, so the winner comes to the front. It also opens and closes combatant cards smoothly and scrolls the ticker on Home.
+- **Reduced** shows a result or opens a card at once with a brief fade. The ticker stays still.
 - **Off** stops all of it.
 
 Until you choose, Eights follows your device's reduced-motion setting. Your choice stays on that device, whether or not you are logged in. It changes nothing for anyone else at the table.
+
+### Reading a result
+
+When a combatant wins, their card stands in front and the others wait at its sides. Tap one, swipe, or choose a name below the cards to bring it forward. When several tie, they share the front.
 
 ### Returning to a game
 
