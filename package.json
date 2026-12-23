@@ -27,6 +27,7 @@
     "test:supabase": "node scripts/test-supabase.js",
     "test:authority": "node scripts/test-authority.js",
     "dev:setup": "node scripts/dev-stack.js setup",
+    "dev:seed": "node scripts/dev-seed.js",
     "supabase:start": "node scripts/dev-stack.js start",
     "supabase:stop": "node scripts/dev-stack.js stop",
     "supabase:reset": "node scripts/dev-stack.js reset",

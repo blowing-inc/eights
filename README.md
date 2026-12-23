@@ -34,6 +34,7 @@ Open [http://localhost:5173](http://localhost:5173).
 
 | Command | Effect |
 |---|---|
+| `npm run dev:seed` | Plays a small scripted set of sample games into the **local** database (players, series, live round, open lobby, draft, Workshop items). Refuses hosted URLs and never overwrites existing data |
 | `npm run supabase:stop` | Stops the stack and keeps its data |
 | `npm run supabase:reset` | Permanently deletes the **local** database and drawings, then applies the current migrations. Asks first and cannot target a hosted project |
 

@@ -41,7 +41,7 @@ Start here, then add whatever the diff shows is affected.
 Run from the repository root with the Node version in `.nvmrc`, after `npm ci`. Replace the example filters.
 
 ```bash
-# Fast checks, no Docker
+# Fast checks, no Docker or Podman
 npx eslint src/screens/VoteScreen.jsx
 npm test -- src/gameLogic.test.js
 npm test -- src/gameLogic.test.js -t "applyWinner"
@@ -50,13 +50,13 @@ npm test -- simulation -t "series seed 42$"
 # See which offline browser tests a filter selects, without running them
 npx playwright test --list navigation.pw.js -g "Archive"
 
-# Offline browser checks, Docker required
+# Offline browser checks, Docker or Podman required
 npm run test:browser -- matchup.pw.js results.pw.js
 npm run test:browser -- navigation.pw.js --project=phone -g "Archive"
 npm run test:visual -- --project=small-dark -g "draft"
 npm run test:a11y -- --project=small-dark -g "matchup"
 
-# Isolated Supabase, Docker required, one at a time
+# Isolated Supabase, Docker or Podman required, one at a time
 npm run test:playthrough -- resilience.live.js -g "lost delegates"
 npm run test:portraits -- -g "lost replies"
 ```
@@ -69,7 +69,7 @@ npm run test:portraits -- -g "lost replies"
 - **Results.** Browser runs write to the container's own disk, and `browser/run.js` copies everything to `test-results/` at the end. Chromium cancels downloads that land on a folder mounted from Windows.
 - **Offline fixtures.** Browser, visual, accessibility and performance suites simulate Supabase. They cannot prove permissions, saves or Realtime.
 - **Stack suites.** Each run starts and removes its own Supabase project. `test:stack` and `test:schema` take no filter. `test:portraits` always runs its API checks first, and a filter narrows only its browser tests. Allow several minutes for startup and real absence timers.
-- **Docker.** The runners call `docker` directly. Without it, record the suites as not run.
+- **Docker and Podman.** Docker works directly, and Podman works on Linux too. `dev:setup` and the `supabase:*` commands detect Podman automatically; for the test runners (which call `docker` directly), run `export PATH="$PWD/scripts/podman:$PATH" CONTAINERS_CONF_OVERRIDE="$PWD/scripts/podman/containers.conf"` first in the same shell (see [Docker and Podman](../supabase/README.md#docker-and-podman)). Without Docker or Podman, record the suites as not run.
 - **Chromium only.** Real phones, screen readers, zoom and other browser engines need [manual checks](revival-remaining-work.md#live-playthrough).
 
 Choose the cheapest suite that can prove the point. A layout change does not need a Supabase stack. A permission change does.
@@ -130,7 +130,7 @@ Omit `--required` to see all reported checks, including optional checks from int
    - *Regression:* passes on the base and fails on the branch. Fix it.
    - *Pre-existing:* fails the same way on the base. Record it and keep the fix separate unless it blocks this work.
    - *Flake:* passes and fails on the same commit. Find the race, or record the rate and the remaining risk.
-   - *Environment:* Docker, ports, network or load. Fix the environment and rerun.
+   - *Environment:* Docker/Podman, ports, network or load. Fix the environment and rerun.
 4. **Reproduce races with a limit.** Choose the count first, such as `--repeat-each=5` on one offline test. Keep stack repeats to two or three.
 5. **Fix and rerun** the case, then its affected neighbors. Expand only when the cause justifies it.
 
@@ -180,7 +180,7 @@ Put this in the PR or handoff. Leave out credentials and player data.
 ```markdown
 **Level:** 2, functional. Why, and which systems are affected.
 **Revision:** head `<sha>`, base `<sha>`
-**Environment:** OS, Node version, Docker or not, hosted workflow status
+**Environment:** OS, Node version, Docker/Podman or none, hosted workflow status
 
 | Check | Commit | Result |
 |---|---|---|
