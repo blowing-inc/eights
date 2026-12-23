@@ -220,6 +220,10 @@ button:disabled {
   color: var(--color-on-accent);
   font-weight: 600;
 }
+/* Forced colors drop the background, which is the only strong mark. */
+@media (forced-colors: active) {
+  .motion-choice:has(:checked) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
 /* The radio fills its segment unseen, so the segment shows its focus ring. */
 .motion-choice input {
   position: absolute;

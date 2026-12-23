@@ -14,9 +14,11 @@ export default function MotionSetting() {
       <div className="motion-choices">
         {MOTION_LEVELS.map(option => (
           <label key={option} className="motion-choice">
-            {/* A checked radio sends no change, so a click on the followed option saves it. */}
+            {/* A checked radio sends no change, and Space on it sends no click in Chromium.
+                Both still save the followed option. */}
             <input type="radio" name={id + 'level'} value={option} checked={option === level}
-              onChange={() => chooseMotion(option)} onClick={() => chooseMotion(option)} />
+              onChange={() => chooseMotion(option)} onClick={() => chooseMotion(option)}
+              onKeyDown={e => { if (e.key === ' ') chooseMotion(option) }} />
             {LABELS[option]}
           </label>
         ))}

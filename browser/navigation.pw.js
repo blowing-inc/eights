@@ -807,6 +807,9 @@ test.describe('the Motion setting', () => {
     await followed(page)
     // The radio itself is invisible, so its segment has to show the ring.
     await expect(group(page).locator('label').first()).toHaveCSS('outline-style', 'solid')
+    await page.keyboard.press('Space')
+    await expect(level(page, 'Full')).toBeChecked()
+    await chosen(page)
     await page.keyboard.press('ArrowRight')
     await expect(level(page, 'Reduced')).toBeChecked()
     await chosen(page)
@@ -856,6 +859,18 @@ test.describe('the Motion setting', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await expect(level(page, 'Full')).toBeChecked()
     await chosen(page)
+  })
+
+  test('the selected option stands out in forced colors', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' })
+    await account(page).click()
+    // Computed style still reports the color that was replaced, so compare what is painted beside each label.
+    const [selected, second, third] = await Promise.all((await group(page).locator('label').all()).map(async segment => {
+      const { x, y } = await segment.boundingBox()
+      return page.screenshot({ clip: { x: Math.ceil(x) + 6, y: Math.ceil(y) + 6, width: 4, height: 4 } })
+    }))
+    expect(second.equals(third)).toBe(true)
+    expect(selected.equals(second)).toBe(false)
   })
 
   test('an unknown saved value follows the device', async ({ page }) => {
