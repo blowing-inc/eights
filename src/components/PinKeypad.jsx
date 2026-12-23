@@ -26,15 +26,15 @@ export default function PinKeypad({ pin, onChange }) {
   return (
     <div>
       <span className="sr-only" role="status">{pin.length} of 5 digits entered</span>
-      <div style={{ display: 'flex', justifyContent: 'center', gap: 14, marginBottom: 28 }}>
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 14, margin: 'var(--space-6) 0' }}>
         {Array(5).fill(0).map((_, i) => (
-          <div key={i} style={{ width: 14, height: 14, borderRadius: '50%', background: i < pin.length ? 'var(--color-text-primary)' : 'transparent', border: '2px solid var(--color-border-secondary)' }} />
+          <div key={i} style={{ width: 14, height: 14, borderRadius: '50%', background: i < pin.length ? 'var(--color-text-primary)' : 'transparent', border: '2px solid var(--color-text-tertiary)' }} />
         ))}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, maxWidth: 240, margin: '0 auto' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, maxWidth: 320, margin: '0 auto' }}>
         {rows.flat().map((key, i) => key === '' ? <span key={i} /> : (
           <button type="button" className="pin-key" aria-label={key === '⌫' ? 'Delete last digit' : undefined} key={i} onClick={() => press(key)}
-            style={{ padding: '18px 0', fontSize: 20, fontWeight: 400, fontFamily: 'var(--font-sans)', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', cursor: 'pointer', color: 'var(--color-text-primary)' }}>
+            style={{ padding: '18px 0', fontSize: 22, fontWeight: 500, fontFamily: 'var(--font-sans)', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', cursor: 'pointer', color: 'var(--color-text-primary)' }}>
             {key}
           </button>
         ))}

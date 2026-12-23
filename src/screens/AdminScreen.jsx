@@ -74,11 +74,11 @@ export default function AdminScreen({ onBack, tab, onTab }) {
   if (!expires) {
     return (
       <Screen title="Admin" onBack={onBack}>
-        <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, margin: '-0.5rem 0 1.5rem', textAlign: 'center' }}>
+        <p className="screen-intro">
           Enter the admin PIN to continue.
         </p>
         {pinError && (
-          <p role="alert" style={{ color: 'var(--color-text-danger)', fontSize: 13, textAlign: 'center', margin: '-8px 0 16px' }}>
+          <p role="alert" style={{ color: 'var(--color-text-danger)', fontSize: 13, margin: '0 0 16px' }}>
             {pinError}
           </p>
         )}
