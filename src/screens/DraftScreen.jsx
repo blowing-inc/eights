@@ -27,7 +27,16 @@ import {
 import { getSeriesEvolutionNominees } from '../awards.js'
 import { buildActiveFormMap } from '../lineage.js'
 
-export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, holding, isGuest, onLogin, onBack, onHome, onEndSeries }) {
+function DraftSaveStatus({ status }) {
+  const text = { fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)' }
+  if (status === 'saving') return <span style={text}>Saving…</span>
+  if (status === 'failed') return <span role="alert">Draft not saved. Edit to retry.</span>
+  if (status === 'saved') return <span role="status" style={{ ...text, color: 'var(--color-text-success)' }}>Draft saved ✓</span>
+  if (status === 'restored') return <span role="status" style={{ ...text, color: 'var(--color-text-info)' }}>Draft restored</span>
+  return null
+}
+
+export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, holding, isGuest, onLogin, onBack, onHome, onEndSeries, manageRef }) {
   const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(room.settings)
   // substitutions: { [originalId]: combatant } — active-form overrides for heritage games
   const [substitutions, setSubstitutions] = useState({})
@@ -439,6 +448,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
           }
           <PageBack onClick={onHome} home />
         </div>
+        <div className="round-manage" ref={manageRef} />
       </Screen>
     )
   }
@@ -456,7 +466,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         {isGuest && (
           <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 1.5rem' }}>
             Playing as guest — your picks might not follow you if you switch devices.{' '}
-            <button onClick={onLogin} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-info)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>Log in to stay in it →</button>
+            <button onClick={onLogin} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-info)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>Log in to stay in it</button>
           </p>
         )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: canForce ? '1.5rem' : 0 }}>
@@ -468,7 +478,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                   <AvatarWithHover player={p} onViewProfile={null} />
                   <span style={{ color: 'var(--color-text-primary)', fontSize: 14 }}>{p.name}</span>
                   {p.isBot && <Pill>bot</Pill>}
-                  {confirmKick !== p.id && <span style={{ marginLeft: 'auto', fontSize: 13 }}>{done ? '✓' : '…'}</span>}
+                  {confirmKick !== p.id && <span style={{ marginLeft: 'auto', fontSize: 'var(--text-sm)', color: done ? 'var(--color-text-success)' : 'var(--color-text-secondary)' }}>{done ? 'Locked in ✓' : 'Still drafting'}</span>}
                   {isHost && !p.isBot && p.id !== playerId && confirmKick !== p.id && (
                     <button
                       onClick={() => setConfirmKick(p.id)}
@@ -503,7 +513,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
             )}
             {!biosRequired && <div style={{ marginBottom: 10 }} />}
             <button onClick={forceStart} disabled={forceStarting} style={{ ...btn('primary'), background: 'var(--color-text-warning)', padding: '8px', fontSize: 13 }}>
-              {forceStarting ? 'Starting…' : `Start with ${readyCount} players →`}
+              {forceStarting ? 'Starting…' : `Start with ${readyCount} players`}
             </button>
           </div>
         )}
@@ -515,26 +525,18 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
             }
           </div>
         )}
+        <div className="round-manage" ref={manageRef} />
       </Screen>
     )
   }
 
   return (
-    <div style={{ padding: '1rem', maxWidth: 500, margin: '0 auto' }}>
+    <Screen wide title="The Fight Card" onBack={onBack} right={<DraftSaveStatus status={saveStatus} />}>
       {room.devMode && <DevBanner />}
       {connections}
-      <PageBack onClick={onBack} />
       <ContextStrip room={room} currentArena={arenaMode === 'single' ? arenaConfig?.arenaSnapshot : null} />
-      <p style={{ fontSize: 11, fontWeight: 500, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.08em', margin: '0 0 4px' }}>The Fight Card</p>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: '0.25rem' }}>
-        <h2 style={{ fontSize: 22, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>Your {rosterSize} combatants</h2>
-        {saveStatus === 'saving'   && <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)' }}>Saving…</span>}
-        {saveStatus === 'failed' && <span role="alert">Draft not saved. Edit to retry.</span>}
-        {saveStatus === 'saved'    && <span role="status" style={{ fontSize: 11, color: 'var(--color-text-success)' }}>Draft saved ✓</span>}
-        {saveStatus === 'restored' && <span role="status" style={{ fontSize: 11, color: 'var(--color-text-info)' }}>Draft restored ↩</span>}
-      </div>
-      <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: '0 0 1.5rem' }}>
-        Keep them secret — anything goes.{' '}
+      <p className="screen-intro">
+        <strong>Your {rosterSize} combatants.</strong> Keep them secret. Anything goes.{' '}
         {biosRequired ? <span style={{ color: 'var(--color-text-warning)' }}>A bio is required for each combatant.</span> : 'Add an optional bio for each.'}
       </p>
 
@@ -571,6 +573,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         </div>
       )}
 
+      <div className="card-grid" style={{ marginBottom: 'var(--space-4)' }}>
       {Array(rosterSize).fill(0).map((_, i) => {
         const isPrevWinnerSlot    = myPrevWinners.some(w => slotMatchesPrevWinner(names, globalIds, i, w))
         const isNewCombatant      = names[i].trim() && !isPrevWinnerSlot && !globalIds[i]
@@ -585,7 +588,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         const canStashSlot        = !isGuest && !!names[i].trim() && !isLinkedToPublished && !isPrevWinnerSlot
 
         return (
-          <div key={i} style={{ marginBottom: 16, padding: '12px 14px', background: isPrevWinnerSlot ? 'var(--color-background-success)' : 'var(--surface-card)', borderRadius: 'var(--border-radius-md)', border: (isDuplicate || isConflict) ? '1.5px solid var(--color-border-danger)' : isPrevWinnerSlot ? '1.5px solid var(--color-border-success)' : '1px solid var(--color-border-tertiary)' }}>
+          <div key={i} style={{ padding: '12px 14px', background: isPrevWinnerSlot ? 'var(--color-background-success)' : 'var(--surface-card)', borderRadius: 'var(--border-radius-md)', border: (isDuplicate || isConflict) ? '1.5px solid var(--color-border-danger)' : isPrevWinnerSlot ? '1.5px solid var(--color-border-success)' : '1px solid var(--color-border-tertiary)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <span style={{ fontSize: 13, color: 'var(--color-text-secondary)', minWidth: 20 }}>#{i + 1}</span>
               <FighterAutocomplete
@@ -720,6 +723,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
           </div>
         )
       })}
+      </div>
       {hasDuplicates && (
         <div style={{ marginBottom: 12, padding: '10px 14px', background: 'var(--color-background-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
           <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: 0 }}>
@@ -748,7 +752,8 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         )
       })()}
       {lockFailed && <p role="alert">Could not confirm your roster lock. Check the room before retrying. An autosave only saves the draft.</p>}
-      <button style={btn('primary')} onClick={submit} disabled={submitting || saveStatus === 'saving' || names.some(n => !n.trim()) || (biosRequired && bios.some(b => !b.trim())) || (myPrevWinners.length > 0 && !allPrevWinnersPlaced) || hasDuplicates || conflictSlots.length > 0}>Lock in my {rosterSize} →</button>
+      <div className="form-actions">
+      <button style={btn('primary')} onClick={submit} disabled={submitting || saveStatus === 'saving' || names.some(n => !n.trim()) || (biosRequired && bios.some(b => !b.trim())) || (myPrevWinners.length > 0 && !allPrevWinnersPlaced) || hasDuplicates || conflictSlots.length > 0}>Lock in my {rosterSize}</button>
       {canClose && (
         <div style={{ marginTop: 12 }}>
           {!confirmCancel
@@ -757,6 +762,8 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
           }
         </div>
       )}
-    </div>
+      </div>
+      <div className="round-manage" ref={manageRef} />
+    </Screen>
   )
 }
