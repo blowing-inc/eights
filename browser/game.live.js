@@ -9,7 +9,7 @@ test('three players and a spectator complete a game', async ({ table }) => {
   const viewer = await seat()
   await host.goto('/')
   await button(host, /Create a room/).click()
-  for (let i = 0; i < 5; i++) await button(host, '−').click()
+  for (let i = 0; i < 5; i++) await button(host, 'Fewer: Roster size').click()
   await expect(host).toHaveScreenshot('new-room.png')
   await capture(host, 'Room settings')
   await button(host, 'Create room').click()

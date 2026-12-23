@@ -292,7 +292,22 @@ button:disabled {
 /* Pages outside a round */
 .screen { max-width: 500px; margin: 0 auto; padding: var(--space-4); }
 .screen[data-wide] { max-width: 1120px; }
+.screen[data-wide=form] { max-width: 860px; }
 .screen[data-wide] > input { max-width: 500px; }
+.screen-intro { margin: calc(-1 * var(--space-2)) 0 var(--space-4); font-size: var(--text-md); color: var(--color-text-secondary); }
+.screen-intro strong { font-weight: 600; color: var(--color-text-primary); }
+.room-mode { margin-bottom: var(--space-5); }
+.settings-groups { margin-bottom: var(--space-2); }
+.settings-group { break-inside: avoid; margin-bottom: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-2); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
+.settings-group h3 { font-size: var(--text-md); font-weight: 600; }
+.settings-group small { display: block; font-size: var(--text-xs); line-height: 1.4; color: var(--color-text-tertiary); }
+.settings-group > .bk-setting:last-child { border-bottom: 0; }
+@media (min-width: 900px) {
+  .settings-groups { columns: 2; column-gap: var(--space-3); }
+  .room-mode .bk-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .room-mode .bk-switches { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-6); }
+  .room-mode legend { grid-column: 1 / -1; }
+}
 .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--space-2); }
 .card-grid > button { display: flex; flex-direction: column; align-items: stretch; }
 .series-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); border-bottom: 1px solid var(--color-border-tertiary); }

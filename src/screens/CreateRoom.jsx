@@ -1,51 +1,28 @@
 import { useUnsavedWork } from '../navigation.js'
 import { useMemo, useState } from 'react'
 import Screen from '../components/Screen.jsx'
-import { btn, inp, lbl, tab, sectionTitle } from '../styles.js'
+import { btn, inp, lbl, tab } from '../styles.js'
 import { sset, getArenaPickerOptions, getPlaylistPickerOptions } from '../supabase.js'
 import { playerColor, buildArenaSnapshot } from '../gameLogic.js'
-import BracketsSettings, { Choices } from '../brackets/BracketsSettings.jsx'
+import BracketsSettings, { Choices, Stepper, Toggle } from '../brackets/BracketsSettings.jsx'
 import { bracketLibrary } from '../bracketsApi.js'
 import { defaultBracketSettings, normalizeBracketSettings } from '../bracketRules.js'
 
-function SettingRow({ label, description, value, onToggle, indented }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid var(--color-border-tertiary)', paddingLeft: indented ? 16 : 0 }}>
-      <div>
-        <div style={{ fontSize: 14, color: 'var(--color-text-primary)' }}>{label}</div>
-        <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 1 }}>{description}</div>
-      </div>
-      <button type="button" className="setting-switch" role="switch" aria-label={label} aria-checked={value} onClick={onToggle} />
-    </div>
-  )
-}
-
-function RosterSizeRow({ value, onChange }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid var(--color-border-tertiary)' }}>
-      <div>
-        <div style={{ fontSize: 14, color: 'var(--color-text-primary)' }}>Roster size</div>
-        <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 1 }}>Combatants each player drafts</div>
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, marginLeft: 16 }}>
-        <button onClick={() => onChange(Math.max(3, value - 1))} disabled={value <= 3}
-          style={{ width: 28, height: 28, borderRadius: '50%', border: '1px solid var(--color-border-tertiary)', background: 'var(--color-background-tertiary)', color: 'var(--color-text-primary)', fontSize: 16, cursor: value <= 3 ? 'default' : 'pointer', opacity: value <= 3 ? 0.35 : 1, lineHeight: 1 }}>−</button>
-        <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)', minWidth: 18, textAlign: 'center' }}>{value}</span>
-        <button onClick={() => onChange(Math.min(12, value + 1))} disabled={value >= 12}
-          style={{ width: 28, height: 28, borderRadius: '50%', border: '1px solid var(--color-border-tertiary)', background: 'var(--color-background-tertiary)', color: 'var(--color-text-primary)', fontSize: 16, cursor: value >= 12 ? 'default' : 'pointer', opacity: value >= 12 ? 0.35 : 1, lineHeight: 1 }}>+</button>
-      </div>
-    </div>
-  )
-}
-
-const SETTINGS = [
-  ['isPublic',               'Open lobby',              'Anyone can browse and join without an invite code'],
-  ['spectatorsAllowed',      'Allow spectators',        'Let others watch without playing'],
-  ['anonymousCombatants',    'Anonymous combatants',    'Hide owner names during voting'],
-  ['blindVoting',            'Blind voting',            'Hide votes until everyone has picked'],
-  ['biosRequired',           'Bios required',           'Players must write a bio for each combatant'],
-  ['allowEvolutions',        'Allow evolutions',        'Winners can be evolved into a new form after a round.'],
-  ['allowDraws',             'Allow draws',             'Host can declare a round a draw instead of picking a winner.'],
+// Classic settings in the order a host meets them: who gets in, the draft, then the rounds.
+const SETTING_GROUPS = [
+  ['Who can come', [
+    ['isPublic',            'Open lobby',           'Anyone can browse and join without an invite code'],
+    ['spectatorsAllowed',   'Allow spectators',     'Let others watch without playing'],
+  ]],
+  ['The draft', [
+    ['biosRequired',        'Bios required',        'Players must write a bio for each combatant'],
+  ]],
+  ['The rounds', [
+    ['anonymousCombatants', 'Anonymous combatants', 'Hide owner names during voting'],
+    ['blindVoting',         'Blind voting',         'Hide votes until everyone has picked'],
+    ['allowEvolutions',     'Allow evolutions',     'Winners can be evolved into a new form after a round.', 'Winners carry forward unchanged in a series.'],
+    ['allowDraws',          'Allow draws',          'Host can declare a round a draw instead of picking a winner.'],
+  ]],
 ]
 
 const MODES = [
@@ -169,13 +146,14 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
   const selectedPlaylist = settings.arenaConfig?.playlistId ? { id: settings.arenaConfig.playlistId, name: settings.arenaConfig.playlistName } : null
 
   return (
-    <Screen title="New room" onBack={onBack}>
-      <label htmlFor="host-name" style={lbl}>Your name</label>
-      <input id="host-name" style={{ ...inp(), opacity: lockedName ? 0.65 : 1 }} value={name} onChange={e => { if (!lockedName) setName(e.target.value) }} placeholder="Enter your name" onKeyDown={e => e.key === 'Enter' && create()} autoFocus={!lockedName} readOnly={lockedName} />
-      {lockedName && <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '-8px 0 8px' }}>Logged in — name set by account.</p>}
+    <Screen wide="form" title="New room" onBack={onBack}>
+      {lockedName ? <p className="screen-intro">Hosting as <strong>{name}</strong>.</p> : <div style={{ maxWidth: 500 }}>
+        <label htmlFor="host-name" style={lbl}>Your name</label>
+        <input id="host-name" style={inp()} value={name} onChange={e => setName(e.target.value)} placeholder="Enter your name" onKeyDown={e => e.key === 'Enter' && create()} autoFocus />
+      </div>}
 
       {isGuest && (
-        <p style={{ fontSize: 12, color: 'var(--color-text-warning)', margin: '-8px 0 8px' }}>
+        <p style={{ fontSize: 12, color: 'var(--color-text-warning)', margin: '-4px 0 var(--space-4)' }}>
           Hosting as a guest? Return in this browser to keep your seat. A participating Super Host can step in after 60 seconds away.{' '}
           <button onClick={onLogin} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-warning)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>Log in first →</button>
         </p>
@@ -188,35 +166,26 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
       {mode === 'brackets' ? <div className="room-mode" style={{ margin: '1.25rem 0' }}>
         <BracketsSettings value={bracket} onChange={setBracket} api={library} />
       </div> : <>
-      <h3 style={{ ...sectionTitle, margin: '1.5rem 0 0' }}>Settings</h3>
-      <div style={{ marginBottom: '1.5rem' }}>
-        <RosterSizeRow value={settings.rosterSize} onChange={v => setSettings(s => ({ ...s, rosterSize: v }))} />
-        {SETTINGS.map(([key, label, desc]) => (
-          <div key={key}>
-            <SettingRow label={label} description={desc} value={settings[key]} onToggle={() => toggle(key)} />
-            {key === 'allowEvolutions' && !settings.allowEvolutions && (
-              <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', padding: '2px 0 6px', marginTop: -4 }}>
-                Winners carry forward unchanged in a series.
-              </div>
-            )}
-            {key === 'allowDraws' && settings.allowDraws && (
-              <SettingRow
-                label="Allow merges"
-                description="Combatants that draw can merge into a new combined form."
-                value={settings.allowMerges}
-                onToggle={() => toggle('allowMerges')}
-                indented
-              />
-            )}
-          </div>
-        ))}
-      </div>
+      <div className="settings-groups">
+      {SETTING_GROUPS.map(([title, rows]) => (
+        <section key={title} className="settings-group">
+          <h3>{title}</h3>
+          {title === 'The draft' && <Stepper label="Roster size" hint="Combatants each player drafts" value={settings.rosterSize} min={3} max={12}
+            onChange={rosterSize => setSettings(s => ({ ...s, rosterSize }))} />}
+          {rows.map(([key, label, hint, hintWhenOff]) => (
+            <Toggle key={key} label={label} hint={!settings[key] && hintWhenOff || hint} value={settings[key]} onChange={() => toggle(key)} />
+          ))}
+          {title === 'The rounds' && settings.allowDraws && (
+            <Toggle label="Allow merges" hint="Combatants that draw can merge into a new combined form." value={settings.allowMerges} onChange={() => toggle('allowMerges')} />
+          )}
+        </section>
+      ))}
 
       {/* ── Arena ───────────────────────────────────────────────────────── */}
-      <h3 style={{ ...sectionTitle, margin: '0 0 8px' }}>Arena</h3>
-      <div style={{ marginBottom: '1.5rem' }}>
+      <section className="settings-group">
+        <h3>Arena</h3>
         {/* Mode selector */}
-        <div style={{ display: 'flex', gap: 4, marginBottom: 12 }}>
+        <div style={{ display: 'flex', gap: 4, margin: 'var(--space-2) 0 var(--space-3)' }}>
           {ARENA_MODES.map(({ value, label, disabled }) => (
             <button
               key={value}
@@ -225,10 +194,11 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
               aria-pressed={settings.arenaMode === value}
               style={{
                 ...tab(settings.arenaMode === value),
-                flex: 1,
+                flex: '1 1 auto',
+                whiteSpace: 'nowrap',
                 opacity: disabled ? 0.4 : 1,
                 cursor: disabled ? 'default' : 'pointer',
-                padding: '6px 8px',
+                padding: '6px 4px',
               }}
               title={disabled ? 'Coming soon' : undefined}
             >
@@ -239,11 +209,11 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
 
         {/* Arena evolution — available for any non-none mode */}
         {settings.arenaMode !== 'none' && (
-          <SettingRow
+          <Toggle
             label="Arena evolution"
-            description="Host can evolve the arena after any round"
+            hint="Host can evolve the arena after any round"
             value={settings.arenaEvolutionEnabled}
-            onToggle={() => toggle('arenaEvolutionEnabled')}
+            onChange={() => toggle('arenaEvolutionEnabled')}
           />
         )}
 
@@ -328,11 +298,11 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
                 </button>
               ))}
             </div>
-            <SettingRow
+            <Toggle
               label="Exclude series arenas"
-              description="Skip arenas already played in the current series"
+              hint="Skip arenas already played in the current series"
               value={settings.arenaConfig?.excludeSeries || false}
-              onToggle={toggleExcludeSeries}
+              onChange={toggleExcludeSeries}
             />
           </div>
         )}
@@ -386,10 +356,11 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
             )}
           </div>
         )}
+      </section>
       </div>
       </>}
 
-      <button style={btn('primary')} onClick={create} disabled={!name.trim() || loading}>{loading ? 'Creating…' : 'Create room'}</button>
+      <button style={{ ...btn('primary'), maxWidth: 500, margin: '0 auto' }} onClick={create} disabled={!name.trim() || loading}>{loading ? 'Creating…' : 'Create room'}</button>
     </Screen>
   )
 }
