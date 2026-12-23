@@ -243,7 +243,7 @@ button:disabled {
   .ticker-window { grid-area: 2 / 1 / 3 / -1; }
   .page-header:has(.ticker-window) ~ .home-screen { min-height: calc(100dvh - 104px) !important; }
 }
-.room-authority { position: fixed; bottom: 12px; right: 12px; z-index: 900; max-width: min(360px, calc(50vw - 270px)); }
+.room-authority { width: fit-content; max-width: min(calc(100% - 2rem), var(--round-width)); margin: 12px auto 0; }
 .room-authority select { max-width: 100%; }
 .room-authority button, .room-authority select {
   padding: 6px 10px;
@@ -271,24 +271,6 @@ button:disabled {
 .round-summary > div { flex-wrap: wrap; }
 .room-authority, .account-menu { overflow-wrap: anywhere; }
 
-/* Reserve space when there is no side margin for floating controls. */
-@media (max-width: 960px) {
-  .room-authority {
-    position: relative;
-    inset: auto;
-    width: fit-content;
-    max-width: calc(100% - 2rem);
-    margin: 12px 1rem 0 auto;
-  }
-}
-
-/* A live round uses the full width, so its controls join the page. */
-.room-authority.in-round {
-  position: static;
-  width: fit-content;
-  max-width: min(calc(100% - 2rem), var(--round-width));
-  margin: 12px auto 0;
-}
 /* Pages outside a round */
 .screen { max-width: 500px; margin: 0 auto; padding: var(--space-4); }
 .screen[data-wide] { max-width: 1120px; }
@@ -299,6 +281,15 @@ button:disabled {
 .join-columns { display: grid; gap: var(--space-6); }
 .join-columns > div { min-width: 0; }
 @media (min-width: 768px) { .join-columns { grid-template-columns: 1fr 1fr; gap: 48px; } }
+.share-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-2); }
+.share-links .lucide { color: var(--color-text-secondary); }
+/* The host reads the code, sees who came, sets the tone, then starts. */
+.lobby { display: grid; gap: var(--space-5); }
+.lobby > * { min-width: 0; }
+@media (min-width: 900px) {
+  .lobby { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; gap: var(--space-5) 40px; }
+  .lobby-players { grid-area: 1 / 2 / -1 / 3; }
+}
 .room-mode { margin-bottom: var(--space-5); }
 .settings-groups { margin-bottom: var(--space-2); }
 .settings-group { break-inside: avoid; margin-bottom: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-2); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
@@ -344,8 +335,8 @@ button:disabled {
 /* All five tabs of The Archive fit every phone. */
 @media (max-width: 389px) { .section-tabs { justify-content: space-between; } .section-tabs button { padding: 0 2px; font-size: var(--text-sm); } }
 @media (min-width: 768px) { .section-tabs { gap: var(--space-3); } }
-.connection-strip { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 11px; }
-.connection-strip.stacked { font-size: 13px; gap: 4px 16px; }
+.connection-strip { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: var(--text-sm); }
+.connection-strip.stacked { gap: 4px 16px; }
 .connection-strip.stacked > * { min-height: 26px; }
 @media (pointer: coarse) { .connection-strip.stacked > button { min-height: 36px; } }
 .connection-picked { font-size: 12px; color: var(--color-text-success); }

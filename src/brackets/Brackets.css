@@ -2,6 +2,7 @@
    a round keeps the shared styles in Round.css. */
 .bk-page { display: grid; gap: var(--space-5); max-width: 720px; margin: 0 auto; padding: var(--space-4); }
 .bk-page[data-wide=true] { max-width: var(--round-width); }
+.bk-lobby { max-width: 860px; }
 .bk-page > *, .bk-stack > * { min-width: 0; }
 .bk-stack { display: flex; flex-direction: column; gap: var(--space-4); }
 :is(.bk-page, .bk-stack, .bk-settings, .bk-panel) :is(h2, h3, h4, p) { margin: 0; overflow-wrap: anywhere; }

@@ -35,7 +35,7 @@ export default function BracketsRoom({ view, act, api, playerId, isGuest, holdin
   if (phase === 'ended') return <><PageBack onClick={onBack} /><BracketHistory {...{ view, act, playerId, sheet, showSheet, onCloseSheet, onHome }} onNextGame={you.role === 'player' ? onNextGame : undefined} /></>
   return <>
     <PageBack onClick={phase === 'lobby' ? onBack : onHome} home={phase !== 'lobby'} />
-    {phase === 'lobby' && <BracketsLobby {...common} onViewPlayer={onViewPlayer} />}
+    {phase === 'lobby' && <BracketsLobby {...common} manageRef={manageRef} onViewPlayer={onViewPlayer} />}
     {phase === 'draft' && <BracketsDraft {...common} holding={holding} onDraw={onDraw} manageRef={manageRef} />}
     {phase === 'opening' && <Opening view={view} act={act} onReplay={replay} onOpenRound={openRound} manageRef={manageRef} />}
     {phase === 'play' && <BracketsPlay {...common} manageRef={manageRef} showSheet={showSheet} onViewBracket={() => showSheet(null, 'bracket')} onCorrect={() => correct()} />}

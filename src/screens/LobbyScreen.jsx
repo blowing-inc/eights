@@ -140,7 +140,7 @@ function ArenaModeDisplay({ settings }) {
   )
 }
 
-export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssistant, onLogin, onStart, onBack, onHome, onViewPlayer }) {
+export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssistant, onLogin, onStart, onBack, onHome, onViewPlayer, manageRef }) {
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [leaveState, setLeaveState] = useState('idle')
   const leaving = useRef(false)
@@ -293,16 +293,21 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   }
 
   return (
-    <Screen title={`Room ${room.code}`} onBack={onBack} right={<SpectatorList spectators={room.spectators} />}>
-      <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, margin: '0 0 1rem' }}>Share this code with your friends</p>
-      <div style={{ textAlign: 'center', fontSize: 52, fontWeight: 500, letterSpacing: 8, color: 'var(--color-text-primary)', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-lg)', padding: '1.5rem', marginBottom: '0.75rem' }}>{room.code}</div>
-      <ShareLinkButton code={room.code} />
-      {room.settings?.spectatorsAllowed !== false && <ShareLinkButton code={room.code} spectate style={{ marginTop: -8 }} />}
+    <Screen wide="form" title={`Room ${room.code}`} onBack={onBack} right={<SpectatorList spectators={room.spectators} />}>
+      <p className="screen-intro">Share this code with your friends</p>
+      <div className="lobby">
+      <div>
+      <div style={{ textAlign: 'center', fontSize: 52, fontWeight: 700, letterSpacing: 8, textIndent: 8, color: 'var(--color-text-primary)', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-lg)', padding: '1.25rem', marginBottom: 'var(--space-2)' }}>{room.code}</div>
+      <div className="share-links">
+        <ShareLinkButton code={room.code} />
+        {room.settings?.spectatorsAllowed !== false && <ShareLinkButton code={room.code} spectate />}
+      </div>
+      </div>
 
-      <ConnectionStatus players={room.players} presentIds={presentIds} isHost={isHost} roomCode={room.code} />
-
+      <section className="lobby-players">
       <h3 style={{ ...sectionTitle, margin: '0 0 12px' }}>Players ({room.players.length})</h3>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: '1rem' }}>
+      <ConnectionStatus players={room.players} presentIds={presentIds} isHost={isHost} roomCode={room.code} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {/* Joined players */}
         {room.players.map(p => (
           <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
@@ -361,7 +366,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
         {isHost && !inviteOpen && (
           <button
             onClick={() => setInviteOpen(true)}
-            style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'transparent', border: '1px dashed var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', color: 'var(--color-text-tertiary)', fontSize: 13, cursor: 'pointer', textAlign: 'left' }}
+            style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 48, padding: '10px 14px', background: 'transparent', border: '1px dashed var(--color-border-primary)', borderRadius: 'var(--border-radius-md)', color: 'var(--color-text-primary)', fontSize: 'var(--text-md)', cursor: 'pointer', textAlign: 'left' }}
           >
             <span style={{ fontSize: 16, lineHeight: 1 }}>+</span> Invite a player
           </button>
@@ -409,7 +414,9 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
           </div>
         )}
       </div>
+      </section>
 
+      <div>
       <ToneSection
         isHost={isHost}
         toneEnabled={toneEnabled}
@@ -444,12 +451,12 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
                 </button>
                 <button style={{ ...btn('primary'), flex: 1, fontSize: 13, padding: '7px 10px' }}
                   onClick={startGame}>
-                  Start anyway →
+                  Start anyway
                 </button>
               </div>
             </div>
           ) : (
-            <button style={btn('primary')} onClick={handleStartClick} disabled={room.players.length < 2}>Start game →</button>
+            <button style={btn('primary')} onClick={handleStartClick} disabled={room.players.length < 2}>Start game</button>
           )}
 
           {!confirmCancel
@@ -461,7 +468,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
         </>
       ) : (
         <>
-          {isAssistant ? <button style={btn('primary')} onClick={startGame} disabled={room.players.length < 2 || leaveState === 'saving'}>Start game →</button>
+          {isAssistant ? <button style={btn('primary')} onClick={startGame} disabled={room.players.length < 2 || leaveState === 'saving'}>Start game</button>
             : <p style={{ textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: 14 }}>Waiting for host to start…</p>}
           {leaveState === 'error' && <p role="alert">Couldn’t leave the room. Check your connection and try again.</p>}
           <button style={{ ...btn('ghost'), width: '100%', marginTop: 10 }} disabled={leaveState === 'saving'} onClick={handleLeave}>
@@ -469,6 +476,9 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
           </button>
         </>
       )}
+      <div className="round-manage" ref={manageRef} />
+      </div>
+      </div>
     </Screen>
   )
 }
