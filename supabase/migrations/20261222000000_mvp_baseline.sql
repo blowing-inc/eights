@@ -6174,9 +6174,9 @@ CREATE POLICY "players update their profile" ON public.users FOR UPDATE TO anon,
 
 CREATE POLICY "players update their reactions" ON public.arena_reactions FOR UPDATE TO anon, authenticated USING ((user_id = public.eights_current_actor())) WITH CHECK ((user_id = public.eights_current_actor()));
 
-CREATE POLICY "public delete room_invitations" ON public.room_invitations FOR DELETE USING (true);
+CREATE POLICY "hosts delete room_invitations" ON public.room_invitations FOR DELETE TO anon, authenticated USING (EXISTS (SELECT 1 FROM public.rooms r WHERE r.id = room_id AND r.data->>'host' = public.eights_current_actor()));
 
-CREATE POLICY "public insert room_invitations" ON public.room_invitations FOR INSERT WITH CHECK (true);
+CREATE POLICY "hosts insert room_invitations" ON public.room_invitations FOR INSERT TO anon, authenticated WITH CHECK (invited_by = public.eights_current_actor() AND status = 'pending' AND EXISTS (SELECT 1 FROM public.rooms r WHERE r.id = room_id AND r.data->>'host' = public.eights_current_actor() AND r.data->>'phase' = 'lobby'));
 
 CREATE POLICY "public read" ON public.rooms FOR SELECT USING (true);
 
@@ -6206,7 +6206,7 @@ CREATE POLICY "public read seasons" ON public.seasons FOR SELECT USING (true);
 
 CREATE POLICY "public read users" ON public.users FOR SELECT USING (true);
 
-CREATE POLICY "public update room_invitations" ON public.room_invitations FOR UPDATE USING (true);
+CREATE POLICY "invitees update room_invitations" ON public.room_invitations FOR UPDATE TO anon, authenticated USING (invitee_id = public.eights_current_actor() AND status = 'pending') WITH CHECK (invitee_id = public.eights_current_actor() AND status IN ('accepted', 'declined'));
 
 ALTER TABLE public.room_invitations ENABLE ROW LEVEL SECURITY;
 
@@ -6290,8 +6290,10 @@ GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE pub
 GRANT INSERT, SELECT, UPDATE ON TABLE public.leagues TO anon;
 GRANT INSERT, SELECT, UPDATE ON TABLE public.leagues TO authenticated;
 GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.leagues TO service_role;
-GRANT DELETE, INSERT, SELECT, UPDATE ON TABLE public.room_invitations TO anon;
-GRANT DELETE, INSERT, SELECT, UPDATE ON TABLE public.room_invitations TO authenticated;
+GRANT DELETE, INSERT, SELECT ON TABLE public.room_invitations TO anon;
+GRANT DELETE, INSERT, SELECT ON TABLE public.room_invitations TO authenticated;
+GRANT UPDATE(status) ON TABLE public.room_invitations TO anon;
+GRANT UPDATE(status) ON TABLE public.room_invitations TO authenticated;
 GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.room_invitations TO service_role;
 GRANT SELECT ON TABLE public.rooms TO anon;
 GRANT SELECT ON TABLE public.rooms TO authenticated;
@@ -6549,8 +6551,6 @@ REVOKE ALL ON FUNCTION public.increment_combatant_stats(p_id text, p_wins intege
 REVOKE ALL ON FUNCTION public.merge_tags(old_tag text, new_tag text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.save_room(p_id text, p_data jsonb, p_expected_revision bigint) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.sync_arena_reaction_counts() FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION eights_private.bracket_act(p_room_id text, p_action text, p_payload jsonb, p_request_id uuid, p_expected_revision bigint) TO service_role;
-GRANT EXECUTE ON FUNCTION eights_private.classic_admin_link_guest(p_guest_id text, p_user_id text, p_owner_name text, p_room_updates jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION eights_private.hidden_ids(p_kind text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.bump_room_revision() TO PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.check_group_update() TO PUBLIC, anon, authenticated, service_role;

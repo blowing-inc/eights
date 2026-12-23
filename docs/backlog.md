@@ -34,7 +34,7 @@ For the friends-only game, the host deliberately restores the full guest identit
 
 The live flow already supports partial draws, shared wins and multi-parent merges. Two-combatant draws open at **What happens?** so the host can choose a regular draw, shared win, or merge. With three or more combatants, first select who tied. When they all advance and merges are enabled, the host can choose the primary owner and either write the new form or delegate to that player. Declining a pending merge preserves the shared win.
 
-`round.draw.combatantIds` identifies the tied group. `drawOutcome: "all_advance"` awards wins to that group. The default awards draws. A legacy boolean draw applies to the full matchup. The round stores merge ancestry and authorship. See `VoteScreen.jsx`, `gameLogic.js` and the fresh migration for the current contract.
+`round.draw.combatantIds` identifies the tied group. `drawOutcome: "all_advance"` awards wins to that group. The default awards draws. A legacy boolean draw applies to the full matchup. The round stores merge ancestry and authorship. See `VoteScreen.jsx`, `gameLogic.js` and the MVP baseline (`supabase/migrations/20261222000000_mvp_baseline.sql`) for the current contract.
 
 ### Original design and future context
 

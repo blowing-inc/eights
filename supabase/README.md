@@ -1,6 +1,6 @@
 # Eights database
 
-Use Node 24.22.0 or later in the 24.x line, `npm ci` and Docker. The active schema starts with a single [PostgreSQL 17 MVP baseline](migrations/20261225000000_mvp_baseline.sql) consolidating all pre-MVP migrations. Apply it once to an empty Supabase project. Previous migrations remain in Git history, and files in `legacy-migrations/` are historical references only. Future changes should add timestamped migrations after the baseline.
+Use Node 24.22.0 or later in the 24.x line, `npm ci` and Docker. The active schema starts with a single [PostgreSQL 17 MVP baseline](migrations/20261222000000_mvp_baseline.sql) consolidating all pre-MVP migrations. Apply it once to an empty Supabase project. Previous migrations remain in Git history, and files in `legacy-migrations/` are historical references only. Future changes should add timestamped migrations after the baseline.
 
 Use the matching `admin-action` and `portraits` Edge Functions with the client.
 
