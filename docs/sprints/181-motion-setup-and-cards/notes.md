@@ -83,3 +83,5 @@ Found checking task 1 at `5407c5b`. Both are fixed, with assertions in `navigati
 2. **Fixed. Minor: the selected option is invisible in forced colors** (Windows high contrast). Only the background marks it, and forced colors removes that, leaving a slightly heavier label. Screen readers still get the right state. Expected a visible mark on the selected segment.
 
 Checking tasks 2 to 4 at `d47a176` found no new bugs. `card-motion.pw.js` covers the table around a moving card.
+
+Review of `7691571` approved with two small gaps, both closed: a scrollbar appearing while a card opens is now measured (it could briefly clip a bio), and a test proves Off never downloads Motion.

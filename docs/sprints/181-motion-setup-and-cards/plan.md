@@ -124,7 +124,7 @@ Off is the switch, so no test-only code ships. `browser/motion.js` exports a hel
 
 ### 5. `guide-and-demo` — Player guide, glossary and the recording
 
-**Files:** `docs/user-guide.md`, `docs/glossary.md`. The recording is made outside the repository.
+**Files:** `docs/user-guide.md`, `docs/glossary.md`. The recordings sit in this folder so the PR can show them, and go when the folder does.
 
 - The guide gains the Motion setting and its three choices beside the keyboard controls. The glossary gains the setting and says it is per device, not a room setting.
 - Record at 390px from fixtures: opening, closing and reversing a card, several open, with and without portraits, on Full, Reduced and Off, and changing the setting.

@@ -191,6 +191,26 @@ test.describe('on Full', () => {
     await atRest(page)
   })
 
+  test('a bio that rewraps partway is measured again', async ({ page }) => {
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    await sit(page, buildRoom({ count: 2, long: true }))
+    await ready(page)
+    const tall = card(page, /^The Last Cartographer/)
+    await tapAndHold(tall, DURATION / 4)
+    const heights = () => tall.evaluate(el => [parseFloat(el.style.getPropertyValue('--natural')), el.querySelector('.matchup-details-row').offsetHeight])
+    const [before] = await heights()
+    // What a scrollbar does: the grid narrows and the window does not.
+    await grid(page).evaluate(el => { el.style.width = el.offsetWidth * 0.6 + 'px' })
+    await expect.poll(async () => (await heights())[0]).toBeGreaterThan(before + 10)
+    const [natural, actual] = await heights()
+    expect(Math.abs(natural - actual)).toBeLessThan(1)
+    expect(await progress(tall), 'the movement goes on').toBeLessThan(1)
+    await release(tall)
+    await atRest(page)
+    expect(errors).toEqual([])
+  })
+
   test('changing the width or the setting finishes a moving card', async ({ page }) => {
     await sit(page)
     await ready(page)
@@ -560,7 +580,9 @@ test.describe('on Reduced', () => {
   })
 })
 
-test('on Off nothing moves', async ({ page }) => {
+test('on Off nothing moves and Motion is never downloaded', async ({ page }) => {
+  const engines = []
+  page.on('request', request => { if (request.url().includes('motionEngine')) engines.push(request.url()) })
   await sit(page)
   const moss = card(page, 'Moss')
   for (const isOpen of [true, false]) {
@@ -569,4 +591,5 @@ test('on Off nothing moves', async ({ page }) => {
     await expect(details(moss)).toBeVisible({ visible: isOpen })
   }
   await expect(grid(page)).not.toHaveAttribute('data-motion')
+  expect(engines).toEqual([])
 })

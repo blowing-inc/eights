@@ -95,7 +95,20 @@ export function useCardMotion(open, level) {
     const width = window.innerWidth
     const onResize = () => { if (window.innerWidth !== width) settle() }
     window.addEventListener('resize', onResize)
-    const current = { animation, card, details, isOpening: open, stopWatching: () => window.removeEventListener('resize', onResize) }
+    // A scrollbar the taller page brings can narrow the card, and a bio then rewraps.
+    // Measuring changes the card's height, so it waits for the next frame.
+    let cardWidth = card.offsetWidth
+    const onCardResize = new ResizeObserver(() => {
+      if (card.offsetWidth === cardWidth) return
+      cardWidth = card.offsetWidth
+      requestAnimationFrame(() => { if (movement.current?.card === card && card.hasAttribute('data-moving')) measure(card, details) })
+    })
+    onCardResize.observe(card)
+    const stopWatching = () => {
+      window.removeEventListener('resize', onResize)
+      onCardResize.disconnect()
+    }
+    const current = { animation, card, details, isOpening: open, stopWatching }
     movement.current = current
     animation.finished.then(() => { if (movement.current === current) settle() })
   })
