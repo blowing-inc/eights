@@ -1,5 +1,6 @@
 import { expect, test as base } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
+import { motion } from './motion.js'
 
 export const api = createClient('http://supabase_kong_' + process.env.EIGHTS_STACK + ':8000', process.env.SUPABASE_ANON_KEY)
 export async function ok(request) {
@@ -36,7 +37,6 @@ export const test = base.extend({
     // `as` opens another device for someone already seated.
     async function seat({ username, guestName, phone, superHost, as } = {}) {
       let actor = actors.get(as)
-      const storageState = { cookies: [], origins: [] }
       if (username || guestName) {
         const { token, id } = await ok(api.rpc('eights_guest_session'))
         if (username) await ok(api.rpc('eights_register', { p_token: token, p_username: username, p_pin: '12345' }))
@@ -46,7 +46,7 @@ export const test = base.extend({
         }
         actor = { id, token, name: username || guestName, isGuest: !username }
       }
-      if (actor) storageState.origins.push({ origin: baseURL, localStorage: [{ name: 'eights_session_token', value: actor.token }] })
+      const storageState = motion('off', actor && [{ name: 'eights_session_token', value: actor.token }])
       const page = await browser.newPage({ baseURL, storageState, ...(phone && {
         viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark',
       }) })

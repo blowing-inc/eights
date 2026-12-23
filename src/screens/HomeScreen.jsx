@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { btn } from '../styles.js'
 import { slist } from '../supabase.js'
 import { buildTickerMessages } from '../narrative.js'
+import { useMotionSetting } from '../hooks/useMotionSetting.js'
 
 const TICKER_SPEED = 40  // px/s — raise to go faster
 const TICKER_CHAR_PX = 7.5 // estimated px per char at 13px font
@@ -11,6 +12,7 @@ const TICKER_SEP = '     ·     '
 
 function HomeTicker() {
   const [text, setText] = useState(null)
+  const isScrolling = useMotionSetting().level === 'full'
 
   useEffect(() => {
     slist().then(r => {
@@ -24,12 +26,15 @@ function HomeTicker() {
   const textPx = text.length * TICKER_CHAR_PX
   const duration = (textPx / TICKER_SPEED).toFixed(2)
 
+  // A still ticker is read by scrolling it, so a keyboard has to reach it. The key
+  // returns it to the start when it begins moving again.
+  const still = { tabIndex: 0, role: 'region', 'aria-label': 'Ticker' }
   return (
-    <div className="ticker-window" style={{ width: '100%', overflow: 'hidden', borderRadius: 'var(--border-radius-md)', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', padding: '7px 0' }}>
+    <div key={isScrolling} className="ticker-window" {...(!isScrolling && still)} style={{ width: '100%', overflowX: isScrolling ? 'hidden' : 'auto', overflowY: 'hidden', borderRadius: 'var(--border-radius-md)', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', padding: '7px 0' }}>
       <style>{`@keyframes eights-ticker { from { transform: translateX(0) } to { transform: translateX(-50%) } }`}</style>
-      <div className="home-ticker" style={{ display: 'inline-flex', whiteSpace: 'nowrap', willChange: 'transform', animation: `eights-ticker ${duration}s linear infinite` }}>
+      <div className="home-ticker" style={{ display: 'inline-flex', whiteSpace: 'nowrap', ...(isScrolling && { willChange: 'transform', animation: `eights-ticker ${duration}s linear infinite` }) }}>
         <span style={{ fontSize: 13, color: 'var(--color-text-secondary)', letterSpacing: '0.01em' }}>{text}{TICKER_SEP}</span>
-        <span aria-hidden="true" style={{ fontSize: 13, color: 'var(--color-text-secondary)', letterSpacing: '0.01em' }}>{text}{TICKER_SEP}</span>
+        {isScrolling && <span aria-hidden="true" style={{ fontSize: 13, color: 'var(--color-text-secondary)', letterSpacing: '0.01em' }}>{text}{TICKER_SEP}</span>}
       </div>
     </div>
   )

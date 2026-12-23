@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { inspect, layoutIssues } from './visual-checks.js'
+import { motion } from './motion.js'
 
 const button = (page, name) => page.getByRole('button', { name })
 const longName = 'The Last Cartographer of the Unreasonably Distant Moon 🌙'
@@ -376,4 +377,21 @@ test('join feedback during a slow read, failure and retry', async ({ page }) => 
   await retry.click()
   await expect(page.getByText(/No open lobbies/)).toBeVisible()
   await inspect(page, 'Entry', 'lobbies-empty')
+})
+
+test.describe('with no motion choice', () => {
+  test.use({ storageState: motion() })
+  test('account menu', async ({ page }) => {
+    await open(page, { actor: 'guest' })
+    // The menu covers what is behind it, so open it over a page with no controls there.
+    await button(page, /The Archive/).click()
+    await page.getByText(longName, { exact: true }).click()
+    await page.route('**/rest/v1/combatants?**', route => route.fulfill({ json: [] }))
+    await page.reload()
+    await expect(page.getByText('This entry is unavailable.')).toBeVisible()
+    await page.locator('.account-menu > button').click()
+    await expect(page.getByRole('radio', { name: 'Full' })).toBeChecked()
+    await expect(page.getByText('Following your device')).toBeVisible()
+    await inspect(page, 'Entry', 'account-menu')
+  })
 })

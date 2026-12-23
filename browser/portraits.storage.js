@@ -5,6 +5,7 @@ import { expect } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { api, button, capture, ok, openCard, pick, seed, test, text } from './live-fixtures.js'
 import { bracketTable, career } from './bracket-live.js'
+import { motion } from './motion.js'
 
 // Runs against the isolated stack with Storage and the real portraits function.
 const url = 'http://supabase_kong_' + process.env.EIGHTS_STACK + ':8000'
@@ -174,7 +175,7 @@ test('a drawing moves between devices, and a newer save is never overwritten sil
   await button(artist, 'Keep drawing').click()
 
   const second = await browser.newPage({ baseURL, viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true,
-    storageState: { cookies: [], origins: [{ origin: baseURL, localStorage: [{ name: 'eights_session_token', value: owner.token }] }] } })
+    storageState: motion('off', [{ name: 'eights_session_token', value: owner.token }]) })
   try {
     await game.enter(second)
     await openEditor(second, name)

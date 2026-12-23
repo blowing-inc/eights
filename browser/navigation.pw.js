@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { createTable } from './matchup-fixtures.js'
 import { buildResolved } from './results-fixtures.js'
 import { test, expect } from '@playwright/test'
+import { motion } from './motion.js'
 
 const button = (page, name) => page.getByRole('button', { name }).first()
 const heading = (page, name) => page.getByRole('heading', { name, exact: true }).first()
@@ -79,6 +80,8 @@ test('account and room switches support keyboard navigation', async ({ page }) =
   await button(page, 'Create a room').click()
   const account = page.locator('.account-menu > button')
   await account.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('group', { name: 'Motion' }).getByRole('radio', { name: 'Off' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(page.locator('.account-menu').getByRole('button', { name: /Log in/ })).toBeFocused()
   await page.keyboard.press('Escape')
@@ -785,4 +788,142 @@ test('an old link to an ended game offers the summary and eligible continuation'
   await page.getByRole('status').getByRole('button', { name: 'Back' }).click()
   await button(page, 'Join room').click()
   await expect(button(page, 'Join the next game')).toBeVisible()
+})
+
+test.describe('the Motion setting', () => {
+  test.use({ storageState: motion() })
+
+  const account = page => page.locator('.account-menu > button')
+  const group = page => page.getByRole('group', { name: 'Motion' })
+  const level = (page, name) => group(page).getByRole('radio', { name, exact: true })
+  const followed = page => expect(group(page)).toHaveAccessibleDescription('Following your device')
+  const chosen = page => expect(group(page)).toHaveAccessibleDescription('Your choice on this device')
+  const tapOrClick = (control, hasTouch) => hasTouch ? control.tap() : control.click()
+
+  test('works by keyboard, and Escape returns to the account button', async ({ page }) => {
+    await account(page).press('Enter')
+    await page.keyboard.press('Tab')
+    await expect(level(page, 'Full')).toBeFocused()
+    await followed(page)
+    // The radio itself is invisible, so its segment has to show the ring.
+    await expect(group(page).locator('label').first()).toHaveCSS('outline-style', 'solid')
+    await page.keyboard.press('ArrowRight')
+    await expect(level(page, 'Reduced')).toBeChecked()
+    await chosen(page)
+    await page.keyboard.press('ArrowRight')
+    await expect(level(page, 'Off')).toBeChecked()
+    await expect(level(page, 'Off')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(group(page)).toHaveCount(0)
+    await expect(account(page)).toBeFocused()
+  })
+
+  test('takes a tap anywhere in a segment and stays open', async ({ page, hasTouch }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await tapOrClick(account(page), hasTouch)
+    for (const segment of await group(page).locator('label').all()) {
+      const box = await segment.boundingBox()
+      expect(box.height).toBeGreaterThanOrEqual(36)
+      expect(box.width).toBeGreaterThanOrEqual(36)
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(320)
+    }
+    const logIn = page.locator('.account-menu').getByRole('button', { name: /Log in/ })
+    const before = await logIn.boundingBox()
+    const { x, y, height } = await group(page).locator('label').last().boundingBox()
+    await (hasTouch ? page.touchscreen.tap(x + 3, y + height - 3) : page.mouse.click(x + 3, y + height - 3))
+    await expect(level(page, 'Off')).toBeChecked()
+    await chosen(page)
+    expect(await logIn.boundingBox()).toEqual(before)
+    await tapOrClick(group(page).getByText('Motion', { exact: true }), hasTouch)
+    await expect(group(page)).toBeVisible()
+    await tapOrClick(heading(page, 'Eights'), hasTouch)
+    await expect(group(page)).toHaveCount(0)
+  })
+
+  test('follows the device until a choice is made', async ({ page, hasTouch }) => {
+    await account(page).click()
+    await expect(level(page, 'Full')).toBeChecked()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(level(page, 'Reduced')).toBeChecked()
+    await followed(page)
+    // Tapping the option already in effect makes it the player's own.
+    await tapOrClick(level(page, 'Reduced'), hasTouch)
+    await chosen(page)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect(level(page, 'Reduced')).toBeChecked()
+    await tapOrClick(level(page, 'Full'), hasTouch)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(level(page, 'Full')).toBeChecked()
+    await chosen(page)
+  })
+
+  test('an unknown saved value follows the device', async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('eights_motion', 'sideways'))
+    await page.reload()
+    await account(page).click()
+    await expect(level(page, 'Full')).toBeChecked()
+    await followed(page)
+  })
+
+  test('a choice survives reload, login and logout without a request', async ({ page }) => {
+    const player = { id: 'p', username: 'Finch' }
+    await page.route('**/rpc/eights_login', route => route.fulfill({ json: { ...player, token: 'account-token' } }))
+    await page.route('**/rpc/eights_session', route => route.fulfill({
+      json: route.request().postDataJSON().p_token === 'account-token' ? player : { id: 'guest' },
+    }))
+    const isKept = async () => {
+      await account(page).click()
+      await expect(level(page, 'Off')).toBeChecked()
+      await chosen(page)
+    }
+    await expect(page.locator('.ticker-window')).toBeVisible()
+    await account(page).click()
+    await page.waitForLoadState('networkidle')
+    const requests = []
+    const note = request => requests.push(request.url())
+    page.on('request', note)
+    for (const name of ['Reduced', 'Full', 'Off']) await level(page, name).click()
+    await chosen(page)
+    await page.waitForLoadState('networkidle')
+    page.off('request', note)
+    expect(requests).toEqual([])
+    await page.reload()
+    await isKept()
+    await page.locator('.account-menu').getByRole('button', { name: /Log in/ }).click()
+    await page.getByLabel('Username').fill('Finch')
+    await button(page, /Continue/).click()
+    await expect(heading(page, 'Enter your PIN')).toBeVisible()
+    await page.keyboard.type('12345')
+    await expect(account(page)).toContainText('Finch')
+    await isKept()
+    await page.reload()
+    await expect(account(page)).toContainText('Finch')
+    await isKept()
+    await page.locator('.account-menu').getByRole('button', { name: 'Log out' }).click()
+    await expect(account(page)).toContainText('guest')
+    await isKept()
+  })
+
+  test('the ticker scrolls on Full only and can be read by keyboard when still', async ({ page }) => {
+    const ticker = page.locator('.ticker-window')
+    const running = () => ticker.evaluate(el => el.getAnimations({ subtree: true }).length)
+    await expect(ticker).toBeVisible()
+    expect(await running()).toBe(1)
+    await expect(ticker).not.toHaveAttribute('tabindex')
+    await account(page).click()
+    for (const name of ['Reduced', 'Off']) {
+      await level(page, name).click()
+      await expect(page.getByRole('region', { name: 'Ticker' })).toBeVisible()
+      expect(await running()).toBe(0)
+    }
+    await ticker.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => ticker.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
+    await account(page).click()
+    await level(page, 'Full').click()
+    await expect.poll(running).toBe(1)
+    expect(await ticker.evaluate(el => el.scrollLeft)).toBe(0)
+    await expect(ticker).not.toHaveAttribute('tabindex')
+  })
 })
