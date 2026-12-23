@@ -1,6 +1,7 @@
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState } from 'react'
 import Screen from '../components/Screen.jsx'
+import { EditButton, RecordStats } from '../components/Detail.jsx'
 import { btn, inp, sectionTitle } from '../styles.js'
 import LivePortrait from '../components/LivePortrait.jsx'
 import { sset } from '../supabase.js'
@@ -40,22 +41,14 @@ export default function CombatantScreen({ room, combatant, playerId, onBack, onV
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: '1.5rem', overflowWrap: 'anywhere' }}>
         <LivePortrait combatantId={c.id} name={c.name} alt={'Portrait of ' + c.name} size={128} />
         <div style={{ minWidth: 0 }}>
-          <h2 style={{ fontSize: 20, fontWeight: 500, margin: '0 0 2px', color: 'var(--color-text-primary)' }}>{c.name}</h2>
-          <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>Created by {owner?.name || 'unknown'}</p>
+          <p style={{ fontSize: 'var(--text-md)', color: 'var(--color-text-secondary)', margin: 0 }}>Created by {owner?.name || 'unknown'}</p>
         </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8, marginBottom: '1.5rem' }}>
-        {[['Wins', c.wins || 0, 'var(--color-text-success)'], ['Losses', c.losses || 0, 'var(--color-text-danger)'], ['Draws', c.draws || 0, 'var(--color-text-secondary)'], ['Rounds', (c.wins || 0) + (c.losses || 0) + (c.draws || 0), 'var(--color-text-tertiary)']].map(([label, val, color]) => (
-          <div key={label} style={{ padding: '12px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-md)', textAlign: 'center' }}>
-            <div style={{ fontSize: 20, fontWeight: 500, color }}>{val}</div>
-            <div style={{ fontSize: 11, color: 'var(--color-text-secondary)' }}>{label}</div>
-          </div>
-        ))}
-      </div>
+      <RecordStats record={c} />
       <div style={{ marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+        <div className="section-head">
           <h3 style={{ ...sectionTitle, margin: 0 }}>Bio</h3>
-          {canEdit && !editBio && <button onClick={() => setEditBio(true)} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12 }}>Edit</button>}
+          {canEdit && !editBio && <EditButton onClick={() => setEditBio(true)} />}
         </div>
         {editBio ? (
           <>
@@ -67,7 +60,7 @@ export default function CombatantScreen({ room, combatant, playerId, onBack, onV
             </div>
           </>
         ) : (
-          <p style={{ color: c.bio ? 'var(--color-text-primary)' : 'var(--color-text-tertiary)', fontSize: 14, margin: 0 }}>{c.bio || 'No bio yet.'}</p>
+          <p style={{ color: c.bio ? 'var(--color-text-primary)' : 'var(--color-text-tertiary)', fontSize: 'var(--text-md)', lineHeight: 1.5, margin: 0 }}>{c.bio || 'No bio yet.'}</p>
         )}
       </div>
       {c.trapTarget && (room?.phase === 'ended' || room?.rounds?.some(r => r.combatants?.some(x => x.id === c.trapTarget.targetId))) && (
