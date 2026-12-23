@@ -309,7 +309,7 @@ test.describe('on Full, around a moving card', () => {
         [tall, true, 'open beside a closed card'], [short, true, 'open beside a taller card'], [tall, false, 'close the taller card'],
         [tall, true, 'open beside a shorter card'], [short, false, 'close the shorter card'], [tall, false, 'close the last card'],
       ]) {
-        await page.evaluate(() => window.scrollTo(0, 40))
+        await page.evaluate(() => window.scrollTo(0, 20))
         const before = await look(scope)
         await tapAndHold(scope, 0)
         const frames = []
