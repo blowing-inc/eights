@@ -62,6 +62,7 @@ Workflow({ scriptPath: '.claude/workflows/sprint.js',
 | `ui` | `true` or `false`. Says whether a screen changes. When building a plan, set it. |
 | `approved` | `true` skips the stop for approval. Only when the owner asked for that. |
 | `branch` | A branch name other than the item, for a session limited to one |
+| `base` | What the branch starts from and is reviewed against. The default is `origin/main`. For a stacked PR, name the branch below it, such as `origin/123-first-stage`. |
 | `start_at` | The task to resume from |
 | `max_attempts` | Attempts per task. The default is 3. |
 | `repo` | The repository's path, when the session started elsewhere |
@@ -70,7 +71,7 @@ Without the Workflow tool, the producer follows the same steps and starts each r
 
 ## Showing the work in the PR
 
-A visible change shows before and after images. An animation shows a recording at phone size. `.claude/scripts/pr-media.mjs` puts PNG and GIF files on a separate `pr-media` branch that never merges, then prints the Markdown for the PR:
+A visible change shows before and after images. An animation shows a recording at phone size. `.claude/scripts/pr-media.mjs` puts PNG, GIF and WebP files on a separate `pr-media` branch that never merges, then prints the Markdown for the PR:
 
 ```bash
 node .claude/scripts/pr-media.mjs --dry-run before-result.png after-result.png

@@ -2,7 +2,7 @@
 // Put a pull request's screenshots and recordings on the pr-media branch and print the
 // Markdown that shows them in the PR body.
 //
-//   node .claude/scripts/pr-media.mjs [--folder <name>] [--dry-run] <file.png|file.gif>...
+//   node .claude/scripts/pr-media.mjs [--folder <name>] [--dry-run] <file.png|.gif|.webp>...
 //
 // pr-media is an orphan branch that never merges, so the images stay out of main. Each PR
 // gets a folder, by default the current branch's name with / written as -. Name the files so
@@ -36,7 +36,7 @@ function parseArgs(argv) {
   if (out.files.length === 0) throw new Error('name at least one image');
   for (const f of out.files) {
     if (!existsSync(f)) throw new Error(`${f} does not exist`);
-    if (!/\.(png|gif)$/i.test(f)) throw new Error(`${f} is not a .png or .gif`);
+    if (!/\.(png|gif|webp)$/i.test(f)) throw new Error(`${f} is not a .png, .gif or .webp`);
   }
   out.folder ??= git(['rev-parse', '--abbrev-ref', 'HEAD']).replaceAll('/', '-');
   if (!/^[\w.-]+$/.test(out.folder)) throw new Error(`folder "${out.folder}" must be letters, digits, _ . -`);
@@ -94,7 +94,7 @@ function main() {
   if (dryRun) console.error(`(dry run: ${commit} was built and not pushed, so these links don't work yet)`);
   for (const f of files) {
     const name = basename(f);
-    console.log(`<img src="${base}/${name}?raw=true" alt="${name.replace(/\.(png|gif)$/i, '')}" width="420">`);
+    console.log(`<img src="${base}/${name}?raw=true" alt="${name.replace(/\.(png|gif|webp)$/i, '')}" width="420">`);
   }
 }
 

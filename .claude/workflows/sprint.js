@@ -17,13 +17,14 @@ const item = args && args.item
 if (!item) throw new Error('Pass args {item: "123-short-title", brief: "..."} (or plan: "<path>" to build)')
 const slug = String(item).toLowerCase().replace(/[^a-z0-9-]+/g, '-')
 const branch = args.branch || slug
+const base = args.base || 'origin/main'
 const folder = `docs/sprints/${slug}`
 const REPO = args.repo || '.'
 const MAX_ATTEMPTS = args.max_attempts || 3
 
 const IN_REPO = `The project is the git repo at ${REPO}: cd into it before any command and read every path relative to it. ` +
   `Follow CLAUDE.md and docs/testing.md. Never report a check as passed unless you saw it pass.`
-const ON_BRANCH = `Work on git branch ${branch}: switch to it, creating it from origin/main (after git fetch) if it does not exist. ` +
+const ON_BRANCH = `Work on git branch ${branch}: switch to it, creating it from ${base} (after git fetch) if it does not exist. ` +
   `Commit there. Never push, never merge.`
 
 // Runs one role. It can fail to start when the session has no roles registered or the
@@ -65,9 +66,9 @@ const REVIEW = object({ head_sha: { type: 'string' }, verdict: { type: 'string',
 
 const serious = (list) => list.filter(b => b.severity !== 'minor')
 
-// A task moves on when QA really checked it and nothing worse than minor is open.
+// A task moves on when QA passed it, really checked it and left nothing worse than minor open.
 function qaAccepts(qa) {
-  return Boolean(qa && qa.checks_ran.length && !serious(qa.bugs).length && (qa.passed || qa.bugs.length))
+  return Boolean(qa && qa.passed && qa.checks_ran.length && !serious(qa.bugs).length)
 }
 
 // ---- Spec, design and plan ----
@@ -140,14 +141,14 @@ for (const task of outline.tasks.slice(first)) {
       `Implement task ${task.id} ("${task.title}") of ${planPath}. ${feedback} ${ON_BRANCH}`,
       { schema: IMPL, phase: 'Build', label: `build:${task.id}#${attempt}` })
     const qa = await role('qa-tester',
-      `Verify task ${task.id} ("${task.title}") of ${planPath} with focused checks. The programmer reports: ${JSON.stringify(impl)}. ${ON_BRANCH}`,
+      `Verify task ${task.id} ("${task.title}") of ${planPath} with focused checks. Pass it when every check passed and no bug is worse than minor. The programmer reports: ${JSON.stringify(impl)}. ${ON_BRANCH}`,
       { schema: QA, phase: 'Build', label: `qa:${task.id}#${attempt}` })
     const accepted = qaAccepts(qa)
     log(`${task.id} attempt ${attempt}: ${accepted ? 'accepted' : 'not accepted'}`)
     if (accepted) { done.push({ task, attempts: attempt, minor: qa.bugs, not_run: qa.not_run }); break }
     if (attempt >= MAX_ATTEMPTS) return { status: 'needs-owner', at: 'build', branch, ui, plan_path: planPath, task, attempts: attempt, qa, done }
     feedback = qa
-      ? `QA did not accept the last attempt. Fix this first: ${JSON.stringify({ bugs: qa.bugs, not_run: qa.not_run })}.`
+      ? `QA did not accept the last attempt. Fix this first: ${JSON.stringify({ bugs: qa.bugs, checks: qa.checks_ran, not_run: qa.not_run })}.`
       : 'QA did not finish on the last attempt. Check that the work is complete and committed.'
   }
 }
@@ -170,7 +171,7 @@ if (ui) {
 // ---- Review ----
 // Before the full suites, because a review fix would invalidate them.
 const reviewBranch = (label, extra) => role('tech-lead',
-  `Review branch ${branch} against origin/main for sprint item "${item}" (plan ${planPath}). The full suites run after you. ${extra}`,
+  `Review branch ${branch} against ${base} for sprint item "${item}" (plan ${planPath}). The full suites run after you. ${extra}`,
   { schema: REVIEW, phase: 'Review', label })
 phase('Review')
 let review = await reviewBranch(`review:${slug}`, `QA of each task: ${JSON.stringify(done)}.`)
@@ -183,7 +184,7 @@ if (!review || review.verdict !== 'approve') return { status: 'needs-owner', at:
 
 // ---- Checks ----
 const runChecks = (n, scope) => role('qa-tester',
-  `Run the checks docs/testing.md requires for the final diff of ${branch} against origin/main, on its committed head. ${scope} ` +
+  `Run the checks docs/testing.md requires for the final diff of ${branch} against ${base}, on its committed head. ${scope} ` +
   `Run a suite that may outlast a foreground command in the background, and wait for it to finish before you return. ` +
   `List every required check that could not run in not_run with the reason. Change no application code. ${ON_BRANCH}`,
   { schema: CHECKS, phase: 'Checks', label: `checks#${n}` })
