@@ -65,4 +65,7 @@ Brackets Realtime only says that something changed, then each device reads its o
 
 ## Bugs
 
-None yet.
+Found checking task 1 at `5407c5b`. Neither blocks the next task.
+
+1. **Minor: Space does not save the followed choice.** With no choice saved, open the account menu, Tab to the selected option and press Space. Expected `Your choice on this device`, as a tap gives. It stays `Following your device` and nothing is saved, because Chromium sends no click for Space on a checked radio. Moving to another option and back does save it.
+2. **Minor: the selected option is invisible in forced colors** (Windows high contrast). Only the background marks it, and forced colors removes that, leaving a slightly heavier label. Screen readers still get the right state. Expected a visible mark on the selected segment.
