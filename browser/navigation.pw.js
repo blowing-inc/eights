@@ -83,6 +83,8 @@ test('account and room switches support keyboard navigation', async ({ page }) =
   await page.keyboard.press('Tab')
   await expect(page.getByRole('group', { name: 'Motion' }).getByRole('radio', { name: 'Off' })).toBeFocused()
   await page.keyboard.press('Tab')
+  await expect(button(page, 'Reset to follow your device')).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(page.locator('.account-menu').getByRole('button', { name: /Log in/ })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(account).toBeFocused()
