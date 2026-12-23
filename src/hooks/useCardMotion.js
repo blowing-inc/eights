@@ -110,7 +110,8 @@ export function useCardMotion(open, level) {
     }
     const current = { animation, card, details, isOpening: open, stopWatching }
     movement.current = current
-    animation.finished.then(() => { if (movement.current === current) settle() })
+    const end = () => { if (movement.current === current) settle() }
+    animation.finished.then(end, end) // a movement the browser cancels must not leave the card half open
   })
 
   // A new setting ends the movement at once, and so does leaving.

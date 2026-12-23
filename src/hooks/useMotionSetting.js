@@ -26,6 +26,7 @@ export function createMotionStore() {
 
   function choose(level) {
     start()
+    if (level === saved) return // one tap can report itself twice
     saved = level
     try { localStorage.setItem(KEY, level) } catch { /* The choice lasts until reload. */ }
     listeners.forEach(notify => notify())

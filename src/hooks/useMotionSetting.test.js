@@ -33,6 +33,8 @@ describe('the motion setting', () => {
     expect(seen).toHaveBeenCalledOnce()
     expect(store.read()).toEqual({ level: 'full', isFollowingDevice: false })
     expect(values.get('eights_motion')).toBe('full')
+    store.choose('full') // one tap can report itself twice
+    expect(seen).toHaveBeenCalledOnce()
     expect(createMotionStore().read()).toEqual({ level: 'full', isFollowingDevice: false })
   })
 
