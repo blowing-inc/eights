@@ -86,6 +86,17 @@ For a lasting handoff, the host can choose Transfer game host and confirm anothe
   },
 ]
 
+// Lines that start with a dot are a list. The rest of the paragraph introduces it.
+function HelpText({ text }) {
+  const lines = text.split('\n')
+  const items = lines.filter(line => line.startsWith('· '))
+  const intro = lines.filter(line => !line.startsWith('· ')).join(' ')
+  return <>
+    {intro && <p>{intro}</p>}
+    {items.length > 0 && <ul>{items.map(item => <li key={item}>{item.slice(2)}</li>)}</ul>}
+  </>
+}
+
 export default function HelpModal({ onClose }) {
   const [section, setSection] = useBrowseState('section', 0)
   const s = SECTIONS[section]
@@ -108,16 +119,16 @@ export default function HelpModal({ onClose }) {
     >
       <div
         onClick={e => e.stopPropagation()}
-        style={{ background: 'var(--color-background-primary)', width: '100%', maxHeight: '85dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+        className="help-sheet"
       >
         {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px 12px', borderBottom: '1px solid var(--color-border-tertiary)' }}>
-          <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--color-text-primary)' }}>How to play</span>
+        <div className="help-head">
+          <strong>How to play</strong>
           <button aria-label="Close help" onClick={onClose} style={{ background: 'transparent', border: 'none', fontSize: 20, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '0 4px', lineHeight: 1 }}><X /></button>
         </div>
 
         {/* Section tabs */}
-        <div className="help-tabs" style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '10px 16px', borderBottom: '1px solid var(--color-border-tertiary)', flexShrink: 0 }}>
+        <div className="help-tabs">
           {SECTIONS.map((sec, i) => (
             <button
               key={i}
@@ -132,23 +143,21 @@ export default function HelpModal({ onClose }) {
         </div>
 
         {/* Content */}
-        <div key={section} style={{ overflowY: 'auto', padding: '16px', flex: 1 }}>
+        <div key={section} className="help-text">
           <h3 style={{ ...sectionTitle, fontSize: 'var(--text-lg)', margin: '0 0 12px' }}>{s.title}</h3>
-          {s.content.split('\n\n').map((para, i) => (
-            <p key={i} style={{ fontSize: 14, color: 'var(--color-text-secondary)', lineHeight: 1.6, margin: '0 0 12px', whiteSpace: 'pre-line' }}>{para}</p>
-          ))}
+          {s.content.split('\n\n').map((para, i) => <HelpText key={i} text={para} />)}
         </div>
 
         {/* Prev / Next */}
-        <div style={{ display: 'flex', gap: 8, padding: '12px 16px', borderTop: '1px solid var(--color-border-tertiary)', flexShrink: 0 }}>
+        <div className="help-foot">
           <button
             onClick={() => setSection(i => i - 1)}
             disabled={section === 0}
-            style={{ ...btn('ghost'), flex: 1, fontSize: 13, padding: '8px' }}
+            style={{ ...btn(), flex: 1, minHeight: 44 }}
           ><ArrowLeft /> Prev</button>
           <button
             onClick={() => section === SECTIONS.length - 1 ? onClose() : setSection(i => i + 1)}
-            style={{ ...btn('primary'), flex: 2, fontSize: 13, padding: '8px' }}
+            style={{ ...btn('primary'), flex: 2, minHeight: 44 }}
           >{section === SECTIONS.length - 1 ? 'Got it' : <>Next <ArrowRight /></>}</button>
         </div>
       </div>

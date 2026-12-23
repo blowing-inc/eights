@@ -490,6 +490,15 @@ input:focus, textarea:focus {
 .record-backdrop { background: rgb(0 0 0 / 50%); }
 .help-backdrop { background: rgb(0 0 0 / 55%); padding-bottom: env(safe-area-inset-bottom); }
 .help-backdrop > * { max-width: 500px; }
+/* One height for every topic, so the buttons stay under the thumb. */
+.help-sheet { display: grid; grid-template: auto auto 1fr auto / minmax(0, 1fr); width: 100%; height: min(85dvh, 680px); overflow: hidden; background: var(--color-background-primary); }
+.help-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 8px 10px 16px; font-size: var(--text-md); border-bottom: 1px solid var(--color-border-tertiary); }
+/* The fade says there are more topics to the right. */
+.help-tabs { display: flex; gap: 6px; padding: 10px 40px 10px 16px; overflow-x: auto; border-bottom: 1px solid var(--color-border-tertiary); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.help-text { padding: 16px; overflow-y: auto; font-size: var(--text-md); line-height: 1.6; }
+.help-text p { margin: 0 0 12px; }
+.help-text ul { display: grid; gap: 6px; margin: 0 0 12px; padding-left: 20px; }
+.help-foot { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--color-border-tertiary); }
 
 @media (min-width: 768px), (pointer: fine) {
   .sheet-backdrop { place-items: center; }
@@ -497,8 +506,12 @@ input:focus, textarea:focus {
   .help-backdrop { padding: 0 16px; }
 }
 @media (min-width: 768px) {
-  .help-backdrop > * { max-width: 680px; }
-  .help-tabs { flex-wrap: wrap; }
+  .help-backdrop > * { max-width: 760px; }
+  .help-sheet { grid-template: auto 1fr auto / 220px minmax(0, 1fr); height: min(85dvh, 600px); }
+  .help-head, .help-foot { grid-column: 1 / -1; }
+  .help-tabs { flex-direction: column; padding: 12px; overflow: hidden auto; border-right: 1px solid var(--color-border-tertiary); border-bottom: 0; mask-image: none; }
+  .help-tabs button { border-color: transparent !important; text-align: left !important; }
+  .help-text { padding: 20px 24px; }
 }
 
 .sheet-dialog::backdrop { background: transparent; }
