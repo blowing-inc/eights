@@ -31,6 +31,10 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 // ─── Config & safety checks ───────────────────────────────────────────────────
 
+export function escapeLike(value) {
+  return String(value).replace(/[\\%_]/g, '\\$&')
+}
+
 export function parseLocalConfig(frontendEnvText, adminEnvText) {
   const frontend = parseEnv(frontendEnvText || '')
   const url = frontend.VITE_SUPABASE_URL?.trim()
@@ -38,8 +42,19 @@ export function parseLocalConfig(frontendEnvText, adminEnvText) {
   if (!url || !anonKey) {
     throw new Error('Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY in .env.local. Run npm run dev:setup first.')
   }
-  if (!isLocalUrl(url)) {
+  let protocol
+  try {
+    protocol = new URL(url).protocol
+  } catch { /* reported below */ }
+  if (!['http:', 'https:'].includes(protocol) || !isLocalUrl(url)) {
     throw new Error('Refusing to seed a non-local Supabase URL in .env.local. dev:seed only runs on this computer.')
+  }
+  let role
+  try {
+    role = JSON.parse(Buffer.from(anonKey.split('.')[1], 'base64url')).role
+  } catch { /* reported below */ }
+  if (role !== 'anon') {
+    throw new Error('VITE_SUPABASE_ANON_KEY in .env.local must be a public anon key.')
   }
   const admin = parseEnv(adminEnvText || '')
   const adminPin = admin.ADMIN_PIN?.trim()
@@ -59,16 +74,22 @@ export function collectSeedIds(story) {
     story.draftGame.code,
   ]
   const arenaIds = story.arenas.map(a => a.id)
+  const playlistNames = story.playlist?.name ? [story.playlist.name] : []
   const groupIds = story.groups.map(g => g.id)
   const combatantIds = new Set(story.stashedCombatants.map(c => c.id))
   for (const draft of Object.values(story.series.game1.drafts)) for (const c of draft) combatantIds.add(c.id)
   for (const draft of Object.values(story.series.game2.drafts)) for (const c of draft) combatantIds.add(c.id)
-  for (const round of [...story.series.game1.rounds, ...story.series.game2.rounds]) {
+  const rounds = [
+    ...story.series.game1.rounds,
+    ...story.series.game2.rounds,
+    ...(story.liveGame.completedRounds || []),
+  ]
+  for (const round of rounds) {
     if (round.outcome?.variant?.id) combatantIds.add(round.outcome.variant.id)
   }
   for (const draft of Object.values(story.liveGame.drafts)) for (const c of draft) combatantIds.add(c.id)
   for (const draft of Object.values(story.draftGame.lockedDrafts)) for (const c of draft) combatantIds.add(c.id)
-  return { usernames, roomCodes, arenaIds, groupIds, combatantIds: [...combatantIds] }
+  return { usernames, roomCodes, arenaIds, playlistNames, groupIds, combatantIds: [...combatantIds] }
 }
 
 export async function checkExistingSeedData(story, api) {
@@ -77,6 +98,7 @@ export async function checkExistingSeedData(story, api) {
   if (found.usernames?.length) parts.push(`players: ${found.usernames.join(', ')}`)
   if (found.roomCodes?.length) parts.push(`rooms: ${found.roomCodes.join(', ')}`)
   if (found.arenaIds?.length) parts.push(`arenas: ${found.arenaIds.join(', ')}`)
+  if (found.playlistNames?.length) parts.push(`playlists: ${found.playlistNames.join(', ')}`)
   if (found.groupIds?.length) parts.push(`groups: ${found.groupIds.join(', ')}`)
   if (found.combatantIds?.length) parts.push(`combatants: ${found.combatantIds.length}`)
   if (parts.length) {
@@ -87,7 +109,16 @@ export async function checkExistingSeedData(story, api) {
   }
 }
 
+function countLabel(n, singular, plural = singular + 's') {
+  return `${n} ${n === 1 ? singular : plural}`
+}
+
 export function formatSummary(story) {
+  const publishedArenas = story.arenas.filter(a => !a.stashed).length
+  const stashedArenas = story.arenas.filter(a => a.stashed).length
+  const publishedGroups = story.groups.filter(g => g.status === 'published').length
+  const stashedGroups = story.groups.filter(g => g.status === 'stashed').length
+  const stashedCombatants = story.stashedCombatants.length
   const lines = ['', 'Seed data ready.', '', 'Players (shared test PIN: ' + story.testPin + '):']
   for (const p of story.players) {
     if (p.isGuest) lines.push(`  ${p.name} (guest — no account)`)
@@ -103,9 +134,9 @@ export function formatSummary(story) {
     `  ${story.draftGame.code}  Draft in progress (waiting on 1 player to lock in)`,
     '',
     'Workshop & Archive:',
-    `  ${story.arenas.filter(a => !a.stashed).length} published arenas in "${story.playlist.name}", 1 stashed arena`,
-    `  ${story.groups.filter(g => g.status === 'published').length} published group, ${story.groups.filter(g => g.status === 'stashed').length} stashed group`,
-    `  ${story.stashedCombatants.length} stashed Workshop combatants`,
+    `  ${countLabel(publishedArenas, 'published arena')} in "${story.playlist.name}", ${countLabel(stashedArenas, 'stashed arena')}`,
+    `  ${countLabel(publishedGroups, 'published group')}, ${countLabel(stashedGroups, 'stashed group')}`,
+    `  ${countLabel(stashedCombatants, 'stashed Workshop combatant')}`,
     '',
   )
   return lines.join('\n')
@@ -128,11 +159,12 @@ function makeSupabaseApi(config) {
     return entry.client
   }
 
-  async function findExisting({ usernames, roomCodes, arenaIds, groupIds, combatantIds }) {
-    const [uResults, rRes, aRes, gRes, cRes] = await Promise.all([
-      Promise.all(usernames.map(u => anon.from('users').select('username').ilike('username', u).maybeSingle())),
+  async function findExisting({ usernames, roomCodes, arenaIds, playlistNames = [], groupIds, combatantIds }) {
+    const [uResults, rRes, aRes, pResults, gRes, cRes] = await Promise.all([
+      Promise.all(usernames.map(u => anon.from('users').select('username').ilike('username', escapeLike(u)).maybeSingle())),
       anon.from('rooms').select('id').in('id', roomCodes),
       anon.from('arenas').select('id').in('id', arenaIds),
+      Promise.all(playlistNames.map(name => anon.from('arena_playlists').select('name').ilike('name', escapeLike(name)).maybeSingle())),
       anon.from('groups').select('id').in('id', groupIds),
       anon.from('combatants').select('id').in('id', combatantIds),
     ])
@@ -140,6 +172,7 @@ function makeSupabaseApi(config) {
       usernames: uResults.map(r => must(r, 'check users')?.username).filter(Boolean),
       roomCodes: (must(rRes, 'check rooms') || []).map(r => r.id),
       arenaIds: (must(aRes, 'check arenas') || []).map(r => r.id),
+      playlistNames: pResults.map(r => must(r, 'check playlists')?.name).filter(Boolean),
       groupIds: (must(gRes, 'check groups') || []).map(r => r.id),
       combatantIds: (must(cRes, 'check combatants') || []).map(r => r.id),
     }
@@ -165,13 +198,17 @@ function makeSupabaseApi(config) {
     return { id: guest.id, name: player.name, username: player.username || null, isGuest: Boolean(player.isGuest), isSuperHost }
   }
 
-  async function grantSuperHost(userId) {
+  async function verifyAdmin() {
     const verify = await anon.functions.invoke('verify-admin-pin', { body: { pin: config.adminPin } })
     if (verify.error || !verify.data?.token) {
       throw new Error('Could not verify ADMIN_PIN with local verify-admin-pin function.')
     }
+    return verify.data.token
+  }
+
+  async function grantSuperHost(userId, adminToken) {
     const res = await anon.functions.invoke('admin-action', {
-      body: { action: 'set-super-host', token: verify.data.token, params: { userId, isSuperHost: true } },
+      body: { action: 'set-super-host', token: adminToken, params: { userId, isSuperHost: true } },
     })
     if (res.error) throw new Error('Could not grant Super Host via admin-action.')
   }
@@ -340,6 +377,7 @@ function makeSupabaseApi(config) {
   return {
     findExisting,
     createSession,
+    verifyAdmin,
     grantSuperHost,
     createArena,
     createPlaylist,
@@ -378,15 +416,19 @@ function seat(player, index) {
   }
 }
 
-export async function playStory(story, api, { now = () => Date.now() } = {}) {
+export async function playStory(story, api, { now = () => Date.now(), adminToken } = {}) {
   const nextId = makeIdGenerator('seed-id')
+
+  // Verify admin access before creating any session or user row so a bad ADMIN_PIN leaves the DB clean.
+  const needsSuperHost = story.players.some(p => p.superHost)
+  const resolvedAdminToken = needsSuperHost ? (adminToken || await api.verifyAdmin()) : null
 
   // 1. Sessions and Super Host designation.
   const actors = {}
   for (const spec of story.players) {
     actors[spec.key] = await api.createSession(spec, story.testPin)
     if (spec.superHost) {
-      await api.grantSuperHost(actors[spec.key].id)
+      await api.grantSuperHost(actors[spec.key].id, resolvedAdminToken)
       actors[spec.key].isSuperHost = true
     }
   }
@@ -792,8 +834,9 @@ async function main() {
   const api = makeSupabaseApi(config)
 
   await checkExistingSeedData(STORY, api)
+  const adminToken = STORY.players.some(p => p.superHost) ? await api.verifyAdmin() : null
   try {
-    await playStory(STORY, api)
+    await playStory(STORY, api, { adminToken })
   } catch (error) {
     throw new Error(
       `Seeding stopped partway through: ${error.message}\n` +

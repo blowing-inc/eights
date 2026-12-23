@@ -376,7 +376,7 @@ export const CURATION = {
   hallOfFame: [
     {
       id: 'seed-c-goose',
-      note: 'Went undefeated through Game 1, swept MVP, and fell only to weaponized sourdough.',
+      note: 'Went undefeated through Game 1, won MVP, and fell only to weaponized sourdough.',
     },
   ],
   arenaLikes: [
