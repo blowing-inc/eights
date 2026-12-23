@@ -21,15 +21,18 @@ for (const [i, [kind, { title, story, marks: expected }]] of Object.entries(outc
     const table = createTable(buildResolved(kind))
     await table.seat(page, actor)
     // Whoever won or tied is read first, then the rest in round order.
-    const names = ['Moss', 'Nova', 'Wet Sock'], inOrder = list => [...list.filter((_, i) => expected[i]), ...list.filter((_, i) => !expected[i])]
+    const names = ['Moss', 'Nova', 'Wet Sock']
+    // A merger leads with who it made. That card starts open and its parents closed.
+    const made = kind === 'merge', inOrder = (list, first) => [...(made ? [first] : []), ...list.filter((_, i) => expected[i]), ...list.filter((_, i) => !expected[i])]
     const tells = async () => {
       await expect(outcome(page)).toContainText(title)
       await expect(outcome(page)).toContainText(story)
-      await expect(cards(page).getByRole('heading')).toHaveText(inOrder(names))
-      expect(await marks(page)).toEqual(inOrder(expected))
+      await expect(cards(page).getByRole('heading')).toHaveText(inOrder(names, 'The Damp Garden'))
+      expect(await marks(page)).toEqual(inOrder(expected, 'New form'))
       await expect(card(page, 'Moss')).toContainText('❤️ 1')
       await expect(card(page, 'Nova')).toContainText('😂 1')
-      await expect(card(page, 'Moss')).toContainText('Picked by Robin, Morgan')
+      if (made && await disclosure(card(page, 'Moss')).getAttribute('aria-expanded') === 'false') await expect(card(page, 'Moss')).not.toContainText('Picked by')
+      else await expect(card(page, 'Moss')).toContainText('Picked by Robin, Morgan')
       await expect(sidebarOf(page)).toContainText(chat[0].text)
       // The round is over. Nothing on it can still be voted on, reacted to or written.
       await expect(vote(page)).toHaveCount(0)
@@ -37,7 +40,7 @@ for (const [i, [kind, { title, story, marks: expected }]] of Object.entries(outc
       await expect(page.getByPlaceholder('Add a message…')).toHaveCount(0)
     }
     await tells()
-    expect(await expansion(page)).toEqual(inOrder(expected).map(Boolean)) // whoever won or tied starts open
+    expect(await expansion(page)).toEqual(made ? [true, false, false, false] : inOrder(expected).map(Boolean)) // whoever won or tied starts open
 
     const form = { evolution: ['Old Growth', 'Has outlived the argument.'], merge: ['The Damp Garden', 'Nobody planted it.'] }[kind]
     if (form) {
@@ -54,7 +57,7 @@ for (const [i, [kind, { title, story, marks: expected }]] of Object.entries(outc
     await goHome(page)
     await openChronicle(page)
     await tells()
-    expect(await expansion(page)).toEqual([true, true, true])
+    expect(await expansion(page)).toEqual(Array(made ? 4 : 3).fill(true))
   })
 }
 const sidebarOf = page => page.locator('.round-sidebar')
@@ -338,13 +341,13 @@ for (const [count, kind, actor] of [[2, 'evolution', 'p1'], [3, 'merge', 's'], [
     await table.seat(page, actor)
     for (const state of ['table', 'record']) {
       if (state === 'record') await goHome(page).then(() => openChronicle(page))
-      await expect(cards(page)).toHaveCount(count)
+      await expect(cards(page)).toHaveCount(count + (kind === 'merge' ? 1 : 0))
       await expect(page.locator('.portrait').first()).toBeVisible()
       for (const width of phone ? [320, 390] : [768, 1280, 1440, 1920]) {
         await page.setViewportSize({ width, height: 900 })
         const where = `${state} at ${width}px`
         // The columns are those of the front row. A single winner has its own arrangement.
-        const front = page.locator('.matchup:not([data-depth=back], [data-coverflow]) > li'), across = await front.count()
+        const front = page.locator('.matchup:not([data-depth=back], [data-depth=merged], [data-coverflow]) > li'), across = await front.count()
         const lefts = await front.evaluateAll(all => all.map(el => Math.round(el.getBoundingClientRect().left)))
         expect.soft(new Set(lefts).size, 'columns, ' + where).toBe(across && Math.min(across, columns(across, width)))
         const [main, side] = await Promise.all(['.round-main', '.round-sidebar'].map(name => page.locator(name).first().boundingBox()))

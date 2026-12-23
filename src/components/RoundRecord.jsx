@@ -5,11 +5,11 @@ import MatchupGrid from './MatchupGrid.jsx'
 import Modal from './Modal.jsx'
 import { ChatCard } from './RoundLayout.jsx'
 import { normalizeRoomSettings } from '../gameLogic.js'
-import { combatantResult, votingStatus } from '../matchup.js'
+import { combatantResult, mergedCombatant, votingStatus } from '../matchup.js'
 import { roundOutcome } from '../narrative.js'
 
 // One round as it ended, for live results, Review and the history of a game.
-//   open       'result' opens whoever won or tied, 'all' opens every card, 'none' opens nothing
+//   open       'result' opens whoever won or tied, or the new form a merger made, 'all' opens every card, 'none' opens nothing
 //   isHistory  shows owners and picks once a round is resolved. At the table the
 //              room's anonymous and blind voting settings still apply.
 //   The announcement of a live result is made in App.jsx, which outlives this.
@@ -23,13 +23,15 @@ export function RoundResult({ room, round: source, showSheet, open = 'result', i
   const isPrivate = !(isHistory && isResolved)
   const { title, story, quotes } = roundOutcome(round, room.phase === 'ended')
   const featured = round.combatants.filter(c => combatantResult(round, c.id))
-  const openIds = { all: round.combatants, result: featured, none: [] }[open].map(c => c.id)
+  const merged = mergedCombatant(round)
+  const openIds = { all: [merged, ...round.combatants].filter(Boolean), result: merged ? [merged] : featured, none: [] }[open].map(c => c.id)
 
   return <>
     {(titled || story) && <div className="round-outcome" data-arrives data-tone={featured[0] && combatantResult(round, featured[0].id).tone}>
       {titled && <h3>{title}</h3>}
       {story && <p>{story}</p>}
-      {quotes.map(quote => <blockquote key={quote}>{quote}</blockquote>)}
+      {/* The new form's own card below carries its bio. */}
+      {quotes.filter(quote => !merged || quote !== merged.bio).map(quote => <blockquote key={quote}>{quote}</blockquote>)}
     </div>}
     <MatchupGrid key={round.id} round={round} combatants={round.combatants} players={room.players} openIds={openIds} isListed={open === 'all'}
       anonymous={anonymousCombatants && isPrivate} voting={voting || votingStatus(round, room.players, { blindVoting: blindVoting && isPrivate })}

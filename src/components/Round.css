@@ -253,8 +253,8 @@ button.matchup-change:hover { border-color: currentColor; }
 
 /* A round that has ended. Whoever won or tied stands in front, and the rest sink back
    behind them, still readable and still able to open. */
-.matchup[data-depth=front] .matchup-card::before { box-shadow: var(--shadow-front); }
-.matchup[data-depth=front]:has(> :only-child) .matchup-toggle { font-size: var(--text-xl); }
+.matchup:is([data-depth=front], [data-depth=merged]) .matchup-card::before { box-shadow: var(--shadow-front); }
+.matchup[data-depth=merged] .matchup-toggle, .matchup[data-depth=front]:has(> :only-child) .matchup-toggle { font-size: var(--text-xl); }
 .matchup[data-depth=back] { width: 94%; margin-inline: auto; }
 .matchup[data-depth=back] .matchup-toggle { font-size: var(--text-md); font-weight: 600; color: var(--color-text-secondary); }
 .matchup[data-depth=back] .matchup-card::before { background: var(--surface-back); border-color: var(--color-border-tertiary); transition: background .2s; }

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { buildBracket, serveBracket } from './bracket-fixtures.js'
 import { bringForward, buildRoom, card, cards, createTable, disclosure, expansion, portrait } from './matchup-fixtures.js'
 import { motion } from './motion.js'
-import { goHome, openChronicle, outcome, outcomes, review } from './results-fixtures.js'
+import { goHome, mergeOf, openChronicle, outcome, outcomes, review } from './results-fixtures.js'
 
 // The moment a result lands. The rest of the suite runs on Off, where the same results
 // simply appear. Nothing here depends on how fast the machine is: a movement is either
@@ -141,6 +141,60 @@ test.describe('on Full', () => {
     expect(await moved(page)).toEqual([])
   })
 
+  for (const [who, count, parents] of [['two parents, leaving one out', 3, ['f0', 'f2']], ['four parents', 4, ['f0', 'f1', 'f2', 'f3']]]) {
+    test(`a merger brings together ${who}`, async ({ page }) => {
+      const table = await sit(page, { count })
+      const merge = all => ({ draw: { combatantIds: parents }, drawOutcome: 'all_advance', merge: mergeOf(all.filter(c => parents.includes(c.id))) })
+      // Asking for a name, and the writer handing it back, are not results.
+      table.update(round => { round.mergePending = { fromIds: parents, primaryOwnerId: 'p0', requestedFrom: 'p0' } })
+      table.update(round => { delete round.mergePending; round.chat = [{ playerName: 'Sage', text: 'Your turn.' }] })
+      await expect(page.locator('.round-sidebar')).toContainText('Your turn.')
+      expect(await moved(page)).toEqual([])
+      await page.evaluate(() => { window.hold = true })
+      table.update((round, room) => { Object.assign(round, merge(round.combatants), { resolvedAt: 5 }); room.phase = 'battle' })
+      await expect(outcome(page)).toContainText('merge into The Damp Garden')
+      // Halfway through the parents are all in one place, and anyone left out is not.
+      const at = await page.evaluate(() => {
+        for (const card of document.querySelectorAll('[data-combatant]')) for (const a of card.getAnimations()) a.currentTime = 1200 * 0.42
+        return [...document.querySelectorAll('[data-combatant]')].map(el => { const r = el.getBoundingClientRect(); return [el.dataset.combatant, Math.round(r.left + r.width / 2), Math.round(r.top)] })
+      })
+      const where = at.filter(([id]) => parents.includes(id)).map(([, x, y]) => x + ',' + y)
+      expect(new Set(where).size).toBe(1)
+      if (count === 3) expect(where).not.toContain(at.find(([id]) => id === 'f1').slice(1).join())
+      expect(new Set((await moved(page)).map(m => m[2]))).toEqual(new Set([1200])) // and no draw effect beside it
+      await page.evaluate(() => { window.hold = false; document.getAnimations().forEach(a => a.play()) })
+      await settled(page)
+      const made = card(page, 'The Damp Garden')
+      await expect(made).toContainText('Nobody planted it.')
+      await expect(disclosure(made)).toHaveAttribute('aria-expanded', 'true')
+      const tops = await places(page)
+      expect(tops[0][0]).toBe('garden')
+      for (const other of tops.slice(1)) expect(other[2]).toBeGreaterThan(tops[0][2])
+      // Artwork can come later, and can be redrawn. Neither is a new merger.
+      await forget(page)
+      for (const [id, submitted] of [['late', '2027-01-01T00:00:00Z'], ['edited', '2027-01-02T00:00:00Z']]) {
+        table.submitPortrait({ ...portrait('f0', 5), id, combatant_id: 'garden', submitted_at: submitted })
+        await expect(made.locator('.portrait img[data-loaded=true]').first()).toBeVisible()
+      }
+      expect(await moved(page)).toEqual([])
+      await page.reload()
+      await expect(made).toContainText('Nobody planted it.')
+      await button(page, 'Review').click()
+      await expect(cards(review(page)).first()).toContainText('The Damp Garden')
+      expect(await moved(page)).toEqual([])
+    })
+  }
+
+  test('a skipped merger is everyone advancing', async ({ page }) => {
+    const table = await sit(page)
+    table.update(round => { round.mergePending = { fromIds: ['f0', 'f2'], primaryOwnerId: 'p0', requestedFrom: 'p0' } })
+    table.update((round, room) => { delete round.mergePending; Object.assign(round, outcomes['shared win'].result(round.combatants), { resolvedAt: 5 }); room.phase = 'battle' })
+    await expect(outcome(page)).toContainText('Both advance.')
+    await settled(page)
+    expect(new Set((await moved(page)).map(m => m[2]))).toEqual(new Set([900]))
+    await expect(page.locator('[data-depth=merged]')).toHaveCount(0)
+  })
+
   test('undo halfway ends it, and the next result plays again', async ({ page }) => {
     const table = await sit(page)
     await page.evaluate(() => { window.hold = true })
@@ -257,17 +311,17 @@ test.describe('on Full', () => {
 
 for (const [level, expected] of [['reduced', 'fade'], ['off', null]]) test.describe(`on ${level}`, () => {
   test.use({ storageState: motion(level) })
-  test('a result ends on the same screen as Full', async ({ page, browser }, info) => {
+  for (const kind of ['winner', 'merge']) test(`a ${kind} ends on the same screen as Full`, async ({ page, browser }, info) => {
     const { viewport, isMobile, hasTouch, colorScheme, baseURL } = info.project.use
     const full = await (await browser.newContext({ viewport, isMobile, hasTouch, colorScheme, baseURL, storageState: motion('full') })).newPage()
     for (const [seat, own] of [[page, level], [full, 'full']]) {
       const table = await sit(seat, { level: own })
-      land(table)
-      await expect(outcome(seat)).toContainText('Moss wins')
+      land(table, kind)
+      await expect(outcome(seat)).toContainText(outcomes[kind].title)
       await settled(seat)
     }
     const how = await moved(page)
-    expect(how.map(m => m[1])).toEqual(expected ? Array(3).fill(expected) : [])
+    expect(how.map(m => m[1])).toEqual(expected ? Array(kind === 'merge' ? 4 : 3).fill(expected) : [])
     for (const [, , time] of how) expect(time).toBeLessThanOrEqual(200)
     expect(await places(page)).toEqual(await places(full))
     expect(await outcome(page).innerText()).toBe(await outcome(full).innerText())

@@ -63,6 +63,15 @@ describe('MatchupGrid render paths', () => {
     expect(html.match(/Show Moss as they look now/g)).toHaveLength(1)
     expect(html).not.toContain('Show Nova')
   })
+  it('gives a merger a card of its own, whose owners stay hidden in an anonymous room', () => {
+    const merge = { fromIds: ['c0', 'c1'], toId: 'm', toName: 'Wildfire', toBio: 'Nobody planned it.', primaryOwnerId: 'gone', primaryOwnerName: 'Quinn', coOwnerNames: ['Jules'] }
+    const round = { combatants, draw: { combatantIds: ['c0', 'c1'] }, drawOutcome: 'all_advance', merge }
+    const html = render({ round, openIds: ['m'] })
+    for (const text of ['Wildfire', '⚡ New form', 'Nobody planned it.', 'Quinn with Jules']) expect(html).toContain(text)
+    expect(html.indexOf('Nobody planned it.')).toBeLessThan(html.indexOf('>Moss<'))
+    expect(render({ round, openIds: ['m'], anonymous: true })).not.toMatch(/Quinn|Jules/)
+    expect(render({ round: { ...round, merge: undefined } })).not.toContain('Wildfire')
+  })
   it('keeps two rows for a tie with a loser, and one when nobody lost or a whole round is listed', () => {
     const three = [...combatants, { ...combatants[0], id: 'c2', name: 'Sock' }]
     const depths = (round, props) => [...render({ combatants: three, round: { combatants: three, ...round }, ...props }).matchAll(/data-depth="(\w+)"/g)].map(m => m[1])

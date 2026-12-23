@@ -6,7 +6,7 @@
 import { flushSync } from 'react-dom'
 import { loadedAnimate } from './hooks/useCardMotion.js'
 import { currentMotion } from './hooks/useMotionSetting.js'
-import { reducedFade, resultArrives, resultFront, resultSettle } from './motionPresets.js'
+import { mergeAppears, mergeArrives, mergeAside, mergeParent, reducedFade, resultArrives, resultFront, resultSettle } from './motionPresets.js'
 
 // A waking phone delivers what it slept through. Give it a moment to catch up.
 const WAKE_MS = 1000
@@ -32,21 +32,61 @@ function play(element, keyframes, options) {
   movement.finished.then(clear, clear)
 }
 
-function moveCard(card, from, kind) {
-  // Where the card rests, without the turn and depth its place gives it.
+// Where a card rests, without the turn and depth its place gives it.
+function restOf(card) {
   card.style.transition = 'none'
   card.style.transform = 'none'
-  const to = card.getBoundingClientRect()
+  const rest = card.getBoundingClientRect()
   card.style.removeProperty('transform')
   card.style.removeProperty('transition')
+  return rest
+}
+
+// Draws a card resting at `rest` with its top edge centered on another point.
+const middle = box => box.left + box.width / 2
+const drawAt = (rest, x, y, scale = 1, turn = 0) => `translate3d(${x - middle(rest)}px, ${y - rest.top}px, 0px) rotateY(${turn}deg) scale(${scale})`
+
+function moveCard(card, from, kind) {
+  const rest = restOf(card)
   // A losing row can be much wider than the card it was, and must not shrink to a sliver.
-  const size = Math.max(0.6, Math.min(1, from.width / to.width))
-  const start = lift => `translate3d(${from.left + from.width / 2 - to.left - to.width / 2}px, ${from.top - to.top}px, 0px) rotateY(0deg) scale(${size * lift})`
-  const isFront = card.hasAttribute('data-front')
+  const size = Math.max(0.6, Math.min(1, from.width / rest.width))
+  const start = lift => drawAt(rest, middle(from), from.top, size * lift)
   // The winner lifts off the table first. In a draw nobody comes forward, so the tied
   // cards ease back together instead.
-  if (isFront) play(card, { transform: [start(1), start(kind === 'draw' ? 0.96 : 1.05), 'var(--place)'] }, resultFront)
+  if (card.hasAttribute('data-front')) play(card, { transform: [start(1), start(kind === 'draw' ? 0.96 : 1.05), 'var(--place)'] }, resultFront)
   else play(card, { transform: [start(1), start(1), 'var(--place)'] }, resultSettle)
+}
+
+// Two parents or more, they all meet at one point: where the new form will stand.
+function mergeCards(round, places) {
+  const all = cards()
+  const made = all.find(card => card.dataset.combatant === round.merge.toId)
+  const parents = all.filter(card => card.closest('[data-depth=parents]'))
+  if (!made || !parents.length) return false
+  const goal = restOf(made)
+  const x = middle(goal), y = goal.top + Math.min(goal.height, 160) / 4
+  for (const card of all) {
+    const from = places.get(card.dataset.combatant)
+    if (card === made) {
+      play(card, { opacity: [0, 0, 1, 1] }, mergeAppears)
+      play(card, { transform: [drawAt(goal, x, y, 0.8), drawAt(goal, x, y, 0.8), drawAt(goal, x, goal.top - 4, 1.02), 'var(--place)'] }, mergeArrives)
+      continue
+    }
+    if (!from) continue
+    const rest = restOf(card)
+    const size = Math.max(0.6, Math.min(1, from.width / rest.width))
+    if (!parents.includes(card)) {
+      const start = drawAt(rest, middle(from), from.top, size)
+      play(card, { transform: [start, start, drawAt(rest, middle(from), from.top + 10, size * 0.97), 'var(--place)'] }, mergeAside)
+      continue
+    }
+    const away = { x: middle(from) - x, y: from.top - y }, far = Math.hypot(away.x, away.y) || 1
+    const side = Math.sign(Math.round(away.x))
+    const start = drawAt(rest, middle(from), from.top, size)
+    const apart = drawAt(rest, middle(from) + away.x / far * 14, from.top + away.y / far * 14, size, side * -8)
+    play(card, { transform: [start, apart, drawAt(rest, x, y, size * 0.92), drawAt(rest, x, y, size * 0.86), 'var(--place)'] }, mergeParent)
+  }
+  return true
 }
 
 export function revealResult(result, update) {
@@ -60,7 +100,8 @@ export function revealResult(result, update) {
     for (const element of [...cards(), ...arrivals]) play(element, { opacity: [0, 1] }, reducedFade)
     return
   }
-  for (const card of cards()) {
+  const hasMerged = result.kind === 'merge' && mergeCards(result.round, places)
+  if (!hasMerged) for (const card of cards()) {
     const from = places.get(card.dataset.combatant)
     if (from) moveCard(card, from, result.kind)
     else play(card, { opacity: [0, 1] }, resultArrives)

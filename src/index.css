@@ -305,6 +305,9 @@ button:disabled {
 .disclosure > button { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; background: none; color: var(--color-text-primary); font: inherit; font-size: var(--text-md); text-align: left; cursor: pointer; }
 /* Cards a result can move. resultReveal.js runs transform from the top edge and ends at
    --place, where the card rests. */
+/* The parents of a merger pass over anyone left out, and under what they became. */
+[data-depth=parents] { position: relative; z-index: 1; }
+[data-depth=merged] { position: relative; z-index: 2; }
 [data-combatant] { --place: translate3d(0px, 0px, 0px) rotateY(0deg) scale(1); transform-origin: 50% 0; }
 .disclosure > button .lucide { transition: transform .15s; }
 .disclosure > button[aria-expanded=true] .lucide { transform: rotate(180deg); }

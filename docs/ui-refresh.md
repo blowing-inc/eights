@@ -166,7 +166,7 @@ Keep round decisions such as confirming a winner below the arena and supplementa
 Carry the same card design and responsive structure into resolved rounds.
 
 - Clearly identify the winner or tied combatants and the outcome of a draw.
-- Present evolution and merge stories alongside the original combatants. Preserve links to the resulting forms.
+- Present evolution and merge stories alongside the original combatants. A merger gives its new form a card above the parents, described in the [merger reveal](sprints/181-merger-reveal/spec.md). Preserve links to the resulting forms.
 - Keep the arena and any resulting arena evolution visible.
 - Surface reactions and round chat.
 - Make next-round actions prominent and administrative corrections secondary.
@@ -178,7 +178,7 @@ One presentation serves all of them. They differ in what is open and what is pri
 
 | Surface | Cards open at first | Owners and picks |
 |---|---|---|
-| Live result, for players, hosts and spectators | Whoever won or tied | Room settings still apply |
+| Live result, for players, hosts and spectators | Whoever won or tied, or the new form a merger made | Room settings still apply |
 | Game review, during a game | None | Room settings still apply |
 | The Chronicles and the game summary | All | Shown once a round is resolved |
 
