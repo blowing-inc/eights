@@ -3,14 +3,14 @@
 export function inp(extra) {
   return {
     display: 'block', width: '100%', padding: '10px 12px', fontSize: 16,
-    background: 'var(--color-background-secondary)', color: 'var(--color-text-primary)',
+    background: 'var(--surface-card)', color: 'var(--color-text-primary)',
     border: '1px solid var(--color-border-primary)', borderRadius: 'var(--border-radius-md)',
-    boxSizing: 'border-box', margin: '4px 0 12px',
+    boxSizing: 'border-box', margin: '0 0 16px',
     ...extra
   }
 }
 
-export const lbl = { fontSize: 13, color: 'var(--color-text-secondary)', display: 'block' }
+export const lbl = { fontSize: 'var(--text-sm)', fontWeight: 500, color: 'var(--color-text-primary)', display: 'block', marginBottom: 6 }
 
 // Heading for a section inside a page or card, one step below the page title.
 export const sectionTitle = { fontSize: 'var(--text-md)', fontWeight: 600, color: 'var(--color-text-primary)' }

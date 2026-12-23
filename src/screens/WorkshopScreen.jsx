@@ -1,11 +1,11 @@
-import { ArrowDown, ArrowUp, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Lock, X } from 'lucide-react'
 import { useBrowseState, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
 import SectionTabs from '../components/SectionTabs.jsx'
 import TagInput from '../components/TagInput.jsx'
 import TagChips from '../components/TagChips.jsx'
-import { btn, tab, inp, lbl, sectionTitle } from '../styles.js'
+import { btn, tab, inp, lbl } from '../styles.js'
 import DrawPortrait from '../components/DrawPortrait.jsx'
 import PortraitEditor from '../components/PortraitSheet.jsx'
 import { heldPortraits, useHeldPortraits } from '../heldPortraits.js'
@@ -86,7 +86,7 @@ function GroupPicker({ selectedIds, onChange, ownerId }) {
   }
 
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 20 }}>
       {available.map(g => {
         const active = selectedIds.includes(g.id)
         return (
@@ -208,10 +208,6 @@ function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
 
   return (
     <div>
-      <h3 style={{ ...sectionTitle, fontSize: 'var(--text-lg)', margin: '0 0 1.25rem' }}>
-        {isEdit ? 'Edit combatant' : 'New combatant'}
-      </h3>
-
       <label style={lbl}>Name *</label>
       <input
         style={inp()}
@@ -231,13 +227,13 @@ function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
         maxLength={500}
       />
       {!bio.trim() && (
-        <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: '-8px 0 12px' }}>
+        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', margin: '-10px 0 16px' }}>
           No bio yet — you can add one before they fight.
         </p>
       )}
 
       <label style={lbl}>Portrait</label>
-      <div style={{ marginBottom: 12 }}>
+      <div style={{ marginBottom: 20 }}>
         <DrawPortrait held={held} combatantId={existing?.id} name={name} onDraw={() => holding.onHold(heldId)}
           onRemove={() => heldPortraits.release(currentUser.id, heldId)}
           note={isEdit ? 'The new drawing is saved when you save this form.' : 'The drawing is saved with your combatant.'} />
@@ -247,7 +243,7 @@ function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
           onHold: drawing => heldPortraits.hold(currentUser.id, heldId, { ...drawing, base: existing?.id }) }} />}
 
       <label style={lbl}>Tags</label>
-      <div style={{ marginBottom: 12 }}>
+      <div style={{ marginBottom: 20 }}>
         <TagInput value={tags} onChange={setTags} />
       </div>
 
@@ -263,7 +259,7 @@ function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
 
       {!isEdit && (
         <div style={{ marginBottom: 16 }}>
-          <label style={{ ...lbl, marginBottom: 8 }}>Visibility</label>
+          <label style={lbl}>Visibility</label>
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={() => setStatus('stashed')}
@@ -279,7 +275,7 @@ function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
             </button>
           </div>
           {status === 'stashed' && (
-            <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: '6px 0 0' }}>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', margin: '6px 0 0' }}>
               Kept out of public listings until you publish it.
             </p>
           )}
@@ -307,10 +303,10 @@ function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
       {!confirm && (
         <div style={{ display: 'flex', gap: 8 }}>
           {/* Saving a change replaces every group, so it waits until they have loaded. */}
-          <button onClick={handleSave} disabled={saving || !(hasChanges || held) || (hasChanges && groupLoad !== 'ready')} style={{ ...btn('primary'), width: 'auto', padding: '9px 18px', fontSize: 14 }}>
+          <button onClick={handleSave} disabled={saving || !(hasChanges || held) || (hasChanges && groupLoad !== 'ready')} style={{ ...btn('primary'), width: 'auto', minHeight: 44, padding: '9px 20px' }}>
             {saving ? 'Saving…' : isEdit ? 'Save' : status === 'published' ? 'Create & publish' : 'Add to stash'}
           </button>
-          <button onClick={onCancel} style={{ ...btn(), width: 'auto', padding: '9px 18px', fontSize: 14 }}>
+          <button onClick={onCancel} style={{ ...btn(), width: 'auto', minHeight: 44, padding: '9px 20px' }}>
             Cancel
           </button>
         </div>
@@ -394,10 +390,6 @@ function ArenaForm({ existing, onSave, onCancel, currentUser }) {
 
   return (
     <div>
-      <h3 style={{ ...sectionTitle, fontSize: 'var(--text-lg)', margin: '0 0 1.25rem' }}>
-        {isEdit ? 'Edit arena' : 'New arena'}
-      </h3>
-
       <label style={lbl}>Name *</label>
       <input
         style={inp()}
@@ -426,19 +418,19 @@ function ArenaForm({ existing, onSave, onCancel, currentUser }) {
         maxLength={300}
       />
       {!rules.trim() && (
-        <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: '-8px 0 12px' }}>
+        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', margin: '-10px 0 16px' }}>
           Leave blank if there are no special rules.
         </p>
       )}
 
       <label style={lbl}>Tags</label>
-      <div style={{ marginBottom: 12 }}>
+      <div style={{ marginBottom: 20 }}>
         <TagInput value={tags} onChange={setTags} />
       </div>
 
       {!isEdit && (
         <div style={{ marginBottom: 16 }}>
-          <label style={{ ...lbl, marginBottom: 8 }}>Visibility</label>
+          <label style={lbl}>Visibility</label>
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={() => setStatus('stashed')}
@@ -454,7 +446,7 @@ function ArenaForm({ existing, onSave, onCancel, currentUser }) {
             </button>
           </div>
           {status === 'stashed' && (
-            <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: '6px 0 0' }}>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', margin: '6px 0 0' }}>
               Kept out of public listings until you publish it.
             </p>
           )}
@@ -481,16 +473,20 @@ function ArenaForm({ existing, onSave, onCancel, currentUser }) {
 
       {!confirm && (
         <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={handleSave} disabled={saving || !hasChanges} style={{ ...btn('primary'), width: 'auto', padding: '9px 18px', fontSize: 14 }}>
+          <button onClick={handleSave} disabled={saving || !hasChanges} style={{ ...btn('primary'), width: 'auto', minHeight: 44, padding: '9px 20px' }}>
             {saving ? 'Saving…' : isEdit ? 'Save' : status === 'published' ? 'Create & publish' : 'Add to stash'}
           </button>
-          <button onClick={onCancel} style={{ ...btn(), width: 'auto', padding: '9px 18px', fontSize: 14 }}>
+          <button onClick={onCancel} style={{ ...btn(), width: 'auto', minHeight: 44, padding: '9px 20px' }}>
             Cancel
           </button>
         </div>
       )}
     </div>
   )
+}
+
+function StatusBadge({ isPublished }) {
+  return isPublished ? <span className="badge" data-tone="success">Published</span> : <span className="badge"><Lock /> Stashed</span>
 }
 
 // ─── Combatant Workshop card ──────────────────────────────────────────────────
@@ -508,16 +504,7 @@ function WorkshopCard({ combatant, onDraw, onEdit, onPublish, onUnpublish, onDel
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{combatant.name}</span>
-            {isStashed && (
-              <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>
-                🔒 stashed
-              </span>
-            )}
-            {isPublished && (
-              <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-success)', border: '1px solid var(--color-border-success)', color: 'var(--color-text-success)' }}>
-                published
-              </span>
-            )}
+            <StatusBadge isPublished={isPublished} />
           </div>
           {combatant.bio && (
             <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '3px 0 0', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
@@ -530,7 +517,7 @@ function WorkshopCard({ combatant, onDraw, onEdit, onPublish, onUnpublish, onDel
             </div>
           )}
           {hasRecord && (
-            <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: '4px 0 0' }}>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', margin: '4px 0 0' }}>
               {combatant.wins}W – {combatant.losses}L{combatant.draws > 0 ? ` – ${combatant.draws}D` : ''}
             </p>
           )}
@@ -540,21 +527,21 @@ function WorkshopCard({ combatant, onDraw, onEdit, onPublish, onUnpublish, onDel
       {confirmDelete ? (
         <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Delete permanently?</span>
-          <button onClick={() => onDelete(combatant)} style={{ ...btn(), padding: '4px 12px', fontSize: 12, width: 'auto', color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
-          <button onClick={() => setConfirmDelete(false)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>Keep</button>
+          <button onClick={() => onDelete(combatant)} style={{ ...btn(), padding: '7px 12px', fontSize: 13, width: 'auto', color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
+          <button onClick={() => setConfirmDelete(false)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>Keep</button>
         </div>
       ) : (
         <div style={{ marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <button onClick={() => onEdit(combatant)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>Edit</button>
-          <button aria-label={'Draw ' + combatant.name} onClick={() => onDraw(combatant)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>✏️ Draw</button>
+          <button onClick={() => onEdit(combatant)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>Edit</button>
+          <button aria-label={'Draw ' + combatant.name} onClick={() => onDraw(combatant)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>✏️ Draw</button>
           {isStashed && (
-            <button onClick={() => onPublish(combatant)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12, color: 'var(--color-text-success)', borderColor: 'var(--color-border-success)' }}>Publish</button>
+            <button onClick={() => onPublish(combatant)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, color: 'var(--color-text-success)', borderColor: 'var(--color-border-success)' }}>Publish</button>
           )}
           {isPublished && (
-            <button onClick={() => onUnpublish(combatant)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>Move to stash</button>
+            <button onClick={() => onUnpublish(combatant)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>Move to stash</button>
           )}
           {isStashed && (
-            <button onClick={() => setConfirmDelete(true)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
+            <button onClick={() => setConfirmDelete(true)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
           )}
         </div>
       )}
@@ -574,16 +561,7 @@ function ArenaCard({ arena, onEdit, onPublish, onUnpublish, onDelete }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{arena.name}</span>
-          {isStashed && (
-            <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>
-              🔒 stashed
-            </span>
-          )}
-          {isPublished && (
-            <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-success)', border: '1px solid var(--color-border-success)', color: 'var(--color-text-success)' }}>
-              published
-            </span>
-          )}
+          <StatusBadge isPublished={isPublished} />
         </div>
         {arena.bio && (
           <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '3px 0 0', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
@@ -591,7 +569,7 @@ function ArenaCard({ arena, onEdit, onPublish, onUnpublish, onDelete }) {
           </p>
         )}
         {arena.rules && (
-          <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: '3px 0 0', fontStyle: 'italic' }}>
+          <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', margin: '3px 0 0', fontStyle: 'italic' }}>
             Rules: {arena.rules.length > 80 ? arena.rules.slice(0, 80) + '…' : arena.rules}
           </p>
         )}
@@ -605,20 +583,20 @@ function ArenaCard({ arena, onEdit, onPublish, onUnpublish, onDelete }) {
       {confirmDelete ? (
         <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Delete permanently?</span>
-          <button onClick={() => onDelete(arena)} style={{ ...btn(), padding: '4px 12px', fontSize: 12, width: 'auto', color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
-          <button onClick={() => setConfirmDelete(false)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>Keep</button>
+          <button onClick={() => onDelete(arena)} style={{ ...btn(), padding: '7px 12px', fontSize: 13, width: 'auto', color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
+          <button onClick={() => setConfirmDelete(false)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>Keep</button>
         </div>
       ) : (
         <div style={{ marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <button onClick={() => onEdit(arena)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>Edit</button>
+          <button onClick={() => onEdit(arena)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>Edit</button>
           {isStashed && (
-            <button onClick={() => onPublish(arena)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12, color: 'var(--color-text-success)', borderColor: 'var(--color-border-success)' }}>Publish</button>
+            <button onClick={() => onPublish(arena)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, color: 'var(--color-text-success)', borderColor: 'var(--color-border-success)' }}>Publish</button>
           )}
           {isPublished && (
-            <button onClick={() => onUnpublish(arena)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>Move to stash</button>
+            <button onClick={() => onUnpublish(arena)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>Move to stash</button>
           )}
           {isStashed && (
-            <button onClick={() => setConfirmDelete(true)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
+            <button onClick={() => setConfirmDelete(true)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
           )}
         </div>
       )}
@@ -632,7 +610,7 @@ function SlotList({ slots, onRemove, onMoveUp, onMoveDown }) {
   if (!slots.length) {
     return (
       <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
-        No arenas added yet. Search above to add slots.
+        No arenas yet. Add the first one below.
       </p>
     )
   }
@@ -640,7 +618,7 @@ function SlotList({ slots, onRemove, onMoveUp, onMoveDown }) {
     <div style={{ marginBottom: 12 }}>
       {slots.map((slot, i) => (
         <div key={`${slot.arena_id}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', marginBottom: 4, background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
-          <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)', minWidth: 18, textAlign: 'right', flexShrink: 0 }}>{i + 1}.</span>
+          <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', minWidth: 18, textAlign: 'right', flexShrink: 0 }}>{i + 1}.</span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <span style={{ fontSize: 13, color: 'var(--color-text-primary)' }}>{slot.arenaName}</span>
             {slot.arenaStatus === 'stashed' && (
@@ -648,9 +626,9 @@ function SlotList({ slots, onRemove, onMoveUp, onMoveDown }) {
             )}
           </div>
           <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-            <button aria-label={`Move ${slot.arenaName} up`} onClick={() => onMoveUp(i)} disabled={i === 0} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12, opacity: i === 0 ? 0.3 : 1 }}><ArrowUp /></button>
-            <button aria-label={`Move ${slot.arenaName} down`} onClick={() => onMoveDown(i)} disabled={i === slots.length - 1} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12, opacity: i === slots.length - 1 ? 0.3 : 1 }}><ArrowDown /></button>
-            <button aria-label={`Remove ${slot.arenaName}`} onClick={() => onRemove(i)} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}><X /></button>
+            <button aria-label={`Move ${slot.arenaName} up`} onClick={() => onMoveUp(i)} disabled={i === 0} style={{ ...btn('ghost'), padding: '7px 10px', fontSize: 13, opacity: i === 0 ? 0.3 : 1 }}><ArrowUp /></button>
+            <button aria-label={`Move ${slot.arenaName} down`} onClick={() => onMoveDown(i)} disabled={i === slots.length - 1} style={{ ...btn('ghost'), padding: '7px 10px', fontSize: 13, opacity: i === slots.length - 1 ? 0.3 : 1 }}><ArrowDown /></button>
+            <button aria-label={`Remove ${slot.arenaName}`} onClick={() => onRemove(i)} style={{ ...btn('ghost'), padding: '7px 10px', fontSize: 13, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}><X /></button>
           </div>
         </div>
       ))}
@@ -760,10 +738,6 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
 
   return (
     <div>
-      <h3 style={{ ...sectionTitle, fontSize: 'var(--text-lg)', margin: '0 0 1.25rem' }}>
-        {isEdit ? 'Edit playlist' : 'New playlist'}
-      </h3>
-
       <label style={lbl}>Name *</label>
       <input
         style={inp()}
@@ -818,7 +792,7 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
               ))}
             </div>
           )}
-          <button onClick={() => { setShowPicker(false); setArenaSearch('') }} style={{ ...btn('ghost'), marginTop: 6, padding: '4px 12px', fontSize: 12 }}>
+          <button onClick={() => { setShowPicker(false); setArenaSearch('') }} style={{ ...btn('ghost'), marginTop: 6, padding: '7px 12px', fontSize: 13 }}>
             Cancel
           </button>
         </div>
@@ -829,13 +803,13 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
       )}
 
       <label style={lbl}>Tags</label>
-      <div style={{ marginBottom: 12 }}>
+      <div style={{ marginBottom: 20 }}>
         <TagInput value={tags} onChange={setTags} />
       </div>
 
       {!isEdit && (
         <div style={{ marginBottom: 16 }}>
-          <label style={{ ...lbl, marginBottom: 8 }}>Visibility</label>
+          <label style={lbl}>Visibility</label>
           <div style={{ display: 'flex', gap: 8 }}>
             <button onClick={() => setStatus('stashed')} aria-pressed={status === 'stashed'} style={tab(status === 'stashed')}>
               Stash (unpublished)
@@ -845,7 +819,7 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
             </button>
           </div>
           {status === 'stashed' && (
-            <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: '6px 0 0' }}>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', margin: '6px 0 0' }}>
               Kept out of public listings until you publish it.
             </p>
           )}
@@ -872,10 +846,10 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
 
       {!confirm && (
         <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={handleSave} disabled={saving || !hasChanges || (isEdit && !slotsLoaded)} style={{ ...btn('primary'), width: 'auto', padding: '9px 18px', fontSize: 14 }}>
+          <button onClick={handleSave} disabled={saving || !hasChanges || (isEdit && !slotsLoaded)} style={{ ...btn('primary'), width: 'auto', minHeight: 44, padding: '9px 20px' }}>
             {saving ? 'Saving…' : isEdit ? 'Save' : status === 'published' ? 'Create & publish' : 'Add to stash'}
           </button>
-          <button onClick={onCancel} style={{ ...btn(), width: 'auto', padding: '9px 18px', fontSize: 14 }}>
+          <button onClick={onCancel} style={{ ...btn(), width: 'auto', minHeight: 44, padding: '9px 20px' }}>
             Cancel
           </button>
         </div>
@@ -895,16 +869,7 @@ function PlaylistCard({ playlist, onEdit, onPublish, onUnpublish, onDelete }) {
     <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{playlist.name}</span>
-        {isStashed && (
-          <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>
-            🔒 stashed
-          </span>
-        )}
-        {isPublished && (
-          <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-success)', border: '1px solid var(--color-border-success)', color: 'var(--color-text-success)' }}>
-            published
-          </span>
-        )}
+        <StatusBadge isPublished={isPublished} />
       </div>
       <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '3px 0 0' }}>
         {playlist.slot_count} {playlist.slot_count === 1 ? 'arena' : 'arenas'}
@@ -918,20 +883,20 @@ function PlaylistCard({ playlist, onEdit, onPublish, onUnpublish, onDelete }) {
       {confirmDelete ? (
         <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Delete permanently?</span>
-          <button onClick={() => onDelete(playlist)} style={{ ...btn(), padding: '4px 12px', fontSize: 12, width: 'auto', color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
-          <button onClick={() => setConfirmDelete(false)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>Keep</button>
+          <button onClick={() => onDelete(playlist)} style={{ ...btn(), padding: '7px 12px', fontSize: 13, width: 'auto', color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
+          <button onClick={() => setConfirmDelete(false)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>Keep</button>
         </div>
       ) : (
         <div style={{ marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <button onClick={() => onEdit(playlist)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>Edit</button>
+          <button onClick={() => onEdit(playlist)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>Edit</button>
           {isStashed && (
-            <button onClick={() => onPublish(playlist)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12, color: 'var(--color-text-success)', borderColor: 'var(--color-border-success)' }}>Publish</button>
+            <button onClick={() => onPublish(playlist)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, color: 'var(--color-text-success)', borderColor: 'var(--color-border-success)' }}>Publish</button>
           )}
           {isPublished && (
-            <button onClick={() => onUnpublish(playlist)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>Move to stash</button>
+            <button onClick={() => onUnpublish(playlist)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>Move to stash</button>
           )}
           {isStashed && (
-            <button onClick={() => setConfirmDelete(true)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
+            <button onClick={() => setConfirmDelete(true)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
           )}
         </div>
       )}
@@ -945,7 +910,7 @@ function MemberList({ members, onRemove }) {
   if (!members.length) {
     return (
       <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
-        No members yet. Search below to add combatants.
+        No members yet. Add the first one below.
       </p>
     )
   }
@@ -959,7 +924,7 @@ function MemberList({ members, onRemove }) {
               <span style={{ fontSize: 10, marginLeft: 6, padding: '1px 6px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>stashed</span>
             )}
           </div>
-          <button aria-label={`Remove ${m.combatantName}`} onClick={() => onRemove(m.combatant_id)} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}><X /></button>
+          <button aria-label={`Remove ${m.combatantName}`} onClick={() => onRemove(m.combatant_id)} style={{ ...btn('ghost'), padding: '7px 10px', fontSize: 13, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}><X /></button>
         </div>
       ))}
     </div>
@@ -1071,10 +1036,6 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
 
   return (
     <div>
-      <h3 style={{ ...sectionTitle, fontSize: 'var(--text-lg)', margin: '0 0 1.25rem' }}>
-        {isEdit ? 'Edit group' : 'New group'}
-      </h3>
-
       <label style={lbl}>Name *</label>
       <input
         style={inp()}
@@ -1137,7 +1098,7 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
               ))}
             </div>
           )}
-          <button onClick={() => { setShowPicker(false); setCombatantSearch('') }} style={{ ...btn('ghost'), marginTop: 6, padding: '4px 12px', fontSize: 12 }}>
+          <button onClick={() => { setShowPicker(false); setCombatantSearch('') }} style={{ ...btn('ghost'), marginTop: 6, padding: '7px 12px', fontSize: 13 }}>
             Cancel
           </button>
         </div>
@@ -1148,13 +1109,13 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
       )}
 
       <label style={lbl}>Tags</label>
-      <div style={{ marginBottom: 12 }}>
+      <div style={{ marginBottom: 20 }}>
         <TagInput value={tags} onChange={setTags} />
       </div>
 
       {!isEdit && (
         <div style={{ marginBottom: 16 }}>
-          <label style={{ ...lbl, marginBottom: 8 }}>Visibility</label>
+          <label style={lbl}>Visibility</label>
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               onClick={() => setStatus('stashed')}
@@ -1170,7 +1131,7 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
             </button>
           </div>
           {status === 'stashed' && (
-            <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: '6px 0 0' }}>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', margin: '6px 0 0' }}>
               Kept out of public listings until you publish it.
             </p>
           )}
@@ -1197,10 +1158,10 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
 
       {!confirm && (
         <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={handleSave} disabled={saving || !hasChanges || (isEdit && !membersLoaded)} style={{ ...btn('primary'), width: 'auto', padding: '9px 18px', fontSize: 14 }}>
+          <button onClick={handleSave} disabled={saving || !hasChanges || (isEdit && !membersLoaded)} style={{ ...btn('primary'), width: 'auto', minHeight: 44, padding: '9px 20px' }}>
             {saving ? 'Saving…' : isEdit ? 'Save' : status === 'published' ? 'Create & publish' : 'Add to stash'}
           </button>
-          <button onClick={onCancel} style={{ ...btn(), width: 'auto', padding: '9px 18px', fontSize: 14 }}>
+          <button onClick={onCancel} style={{ ...btn(), width: 'auto', minHeight: 44, padding: '9px 20px' }}>
             Cancel
           </button>
         </div>
@@ -1220,23 +1181,14 @@ function GroupCard({ group, onEdit, onPublish, onUnpublish, onDelete }) {
     <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{group.name}</span>
-        {isStashed && (
-          <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>
-            🔒 stashed
-          </span>
-        )}
-        {isPublished && (
-          <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-success)', border: '1px solid var(--color-border-success)', color: 'var(--color-text-success)' }}>
-            published
-          </span>
-        )}
+        <StatusBadge isPublished={isPublished} />
       </div>
       {group.description && (
         <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '3px 0 0', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
           {group.description}
         </p>
       )}
-      <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: '3px 0 0' }}>
+      <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', margin: '3px 0 0' }}>
         {group.member_count} {group.member_count === 1 ? 'member' : 'members'}
       </p>
       {group.tags?.length > 0 && (
@@ -1248,20 +1200,20 @@ function GroupCard({ group, onEdit, onPublish, onUnpublish, onDelete }) {
       {confirmDelete ? (
         <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Delete permanently?</span>
-          <button onClick={() => onDelete(group)} style={{ ...btn(), padding: '4px 12px', fontSize: 12, width: 'auto', color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
-          <button onClick={() => setConfirmDelete(false)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>Keep</button>
+          <button onClick={() => onDelete(group)} style={{ ...btn(), padding: '7px 12px', fontSize: 13, width: 'auto', color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
+          <button onClick={() => setConfirmDelete(false)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>Keep</button>
         </div>
       ) : (
         <div style={{ marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <button onClick={() => onEdit(group)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>Edit</button>
+          <button onClick={() => onEdit(group)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>Edit</button>
           {isStashed && (
-            <button onClick={() => onPublish(group)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12, color: 'var(--color-text-success)', borderColor: 'var(--color-border-success)' }}>Publish</button>
+            <button onClick={() => onPublish(group)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, color: 'var(--color-text-success)', borderColor: 'var(--color-border-success)' }}>Publish</button>
           )}
           {isPublished && (
-            <button onClick={() => onUnpublish(group)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12 }}>Move to stash</button>
+            <button onClick={() => onUnpublish(group)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>Move to stash</button>
           )}
           {isStashed && (
-            <button onClick={() => setConfirmDelete(true)} style={{ ...btn('ghost'), padding: '4px 12px', fontSize: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
+            <button onClick={() => setConfirmDelete(true)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
           )}
         </div>
       )}
@@ -1445,14 +1397,15 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
       combatants: [items, !loading], arenas: [arenaItems, arenaLoaded],
       playlists: [playlistItems, playlistLoaded], groups: [groupItems, groupLoaded],
     }[section]
+    const title = `${form.id ? 'Edit' : 'New'} ${section.slice(0, -1)}`
     const existing = form.id ? list.find(item => item.id === form.id) : null
     if (form.id && !existing) {
-      return <Screen title="The Workshop" onBack={onBack}>
-        {ready ? <p role="alert">This item is unavailable.</p> : <p>Loading?</p>}
+      return <Screen title={title} onBack={onBack}>
+        {ready ? <p role="alert">This item is unavailable.</p> : <p>Loading…</p>}
       </Screen>
     }
     return (
-      <Screen title="The Workshop" onBack={onBack}>
+      <Screen title={title} onBack={onBack}>
         {section === 'combatants' && (
           <CombatantForm
             holding={holding}
@@ -1492,7 +1445,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
 
   return (
     <Screen wide title="The Workshop" onBack={onBack}>
-      <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: '-0.75rem 0 1rem' }}>
+      <p className="screen-intro">
         Your bench. Stashed creations stay out of public listings, but their data is readable.
       </p>
 

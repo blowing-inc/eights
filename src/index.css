@@ -316,6 +316,11 @@ button:disabled {
 .choice-row > span { min-width: 52px; font-size: var(--text-sm); color: var(--color-text-secondary); }
 @media (max-width: 600px) { .choice-row > span { flex-basis: 100%; } }
 .badge { display: inline-block; padding: 2px 7px; border: 1px solid; border-radius: 99px; font-size: var(--text-xs); white-space: nowrap; }
+.badge { color: var(--color-text-secondary); border-color: var(--color-border-secondary); }
+.badge[data-tone=success] { background: var(--color-background-success); color: var(--color-text-success); border-color: var(--color-border-success); }
+.tag-chip { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid var(--color-border-tertiary); border-radius: 99px; background: var(--color-background-tertiary); color: var(--color-text-secondary); font-size: var(--text-xs); }
+.tag-chip:has(button) { padding: 0 0 0 12px; font-size: var(--text-sm); }
+span.tag-chip > button { display: grid; place-items: center; width: 36px; height: 36px; min-height: 0; padding: 0; border: 0; border-radius: 99px; background: none; color: inherit; cursor: pointer; }
 .badge[data-tone=info] { background: var(--color-background-info); color: var(--color-text-info); border-color: var(--color-border-info); }
 .badge[data-tone=warning] { background: var(--color-background-warning); color: var(--color-text-warning); border-color: var(--color-border-warning); }
 .cast-card { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; font: inherit; color: var(--color-text-primary); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); cursor: pointer; }
