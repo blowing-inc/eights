@@ -1,4 +1,4 @@
-import { PageBack } from '../components/PageHeader.jsx'
+import { PageBack, PageRoomCode } from '../components/PageHeader.jsx'
 import { Suspense, lazy, useState, useEffect, useRef } from 'react'
 import { RoundResult } from '../components/RoundRecord.jsx'
 import RevealButton from '../components/RevealButton.jsx'
@@ -245,6 +245,7 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
 
   return <RoundLayout sidebar={sidebar}>
     <PageBack onClick={onHome} home />
+    <PageRoomCode code={room.code} />
     {room.devMode && <DevBanner />}
     {undoNotice && <div className="round-notice" data-tone="warning" role="status">↩ {undoNotice}</div>}
     {!isHost && hostOnline === false && <div className="round-notice">Host is out of the room</div>}

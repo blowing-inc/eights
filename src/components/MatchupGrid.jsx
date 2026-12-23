@@ -15,68 +15,81 @@ const BADGES = {
   trapper:     { tone: 'danger',  label: '🪤 trapper' },
 }
 
-// Expanding, voting, reacting and opening a record are separate controls. Only
-// the Vote button may ever cast a vote.
+// Above the bar, the whole card is one Vote button. The bar holds reactions and the
+// button that opens the card, so neither can cast a vote. Without a vote, the same area
+// opens the card. An open card is the closed one grown: the same picture, larger.
 function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open, onToggle, owner, anonymous, pickers, votesHidden,
-  picked, voteDisabled, onVote, reactions, playerId, onReact, onRecord, onEdit, onDraw, groups, onViewPlayer }) {
+  isResolved, picked, voteDisabled, onVote, reactions, playerId, onReact, onRecord, onEdit, onDraw, groups, onViewPlayer }) {
   const detailsId = useId()
   const tally = tallyReactions(reactions, c.id)
   const mine = reactions?.[playerId]?.[c.id]
   const badges = getEphemeralBadges(c)
   const form = result?.change
+  const by = !anonymous && (owner?.name || c.ownerName)
+  const hasProfile = owner && !owner.isBot
+  const picks = votesHidden ? '' : pickers?.join(', ')
   const became = form?.toName && <>{'fromIds' in form ? 'Merged into' : 'Evolved into'} <strong>{form.toName}</strong></>
 
+  const hasDrawing = treatment === 'some' && !open && image
+  // Too small a picture to label. An open card labels the large one.
+  const when = treatment === 'all' && !open && image?.label
+  const isPictured = treatment === 'all' || (open && image)
   return <li className="matchup-card" data-open={open} data-picked={picked} data-result={result?.tone}>
-    <div className="matchup-head">
+    {picked && <span className="matchup-pick" aria-hidden="true">✓ Your pick</span>}
+    <div className="matchup-head" onClick={onVote ? undefined : onToggle}>
       <div className="matchup-head-row">
-        {treatment === 'all' && <div className="matchup-thumb"><Portrait name={c.name} image={image && { src: image.src }} size="100%" /></div>}
+        {isPictured && <div className="matchup-art"><Portrait name={c.name} image={open ? image : image && { src: image.src }} alt={open ? 'Portrait of ' + c.name : ''} size="100%" /></div>}
         <div className="matchup-title">
-          <h3><button type="button" className="matchup-toggle" aria-expanded={open} aria-controls={detailsId} onClick={onToggle}>{c.name}</button></h3>
-          {/* Always takes a line, so a first reaction or portrait never moves Vote. */}
-          <div className="matchup-marks">
+          {/* Named here, or the heading would read as the button's "Vote for". */}
+          <h3 aria-label={c.name}>{onVote ? <button type="button" className="matchup-name matchup-vote" aria-pressed={picked} disabled={voteDisabled} onClick={onVote}
+            aria-label={(picked ? 'Your pick: ' : 'Vote for ') + c.name}>{c.name}</button> : <span className="matchup-name">{c.name}</span>}</h3>
+          {(result || when) && <div className="matchup-marks">
             {result && <strong className="matchup-result">{result.label}</strong>}
-            {treatment === 'some' && image && <span className="matchup-drawn"><PictureIcon /><span className="sr-only">Portrait available</span></span>}
-            {/* Too small a picture to label. An open card labels the large one. */}
-            {treatment === 'all' && !open && image?.label && <span className="matchup-when"><PictureIcon /> {image.label}</span>}
-            {(!open || !onReact) && REACTIONS.map(([key, icon]) => tally[key] > 0 && <span key={key}>{icon} {tally[key]}</span>)}
-            <ChevronDown className="icon-chevron" />
-          </div>
+            {when && <span className="matchup-when"><PictureIcon /> {when}</span>}
+          </div>}
+          {/* One element in both states: a closed card shows how it starts, an open one all of it. */}
+          {c.bio && <p className="matchup-bio" onClick={open ? event => event.stopPropagation() : undefined}>{c.bio}</p>}
+          {/* Only a card that opens with a tap stops one here, so its text can be selected. */}
+          <div className="matchup-details" id={detailsId} hidden={!open} onClick={event => event.stopPropagation()}>{open && <>
+            {!c.bio && <p className="matchup-quiet">No bio yet.</p>}
+            {/* The bar drops a name that does not fit. Without a profile to tap, this is where to read it. */}
+            {by && !hasProfile && <p>by {by} {owner?.isBot && <Pill>bot</Pill>}</p>}
+            {(badges.length > 0 || groups?.length > 0) && <div className="matchup-tags">
+              {badges.map(b => <span key={b.type} data-tone={BADGES[b.type].tone}>{BADGES[b.type].label}{b.count > 3 && ' ×' + b.count}</span>)}
+              {groups?.map(g => <span key={g.id} data-tone="neutral">{g.name}</span>)}
+            </div>}
+            <div className="matchup-tools">
+              {onRecord && <button type="button" aria-label={'View stats for ' + c.name} onClick={onRecord}>Stats</button>}
+              {onEdit && <button type="button" aria-label={'Edit ' + c.name} onClick={onEdit}>Edit</button>}
+              {onDraw && <button type="button" aria-label={'Draw ' + c.name} onClick={onDraw}>Draw</button>}
+            </div>
+          </>}</div>
         </div>
       </div>
+      {/* Keeps its line until the round is over, so an arriving vote moves nothing. */}
+      {(picks || !isResolved) && <p className="matchup-pickers">{picks && 'Picked by ' + picks}</p>}
     </div>
 
-    {onVote && <button type="button" className="matchup-vote" aria-pressed={picked} disabled={voteDisabled} onClick={onVote}
-      aria-label={(picked ? 'Your pick: ' : 'Vote for ') + c.name}>{picked ? '✓ Your pick' : 'Vote'}</button>}
-    {became && (onShowForm && form.toId
-      ? <button type="button" className="matchup-change" onClick={() => onShowForm({ id: form.toId })}><span>{became}</span><span aria-hidden="true">↗</span></button>
-      : <p className="matchup-change">{became}</p>)}
-
-    <div className="matchup-details" id={detailsId} hidden={!open}>{open && <div className="matchup-details-row">
-      {image && <div className="matchup-art"><Portrait name={c.name} image={image} alt={'Portrait of ' + c.name} size="100%" /></div>}
-      <div className="matchup-story">
-        {c.bio ? <p className="matchup-bio">{c.bio}</p> : <p className="matchup-quiet">No bio yet.</p>}
-        {!anonymous && (owner?.name || c.ownerName) && <div className="matchup-owner">
-          by {owner && !owner.isBot && <AvatarWithHover player={owner} onViewProfile={onViewPlayer} />} {owner?.name || c.ownerName}
-          {owner?.isBot && <Pill>bot</Pill>}
-        </div>}
-        {(badges.length > 0 || groups?.length > 0) && <div className="matchup-tags">
-          {badges.map(b => <span key={b.type} data-tone={BADGES[b.type].tone}>{BADGES[b.type].label}{b.count > 3 && ' ×' + b.count}</span>)}
-          {groups?.map(g => <span key={g.id} data-tone="neutral">{g.name}</span>)}
-        </div>}
-        {votesHidden ? null : pickers?.length > 0 && <p className="matchup-pickers">Picked by {pickers.join(', ')}</p>}
-        {onReact && <div className="matchup-reactions" role="group" aria-label={'React to ' + c.name}>
+    <div className="matchup-foot">
+      {became && (onShowForm && form.toId
+        ? <button type="button" className="matchup-change" onClick={() => onShowForm({ id: form.toId })}><span>{became}</span><span aria-hidden="true">↗</span></button>
+        : <p className="matchup-change">{became}</p>)}
+      <div className="matchup-bar"><div className="matchup-bar-row">
+        {onReact ? <div className="matchup-reactions" role="group" aria-label={'React to ' + c.name}>
           {REACTIONS.map(([key, icon, word]) => <button type="button" key={key} aria-pressed={mine === key} onClick={() => onReact(key)}
             aria-label={[icon, tally[key] || '', word, 'for', c.name].filter(Boolean).join(' ')}>
             {icon}{tally[key] > 0 && <span>{tally[key]}</span>}
           </button>)}
+        </div> : <div className="matchup-tallies">{REACTIONS.map(([key, icon]) => tally[key] > 0 && <span key={key}>{icon} {tally[key]}</span>)}</div>}
+        {by && <div className="matchup-owner">
+          {owner && <AvatarWithHover player={owner} onViewProfile={onViewPlayer} />}
+          <span className="matchup-owner-name"><span>by {by}</span></span>
         </div>}
-        <div className="matchup-tools">
-          {onRecord && <button type="button" aria-label={'View record for ' + c.name} onClick={onRecord}>Record</button>}
-          {onEdit && <button type="button" aria-label={'Edit ' + c.name} onClick={onEdit}>Edit</button>}
-          {onDraw && <button type="button" aria-label={'Draw ' + c.name} onClick={onDraw}>Draw</button>}
-        </div>
-      </div>
-    </div>}</div>
+        {/* The picture icon sits in here, so a drawing that arrives mid-vote moves nothing. */}
+        <button type="button" className="matchup-expand" aria-expanded={open} aria-controls={detailsId} aria-label={'More about ' + c.name} aria-description={hasDrawing ? 'Portrait available' : undefined} onClick={onToggle}>
+          {hasDrawing && <span className="matchup-drawn"><PictureIcon /></span>}<ChevronDown className="icon-chevron" /></button>
+      </div></div>
+    </div>
   </li>
 }
 
@@ -101,7 +114,7 @@ export default function MatchupGrid({ combatants, players, playerId, anonymous, 
       open={openIds.includes(c.id)} result={round && combatantResult(round, c.id)} onShowForm={onRecord}
       onToggle={() => setOpenIds(ids => ids.includes(c.id) ? ids.filter(id => id !== c.id) : [...ids, c.id])}
       owner={players.find(p => p.id === c.ownerId)} anonymous={anonymous}
-      pickers={voting.pickers[c.id]} votesHidden={voting.hidden}
+      pickers={voting.pickers[c.id]} votesHidden={voting.hidden} isResolved={Boolean(round)}
       picked={myPick === c.id} voteDisabled={lockedId === c.id} onVote={onVote && (() => onVote(c.id))}
       reactions={reactions} playerId={playerId} onReact={onReact && (emoji => onReact(c.id, emoji))}
       onRecord={onRecord && (() => onRecord(c))} onEdit={canEdit?.(c) ? () => onEdit(c) : undefined}
