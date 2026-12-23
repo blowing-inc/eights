@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
 import TagInput from '../components/TagInput.jsx'
 import TagChips from '../components/TagChips.jsx'
-import { btn, tab, inp, lbl } from '../styles.js'
+import { btn, tab, inp, lbl, sectionTitle } from '../styles.js'
 import DrawPortrait from '../components/DrawPortrait.jsx'
 import PortraitEditor from '../components/PortraitSheet.jsx'
 import { heldPortraits, useHeldPortraits } from '../heldPortraits.js'
@@ -213,7 +213,7 @@ function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
 
   return (
     <div>
-      <h3 style={{ fontSize: 17, fontWeight: 500, margin: '0 0 1.25rem', color: 'var(--color-text-primary)' }}>
+      <h3 style={{ ...sectionTitle, fontSize: 'var(--text-lg)', margin: '0 0 1.25rem' }}>
         {isEdit ? 'Edit combatant' : 'New combatant'}
       </h3>
 
@@ -399,7 +399,7 @@ function ArenaForm({ existing, onSave, onCancel, currentUser }) {
 
   return (
     <div>
-      <h3 style={{ fontSize: 17, fontWeight: 500, margin: '0 0 1.25rem', color: 'var(--color-text-primary)' }}>
+      <h3 style={{ ...sectionTitle, fontSize: 'var(--text-lg)', margin: '0 0 1.25rem' }}>
         {isEdit ? 'Edit arena' : 'New arena'}
       </h3>
 
@@ -765,7 +765,7 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
 
   return (
     <div>
-      <h3 style={{ fontSize: 17, fontWeight: 500, margin: '0 0 1.25rem', color: 'var(--color-text-primary)' }}>
+      <h3 style={{ ...sectionTitle, fontSize: 'var(--text-lg)', margin: '0 0 1.25rem' }}>
         {isEdit ? 'Edit playlist' : 'New playlist'}
       </h3>
 
@@ -1076,7 +1076,7 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
 
   return (
     <div>
-      <h3 style={{ fontSize: 17, fontWeight: 500, margin: '0 0 1.25rem', color: 'var(--color-text-primary)' }}>
+      <h3 style={{ ...sectionTitle, fontSize: 'var(--text-lg)', margin: '0 0 1.25rem' }}>
         {isEdit ? 'Edit group' : 'New group'}
       </h3>
 

@@ -3,7 +3,7 @@ import Modal from './Modal.jsx'
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { Suspense, lazy, useState, useEffect } from 'react'
 import LivePortrait from './LivePortrait.jsx'
-import { btn, inp, lbl } from '../styles.js'
+import { btn, inp, lbl, sectionTitle } from '../styles.js'
 import { getCombatant, updateGlobalCombatant, getLineageTree, getCombatantRoundHistory, getGroupsForCombatants } from '../supabase.js'
 import { buildStoryFromLineageTree } from '../lineage.js'
 
@@ -181,7 +181,7 @@ function LineageSection({ title, story, rawTree, currentId, onViewCombatant }) {
   if (!root) return null
   return (
     <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
-      <h3 style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{title}</h3>
+      <h3 style={{ ...sectionTitle, margin: '0 0 12px' }}>{title}</h3>
       {renderNode(root, 0)}
     </div>
   )
@@ -335,7 +335,7 @@ function GlobalView({ combatant: init, playerId, playerName, onDraw, onViewComba
       {/* Bio */}
       <div style={{ marginBottom: '1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-          <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Bio</span>
+          <span style={{ ...sectionTitle }}>Bio</span>
           {canEdit && !editMode && <button onClick={startEdit} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12 }}>Edit</button>}
         </div>
         {saveError && <p role="alert">{saveError}</p>}

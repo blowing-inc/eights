@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
 import PlayerStatsBlurb from '../components/PlayerStatsBlurb.jsx'
 import { Career } from '../components/Career.jsx'
-import { btn, inp, tab } from '../styles.js'
+import { btn, inp, tab, sectionTitle } from '../styles.js'
 import { getUserProfile, getPlayerRoomStats, getPlayerCombatants, getPlayerRooms, setFavoriteCombatant, getAwardsForPlayer } from '../supabase.js'
 import { AWARD_TYPE_LABELS } from '../awards.js'
 
@@ -74,7 +74,7 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
 
       {awards.length > 0 && (
         <>
-          <h3 style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', margin: '0 0 10px' }}>
+          <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>
             Awards
           </h3>
           <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
@@ -100,7 +100,7 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
 
       {games.length > 0 && (
         <>
-          <h3 style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', margin: '0 0 10px' }}>
+          <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>
             Games ({games.length})
           </h3>
           <div style={{ marginBottom: '1.5rem' }}>
@@ -131,7 +131,7 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
         </>
       )}
 
-      <h3 style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', margin: '0 0 10px' }}>
+      <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>
         Combatants {combTotal > 0 ? `(${combTotal})` : ''}
       </h3>
       <input style={{ ...inp(), marginBottom: 10 }} value={query} onChange={e => handleQuery(e.target.value)} placeholder="Search combatants…" />

@@ -12,6 +12,9 @@ export function inp(extra) {
 
 export const lbl = { fontSize: 13, color: 'var(--color-text-secondary)', display: 'block' }
 
+// Heading for a section inside a page or card, one step below the page title.
+export const sectionTitle = { fontSize: 'var(--text-md)', fontWeight: 600, color: 'var(--color-text-primary)' }
+
 export function btn(variant) {
   const base = { display: 'block', width: '100%', padding: '11px 16px', fontSize: 15, fontFamily: 'var(--font-sans)', borderRadius: 'var(--border-radius-md)', cursor: 'pointer', textAlign: 'center', fontWeight: 400, transition: 'opacity 0.15s' }
   if (variant === 'primary') return { ...base, background: 'var(--color-text-primary)', color: 'var(--color-background-primary)', border: 'none' }

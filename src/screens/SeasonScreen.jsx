@@ -3,7 +3,7 @@ import { useUnsavedWork } from '../navigation.js'
 import { useState, useEffect } from 'react'
 import Screen from '../components/Screen.jsx'
 import TagInput from '../components/TagInput.jsx'
-import { btn, inp, lbl } from '../styles.js'
+import { btn, inp, lbl, sectionTitle } from '../styles.js'
 import { createSeason, getSeasons, updateSeason, getSeasonRooms, getAwardsForScope } from '../supabase.js'
 import { uid, computeSeriesStandings, groupRoomsForHistory, computeSeasonToneDisplay } from '../gameLogic.js'
 import { AWARD_TYPE_LABELS } from '../awards.js'
@@ -38,7 +38,7 @@ function StandingsTable({ rooms }) {
   if (rows.length === 0) return null
   return (
     <div style={{ padding: '12px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem' }}>
-      <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-tertiary)', marginBottom: 8 }}>Standings</div>
+      <div style={{ ...sectionTitle, marginBottom: 8 }}>Standings</div>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
         <thead>
           <tr>
@@ -194,7 +194,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
         if (!display) return null
         return (
           <div style={{ marginBottom: '1rem', padding: '10px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
-            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-tertiary)', marginBottom: 7 }}>Tone</div>
+            <div style={{ ...sectionTitle, marginBottom: 7 }}>Tone</div>
             {display.type === 'varied'
               ? <span style={{ fontSize: 13, color: 'var(--color-text-secondary)', fontStyle: 'italic' }}>So Many Tones</span>
               : <>
@@ -215,7 +215,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
       {/* Series history */}
       {[...seriesItems, ...standaloneItems].length > 0 && (
         <div style={{ marginBottom: '1rem' }}>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-tertiary)', marginBottom: 8 }}>Series history</div>
+          <div style={{ ...sectionTitle, marginBottom: 8 }}>Series history</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {seriesItems.map((item, idx) => {
               const firstGame = item.rooms[0]
@@ -352,7 +352,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
             {/* Automatic awards */}
             {resolvedAutoAwards.length > 0 && (
               <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
-                <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-tertiary)', marginBottom: 10 }}>Season awards</div>
+                <div style={{ ...sectionTitle, marginBottom: 10 }}>Season awards</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {resolvedAutoAwards.map(a => (
                     <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 13 }}>
@@ -371,7 +371,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
             )}
 
             {/* Voted awards */}
-            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-tertiary)', marginBottom: 12 }}>Season votes</div>
+            <div style={{ ...sectionTitle, marginBottom: 12 }}>Season votes</div>
 
             {!season.votes && (
               <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0 }}>Opening ballots…</p>

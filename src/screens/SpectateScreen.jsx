@@ -7,7 +7,7 @@ import { ChatCard, RoundEvents, RoundHeading, RoundLayout } from '../components/
 import { RoundResult } from '../components/RoundRecord.jsx'
 import DevBanner from '../components/DevBanner.jsx'
 import SpectatorList from '../components/SpectatorList.jsx'
-import { btn } from '../styles.js'
+import { btn, sectionTitle } from '../styles.js'
 import { getGroupsForCombatants, sget, sset, subscribeToRoom } from '../supabase.js'
 import { totalRoundsFor, normalizeRoomSettings, toggleReaction } from '../gameLogic.js'
 import { civilWars, sprungTrap, votingStatus } from '../matchup.js'
@@ -65,7 +65,7 @@ export default function SpectateScreen({ room: init, review, showSheet, playerId
       <div style={{ padding: '1rem', maxWidth: 500, margin: '0 auto' }}>
         <Header title={`Room ${room.code}`} />
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, margin: '0 0 1.25rem' }}>Waiting for the host to start the game.</p>
-        <h3 style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', margin: '0 0 10px' }}>Players</h3>
+        <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>Players</h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {realPlayers.map(p => (
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)' }}>

@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, X } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 import { useBrowseState } from '../navigation.js'
 import Modal from './Modal.jsx'
-import { btn } from '../styles.js'
+import { btn, sectionTitle } from '../styles.js'
 
 const SECTIONS = [
   {
@@ -138,7 +138,7 @@ export default function HelpModal({ onClose }) {
 
         {/* Content */}
         <div key={section} style={{ overflowY: 'auto', padding: '16px', flex: 1 }}>
-          <h3 style={{ fontSize: 17, fontWeight: 500, color: 'var(--color-text-primary)', margin: '0 0 12px' }}>{s.title}</h3>
+          <h3 style={{ ...sectionTitle, fontSize: 'var(--text-lg)', margin: '0 0 12px' }}>{s.title}</h3>
           {s.content.split('\n\n').map((para, i) => (
             <p key={i} style={{ fontSize: 14, color: 'var(--color-text-secondary)', lineHeight: 1.6, margin: '0 0 12px', whiteSpace: 'pre-line' }}>{para}</p>
           ))}

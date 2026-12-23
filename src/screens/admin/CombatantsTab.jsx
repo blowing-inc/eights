@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import PortraitRemoval from './PortraitRemoval.jsx'
 import { ConfirmPanel } from '../../components/ConfirmPrompt.jsx'
-import { btn, inp } from '../../styles.js'
+import { btn, inp, sectionTitle } from '../../styles.js'
 import { adminSearchAllCombatants, adminDeleteCombatant, adminUpdateCombatant, adminMergeTagsGlobal } from '../../supabase.js'
 
 export default function CombatantsTab() {
@@ -160,7 +160,7 @@ function TagMerge() {
 
   return (
     <div>
-      <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 8px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+      <h3 style={{ ...sectionTitle, margin: '0 0 8px' }}>
         Merge Tags
       </h3>
       <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 10px' }}>

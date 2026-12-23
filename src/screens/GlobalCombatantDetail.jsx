@@ -5,7 +5,7 @@ import Screen from '../components/Screen.jsx'
 import TagChips from '../components/TagChips.jsx'
 import TagInput from '../components/TagInput.jsx'
 import { CombatantCareer } from '../components/Career.jsx'
-import { btn, inp, lbl } from '../styles.js'
+import { btn, inp, lbl, sectionTitle } from '../styles.js'
 import LivePortrait from '../components/LivePortrait.jsx'
 import { getCombatant, updateGlobalCombatant, getLineageTree, getCombatantRoundHistory, sget, superHostSetEntityTags, superHostInductHoF, superHostRemoveHoF, superHostEditHofNote, setCombatantGroups, getCombatantGroupIds, listPublishedGroups, getAwardsForCombatant } from '../supabase.js'
 import { computeSuperlatives, AWARD_TYPE_LABELS } from '../awards.js'
@@ -215,7 +215,7 @@ function LineageSection({ title, story, rawTree, currentId, onViewCombatant, onV
 
   return (
     <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
-      <h3 style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+      <h3 style={{ ...sectionTitle, margin: '0 0 12px' }}>
         {title}
       </h3>
       {renderNode(root)}
@@ -529,7 +529,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
       {/* ── MVP record ───────────────────────────────────────────────────── */}
       {(c.mvp_record || []).length > 0 && (
         <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
-          <h3 style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 10px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+          <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>
             MVP
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -553,12 +553,12 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
         }
         return (
           <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
-            <h3 style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 10px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>
               Awards
             </h3>
             {LAYER_ORDER.filter(l => byLayer[l]).map(layer => (
               <div key={layer} style={{ marginBottom: 10 }}>
-                <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 5 }}>{layer}</div>
+                <div style={{ ...sectionTitle, marginBottom: 5 }}>{layer}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {byLayer[layer].map(a => (
                     <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 13 }}>
@@ -581,7 +581,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
       {/* ── Bio ──────────────────────────────────────────────────────────── */}
       <div style={{ marginBottom: '1.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <h3 style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', margin: 0 }}>Bio</h3>
+          <h3 style={{ ...sectionTitle, margin: 0 }}>Bio</h3>
           {canEdit && !editMode && <button onClick={startEdit} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12 }}>Edit</button>}
         </div>
         {saveError && <p role="alert">{saveError}</p>}
@@ -684,7 +684,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
       {/* ── Super Host panel ─────────────────────────────────────────────── */}
       {isSuperHost && c.status === 'published' && (
         <div style={{ marginTop: '1.5rem', borderTop: '0.5px solid var(--color-border-tertiary)', paddingTop: '1.5rem' }}>
-          <h3 style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Super Host</h3>
+          <h3 style={{ ...sectionTitle, margin: '0 0 12px' }}>Super Host</h3>
 
           {/* Tags */}
           <div style={{ marginBottom: '1rem' }}>

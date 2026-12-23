@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { btn, inp } from '../../styles.js'
+import { btn, inp, sectionTitle } from '../../styles.js'
 import { listUsers, adminResetUser, adminSetSuperHost, slist, adminMergeUsers, getCombatantsByOwnerId, adminLinkGuestToUser } from '../../supabase.js'
 import { planMerge, applyMergeToRoom } from '../../adminLogic.js'
 import { guestHistoryRooms } from '../../supabase.js'
@@ -34,7 +34,7 @@ function PinResetSection() {
 
   return (
     <>
-      <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 10px' }}>Reset PIN</h3>
+      <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>Reset PIN</h3>
       {msg && <Notice msg={msg} />}
       <input
         style={{ ...inp(), marginBottom: '1rem' }}
@@ -105,7 +105,7 @@ function MergeSection() {
   return (
     <>
       <div style={{ borderTop: '0.5px solid var(--color-border-tertiary)', marginTop: '1.5rem', paddingTop: '1.5rem' }}>
-        <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 4px' }}>Merge accounts</h3>
+        <h3 style={{ ...sectionTitle, margin: '0 0 4px' }}>Merge accounts</h3>
         <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
           Transfers all room history and combatants from one account to another, then deletes the source account. Irreversible.
         </p>
@@ -220,7 +220,7 @@ function GuestSection() {
 
   return (
     <div style={{ borderTop: '0.5px solid var(--color-border-tertiary)', marginTop: '1.5rem', paddingTop: '1.5rem' }}>
-      <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 4px' }}>Re-attribute guest history</h3>
+      <h3 style={{ ...sectionTitle, margin: '0 0 4px' }}>Re-attribute guest history</h3>
       <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
         Find the guest's player ID in Inspector. Confirming transfers game history, combatants, arenas, groups, playlists, seasons and leagues, then retires the guest. Repeat for each guest ID belonging to the same account.
       </p>
@@ -317,7 +317,7 @@ function SuperHostSection() {
 
   return (
     <div style={{ borderTop: '0.5px solid var(--color-border-tertiary)', marginTop: '1.5rem', paddingTop: '1.5rem' }}>
-      <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 4px' }}>Super Hosts</h3>
+      <h3 style={{ ...sectionTitle, margin: '0 0 4px' }}>Super Hosts</h3>
       <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
         Trusted users who can edit tags on any entity, manage group memberships, curate arena pools, merge tags globally, and induct combatants into the Hall of Fame.
       </p>

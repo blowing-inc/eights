@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { btn } from '../styles.js'
+import { btn, sectionTitle } from '../styles.js'
 import { getAwardWithBallot, subscribeToAward, submitBallot } from '../supabase.js'
 
 // Each panel is keyed by award ID. Realtime is a signal to fetch a consistent
@@ -171,7 +171,7 @@ function VotingResult({ award, label }) {
 
   return (
     <div style={{ padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-success)' }}>
-      <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-success)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
+      <div style={{ ...sectionTitle, marginBottom: 6, color: 'var(--color-text-success)' }}>
         {isCoAward ? `${label} — co-award` : label}
       </div>
       <div style={{ fontSize: 16, fontWeight: 500, color: 'var(--color-text-primary)' }}>

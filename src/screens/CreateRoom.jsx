@@ -1,7 +1,7 @@
 import { useUnsavedWork } from '../navigation.js'
 import { useMemo, useState } from 'react'
 import Screen from '../components/Screen.jsx'
-import { btn, inp, lbl, tab } from '../styles.js'
+import { btn, inp, lbl, tab, sectionTitle } from '../styles.js'
 import { sset, getArenaPickerOptions, getPlaylistPickerOptions } from '../supabase.js'
 import { playerColor, buildArenaSnapshot } from '../gameLogic.js'
 import BracketsSettings, { Choices } from '../brackets/BracketsSettings.jsx'
@@ -188,7 +188,7 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
       {mode === 'brackets' ? <div className="room-mode" style={{ margin: '1.25rem 0' }}>
         <BracketsSettings value={bracket} onChange={setBracket} api={library} />
       </div> : <>
-      <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '1.5rem 0 0' }}>Settings</h3>
+      <h3 style={{ ...sectionTitle, margin: '1.5rem 0 0' }}>Settings</h3>
       <div style={{ marginBottom: '1.5rem' }}>
         <RosterSizeRow value={settings.rosterSize} onChange={v => setSettings(s => ({ ...s, rosterSize: v }))} />
         {SETTINGS.map(([key, label, desc]) => (
@@ -213,7 +213,7 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
       </div>
 
       {/* ── Arena ───────────────────────────────────────────────────────── */}
-      <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 8px' }}>Arena</h3>
+      <h3 style={{ ...sectionTitle, margin: '0 0 8px' }}>Arena</h3>
       <div style={{ marginBottom: '1.5rem' }}>
         {/* Mode selector */}
         <div style={{ display: 'flex', gap: 4, marginBottom: 12 }}>

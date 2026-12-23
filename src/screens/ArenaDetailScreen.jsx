@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import Screen from '../components/Screen.jsx'
 import TagChips from '../components/TagChips.jsx'
 import TagInput from '../components/TagInput.jsx'
-import { btn } from '../styles.js'
+import { btn, sectionTitle } from '../styles.js'
 import { useArenaReaction } from '../hooks/useRoundTable.js'
 import { getArena, getArenaLineageTree, getArenaAppearances, hasPlayerEncounteredArena, getAwardsForArena, ARENA_DISLIKE_RATIO, superHostSetEntityTags, superHostSetArenaPools } from '../supabase.js'
 import { AWARD_TYPE_LABELS } from '../awards.js'
@@ -80,8 +80,7 @@ function ArenaLineageTree({ tree, currentId, onViewArena }) {
   return (
     <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)',
       borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
-      <h3 style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 12px',
-        textTransform: 'uppercase', letterSpacing: '0.06em' }}>Variants</h3>
+      <h3 style={{ ...sectionTitle, margin: '0 0 12px' }}>Variants</h3>
       {renderNode(root)}
     </div>
   )
@@ -225,8 +224,7 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
       {hasRules && (
         <div style={{ marginBottom: '1rem', padding: '10px 14px', background: 'var(--color-background-secondary)',
           borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
-          <p style={{ fontSize: 11, fontWeight: 600, color: 'var(--color-text-tertiary)', margin: '0 0 4px',
-            textTransform: 'uppercase', letterSpacing: '0.05em' }}>House rules</p>
+          <p style={{ ...sectionTitle, margin: '0 0 4px' }}>House rules</p>
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0, lineHeight: 1.5 }}>{arena.rules}</p>
         </div>
       )}
@@ -368,7 +366,7 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
       {/* ── Super Host panel ─────────────────────────────────────────────── */}
       {isSuperHost && arena.status === 'published' && (
         <div style={{ marginTop: '1.5rem', borderTop: '0.5px solid var(--color-border-tertiary)', paddingTop: '1.5rem' }}>
-          <h3 style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Super Host</h3>
+          <h3 style={{ ...sectionTitle, margin: '0 0 12px' }}>Super Host</h3>
 
           {/* Tags */}
           <div style={{ marginBottom: '1rem' }}>

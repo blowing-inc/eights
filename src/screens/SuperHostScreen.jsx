@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Screen from '../components/Screen.jsx'
-import { btn, inp } from '../styles.js'
+import { btn, inp, sectionTitle } from '../styles.js'
 import { mergeTagsGlobal } from '../supabase.js'
 
 // ─── Tag Merge ────────────────────────────────────────────────────────────────
@@ -24,7 +24,7 @@ function TagMergeSection() {
 
   return (
     <div>
-      <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 6px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+      <h3 style={{ ...sectionTitle, margin: '0 0 6px' }}>
         Merge Tags
       </h3>
       <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: '0 0 14px', lineHeight: 1.5 }}>

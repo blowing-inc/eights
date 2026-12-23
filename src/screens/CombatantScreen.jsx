@@ -1,7 +1,7 @@
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState } from 'react'
 import Screen from '../components/Screen.jsx'
-import { btn, inp } from '../styles.js'
+import { btn, inp, sectionTitle } from '../styles.js'
 import LivePortrait from '../components/LivePortrait.jsx'
 import { sset } from '../supabase.js'
 import { canEditCombatant } from '../gameLogic.js'
@@ -54,7 +54,7 @@ export default function CombatantScreen({ room, combatant, playerId, onBack, onV
       </div>
       <div style={{ marginBottom: '1.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <h3 style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', margin: 0 }}>Bio</h3>
+          <h3 style={{ ...sectionTitle, margin: 0 }}>Bio</h3>
           {canEdit && !editBio && <button onClick={() => setEditBio(true)} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12 }}>Edit</button>}
         </div>
         {editBio ? (
@@ -72,7 +72,7 @@ export default function CombatantScreen({ room, combatant, playerId, onBack, onV
       </div>
       {c.trapTarget && (room?.phase === 'ended' || room?.rounds?.some(r => r.combatants?.some(x => x.id === c.trapTarget.targetId))) && (
         <div style={{ marginBottom: '1.5rem' }}>
-          <h3 style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', margin: '0 0 8px' }}>Trap</h3>
+          <h3 style={{ ...sectionTitle, margin: '0 0 8px' }}>Trap</h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>Set as trap for</span>
             {(() => {
@@ -100,7 +100,7 @@ export default function CombatantScreen({ room, combatant, playerId, onBack, onV
 
       {(c.battles || []).length > 0 && (
         <div>
-          <h3 style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', margin: '0 0 10px' }}>Round record</h3>
+          <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>Round record</h3>
           {c.battles.map((b, i) => (
             <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', marginBottom: 6, border: '0.5px solid var(--color-border-tertiary)' }}>
               <span style={{ fontSize: 13, color: 'var(--color-text-primary)' }}>vs {b.opponent}</span>

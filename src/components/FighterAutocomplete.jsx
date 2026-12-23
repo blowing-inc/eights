@@ -5,8 +5,7 @@ import { searchCombatants, getPlayerRecentCombatants } from '../supabase.js'
 
 const sectionHeader = (extra = {}) => ({
   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-  width: '100%', padding: '5px 12px 4px', fontSize: 10,
-  textTransform: 'uppercase', letterSpacing: '0.07em',
+  width: '100%', padding: '5px 12px 4px', fontSize: 'var(--text-xs)', fontWeight: 600,
   background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left',
   ...extra,
 })
@@ -146,9 +145,8 @@ export default function FighterAutocomplete({ value, onChange, onSelect, placeho
           {resolvedDb.length > 0 && (
             <>
               {!value.trim() && (
-                <div style={{ padding: '5px 12px 3px', fontSize: 10, color: 'var(--color-text-tertiary)',
-                  textTransform: 'uppercase', letterSpacing: '0.07em',
-                  borderTop: (resolvedPinned.length > 0 || resolvedStashed.length > 0) ? '0.5px solid var(--color-border-tertiary)' : 'none' }}>
+                <div style={{ padding: '5px 12px 4px', fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-text-tertiary)',
+                  borderTop: (resolvedPinned.length > 0 || resolvedStashed.length > 0) ? '1px solid var(--color-border-tertiary)' : 'none' }}>
                   Your recent fighters
                 </div>
               )}

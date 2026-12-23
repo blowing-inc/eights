@@ -11,10 +11,8 @@
 .round-layout :is(p, h3, h4, li, summary) { overflow-wrap: anywhere; }
 
 .round-eyebrow {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--color-text-tertiary);
 }
 .round-button {

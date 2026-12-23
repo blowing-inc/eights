@@ -15,7 +15,7 @@ import PortraitEditor from '../components/PortraitSheet.jsx'
 import { draftSlot, heldPortraits, useHeldPortraits } from '../heldPortraits.js'
 import OwnCombatants from '../components/OwnCombatants.jsx'
 import CombatantStatsPill from '../components/CombatantStatsPill.jsx'
-import { btn, inp } from '../styles.js'
+import { btn, inp, sectionTitle } from '../styles.js'
 import { sget, sset, trackRoomPresence, removeDraftPlayer, upsertGlobalCombatant, subscribeToRoom, getHeritageChain, getCombatantsByIds, getPlayerStashedCombatants, createWorkshopCombatant, openRoomBallot } from '../supabase.js'
 import VotingPanel from '../components/VotingPanel.jsx'
 import {
@@ -388,7 +388,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
             )
           : isSeriesOwner && (
               <div style={{ marginBottom: 12, padding: '12px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
-                <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Best combatant of the series (optional)</div>
+                <div style={{ ...sectionTitle, marginBottom: 8 }}>Best combatant of the series (optional)</div>
                 {seriesChain
                   ? <button
                       onClick={() => startSeriesVote('favorite_combatant')}
@@ -418,7 +418,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
               )
             : isSeriesOwner && seriesChain && seriesEvolutionNominees.length > 0 && (
                 <div style={{ marginBottom: 12, padding: '12px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
-                  <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Best evolution (optional)</div>
+                  <div style={{ ...sectionTitle, marginBottom: 8 }}>Best evolution (optional)</div>
                   <button
                     onClick={() => startSeriesVote('best_evolution')}
                     disabled={bestEvolutionStarting}
@@ -549,7 +549,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
 
       {myPrevWinners.length > 0 && (
         <div style={{ marginBottom: '1.5rem', padding: '12px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
-          <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Champions from last game</div>
+          <div style={{ ...sectionTitle, marginBottom: 8 }}>Champions from last game</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {myPrevWinners.map(w => {
               const placed = !unplacedWinners.find(u => u.id === w.id)
@@ -692,7 +692,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                 {/* Trap target picker */}
                 {trapPickerOpen && !trap && (
                   <div style={{ marginTop: 8, padding: '10px 12px', background: 'var(--color-background-primary)', border: '0.5px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)' }}>
-                    <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--color-text-danger)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                    <div style={{ ...sectionTitle, marginBottom: 8, color: 'var(--color-text-danger)' }}>
                       Choose your target
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

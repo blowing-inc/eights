@@ -7,7 +7,7 @@ import ShareLinkButton from '../components/ShareLinkButton.jsx'
 import SpectatorList from '../components/SpectatorList.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import TagInput from '../components/TagInput.jsx'
-import { btn, inp } from '../styles.js'
+import { btn, inp, sectionTitle } from '../styles.js'
 import { sset, leaveLobby, subscribeToRoom, trackRoomPresence, searchUsers, createRoomInvitation, deleteRoomInvitation, getRoomInvitations, getSeason } from '../supabase.js'
 import { normalizeRoomSettings, resolveTone, kickPlayerFromRoom } from '../gameLogic.js'
 
@@ -23,7 +23,7 @@ function ToneSection({ isHost, toneEnabled, toneTags, tonePremise, seasonTone, o
   return (
     <div style={{ marginBottom: '1.5rem' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: toneEnabled ? 10 : 0 }}>
-        <h3 style={{ fontSize: 14, color: 'var(--color-text-secondary)', fontWeight: 400, margin: 0 }}>
+        <h3 style={{ ...sectionTitle, margin: 0 }}>
           Tone {inheritedLabel}
         </h3>
         {isHost && (
@@ -96,7 +96,7 @@ function ArenaModeDisplay({ settings }) {
 
   return (
     <div style={{ marginBottom: '1.5rem' }}>
-      <h3 style={{ fontSize: 14, color: 'var(--color-text-secondary)', fontWeight: 400, margin: '0 0 8px' }}>Arena</h3>
+      <h3 style={{ ...sectionTitle, margin: '0 0 8px' }}>Arena</h3>
       <div style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px' }}>
         {arenaMode === 'single' && arenaConfig?.arenaSnapshot && (
           <>
@@ -301,7 +301,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
 
       <ConnectionStatus players={room.players} presentIds={presentIds} isHost={isHost} roomCode={room.code} />
 
-      <h3 style={{ fontSize: 14, color: 'var(--color-text-secondary)', fontWeight: 400, margin: '0 0 12px' }}>Players ({room.players.length})</h3>
+      <h3 style={{ ...sectionTitle, margin: '0 0 12px' }}>Players ({room.players.length})</h3>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: '1rem' }}>
         {/* Joined players */}
         {room.players.map(p => (

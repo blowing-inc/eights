@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react'
 import ContextStrip from '../components/ContextStrip.jsx'
 import RoundHistory from '../components/RoundHistory.jsx'
 import { ChatCard, RoundLayout } from '../components/RoundLayout.jsx'
-import { btn, tab } from '../styles.js'
+import { btn, tab, sectionTitle } from '../styles.js'
 import { totalRoundsFor, groupRoomsForHistory, computeSeriesStandings, computeSeasonToneDisplay } from '../gameLogic.js'
 import { roundOutcome } from '../narrative.js'
 import { AWARD_TYPE_LABELS } from '../awards.js'
@@ -181,7 +181,7 @@ function StandingsTable({ rooms }) {
   if (rows.length === 0) return null
   return (
     <div style={{ padding: '12px 16px', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
-      <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-tertiary)', marginBottom: 8 }}>Series standings</div>
+      <div style={{ ...sectionTitle, marginBottom: 8 }}>Series standings</div>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
         <thead>
           <tr>
@@ -267,7 +267,7 @@ function SeriesRow({ item, onSelect, playerId }) {
           {awards === false && <p role="alert">Could not load awards. Reopen this series to retry.</p>}
           {resolvedAwards.length > 0 && (
             <div style={{ padding: '12px 16px', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
-              <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-tertiary)', marginBottom: 8 }}>Series awards</div>
+              <div style={{ ...sectionTitle, marginBottom: 8 }}>Series awards</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                 {resolvedAwards.map(a => (
                   <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 13 }}>
@@ -289,7 +289,7 @@ function SeriesRow({ item, onSelect, playerId }) {
             if (!display) return null
             return (
               <div style={{ padding: '10px 16px', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
-                <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-tertiary)', marginBottom: 7 }}>Tone</div>
+                <div style={{ ...sectionTitle, marginBottom: 7 }}>Tone</div>
                 {display.type === 'varied'
                   ? <span style={{ fontSize: 13, color: 'var(--color-text-secondary)', fontStyle: 'italic' }}>So Many Tones</span>
                   : <>

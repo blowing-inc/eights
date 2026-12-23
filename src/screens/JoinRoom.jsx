@@ -1,7 +1,7 @@
 import { canOfferContinuation, findActiveContinuation, roomScreen } from '../roomNavigation.js'
 import { useState, useEffect } from 'react'
 import Screen from '../components/Screen.jsx'
-import { btn, inp, lbl } from '../styles.js'
+import { btn, inp, lbl, sectionTitle } from '../styles.js'
 import { sget, sset, getPublicLobbies } from '../supabase.js'
 import { playerColor } from '../gameLogic.js'
 import { isBracket } from '../bracketStory.js'
@@ -238,7 +238,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
       {/* ── Open lobbies ──────────────────────────────────────────────────── */}
       <div style={{ marginTop: 28 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: 0 }}>Open lobbies</h3>
+          <h3 style={{ ...sectionTitle, margin: 0 }}>Open lobbies</h3>
           {sortedLobbies.length > 1 && (
             <div style={{ display: 'flex', gap: 4 }}>
               {SORTS.map(({ key, label }) => (
