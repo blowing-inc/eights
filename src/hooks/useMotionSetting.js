@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useLayoutEffect, useSyncExternalStore } from 'react'
 import { resolveMotion } from '../motionPreference.js'
 
 const KEY = 'eights_motion'
@@ -24,11 +24,12 @@ export function createMotionStore() {
     return current
   }
 
+  // A level, or null to follow the device again.
   function choose(level) {
     start()
     if (level === saved) return // one tap can report itself twice
     saved = level
-    try { localStorage.setItem(KEY, level) } catch { /* The choice lasts until reload. */ }
+    try { level ? localStorage.setItem(KEY, level) : localStorage.removeItem(KEY) } catch { /* The choice lasts until reload. */ }
     listeners.forEach(notify => notify())
   }
 
@@ -52,3 +53,9 @@ export const chooseMotion = store.choose
 export const currentMotion = () => store.read().level
 export const onMotionChange = store.subscribe
 export const useMotionSetting = () => useSyncExternalStore(store.subscribe, store.read, () => withoutBrowser)
+
+// Marks the page while Motion is off, so index.css can drop every small transition too.
+export function useStillPage() {
+  const { level } = useMotionSetting()
+  useLayoutEffect(() => { document.documentElement.toggleAttribute('data-still', level === 'off') }, [level])
+}

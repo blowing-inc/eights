@@ -138,7 +138,9 @@ One shared preset, `cardOpen`:
 | No choice | `Following your device` |
 | Chosen | `Your choice on this device` |
 
-It is always present, so choosing does not move Log in. It is true even when storage fails.
+Once there is a choice, **Reset** sits at the end of the line and follows the device again.
+
+The line is always present, so choosing does not move Log in. It is true even when storage fails.
 
 **Look, both themes**
 

@@ -862,6 +862,26 @@ test.describe('the Motion setting', () => {
     await chosen(page)
   })
 
+  test('Reset follows the device again, and moves nothing', async ({ page, hasTouch }) => {
+    await account(page).click()
+    const logIn = page.locator('.account-menu').getByRole('button', { name: /Log in/ })
+    const reset = group(page).getByRole('button', { name: 'Reset to follow your device' })
+    const before = await logIn.boundingBox()
+    await expect(reset).toHaveCount(0)
+    await tapOrClick(level(page, 'Off'), hasTouch)
+    await expect(page.locator('html')).toHaveAttribute('data-still', '')
+    expect(await logIn.boundingBox()).toEqual(before)
+    expect((await reset.boundingBox()).height).toBeGreaterThanOrEqual(36)
+    await reset.press('Enter')
+    await followed(page)
+    await expect(level(page, 'Full')).toBeFocused()
+    await expect(page.locator('html')).not.toHaveAttribute('data-still')
+    expect(await logIn.boundingBox()).toEqual(before)
+    await page.reload()
+    await account(page).click()
+    await followed(page)
+  })
+
   test('the selected option stands out in forced colors', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' })
     await account(page).click()
