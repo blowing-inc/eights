@@ -19,7 +19,7 @@ function isReady(room, id) {
 export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, onAcceptInvitation, onDeclineInvitation }) {
   return (
     <Screen wide title="My open lobbies" onBack={onBack}>
-      <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: '-0.5rem 0 1.25rem' }}>
+      <p className="screen-intro">
         These games are still in progress. Rejoin anytime.
       </p>
       <div className="card-grid">
@@ -33,16 +33,16 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
         const phaseLabel = bracketPhase || (r.phase === 'lobby' ? 'Waiting to start' : r.phase === 'draft' ? 'Drafting combatants' : roomScreen(r.phase) === 'vote' ? 'Voting in progress' : 'Rounds in progress')
 
         const borderStyle = isInvite
-          ? '1.5px solid var(--color-border-warning)'
+          ? '2px solid var(--color-border-warning)'
           : isMyTurn
-            ? '1.5px solid var(--color-border-info)'
+            ? '2px solid var(--color-accent)'
             : '1px solid var(--color-border-tertiary)'
 
         return (
-          <div key={isInvite ? `inv-${r.invitation.id}` : r.id} style={{ padding: '14px 16px', background: 'var(--surface-card)', border: borderStyle, borderRadius: 'var(--border-radius-lg)' }}>
+          <div key={isInvite ? `inv-${r.invitation.id}` : r.id} style={{ padding: '14px 16px', background: 'var(--surface-card)', border: borderStyle, borderRadius: 'var(--border-radius-lg)', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 18, fontWeight: 500, letterSpacing: 2, color: 'var(--color-text-primary)' }}>{r.code}</span>
+                <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: 2, color: 'var(--color-text-primary)' }}>{r.code}</span>
                 {isBracket(r) && <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Brackets</span>}
                 {isInvite && (
                   <span style={{ fontSize: 11, color: 'var(--color-text-warning)', background: 'var(--color-background-warning)', border: '1px solid var(--color-border-warning)', padding: '2px 7px', borderRadius: 99 }}>Invited</span>
@@ -67,27 +67,27 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
                       <span style={{ color: isMe ? 'var(--color-text-info)' : 'var(--color-text-primary)' }}>
                         {p.name}{isMe ? ' (you)' : ''}{p.id === r.host ? ' · host' : ''}
                       </span>
-                      <span style={{ marginLeft: 'auto', fontSize: 11, color: ready ? 'var(--color-text-success)' : 'var(--color-text-tertiary)' }}>
+                      <span style={{ marginLeft: 'auto', fontSize: 'var(--text-xs)', color: ready ? 'var(--color-text-success)' : 'var(--color-text-tertiary)' }}>
                         {r.phase === 'lobby' ? 'waiting' : bracketPhase || r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'in game' : ready ? 'ready ✓' : 'working…'}
                       </span>
                     </div>
                   )
                 })}
-                {r.phase === 'draft' && <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginTop: 2 }}>{submitted.length} / {realPlayers.length} ready</div>}
+                {r.phase === 'draft' && <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-tertiary)', marginTop: 2 }}>{submitted.length} / {realPlayers.length} ready</div>}
               </div>
             )}
 
             {isInvite ? (
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button onClick={() => onAcceptInvitation(r, r.invitation)} style={{ ...btn('primary'), flex: 1, padding: '8px 14px', fontSize: 13 }}>
-                  Accept →
+              <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
+                <button onClick={() => onAcceptInvitation(r, r.invitation)} style={{ ...btn('primary'), flex: 1 }}>
+                  Accept
                 </button>
-                <button onClick={() => onDeclineInvitation(r.invitation)} style={{ ...btn('ghost'), padding: '8px 14px', fontSize: 13, color: 'var(--color-text-secondary)' }}>
+                <button onClick={() => onDeclineInvitation(r.invitation)} style={btn('ghost')}>
                   Decline
                 </button>
               </div>
             ) : (
-              <button onClick={() => onEnter(r)} style={{ ...btn(isMyTurn || bracketPhase || r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'primary' : 'ghost'), padding: '8px 14px', fontSize: 13 }}>
+              <button onClick={() => onEnter(r)} style={{ ...btn(isMyTurn || bracketPhase || r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'primary' : undefined), marginTop: 'auto' }}>
                 {isMyTurn ? 'Rejoin — your turn ⚔️' : bracketPhase ? 'Rejoin bracket ⚔️' : r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'Rejoin game ⚔️' : 'Rejoin'}
               </button>
             )}

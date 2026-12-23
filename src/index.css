@@ -296,6 +296,9 @@ button:disabled {
 .screen[data-wide] > input { max-width: 500px; }
 .screen-intro { margin: calc(-1 * var(--space-2)) 0 var(--space-4); font-size: var(--text-md); color: var(--color-text-secondary); }
 .screen-intro strong { font-weight: 600; color: var(--color-text-primary); }
+.join-columns { display: grid; gap: var(--space-6); }
+.join-columns > div { min-width: 0; }
+@media (min-width: 768px) { .join-columns { grid-template-columns: 1fr 1fr; gap: 48px; } }
 .room-mode { margin-bottom: var(--space-5); }
 .settings-groups { margin-bottom: var(--space-2); }
 .settings-group { break-inside: avoid; margin-bottom: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-2); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
