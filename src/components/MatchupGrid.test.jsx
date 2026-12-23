@@ -45,6 +45,12 @@ describe('MatchupGrid render paths', () => {
     // Without a record to open, the new form is still named.
     expect(render(props)).toContain('<p class="matchup-change">Evolved into <strong>Fern</strong></p>')
   })
+  it('starts every card settled, open or closed', () => {
+    const html = render({ openIds: ['c0'] })
+    expect(html).not.toMatch(/data-moving|data-motion|inert|style="[^"]*--open/)
+    expect(html.match(/<div class="matchup-details" id="[^"]*">/g)).toHaveLength(1)
+    expect(html.match(/<div class="matchup-details" id="[^"]*" hidden=""><\/div>/g)).toHaveLength(1)
+  })
   it('labels an old image and offers the switch only inside the open card', () => {
     const image = { src: '/then.png', label: 'Then', otherSrc: '/now.png' }
     images = { c0: image, c1: image }

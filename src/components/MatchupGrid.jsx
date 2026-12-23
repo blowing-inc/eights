@@ -4,7 +4,7 @@ import Pill from './Pill.jsx'
 import Portrait from './Portrait.jsx'
 import { ChevronDown, Image as PictureIcon } from 'lucide-react'
 import { getEphemeralBadges, tallyReactions } from '../gameLogic.js'
-import { useReadyMotion } from '../hooks/useCardMotion.js'
+import { useCardMotion, useReadyMotion } from '../hooks/useCardMotion.js'
 import { combatantResult, matchupColumns, portraitTreatment } from '../matchup.js'
 import { usePortraits } from '../portraitStore.js'
 
@@ -19,7 +19,8 @@ const BADGES = {
 // Expanding, voting, reacting and opening a record are separate controls. Only
 // the Vote button may ever cast a vote.
 function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open, onToggle, owner, anonymous, pickers, votesHidden,
-  picked, voteDisabled, onVote, reactions, playerId, onReact, onRecord, onEdit, onDraw, groups, onViewPlayer }) {
+  picked, voteDisabled, onVote, reactions, playerId, onReact, onRecord, onEdit, onDraw, groups, onViewPlayer, motion }) {
+  const { cardRef, detailsRef, isClosing } = useCardMotion(open, motion)
   const detailsId = useId()
   const tally = tallyReactions(reactions, c.id)
   const mine = reactions?.[playerId]?.[c.id]
@@ -27,7 +28,7 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
   const form = result?.change
   const became = form?.toName && <>{'fromIds' in form ? 'Merged into' : 'Evolved into'} <strong>{form.toName}</strong></>
 
-  return <li className="matchup-card" data-open={open} data-picked={picked} data-result={result?.tone}>
+  return <li ref={cardRef} className="matchup-card" data-open={open} data-picked={picked} data-result={result?.tone}>
     <div className="matchup-head">
       <div className="matchup-head-row">
         {treatment === 'all' && <div className="matchup-thumb"><Portrait name={c.name} image={image && { src: image.src }} size="100%" /></div>}
@@ -52,7 +53,7 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
       ? <button type="button" className="matchup-change" onClick={() => onShowForm({ id: form.toId })}><span>{became}</span><span aria-hidden="true">↗</span></button>
       : <p className="matchup-change">{became}</p>)}
 
-    <div className="matchup-details" id={detailsId} hidden={!open}>{open && <div className="matchup-details-row">
+    <div ref={detailsRef} className="matchup-details" id={detailsId} hidden={!open && !isClosing} inert={isClosing}>{(open || isClosing) && <div className="matchup-details-row">
       {image && <div className="matchup-art"><Portrait name={c.name} image={image} alt={'Portrait of ' + c.name} size="100%" /></div>}
       <div className="matchup-story">
         {c.bio ? <p className="matchup-bio">{c.bio}</p> : <p className="matchup-quiet">No bio yet.</p>}
@@ -108,6 +109,6 @@ export default function MatchupGrid({ combatants, players, playerId, anonymous, 
       reactions={reactions} playerId={playerId} onReact={onReact && (emoji => onReact(c.id, emoji))}
       onRecord={onRecord && (() => onRecord(c))} onEdit={canEdit?.(c) ? () => onEdit(c) : undefined}
       onDraw={onDraw && playerId && c.ownerId === playerId ? () => onDraw(c) : undefined}
-      groups={groups[c.id]} onViewPlayer={onViewPlayer} />)}
+      groups={groups[c.id]} onViewPlayer={onViewPlayer} motion={motion} />)}
   </ul>
 }

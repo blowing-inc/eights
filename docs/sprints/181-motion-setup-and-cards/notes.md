@@ -71,6 +71,7 @@ Gzip bytes from `test:perf`, highest of three samples.
 |---|---:|---:|
 | Before the branch | 167,570 | 199,494 |
 | With the setting and Motion loading | 168,162 (+592) | 203,457 (+3,963) |
+| With the card movement | 168,148 (+578) | 204,096 (+4,602) |
 
 Motion's own file is about 3,200 of the session increase and none of the startup. The rest is this stage's code.
 

@@ -228,6 +228,31 @@ button.matchup-change:hover { border-color: currentColor; }
   .matchup-details-row:has(.matchup-art) { grid-template-columns: minmax(140px, 2fr) 3fr; gap: var(--space-4); }
 }
 
+/* A moving card. useCardMotion runs --open from 0 to 1, measures --closed and
+   --natural, and removes all of it at rest. Details are uncovered at their final
+   width. Their edges move to the row inside, since a box cannot be shorter than its
+   own padding. Without @property the card snaps to the same result. */
+@property --open { syntax: "<number>"; inherits: true; initial-value: 0; }
+.matchup-card[data-moving]::before {
+  position: absolute;
+  inset: 0 0 auto;
+  grid-area: 1 / 1 / 4 / -1;
+  /* At least around its own details, and as tall as the row beside a taller card. */
+  height: calc(var(--closed) + var(--open) * max(100% - var(--closed), var(--natural)));
+}
+.matchup-card[data-moving] .matchup-details {
+  align-self: start;
+  height: calc(var(--open) * var(--natural));
+  margin-bottom: 0;
+  padding-top: 0;
+  border-top: 0;
+  overflow: clip;
+  clip-path: inset(0 0 2px); /* art must not cover the surface's bottom edge */
+  opacity: clamp(0, 2 * var(--open) - 0.4, 1);
+}
+.matchup-card[data-moving] .matchup-details-row { padding-block: var(--space-3); border-top: 1px solid var(--color-border-tertiary); }
+.matchup-card[data-moving] .icon-chevron { transform: rotate(calc(var(--open) * 180deg)); }
+
 /* Arena and context */
 .arena-panel { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
 .arena-panel-text { flex: 1 1 100%; min-width: 0; max-width: 72ch; font-size: var(--text-md); line-height: 1.5; color: var(--color-text-secondary); }
@@ -325,6 +350,7 @@ button.matchup-change:hover { border-color: currentColor; }
   .matchup-head { padding: var(--space-4) var(--space-4) var(--space-2); }
   .matchup-vote, .matchup-change { margin: 0 var(--space-4) var(--space-4); }
   .matchup-details { margin: 0 var(--space-4) var(--space-4); padding-top: var(--space-4); }
+  .matchup-card[data-moving] .matchup-details-row { padding-block: var(--space-4); }
 }
 /* Three or more columns on a tablet, or beside the sidebar. At the larger name size
    a picture would leave no room for a long word, so it goes above the name. */
