@@ -15,6 +15,7 @@ const card = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export const pick = (page, name) => page.getByRole('button', { name: new RegExp('^(Vote for|Your pick:) ' + card(name) + '$') })
 export async function openCard(page, name) {
   const toggle = page.locator('.matchup').getByRole('button', { name, exact: true })
+  if (await toggle.getAttribute('aria-expanded') === null) await toggle.click() // at the side, so it comes forward first
   if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
 }
 // Other games can publish enough fighters to push a form off the first page.

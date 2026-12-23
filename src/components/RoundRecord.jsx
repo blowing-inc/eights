@@ -31,7 +31,8 @@ export function RoundResult({ room, round: source, showSheet, open = 'result', i
       {story && <p>{story}</p>}
       {quotes.map(quote => <blockquote key={quote}>{quote}</blockquote>)}
     </div>}
-    <MatchupGrid key={round.id} round={round} combatants={round.combatants} players={room.players} openIds={openIds} isListed={open === 'all'}
+    {/* A corrected result starts over, or the old winner would still stand in front. */}
+    <MatchupGrid key={[round.id, ...featured.map(c => c.id)].join()} round={round} combatants={round.combatants} players={room.players} openIds={openIds} isListed={open === 'all'}
       anonymous={anonymousCombatants && isPrivate} voting={voting || votingStatus(round, room.players, { blindVoting: blindVoting && isPrivate })}
       reactions={round.playerReactions} onRecord={showSheet} />
     <ArenaPanel arena={round.arena} evolution={round.arenaEvolution} />
