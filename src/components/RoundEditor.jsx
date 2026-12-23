@@ -18,7 +18,7 @@ export default function RoundEditor({ room, sheet, isCovered, playerId, setRoom,
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const changed = original && (name !== original.name || bio !== (original.bio || ''))
-  useUnsavedWork(!saved && changed, isCovered ? undefined : 'sheet')
+  useUnsavedWork(!saved && changed, isCovered ? 'covered' : 'sheet')
 
   useEffect(() => {
     if (!current || saved) return

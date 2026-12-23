@@ -80,3 +80,41 @@ test('the owner draws from the editor without losing the text they typed', async
   await expect(editor).toHaveCount(0)
   expect(dialogs).toHaveLength(1)
 })
+
+test('multi-step back past the portrait editor asks before discarding unsaved text', async ({ page }) => {
+  let answer = 'dismiss'
+  const dialogs = []
+  page.on('dialog', dialog => {
+    dialogs.push(dialog.message())
+    return answer === 'dismiss' ? dialog.dismiss() : dialog.accept()
+  })
+  await createTable(buildRoom()).seat(page, 'p0')
+  await page.route('**/rest/v1/combatants?**', route => route.fulfill({ json: [
+    { id: 'f0', name: 'Moss', owner_id: 'p0' }] }))
+  await page.route('**/functions/v1/portraits', route => route.fulfill({ json: { version: 0 } }))
+  const editor = page.getByRole('dialog', { name: 'Edit combatant' })
+  await button(page, 'More about Moss').click()
+  await button(page, 'Edit Moss').click()
+  await editor.getByLabel('Bio').fill('Rewritten')
+  await button(editor, 'Draw portrait of Moss').click()
+  await expect(page.getByRole('dialog')).toHaveCount(2)
+
+  // Cancelling a multi-step Back keeps both dialogs and the unsaved text.
+  await page.evaluate(() => window.history.go(-2))
+  await expect.poll(() => dialogs.length).toBe(1)
+  await expect.poll(() => page.evaluate(() => history.state?.eights?.sheet?.kind)).toBe('draw')
+  await expect(page.getByRole('dialog')).toHaveCount(2)
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await expect(editor.getByLabel('Bio')).toHaveValue('Rewritten')
+  expect(dialogs).toHaveLength(1)
+
+  // Accepting the confirm closes the editor.
+  await button(editor, 'Draw portrait of Moss').click()
+  await expect(page.getByRole('dialog')).toHaveCount(2)
+  answer = 'accept'
+  await page.evaluate(() => window.history.go(-2))
+  await expect(editor).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(dialogs).toHaveLength(2)
+})

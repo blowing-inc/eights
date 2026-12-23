@@ -18,7 +18,7 @@ export default function EditBio({ view, act, combatantId, roundId, isCovered, pl
   const [startVersion] = useState(own?.version)
   const [bio, setBio] = useState(start)
   const [isSaved, setIsSaved] = useState(false)
-  useUnsavedWork(!isSaved && bio !== start, isCovered ? undefined : 'sheet')
+  useUnsavedWork(!isSaved && bio !== start, isCovered ? 'covered' : 'sheet')
   useEffect(() => { if (isSaved) onClose() }, [isSaved]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const isChanged = !isSaved && !busy && (combatant?.bio || '') !== start
