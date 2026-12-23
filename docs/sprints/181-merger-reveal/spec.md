@@ -7,8 +7,8 @@ Stage 3 of [issue 181](https://github.com/blowing-inc/eights/issues/181), which 
 A merger leaves a card for who it made, above its parents: name, bio, owners and portrait if there is one. It is read from `round.merge`, so nothing new is stored. It appears live, after a reload, in Review, in history and in Brackets, whatever the Motion setting.
 
 - **Order:** the new form, then its parents, then anyone left out of the draw.
-- **Open at first:** the new form on a live result, everything in history, nothing in Review.
-- **Owners** follow the room's anonymity setting, like every other card.
+- **Open at first:** the new form everywhere, so its bio and portrait are always there to see. History opens the rest too.
+- **Owners** follow the room's anonymity setting, like every other card. Someone who made more than one parent is named once.
 - **Portrait:** the latest one. It is drawn after the round, so there is no "Then" to compare. Without one the card is name and bio.
 - **Early records** that never stored who the merger made keep their old layout.
 

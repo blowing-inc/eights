@@ -172,18 +172,43 @@ test.describe('on Full', () => {
       for (const other of tops.slice(1)) expect(other[2]).toBeGreaterThan(tops[0][2])
       // Artwork can come later, and can be redrawn. Neither is a new merger.
       await forget(page)
-      for (const [id, submitted] of [['late', '2027-01-01T00:00:00Z'], ['edited', '2027-01-02T00:00:00Z']]) {
-        table.submitPortrait({ ...portrait('f0', 5), id, combatant_id: 'garden', submitted_at: submitted })
-        await expect(made.locator('.portrait img[data-loaded=true]').first()).toBeVisible()
+      let shown = 0
+      for (const [id, revision, submitted] of [['late', 5, '2027-01-01T00:00:00Z'], ['edited', 6, '2027-01-02T00:00:00Z']]) {
+        table.submitPortrait({ ...portrait('f0', revision), id, combatant_id: 'garden', submitted_at: submitted })
+        const image = made.locator('.portrait img[data-loaded=true]').first()
+        await expect.poll(async () => await image.count() && await image.getAttribute('src')).not.toBe(shown)
+        shown = await image.getAttribute('src')
       }
       expect(await moved(page)).toEqual([])
       await page.reload()
       await expect(made).toContainText('Nobody planted it.')
       await button(page, 'Review').click()
-      await expect(cards(review(page)).first()).toContainText('The Damp Garden')
+      await expect(cards(review(page)).first()).toContainText('Nobody planted it.')
+      await expect(cards(review(page)).first().locator('.portrait img[data-loaded=true]').first()).toBeVisible()
       expect(await moved(page)).toEqual([])
     })
   }
+
+  test('a merger that fails to save plays nothing until it is saved', async ({ page }) => {
+    const table = await sit(page, { actor: 'p1' })
+    let failing = true
+    await page.route('**/rpc/eights_save_room_variant', route => {
+      if (failing) return route.fulfill({ status: 500, json: { message: 'Not saved.' } })
+      const { p_data } = route.request().postDataJSON()
+      return route.fulfill({ json: table.update((round, room) => Object.assign(room, p_data))._revision })
+    })
+    table.update(round => { round.mergePending = { fromIds: ['f0', 'f2'], primaryOwnerId: 'p1', requestedFrom: 'p1' } })
+    await page.getByLabel('Name', { exact: true }).fill('The Damp Garden')
+    await button(page, 'Confirm merge').click()
+    await expect(page.getByRole('alert')).toContainText('Could not confirm the save.')
+    await expect(page.locator('[data-depth=merged]')).toHaveCount(0)
+    expect(await moved(page)).toEqual([])
+    failing = false
+    await button(page, 'Confirm merge').click()
+    await expect(outcome(page)).toContainText('merge into The Damp Garden')
+    await settled(page)
+    expect(new Set((await moved(page)).map(m => m[2]))).toEqual(new Set([1200]))
+  })
 
   test('a skipped merger is everyone advancing', async ({ page }) => {
     const table = await sit(page)
@@ -195,12 +220,12 @@ test.describe('on Full', () => {
     await expect(page.locator('[data-depth=merged]')).toHaveCount(0)
   })
 
-  test('undo halfway ends it, and the next result plays again', async ({ page }) => {
+  for (const [kind, title, count] of [['winner', 'Moss wins', 3], ['merge', outcomes.merge.title, 5]]) test(`undo halfway through a ${kind} ends it, and the next result plays again`, async ({ page }) => {
     const table = await sit(page)
     await page.evaluate(() => { window.hold = true })
-    land(table)
-    await expect(outcome(page)).toContainText('Moss wins')
-    expect(await moved(page)).toHaveLength(3)
+    land(table, kind)
+    await expect(outcome(page)).toContainText(title)
+    expect(await moved(page)).toHaveLength(count)
     // Undo removes the round, and dealing it again makes a new one.
     table.update((round, room) => { room.rounds = []; room.currentRound = 0 })
     await expect(outcome(page)).toHaveCount(0)

@@ -195,7 +195,7 @@ export default function MatchupGrid({ combatants, players, playerId, anonymous, 
   return rows.map(({ depth, combatants: row }) => {
     const { phone, wide } = matchupColumns(row.length)
     return <ul key={depth || 'level'} className="matchup" data-depth={depth} data-portraits={depth === 'merged' ? 'none' : treatment} data-phone={phone} data-wide={wide} data-motion={motion}>
-      {row.map(c => renderCard(c, { isFront: depth !== 'back' && depth !== 'parents', treatment: depth === 'merged' ? 'none' : treatment }))}
+      {row.map(c => renderCard(c, { isFront: depth !== 'back' && depth !== 'parents', treatment: depth !== 'merged' ? treatment : openIds.includes(c.id) ? 'none' : 'some' }))}
     </ul>
   })
 }

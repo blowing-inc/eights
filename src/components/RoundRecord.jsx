@@ -9,7 +9,8 @@ import { combatantResult, mergedCombatant, votingStatus } from '../matchup.js'
 import { roundOutcome } from '../narrative.js'
 
 // One round as it ended, for live results, Review and the history of a game.
-//   open       'result' opens whoever won or tied, or the new form a merger made, 'all' opens every card, 'none' opens nothing
+//   open       'result' opens whoever won or tied, 'all' opens every card, 'none' opens nothing.
+//              A merger's new form is always open, and is all that 'result' opens after one.
 //   isHistory  shows owners and picks once a round is resolved. At the table the
 //              room's anonymous and blind voting settings still apply.
 //   The announcement of a live result is made in App.jsx, which outlives this.
@@ -24,7 +25,7 @@ export function RoundResult({ room, round: source, showSheet, open = 'result', i
   const { title, story, quotes } = roundOutcome(round, room.phase === 'ended')
   const featured = round.combatants.filter(c => combatantResult(round, c.id))
   const merged = mergedCombatant(round)
-  const openIds = { all: [merged, ...round.combatants].filter(Boolean), result: merged ? [merged] : featured, none: [] }[open].map(c => c.id)
+  const openIds = [merged, ...{ all: round.combatants, result: merged ? [] : featured, none: [] }[open]].filter(Boolean).map(c => c.id)
 
   return <>
     {(titled || story) && <div className="round-outcome" data-arrives data-tone={featured[0] && combatantResult(round, featured[0].id).tone}>

@@ -20,6 +20,11 @@ describe('RoundResult render paths', () => {
     expect(html.match(/aria-expanded="true"/g)).toHaveLength(1) // Nova stands behind, turned away
     expect(html).not.toContain('arena-panel')
   })
+  it.each(['result', 'none', 'all'])('says who a merger made, once, with %s open', open => {
+    const merge = { fromIds: ['c0', 'c1'], toId: 'm', toName: 'Wildfire', toBio: 'Oops.' }
+    const html = render({ round: { ...won, winner: null, draw: { combatantIds: ['c0', 'c1'] }, merge }, open })
+    expect(html.match(/Oops\./g)).toHaveLength(1)
+  })
   it('keeps owners and unfinished blind picks hidden at the table', () => expect(render({ open: 'all' })).not.toMatch(/Robin|Sage/))
   it('shows both in the history of a resolved round', () => {
     const html = render({ open: 'all', isHistory: true })

@@ -31,6 +31,12 @@ describe('where a resolved round puts its cards', () => {
     expect(combatantResult(tied, 'm')).toEqual({ tone: 'win', label: '⚡ New form' })
     expect(mergedCombatant({ ...tied, merge: { ...merge, coOwnerNames: undefined } }).coOwnerNames).toEqual([])
   })
+  it('names each co-owner of a merger once, and keeps two players who share a name', () => {
+    const owners = (coOwnerIds, coOwnerNames) => mergedCombatant({ merge: { toId: 'm', primaryOwnerId: 'p1', coOwnerIds, coOwnerNames } }).coOwnerNames
+    expect(owners(['p1'], ['Ana'])).toEqual([])
+    expect(owners(['p2', 'p1', 'p2', 'p3'], ['Sage', 'Ana', 'Sage', 'Sage'])).toEqual(['Sage', 'Sage'])
+    expect(owners(undefined, ['Sage'])).toEqual(['Sage'])
+  })
   it('has no merged card without a merger, or in an early record that never named one', () => {
     expect(mergedCombatant(null)).toBeNull()
     expect(mergedCombatant({ mergePending: { fromIds: ['a'] } })).toBeNull()

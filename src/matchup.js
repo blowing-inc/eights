@@ -15,7 +15,10 @@ export function matchupColumns(count) {
 export function mergedCombatant(round) {
   const merge = round?.merge
   if (!merge?.toId) return null
-  return { id: merge.toId, name: merge.toName, bio: merge.toBio, ownerId: merge.primaryOwnerId, ownerName: merge.primaryOwnerName, coOwnerNames: merge.coOwnerNames || [] }
+  // One player can own several parents. Two players can also share a name, so compare ids.
+  const ids = merge.coOwnerIds || []
+  const coOwnerNames = (merge.coOwnerNames || []).filter((_, i) => !ids[i] || (ids[i] !== merge.primaryOwnerId && ids.indexOf(ids[i]) === i))
+  return { id: merge.toId, name: merge.toName, bio: merge.toBio, ownerId: merge.primaryOwnerId, ownerName: merge.primaryOwnerName, coOwnerNames }
 }
 
 // Who stands in front once a round has ended. Everyone else sinks back behind them.
