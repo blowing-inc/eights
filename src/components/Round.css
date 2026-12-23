@@ -269,7 +269,10 @@ button.matchup-change:hover { border-color: currentColor; }
 .coverflow { --front: 70%; --spread: 40%; --step: 9%; display: grid; gap: var(--space-3); min-width: 0; }
 .matchup[data-coverflow] { --columns: 1; margin: calc(-1 * var(--space-3)) 0 0; padding: var(--space-3) 0 var(--space-5, 20px); overflow-x: clip; perspective: 900px; touch-action: pan-y pinch-zoom; }
 .matchup[data-coverflow] .matchup-card {
-  grid-area: 1 / 1 / 4 / 2;
+  /* Each is as tall as its own story, so a short winner is not stretched by its neighbors. */
+  grid-area: 1 / 1;
+  grid-template-rows: repeat(3, auto);
+  align-self: start;
   width: var(--front);
   justify-self: center;
   margin-bottom: 0;

@@ -7,6 +7,7 @@ function device({ saved, reduces = false, storageThrows = false } = {}) {
   vi.stubGlobal('localStorage', {
     getItem: storageThrows ? refuse : key => values.get(key) ?? null,
     setItem: storageThrows ? refuse : (key, value) => values.set(key, value),
+    removeItem: storageThrows ? refuse : key => values.delete(key),
   })
   const query = new EventTarget()
   query.matches = reduces
@@ -55,6 +56,16 @@ describe('the motion setting', () => {
     setReduces(false)
     store.choose('off')
     expect(seen).not.toHaveBeenCalled()
+  })
+
+  it('can go back to following the device', () => {
+    const { values, setReduces } = device({ saved: 'off' })
+    const store = createMotionStore()
+    store.choose(null)
+    expect(store.read()).toEqual({ level: 'full', isFollowingDevice: true })
+    expect(values.has('eights_motion')).toBe(false)
+    setReduces(true)
+    expect(store.read()).toEqual({ level: 'reduced', isFollowingDevice: true })
   })
 
   // React re-renders forever when an unchanged snapshot is a new object.
