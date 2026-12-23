@@ -34,7 +34,7 @@ export default function PinKeypad({ pin, onChange }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, maxWidth: 240, margin: '0 auto' }}>
         {rows.flat().map((key, i) => key === '' ? <span key={i} /> : (
           <button type="button" className="pin-key" aria-label={key === '⌫' ? 'Delete last digit' : undefined} key={i} onClick={() => press(key)}
-            style={{ padding: '18px 0', fontSize: 20, fontWeight: 400, fontFamily: 'var(--font-sans)', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', cursor: 'pointer', color: 'var(--color-text-primary)' }}>
+            style={{ padding: '18px 0', fontSize: 20, fontWeight: 400, fontFamily: 'var(--font-sans)', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', cursor: 'pointer', color: 'var(--color-text-primary)' }}>
             {key}
           </button>
         ))}

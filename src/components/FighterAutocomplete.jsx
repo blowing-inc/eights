@@ -71,13 +71,13 @@ export default function FighterAutocomplete({ value, onChange, onSelect, placeho
         onClick={event => { if (!event.detail) { onSelect(f); setOpen(false) } }}
         style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 12px',
           background: isPinned ? 'var(--color-background-success)' : isStashed ? 'var(--color-background-tertiary)' : 'transparent',
-          border: 'none', borderTop: '0.5px solid var(--color-border-tertiary)', cursor: 'pointer' }}>
+          border: 'none', borderTop: '1px solid var(--color-border-tertiary)', cursor: 'pointer' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ fontSize: 14, fontWeight: 500, color: isPinned ? 'var(--color-text-success)' : 'var(--color-text-primary)' }}>
             {f.name}
           </span>
           {isStashed && (
-            <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 99, background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)', flexShrink: 0 }}>
+            <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 99, background: 'var(--color-background-secondary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)', flexShrink: 0 }}>
               🔒 stashed
             </span>
           )}
@@ -106,7 +106,7 @@ export default function FighterAutocomplete({ value, onChange, onSelect, placeho
       />
       {open && hasAny && (
         <div style={{ position: 'absolute', top: 'calc(100% + 2px)', left: 0, right: 0,
-          background: 'var(--color-background-primary)', border: '0.5px solid var(--color-border-secondary)',
+          background: 'var(--color-background-primary)', border: '1px solid var(--color-border-secondary)',
           borderRadius: 'var(--border-radius-md)', zIndex: 200, overflow: 'hidden',
           boxShadow: '0 6px 18px rgba(0,0,0,0.18)' }}>
 
@@ -131,7 +131,7 @@ export default function FighterAutocomplete({ value, onChange, onSelect, placeho
                 aria-expanded={stashOpen} onMouseDown={e => { e.preventDefault(); setStashOpen(v => !v) }}
                 style={sectionHeader({
                   color: 'var(--color-text-tertiary)',
-                  borderTop: resolvedPinned.length > 0 ? '0.5px solid var(--color-border-tertiary)' : 'none',
+                  borderTop: resolvedPinned.length > 0 ? '1px solid var(--color-border-tertiary)' : 'none',
                 })}
               >
                 <span>🔒 Your stash ({resolvedStashed.length})</span>

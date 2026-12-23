@@ -294,7 +294,7 @@ function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
       {error && <p style={{ color: 'var(--color-text-danger)', fontSize: 13, margin: '0 0 12px' }}>{error}</p>}
 
       {confirm && (
-        <div style={{ background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 12 }}>
+        <div style={{ background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 12 }}>
           <p style={{ margin: '0 0 8px', fontSize: 13, color: 'var(--color-text-primary)' }}>
             This combatant is published — your bio edit will be public. Continue?
           </p>
@@ -469,7 +469,7 @@ function ArenaForm({ existing, onSave, onCancel, currentUser }) {
       {error && <p style={{ color: 'var(--color-text-danger)', fontSize: 13, margin: '0 0 12px' }}>{error}</p>}
 
       {confirm && (
-        <div style={{ background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 12 }}>
+        <div style={{ background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 12 }}>
           <p style={{ margin: '0 0 8px', fontSize: 13, color: 'var(--color-text-primary)' }}>
             This arena is published — your description edit will be public. Continue?
           </p>
@@ -507,19 +507,19 @@ function WorkshopCard({ combatant, onDraw, onEdit, onPublish, onUnpublish, onDel
   const hasRecord   = (combatant.wins || 0) + (combatant.losses || 0) + (combatant.draws || 0) > 0
 
   return (
-    <div style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 8 }}>
+    <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 8 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
         <LivePortrait combatantId={combatant.id} name={combatant.name} size={72} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{combatant.name}</span>
             {isStashed && (
-              <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>
+              <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>
                 🔒 stashed
               </span>
             )}
             {isPublished && (
-              <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-success)', border: '0.5px solid var(--color-border-success)', color: 'var(--color-text-success)' }}>
+              <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-success)', border: '1px solid var(--color-border-success)', color: 'var(--color-text-success)' }}>
                 published
               </span>
             )}
@@ -575,17 +575,17 @@ function ArenaCard({ arena, onEdit, onPublish, onUnpublish, onDelete }) {
   const isPublished = arena.status === 'published'
 
   return (
-    <div style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 8 }}>
+    <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 8 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{arena.name}</span>
           {isStashed && (
-            <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>
+            <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>
               🔒 stashed
             </span>
           )}
           {isPublished && (
-            <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-success)', border: '0.5px solid var(--color-border-success)', color: 'var(--color-text-success)' }}>
+            <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-success)', border: '1px solid var(--color-border-success)', color: 'var(--color-text-success)' }}>
               published
             </span>
           )}
@@ -644,12 +644,12 @@ function SlotList({ slots, onRemove, onMoveUp, onMoveDown }) {
   return (
     <div style={{ marginBottom: 12 }}>
       {slots.map((slot, i) => (
-        <div key={`${slot.arena_id}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', marginBottom: 4, background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
+        <div key={`${slot.arena_id}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', marginBottom: 4, background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
           <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)', minWidth: 18, textAlign: 'right', flexShrink: 0 }}>{i + 1}.</span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <span style={{ fontSize: 13, color: 'var(--color-text-primary)' }}>{slot.arenaName}</span>
             {slot.arenaStatus === 'stashed' && (
-              <span style={{ fontSize: 10, marginLeft: 6, padding: '1px 6px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>stashed</span>
+              <span style={{ fontSize: 10, marginLeft: 6, padding: '1px 6px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>stashed</span>
             )}
           </div>
           <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
@@ -803,17 +803,17 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
               {arenas.length === 0 ? 'No arenas yet — create one in the Arenas tab first.' : 'No arenas match.'}
             </p>
           ) : (
-            <div style={{ border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden', maxHeight: 200, overflowY: 'auto' }}>
+            <div style={{ border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden', maxHeight: 200, overflowY: 'auto' }}>
               {filteredArenas.map((arena, i) => (
                 <button
                   key={arena.id}
                   onClick={() => addSlot(arena)}
-                  style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', background: i % 2 === 0 ? 'var(--color-background-secondary)' : 'var(--color-background-primary)', border: 'none', borderTop: i === 0 ? 'none' : '0.5px solid var(--color-border-tertiary)', cursor: 'pointer' }}
+                  style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', background: i % 2 === 0 ? 'var(--color-background-secondary)' : 'var(--color-background-primary)', border: 'none', borderTop: i === 0 ? 'none' : '1px solid var(--color-border-tertiary)', cursor: 'pointer' }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)' }}>{arena.name}</span>
                     {arena.status === 'stashed' && (
-                      <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>stashed</span>
+                      <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>stashed</span>
                     )}
                   </div>
                   {arena.bio && (
@@ -860,7 +860,7 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
       {error && <p style={{ color: 'var(--color-text-danger)', fontSize: 13, margin: '0 0 12px' }}>{error}</p>}
 
       {confirm && (
-        <div style={{ background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 12 }}>
+        <div style={{ background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 12 }}>
           <p style={{ margin: '0 0 8px', fontSize: 13, color: 'var(--color-text-primary)' }}>
             This playlist is published — your edits will be public. Continue?
           </p>
@@ -897,16 +897,16 @@ function PlaylistCard({ playlist, onEdit, onPublish, onUnpublish, onDelete }) {
   const isPublished = playlist.status === 'published'
 
   return (
-    <div style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 8 }}>
+    <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{playlist.name}</span>
         {isStashed && (
-          <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>
+          <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>
             🔒 stashed
           </span>
         )}
         {isPublished && (
-          <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-success)', border: '0.5px solid var(--color-border-success)', color: 'var(--color-text-success)' }}>
+          <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-success)', border: '1px solid var(--color-border-success)', color: 'var(--color-text-success)' }}>
             published
           </span>
         )}
@@ -957,11 +957,11 @@ function MemberList({ members, onRemove }) {
   return (
     <div style={{ marginBottom: 8 }}>
       {members.map(m => (
-        <div key={m.combatant_id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 10px', marginBottom: 4, background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
+        <div key={m.combatant_id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 10px', marginBottom: 4, background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
           <div style={{ flex: 1 }}>
             <span style={{ fontSize: 13, color: 'var(--color-text-primary)' }}>{m.combatantName}</span>
             {m.combatantStatus === 'stashed' && (
-              <span style={{ fontSize: 10, marginLeft: 6, padding: '1px 6px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>stashed</span>
+              <span style={{ fontSize: 10, marginLeft: 6, padding: '1px 6px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>stashed</span>
             )}
           </div>
           <button aria-label={`Remove ${m.combatantName}`} onClick={() => onRemove(m.combatant_id)} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}><X /></button>
@@ -1122,17 +1122,17 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
               {combatants.length === 0 ? 'No combatants yet.' : 'No combatants match.'}
             </p>
           ) : (
-            <div style={{ border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden', maxHeight: 200, overflowY: 'auto' }}>
+            <div style={{ border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden', maxHeight: 200, overflowY: 'auto' }}>
               {filteredCombatants.map((c, i) => (
                 <button
                   key={c.id}
                   onClick={() => addMember(c)}
-                  style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', background: i % 2 === 0 ? 'var(--color-background-secondary)' : 'var(--color-background-primary)', border: 'none', borderTop: i === 0 ? 'none' : '0.5px solid var(--color-border-tertiary)', cursor: 'pointer' }}
+                  style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', background: i % 2 === 0 ? 'var(--color-background-secondary)' : 'var(--color-background-primary)', border: 'none', borderTop: i === 0 ? 'none' : '1px solid var(--color-border-tertiary)', cursor: 'pointer' }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)' }}>{c.name}</span>
                     {c.status === 'stashed' && (
-                      <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>stashed</span>
+                      <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>stashed</span>
                     )}
                   </div>
                   {c.bio && (
@@ -1185,7 +1185,7 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
       {error && <p style={{ color: 'var(--color-text-danger)', fontSize: 13, margin: '0 0 12px' }}>{error}</p>}
 
       {confirm && (
-        <div style={{ background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 12 }}>
+        <div style={{ background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 12 }}>
           <p style={{ margin: '0 0 8px', fontSize: 13, color: 'var(--color-text-primary)' }}>
             This group is published — your description edit will be public. Continue?
           </p>
@@ -1222,16 +1222,16 @@ function GroupCard({ group, onEdit, onPublish, onUnpublish, onDelete }) {
   const isPublished = group.status === 'published'
 
   return (
-    <div style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 8 }}>
+    <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{group.name}</span>
         {isStashed && (
-          <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>
+          <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>
             🔒 stashed
           </span>
         )}
         {isPublished && (
-          <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-success)', border: '0.5px solid var(--color-border-success)', color: 'var(--color-text-success)' }}>
+          <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-success)', border: '1px solid var(--color-border-success)', color: 'var(--color-text-success)' }}>
             published
           </span>
         )}

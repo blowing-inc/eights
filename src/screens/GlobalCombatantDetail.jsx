@@ -113,12 +113,12 @@ function LineageSection({ title, story, rawTree, currentId, onViewCombatant, onV
             {node.name}
           </span>
           {isCurrent && (
-            <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '0.5px solid var(--color-border-info)', borderRadius: 99 }}>
+            <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '1px solid var(--color-border-info)', borderRadius: 99 }}>
               this form
             </span>
           )}
           {!isCurrent && children.length === 0 && (
-            <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-secondary)', color: 'var(--color-text-tertiary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 99 }}>
+            <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--surface-card)', color: 'var(--color-text-tertiary)', border: '1px solid var(--color-border-tertiary)', borderRadius: 99 }}>
               latest
             </span>
           )}
@@ -158,7 +158,7 @@ function LineageSection({ title, story, rawTree, currentId, onViewCombatant, onV
                               <span
                                 onClick={exists ? e => { e.stopPropagation(); onViewRoom(roomData, child.bornFrom.roundNumber) } : undefined}
                                 title={gone ? 'Game no longer in database' : exists ? 'View game summary' : undefined}
-                                style={{ fontStyle: 'normal', padding: '1px 5px', background: gone ? 'transparent' : 'var(--color-background-tertiary)', border: `0.5px solid ${gone ? 'var(--color-border-tertiary)' : 'var(--color-border-secondary)'}`, borderRadius: 4, fontSize: 10, color: gone ? 'var(--color-text-tertiary)' : 'var(--color-text-secondary)', letterSpacing: '0.03em', cursor: exists ? 'pointer' : 'default', textDecoration: exists ? 'underline dotted' : 'none' }}
+                                style={{ fontStyle: 'normal', padding: '1px 5px', background: gone ? 'transparent' : 'var(--color-background-tertiary)', border: `1px solid ${gone ? 'var(--color-border-tertiary)' : 'var(--color-border-secondary)'}`, borderRadius: 4, fontSize: 10, color: gone ? 'var(--color-text-tertiary)' : 'var(--color-text-secondary)', letterSpacing: '0.03em', cursor: exists ? 'pointer' : 'default', textDecoration: exists ? 'underline dotted' : 'none' }}
                               >
                                 {code} R{child.bornFrom.roundNumber}{exists ? ' ↗' : gone ? ' –' : ''}
                               </span>
@@ -190,7 +190,7 @@ function LineageSection({ title, story, rawTree, currentId, onViewCombatant, onV
                             <span
                               onClick={exists ? e => { e.stopPropagation(); onViewRoom(roomData, child.bornFrom.roundNumber) } : undefined}
                               title={gone ? 'Game no longer in database' : exists ? 'View game summary' : undefined}
-                              style={{ fontStyle: 'normal', padding: '1px 5px', background: gone ? 'transparent' : 'var(--color-background-tertiary)', border: `0.5px solid ${gone ? 'var(--color-border-tertiary)' : 'var(--color-border-secondary)'}`, borderRadius: 4, fontSize: 10, color: gone ? 'var(--color-text-tertiary)' : 'var(--color-text-secondary)', letterSpacing: '0.03em', cursor: exists ? 'pointer' : 'default', textDecoration: exists ? 'underline dotted' : 'none' }}
+                              style={{ fontStyle: 'normal', padding: '1px 5px', background: gone ? 'transparent' : 'var(--color-background-tertiary)', border: `1px solid ${gone ? 'var(--color-border-tertiary)' : 'var(--color-border-secondary)'}`, borderRadius: 4, fontSize: 10, color: gone ? 'var(--color-text-tertiary)' : 'var(--color-text-secondary)', letterSpacing: '0.03em', cursor: exists ? 'pointer' : 'default', textDecoration: exists ? 'underline dotted' : 'none' }}
                             >
                               {code} R{child.bornFrom.roundNumber}{exists ? ' ↗' : gone ? ' –' : ''}
                             </span>
@@ -214,7 +214,7 @@ function LineageSection({ title, story, rawTree, currentId, onViewCombatant, onV
   if (!root) return null
 
   return (
-    <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
+    <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-lg)', border: '1px solid var(--color-border-tertiary)' }}>
       <h3 style={{ ...sectionTitle, margin: '0 0 12px' }}>
         {title}
       </h3>
@@ -449,7 +449,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 2 }}>
             <h2 style={{ fontSize: 20, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>{c.name}</h2>
             {c.hall_of_fame && (
-              <span title={c.inducted_by ? `Inducted by ${c.inducted_by}` : undefined} style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 99, flexShrink: 0 }}>Hall of Fame</span>
+              <span title={c.inducted_by ? `Inducted by ${c.inducted_by}` : undefined} style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 99, flexShrink: 0 }}>Hall of Fame</span>
             )}
           </div>
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>
@@ -490,7 +490,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
       {/* ── Stats ────────────────────────────────────────────────────────── */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8, marginBottom: '1.5rem' }}>
         {[['Wins', c.wins || 0, 'var(--color-text-success)'], ['Losses', c.losses || 0, 'var(--color-text-danger)'], ['Draws', c.draws || 0, 'var(--color-text-secondary)'], ['Rounds', totalRounds, 'var(--color-text-tertiary)']].map(([label, val, color]) => (
-          <div key={label} style={{ padding: 12, background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', textAlign: 'center' }}>
+          <div key={label} style={{ padding: 12, background: 'var(--surface-card)', borderRadius: 'var(--border-radius-md)', textAlign: 'center' }}>
             <div style={{ fontSize: 20, fontWeight: 500, color }}>{val}</div>
             <div style={{ fontSize: 11, color: 'var(--color-text-secondary)' }}>{label}</div>
           </div>
@@ -508,7 +508,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
         return sup.length > 0 ? (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: '1.5rem' }}>
             {sup.map(({ label, tooltip }) => (
-              <span key={label} title={tooltip} style={{ fontSize: 12, padding: '3px 10px', background: 'var(--color-background-secondary)', color: 'var(--color-text-secondary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 99, cursor: 'help' }}>
+              <span key={label} title={tooltip} style={{ fontSize: 12, padding: '3px 10px', background: 'var(--surface-card)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-secondary)', borderRadius: 99, cursor: 'help' }}>
                 {label}
               </span>
             ))}
@@ -519,7 +519,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
       {(c.reactions_heart > 0 || c.reactions_angry > 0 || c.reactions_cry > 0) && (
         <div style={{ display: 'flex', gap: 8, marginBottom: '1.5rem' }}>
           {[['❤️', c.reactions_heart], ['😡', c.reactions_angry], ['😂', c.reactions_cry]].filter(([, n]) => n > 0).map(([icon, count]) => (
-            <div key={icon} style={{ padding: '5px 12px', background: 'var(--color-background-secondary)', borderRadius: 99, border: '0.5px solid var(--color-border-tertiary)', fontSize: 13, color: 'var(--color-text-secondary)' }}>
+            <div key={icon} style={{ padding: '5px 12px', background: 'var(--surface-card)', borderRadius: 99, border: '1px solid var(--color-border-tertiary)', fontSize: 13, color: 'var(--color-text-secondary)' }}>
               {icon} {count}
             </div>
           ))}
@@ -528,7 +528,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
 
       {/* ── MVP record ───────────────────────────────────────────────────── */}
       {(c.mvp_record || []).length > 0 && (
-        <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
+        <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-lg)', border: '1px solid var(--color-border-tertiary)' }}>
           <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>
             MVP
           </h3>
@@ -552,7 +552,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
           byLayer[a.layer].push(a)
         }
         return (
-          <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
+          <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-lg)', border: '1px solid var(--color-border-tertiary)' }}>
             <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>
               Awards
             </h3>
@@ -594,7 +594,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
             <label style={{ ...lbl, marginTop: 4 }}>Tags</label>
             <TagInput value={editTags} onChange={setEditTags} />
             {confirmPending && (
-              <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '8px 0 0', padding: '8px 10px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-secondary)' }}>
+              <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '8px 0 0', padding: '8px 10px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-md)', border: '1px solid var(--color-border-secondary)' }}>
                 This combatant is published — edits become part of the permanent record.
               </p>
             )}
@@ -643,7 +643,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
                     </thead>
                     <tbody>
                       {h2hRows.map((row, i) => (
-                        <tr key={row.opponentName + i} style={{ borderTop: i > 0 ? '0.5px solid var(--color-border-tertiary)' : 'none' }}>
+                        <tr key={row.opponentName + i} style={{ borderTop: i > 0 ? '1px solid var(--color-border-tertiary)' : 'none' }}>
                           <td style={{ paddingTop: 5, paddingBottom: 5, paddingRight: 8, color: 'var(--color-text-primary)' }}>{row.opponentName}</td>
                           <td style={{ textAlign: 'right', paddingRight: 8, color: 'var(--color-text-success)', fontWeight: 500 }}>{row.wins}</td>
                           <td style={{ textAlign: 'right', color: 'var(--color-text-tertiary)' }}>{row.losses}</td>
@@ -667,7 +667,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
           {historyOpen && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {[...history].reverse().map((h, i) => (
-                <div key={i} style={{ padding: '10px 12px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
+                <div key={i} style={{ padding: '10px 12px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-md)', border: '1px solid var(--color-border-tertiary)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
                     <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)' }}>{h.name}</span>
                     <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)' }}>{new Date(h.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
@@ -683,7 +683,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
 
       {/* ── Super Host panel ─────────────────────────────────────────────── */}
       {isSuperHost && c.status === 'published' && (
-        <div style={{ marginTop: '1.5rem', borderTop: '0.5px solid var(--color-border-tertiary)', paddingTop: '1.5rem' }}>
+        <div style={{ marginTop: '1.5rem', borderTop: '1px solid var(--color-border-tertiary)', paddingTop: '1.5rem' }}>
           <h3 style={{ ...sectionTitle, margin: '0 0 12px' }}>Super Host</h3>
 
           {/* Tags */}

@@ -199,7 +199,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
 
       {/* Game has ended — offer summary and (when eligible) the continuation */}
       {endedRoom ? (
-        <div role="status" style={{ marginTop: 12, padding: '12px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
+        <div role="status" style={{ marginTop: 12, padding: '12px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 12px' }}>
             {endedRoom.nextRoom
               ? 'This game has ended. The series continued in a new game.'
@@ -220,7 +220,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
           <button style={btn()} onClick={() => setEndedRoom(null)} disabled={loading}>Back</button>
         </div>
       ) : spectateRoom ? (
-        <div style={{ marginTop: 12, padding: '12px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
+        <div style={{ marginTop: 12, padding: '12px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 12px' }}>
             {spectateMode ? 'You\'ve been invited to watch this game as a spectator.' : 'That game has already started. You can watch as a spectator.'}
           </p>
@@ -245,7 +245,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
                 <button
                   key={key}
                   onClick={() => setSort(key)}
-                  style={{ fontSize: 11, padding: '2px 8px', borderRadius: 99, border: sort === key ? 'none' : '0.5px solid var(--color-border-secondary)', background: sort === key ? 'var(--color-text-info)' : 'var(--color-background-tertiary)', color: sort === key ? '#fff' : 'var(--color-text-secondary)', cursor: 'pointer' }}
+                  style={{ fontSize: 11, padding: '2px 8px', borderRadius: 99, border: sort === key ? 'none' : '1px solid var(--color-border-secondary)', background: sort === key ? 'var(--color-text-info)' : 'var(--color-background-tertiary)', color: sort === key ? '#fff' : 'var(--color-text-secondary)', cursor: 'pointer' }}
                 >
                   {label}
                 </button>
@@ -264,12 +264,12 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
         ) : sortedLobbies.length === 0 ? (
           <p role="status" style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0 }}>No open lobbies right now.</p>
         ) : (
-          <div style={{ border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
+          <div style={{ border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
             {sortedLobbies.map((lobby, i) => (
               <button
                 key={lobby.code}
                 onClick={() => pickLobby(lobby.code)}
-                style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 14px', background: code === lobby.code ? 'var(--color-background-selected, var(--color-background-secondary))' : i % 2 === 0 ? 'var(--color-background-secondary)' : 'var(--color-background-primary)', border: 'none', borderTop: i === 0 ? 'none' : '0.5px solid var(--color-border-tertiary)', cursor: 'pointer' }}
+                style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 14px', background: code === lobby.code ? 'var(--color-background-selected, var(--color-background-secondary))' : i % 2 === 0 ? 'var(--color-background-secondary)' : 'var(--color-background-primary)', border: 'none', borderTop: i === 0 ? 'none' : '1px solid var(--color-border-tertiary)', cursor: 'pointer' }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>

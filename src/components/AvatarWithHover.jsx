@@ -41,13 +41,13 @@ export default function AvatarWithHover({ player, onViewProfile }) {
       }}>
       <Trigger aria-label={player.isBot ? undefined : initials(player.name) + ' - Stats for ' + player.name}
         aria-expanded={player.isBot ? undefined : open}
-        style={{ width: 36, height: 36, borderRadius: '50%', background: player.color + '33', border: '0.5px solid ' + player.color + '66', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 500, color: 'var(--color-text-primary)', cursor: player.isBot ? 'default' : 'pointer', userSelect: 'none' }}
+        style={{ width: 36, height: 36, borderRadius: '50%', background: player.color + '33', border: '1px solid ' + player.color + '66', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 500, color: 'var(--color-text-primary)', cursor: player.isBot ? 'default' : 'pointer', userSelect: 'none' }}
         onClick={toggle}
       >
         {initials(player.name)}
       </Trigger>
       {open && !player.isBot && (
-        <div style={{ position: 'absolute', top: 42, left: 0, zIndex: 500, minWidth: 190, maxWidth: 'min(260px, calc(100vw - 32px))', background: 'var(--color-background-primary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', boxShadow: '0 6px 24px rgba(0,0,0,0.22)' }}>
+        <div style={{ position: 'absolute', top: 42, left: 0, zIndex: 500, minWidth: 190, maxWidth: 'min(260px, calc(100vw - 32px))', background: 'var(--color-background-primary)', border: '1px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', boxShadow: '0 6px 24px rgba(0,0,0,0.22)' }}>
           <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)', marginBottom: 6 }}>{player.name}</div>
           <PlayerStatsBlurb stats={stats} favoriteName={profile?.favorite_combatant_name} />
           {onViewProfile && (

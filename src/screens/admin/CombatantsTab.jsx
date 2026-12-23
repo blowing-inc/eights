@@ -47,7 +47,7 @@ export default function CombatantsTab() {
     <>
       {msg && <Notice msg={msg} />}
       <TagMerge />
-      <hr style={{ border: 'none', borderTop: '0.5px solid var(--color-border-tertiary)', margin: '1.5rem 0' }} />
+      <hr style={{ border: 'none', borderTop: '1px solid var(--color-border-tertiary)', margin: '1.5rem 0' }} />
       <div style={{ display: 'flex', gap: 8, marginBottom: '1rem' }}>
         <input
           style={{ ...inp(), margin: 0, flex: 1 }}
@@ -74,7 +74,7 @@ export default function CombatantsTab() {
           const isConfirm = confirmDel === c.id
 
           return (
-            <div key={c.id} style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
+            <div key={c.id} style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
               <div style={{ padding: '10px 14px' }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
                   <div style={{ flex: 1 }}>
@@ -99,7 +99,7 @@ export default function CombatantsTab() {
               </div>
 
               {isEditing && (
-                <div style={{ padding: '0 14px 12px', borderTop: '0.5px solid var(--color-border-tertiary)' }}>
+                <div style={{ padding: '0 14px 12px', borderTop: '1px solid var(--color-border-tertiary)' }}>
                   <input style={{ ...inp(), margin: '10px 0 8px' }} value={editName} onChange={e => setEditName(e.target.value)} placeholder="Name" />
                   <textarea style={{ ...inp(), margin: 0, resize: 'vertical', height: 60, width: '100%' }} value={editBio} onChange={e => setEditBio(e.target.value)} placeholder="Bio (optional)" />
                   <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
@@ -133,7 +133,7 @@ export default function CombatantsTab() {
 
 function Notice({ msg }) {
   return (
-    <div style={{ padding: '8px 12px', background: 'var(--color-background-success)', border: '0.5px solid var(--color-border-success)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem', fontSize: 13, color: 'var(--color-text-success)' }}>
+    <div style={{ padding: '8px 12px', background: 'var(--color-background-success)', border: '1px solid var(--color-border-success)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem', fontSize: 13, color: 'var(--color-text-success)' }}>
       {msg}
     </div>
   )

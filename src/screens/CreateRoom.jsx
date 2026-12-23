@@ -10,7 +10,7 @@ import { defaultBracketSettings, normalizeBracketSettings } from '../bracketRule
 
 function SettingRow({ label, description, value, onToggle, indented }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '0.5px solid var(--color-border-tertiary)', paddingLeft: indented ? 16 : 0 }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid var(--color-border-tertiary)', paddingLeft: indented ? 16 : 0 }}>
       <div>
         <div style={{ fontSize: 14, color: 'var(--color-text-primary)' }}>{label}</div>
         <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 1 }}>{description}</div>
@@ -22,17 +22,17 @@ function SettingRow({ label, description, value, onToggle, indented }) {
 
 function RosterSizeRow({ value, onChange }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid var(--color-border-tertiary)' }}>
       <div>
         <div style={{ fontSize: 14, color: 'var(--color-text-primary)' }}>Roster size</div>
         <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 1 }}>Combatants each player drafts</div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, marginLeft: 16 }}>
         <button onClick={() => onChange(Math.max(3, value - 1))} disabled={value <= 3}
-          style={{ width: 28, height: 28, borderRadius: '50%', border: '0.5px solid var(--color-border-tertiary)', background: 'var(--color-background-tertiary)', color: 'var(--color-text-primary)', fontSize: 16, cursor: value <= 3 ? 'default' : 'pointer', opacity: value <= 3 ? 0.35 : 1, lineHeight: 1 }}>−</button>
+          style={{ width: 28, height: 28, borderRadius: '50%', border: '1px solid var(--color-border-tertiary)', background: 'var(--color-background-tertiary)', color: 'var(--color-text-primary)', fontSize: 16, cursor: value <= 3 ? 'default' : 'pointer', opacity: value <= 3 ? 0.35 : 1, lineHeight: 1 }}>−</button>
         <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)', minWidth: 18, textAlign: 'center' }}>{value}</span>
         <button onClick={() => onChange(Math.min(12, value + 1))} disabled={value >= 12}
-          style={{ width: 28, height: 28, borderRadius: '50%', border: '0.5px solid var(--color-border-tertiary)', background: 'var(--color-background-tertiary)', color: 'var(--color-text-primary)', fontSize: 16, cursor: value >= 12 ? 'default' : 'pointer', opacity: value >= 12 ? 0.35 : 1, lineHeight: 1 }}>+</button>
+          style={{ width: 28, height: 28, borderRadius: '50%', border: '1px solid var(--color-border-tertiary)', background: 'var(--color-background-tertiary)', color: 'var(--color-text-primary)', fontSize: 16, cursor: value >= 12 ? 'default' : 'pointer', opacity: value >= 12 ? 0.35 : 1, lineHeight: 1 }}>+</button>
       </div>
     </div>
   )
@@ -250,7 +250,7 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
         {settings.arenaMode === 'single' && (
           <div>
             {selectedArenaSnapshot ? (
-              <div style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px' }}>
+              <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)' }}>{selectedArenaSnapshot.name}</div>
@@ -284,17 +284,17 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
                     {arenas.length === 0 ? 'No arenas yet — create one in The Workshop first.' : 'No arenas match your search.'}
                   </p>
                 ) : (
-                  <div style={{ border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden', maxHeight: 240, overflowY: 'auto' }}>
+                  <div style={{ border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden', maxHeight: 240, overflowY: 'auto' }}>
                     {filteredArenas.map((arena, i) => (
                       <button
                         key={arena.id}
                         onClick={() => pickArena(arena)}
-                        style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 14px', background: i % 2 === 0 ? 'var(--color-background-secondary)' : 'var(--color-background-primary)', border: 'none', borderTop: i === 0 ? 'none' : '0.5px solid var(--color-border-tertiary)', cursor: 'pointer' }}
+                        style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 14px', background: i % 2 === 0 ? 'var(--color-background-secondary)' : 'var(--color-background-primary)', border: 'none', borderTop: i === 0 ? 'none' : '1px solid var(--color-border-tertiary)', cursor: 'pointer' }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)' }}>{arena.name}</span>
                           {arena.status === 'stashed' && (
-                            <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>stashed</span>
+                            <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>stashed</span>
                           )}
                         </div>
                         {arena.bio && (
@@ -339,7 +339,7 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
         {settings.arenaMode === 'playlist' && (
           <div>
             {selectedPlaylist ? (
-              <div style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px' }}>
+              <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)' }}>{selectedPlaylist.name}</div>
@@ -363,17 +363,17 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
                     {playlists.length === 0 ? 'No playlists yet — create one in The Workshop first.' : 'No playlists match your search.'}
                   </p>
                 ) : (
-                  <div style={{ border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden', maxHeight: 240, overflowY: 'auto' }}>
+                  <div style={{ border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden', maxHeight: 240, overflowY: 'auto' }}>
                     {filteredPlaylists.map((playlist, i) => (
                       <button
                         key={playlist.id}
                         onClick={() => pickPlaylist(playlist)}
-                        style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 14px', background: i % 2 === 0 ? 'var(--color-background-secondary)' : 'var(--color-background-primary)', border: 'none', borderTop: i === 0 ? 'none' : '0.5px solid var(--color-border-tertiary)', cursor: 'pointer' }}
+                        style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 14px', background: i % 2 === 0 ? 'var(--color-background-secondary)' : 'var(--color-background-primary)', border: 'none', borderTop: i === 0 ? 'none' : '1px solid var(--color-border-tertiary)', cursor: 'pointer' }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)' }}>{playlist.name}</span>
                           {playlist.status === 'stashed' && (
-                            <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>stashed</span>
+                            <span style={{ fontSize: 10, padding: '1px 7px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)' }}>stashed</span>
                           )}
                         </div>
                       </button>

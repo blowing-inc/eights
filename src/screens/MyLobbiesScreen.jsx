@@ -35,16 +35,16 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
           ? '1.5px solid var(--color-border-warning)'
           : isMyTurn
             ? '1.5px solid var(--color-border-info)'
-            : '0.5px solid var(--color-border-tertiary)'
+            : '1px solid var(--color-border-tertiary)'
 
         return (
-          <div key={isInvite ? `inv-${r.invitation.id}` : r.id} style={{ padding: '14px 16px', background: 'var(--color-background-secondary)', border: borderStyle, borderRadius: 'var(--border-radius-lg)', marginBottom: 12 }}>
+          <div key={isInvite ? `inv-${r.invitation.id}` : r.id} style={{ padding: '14px 16px', background: 'var(--surface-card)', border: borderStyle, borderRadius: 'var(--border-radius-lg)', marginBottom: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 18, fontWeight: 500, letterSpacing: 2, color: 'var(--color-text-primary)' }}>{r.code}</span>
                 {isBracket(r) && <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Brackets</span>}
                 {isInvite && (
-                  <span style={{ fontSize: 11, color: 'var(--color-text-warning)', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', padding: '2px 7px', borderRadius: 99 }}>Invited</span>
+                  <span style={{ fontSize: 11, color: 'var(--color-text-warning)', background: 'var(--color-background-warning)', border: '1px solid var(--color-border-warning)', padding: '2px 7px', borderRadius: 99 }}>Invited</span>
                 )}
                 {!isInvite && <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>{phaseLabel}</span>}
               </div>

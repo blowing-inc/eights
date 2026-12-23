@@ -93,7 +93,7 @@ export default function AdminScreen({ onBack, tab, onTab }) {
 
   return (
     <Screen title="Admin" onBack={onBack}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 0, marginBottom: '1.25rem', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 0, marginBottom: '1.25rem', borderBottom: '1px solid var(--color-border-tertiary)' }}>
         {TABS.map(t => (
           <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => { if (tab !== t) onTab(t) }}
             style={{

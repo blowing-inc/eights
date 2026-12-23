@@ -111,13 +111,13 @@ export default function HelpModal({ onClose }) {
         style={{ background: 'var(--color-background-primary)', width: '100%', maxHeight: '85dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
       >
         {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px 12px', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px 12px', borderBottom: '1px solid var(--color-border-tertiary)' }}>
           <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--color-text-primary)' }}>How to play</span>
           <button aria-label="Close help" onClick={onClose} style={{ background: 'transparent', border: 'none', fontSize: 20, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '0 4px', lineHeight: 1 }}><X /></button>
         </div>
 
         {/* Section tabs */}
-        <div className="help-tabs" style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '10px 16px', borderBottom: '0.5px solid var(--color-border-tertiary)', flexShrink: 0 }}>
+        <div className="help-tabs" style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '10px 16px', borderBottom: '1px solid var(--color-border-tertiary)', flexShrink: 0 }}>
           {SECTIONS.map((sec, i) => (
             <button
               key={i}
@@ -125,7 +125,7 @@ export default function HelpModal({ onClose }) {
               aria-current={i === section ? 'step' : undefined}
               onClick={() => setSection(i)}
               style={{
-                whiteSpace: 'nowrap', fontSize: 12, padding: '4px 10px', borderRadius: 99, border: '0.5px solid', cursor: 'pointer', flexShrink: 0,
+                whiteSpace: 'nowrap', fontSize: 12, padding: '4px 10px', borderRadius: 99, border: '1px solid', cursor: 'pointer', flexShrink: 0,
                 background:   i === section ? 'var(--color-background-info)' : 'transparent',
                 color:        i === section ? 'var(--color-text-info)'       : 'var(--color-text-secondary)',
                 borderColor:  i === section ? 'var(--color-border-info)'     : 'var(--color-border-tertiary)',
@@ -145,7 +145,7 @@ export default function HelpModal({ onClose }) {
         </div>
 
         {/* Prev / Next */}
-        <div style={{ display: 'flex', gap: 8, padding: '12px 16px', borderTop: '0.5px solid var(--color-border-tertiary)', flexShrink: 0 }}>
+        <div style={{ display: 'flex', gap: 8, padding: '12px 16px', borderTop: '1px solid var(--color-border-tertiary)', flexShrink: 0 }}>
           <button
             onClick={() => setSection(i => i - 1)}
             disabled={section === 0}

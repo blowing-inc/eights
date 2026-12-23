@@ -387,7 +387,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
               />
             )
           : isSeriesOwner && (
-              <div style={{ marginBottom: 12, padding: '12px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
+              <div style={{ marginBottom: 12, padding: '12px 14px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-md)', border: '1px solid var(--color-border-tertiary)' }}>
                 <div style={{ ...sectionTitle, marginBottom: 8 }}>Best combatant of the series (optional)</div>
                 {seriesChain
                   ? <button
@@ -417,7 +417,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                 />
               )
             : isSeriesOwner && seriesChain && seriesEvolutionNominees.length > 0 && (
-                <div style={{ marginBottom: 12, padding: '12px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
+                <div style={{ marginBottom: 12, padding: '12px 14px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-md)', border: '1px solid var(--color-border-tertiary)' }}>
                   <div style={{ ...sectionTitle, marginBottom: 8 }}>Best evolution (optional)</div>
                   <button
                     onClick={() => startSeriesVote('best_evolution')}
@@ -464,7 +464,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
             const done = p.isBot || (room.combatants[p.id] || []).length === rosterSize
             return (
               <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--color-background-secondary)', borderRadius: confirmKick === p.id ? 'var(--border-radius-md) var(--border-radius-md) 0 0' : 'var(--border-radius-md)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--surface-card)', borderRadius: confirmKick === p.id ? 'var(--border-radius-md) var(--border-radius-md) 0 0' : 'var(--border-radius-md)' }}>
                   <AvatarWithHover player={p} onViewProfile={null} />
                   <span style={{ color: 'var(--color-text-primary)', fontSize: 14 }}>{p.name}</span>
                   {p.isBot && <Pill>bot</Pill>}
@@ -481,8 +481,8 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                   )}
                 </div>
                 {isHost && confirmKick === p.id && (
-                  <div style={{ display: 'flex', gap: 0, background: 'var(--color-background-danger)', border: '0.5px solid var(--color-border-danger)', borderTop: 'none', borderRadius: '0 0 var(--border-radius-md) var(--border-radius-md)', overflow: 'hidden' }}>
-                    <button onClick={() => kickPlayer(p.id)} style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', borderRight: '0.5px solid var(--color-border-danger)', fontSize: 13, color: 'var(--color-text-danger)', cursor: 'pointer' }}>Yes, remove</button>
+                  <div style={{ display: 'flex', gap: 0, background: 'var(--color-background-danger)', border: '1px solid var(--color-border-danger)', borderTop: 'none', borderRadius: '0 0 var(--border-radius-md) var(--border-radius-md)', overflow: 'hidden' }}>
+                    <button onClick={() => kickPlayer(p.id)} style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', borderRight: '1px solid var(--color-border-danger)', fontSize: 13, color: 'var(--color-text-danger)', cursor: 'pointer' }}>Yes, remove</button>
                     <button onClick={() => setConfirmKick(null)} style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', fontSize: 13, color: 'var(--color-text-secondary)', cursor: 'pointer' }}>Never mind</button>
                   </div>
                 )}
@@ -492,7 +492,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         </div>
         <OwnCombatants room={room} playerId={playerId} onDraw={onDraw} open />
         {canForce && (
-          <div style={{ padding: '12px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
+          <div style={{ padding: '12px 14px', background: 'var(--color-background-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
             <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: '0 0 4px' }}>
               {readyCount} of {realPlayers.length} players are ready. Players who haven't submitted will sit out — their slots won't appear in any round.
             </p>
@@ -548,7 +548,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
       )}
 
       {myPrevWinners.length > 0 && (
-        <div style={{ marginBottom: '1.5rem', padding: '12px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
+        <div style={{ marginBottom: '1.5rem', padding: '12px 14px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-md)', border: '1px solid var(--color-border-tertiary)' }}>
           <div style={{ ...sectionTitle, marginBottom: 8 }}>Champions from last game</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {myPrevWinners.map(w => {
@@ -585,7 +585,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         const canStashSlot        = !isGuest && !!names[i].trim() && !isLinkedToPublished && !isPrevWinnerSlot
 
         return (
-          <div key={i} style={{ marginBottom: 16, padding: '12px 14px', background: isPrevWinnerSlot ? 'var(--color-background-success)' : 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: (isDuplicate || isConflict) ? '1.5px solid var(--color-border-danger)' : isPrevWinnerSlot ? '1.5px solid var(--color-border-success)' : '0.5px solid var(--color-border-tertiary)' }}>
+          <div key={i} style={{ marginBottom: 16, padding: '12px 14px', background: isPrevWinnerSlot ? 'var(--color-background-success)' : 'var(--surface-card)', borderRadius: 'var(--border-radius-md)', border: (isDuplicate || isConflict) ? '1.5px solid var(--color-border-danger)' : isPrevWinnerSlot ? '1.5px solid var(--color-border-success)' : '1px solid var(--color-border-tertiary)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <span style={{ fontSize: 13, color: 'var(--color-text-secondary)', minWidth: 20 }}>#{i + 1}</span>
               <FighterAutocomplete
@@ -610,13 +610,13 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                 stashedItems={stashedCombatants}
               />
               {isPrevWinnerSlot && globalIds[i] && (
-                <CombatantStatsPill globalId={globalIds[i]} label="🏆 champion" pillStyle={{ background: 'var(--color-background-success)', color: 'var(--color-text-success)', border: '0.5px solid var(--color-border-success)' }} />
+                <CombatantStatsPill globalId={globalIds[i]} label="🏆 champion" pillStyle={{ background: 'var(--color-background-success)', color: 'var(--color-text-success)', border: '1px solid var(--color-border-success)' }} />
               )}
               {isPrevWinnerSlot && !globalIds[i] && (
-                <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-success)', color: 'var(--color-text-success)', borderRadius: 99, border: '0.5px solid var(--color-border-success)', whiteSpace: 'nowrap', flexShrink: 0 }}>🏆 champion</span>
+                <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-success)', color: 'var(--color-text-success)', borderRadius: 99, border: '1px solid var(--color-border-success)', whiteSpace: 'nowrap', flexShrink: 0 }}>🏆 champion</span>
               )}
               {!isPrevWinnerSlot && globalIds[i] && (
-                <CombatantStatsPill globalId={globalIds[i]} label="↩ loaded" pillStyle={{ background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '0.5px solid var(--color-border-info)' }} tooltip="Pulled from an existing record — name and bio are pre-filled from their history." />
+                <CombatantStatsPill globalId={globalIds[i]} label="↩ loaded" pillStyle={{ background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '1px solid var(--color-border-info)' }} tooltip="Pulled from an existing record — name and bio are pre-filled from their history." />
               )}
               {names[i].trim() && (
                 <button
@@ -642,7 +642,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                 onHold: drawing => heldPortraits.hold(playerId, draftSlot(room.id, i), { ...drawing, base: held[i] ? held[i].base : slotRecords[i] }) }} />}
 
             {confirmClearFor === i && (
-              <div style={{ marginTop: 8, padding: '8px 10px', background: 'var(--color-background-primary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
+              <div style={{ marginTop: 8, padding: '8px 10px', background: 'var(--color-background-primary)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
                 <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginBottom: 6 }}>{held[i] ? 'Clear this slot and its drawing?' : 'Clear this slot?'}</div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {canStashSlot && (
@@ -670,7 +670,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                 {trap ? (
                   // Trap is set — show label + clear button
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontSize: 12, padding: '3px 8px', background: 'var(--color-background-danger)', color: 'var(--color-text-danger)', border: '0.5px solid var(--color-border-danger)', borderRadius: 99 }}>
+                    <span style={{ fontSize: 12, padding: '3px 8px', background: 'var(--color-background-danger)', color: 'var(--color-text-danger)', border: '1px solid var(--color-border-danger)', borderRadius: 99 }}>
                       🪤 trapping {trap.targetName} ({trap.targetOwnerName})
                     </span>
                     <button
@@ -691,7 +691,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
 
                 {/* Trap target picker */}
                 {trapPickerOpen && !trap && (
-                  <div style={{ marginTop: 8, padding: '10px 12px', background: 'var(--color-background-primary)', border: '0.5px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)' }}>
+                  <div style={{ marginTop: 8, padding: '10px 12px', background: 'var(--color-background-primary)', border: '1px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)' }}>
                     <div style={{ ...sectionTitle, marginBottom: 8, color: 'var(--color-text-danger)' }}>
                       Choose your target
                     </div>
@@ -705,7 +705,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                             setTraps(t)
                             setTrapPickerFor(null)
                           }}
-                          style={{ textAlign: 'left', padding: '8px 10px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', cursor: 'pointer' }}
+                          style={{ textAlign: 'left', padding: '8px 10px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', cursor: 'pointer' }}
                         >
                           <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)' }}>{w.name}</span>
                           <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginLeft: 8 }}>by {w.ownerName}</span>
@@ -721,7 +721,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         )
       })}
       {hasDuplicates && (
-        <div style={{ marginBottom: 12, padding: '10px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
+        <div style={{ marginBottom: 12, padding: '10px 14px', background: 'var(--color-background-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
           <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: 0 }}>
             Each combatant must be unique. Remove the duplicate{duplicateNames.size + duplicateIds.size > 1 ? 's' : ''} before locking in.
           </p>
@@ -738,7 +738,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
           ? "Reserved as another player's returning champion"
           : 'Already taken by another player in this game'
         return (
-          <div role="alert" style={{ marginBottom: 12, padding: '10px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
+          <div role="alert" style={{ marginBottom: 12, padding: '10px 14px', background: 'var(--color-background-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
             <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: 0 }}>
               {conflictNames.length > 0
                 ? `${prefix}: ${conflictNames.join(', ')}. Swap ${conflictNames.length > 1 ? 'those slots' : 'that slot'} before locking in.`

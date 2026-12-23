@@ -50,7 +50,7 @@ export default function PlayersScreen({ playerId, onBack, onViewPlayer }) {
       {!loading && items.length === 0 && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>No players found.</p>}
       {!loading && items.map(u => (
         <button key={u.id} onClick={() => onViewPlayer(u.id)}
-          style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', background: u.id === playerId ? 'var(--color-background-info)' : 'var(--color-background-secondary)', border: u.id === playerId ? '0.5px solid var(--color-border-info)' : '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8, cursor: 'pointer' }}>
+          style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', background: u.id === playerId ? 'var(--color-background-info)' : 'var(--surface-card)', border: u.id === playerId ? '1px solid var(--color-border-info)' : '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8, cursor: 'pointer' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>
               {u.username}{u.id === playerId ? ' (you)' : ''}

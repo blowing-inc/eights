@@ -4,7 +4,7 @@ export function inp(extra) {
   return {
     display: 'block', width: '100%', padding: '10px 12px', fontSize: 16,
     background: 'var(--color-background-secondary)', color: 'var(--color-text-primary)',
-    border: '0.5px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)',
+    border: '1px solid var(--color-border-primary)', borderRadius: 'var(--border-radius-md)',
     boxSizing: 'border-box', margin: '4px 0 12px',
     ...extra
   }
@@ -18,8 +18,8 @@ export const sectionTitle = { fontSize: 'var(--text-md)', fontWeight: 600, color
 export function btn(variant) {
   const base = { display: 'block', width: '100%', padding: '11px 16px', fontSize: 15, fontFamily: 'var(--font-sans)', borderRadius: 'var(--border-radius-md)', cursor: 'pointer', textAlign: 'center', fontWeight: 400, transition: 'opacity 0.15s' }
   if (variant === 'primary') return { ...base, background: 'var(--color-text-primary)', color: 'var(--color-background-primary)', border: 'none' }
-  if (variant === 'ghost')   return { ...base, background: 'transparent', color: 'var(--color-text-secondary)', border: '0.5px solid var(--color-border-secondary)', width: 'auto' }
-  return { ...base, background: 'var(--color-background-secondary)', color: 'var(--color-text-primary)', border: '0.5px solid var(--color-border-secondary)' }
+  if (variant === 'ghost')   return { ...base, background: 'transparent', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-secondary)', width: 'auto' }
+  return { ...base, background: 'var(--surface-card)', color: 'var(--color-text-primary)', border: '1px solid var(--color-border-secondary)' }
 }
 
 // Active/inactive toggle used in sort bars, view toggles, and filter tabs.

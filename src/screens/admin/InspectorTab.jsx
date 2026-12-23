@@ -66,7 +66,7 @@ export default function InspectorTab() {
       {notFound && <p style={{ color: 'var(--color-text-danger)', fontSize: 13 }}>Room not found.</p>}
 
       {room && (
-        <div style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
+        <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
           <div style={{ padding: '10px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
               <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)', letterSpacing: 2, marginRight: 8 }}>{room.code}</span>
@@ -86,7 +86,7 @@ export default function InspectorTab() {
           </div>
 
           {expanded && (
-            <pre style={{ margin: 0, padding: '12px 14px', background: 'var(--color-background-primary)', borderTop: '0.5px solid var(--color-border-tertiary)', fontSize: 11, color: 'var(--color-text-secondary)', overflowX: 'auto', maxHeight: 400, overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+            <pre style={{ margin: 0, padding: '12px 14px', background: 'var(--color-background-primary)', borderTop: '1px solid var(--color-border-tertiary)', fontSize: 11, color: 'var(--color-text-secondary)', overflowX: 'auto', maxHeight: 400, overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
               {JSON.stringify(room, null, 2)}
             </pre>
           )}
@@ -94,14 +94,14 @@ export default function InspectorTab() {
       )}
 
       {/* Data export */}
-      <div style={{ borderTop: '0.5px solid var(--color-border-tertiary)', marginTop: '2rem', paddingTop: '1.5rem' }}>
+      <div style={{ borderTop: '1px solid var(--color-border-tertiary)', marginTop: '2rem', paddingTop: '1.5rem' }}>
         <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 4px' }}>Full data export</p>
         <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
           Downloads all rooms, combatants, and users as a single JSON file. PINs are not included.
         </p>
         {exportMsg && (
           <div role={exportFailed ? 'alert' : 'status'} style={{ padding: '8px 12px', borderRadius: 'var(--border-radius-md)', marginBottom: 12, fontSize: 13,
-            background: `var(--color-background-${exportFailed ? 'danger' : 'success'})`, border: `0.5px solid var(--color-border-${exportFailed ? 'danger' : 'success'})`, color: `var(--color-text-${exportFailed ? 'danger' : 'success'})` }}>
+            background: `var(--color-background-${exportFailed ? 'danger' : 'success'})`, border: `1px solid var(--color-border-${exportFailed ? 'danger' : 'success'})`, color: `var(--color-text-${exportFailed ? 'danger' : 'success'})` }}>
             {exportMsg}
           </div>
         )}

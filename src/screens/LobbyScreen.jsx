@@ -31,7 +31,7 @@ function ToneSection({ isHost, toneEnabled, toneTags, tonePremise, seasonTone, o
         )}
       </div>
       {toneEnabled && (
-        <div style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           {isHost ? (
             <>
               <div>
@@ -55,7 +55,7 @@ function ToneSection({ isHost, toneEnabled, toneTags, tonePremise, seasonTone, o
               {toneTags.length > 0 && (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {toneTags.map(t => (
-                    <span key={t} style={{ fontSize: 12, padding: '2px 8px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-secondary)' }}>{t}</span>
+                    <span key={t} style={{ fontSize: 12, padding: '2px 8px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-secondary)' }}>{t}</span>
                   ))}
                 </div>
               )}
@@ -67,10 +67,10 @@ function ToneSection({ isHost, toneEnabled, toneTags, tonePremise, seasonTone, o
         </div>
       )}
       {!toneEnabled && seasonTone && !isHost && (
-        <div style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px' }}>
+        <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px' }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: seasonTone.premise ? 6 : 0 }}>
             {(seasonTone.tags || []).map(t => (
-              <span key={t} style={{ fontSize: 12, padding: '2px 8px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-secondary)' }}>{t}</span>
+              <span key={t} style={{ fontSize: 12, padding: '2px 8px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-secondary)' }}>{t}</span>
             ))}
           </div>
           {seasonTone.premise && (
@@ -97,7 +97,7 @@ function ArenaModeDisplay({ settings }) {
   return (
     <div style={{ marginBottom: '1.5rem' }}>
       <h3 style={{ ...sectionTitle, margin: '0 0 8px' }}>Arena</h3>
-      <div style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px' }}>
+      <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '10px 14px' }}>
         {arenaMode === 'single' && arenaConfig?.arenaSnapshot && (
           <>
             <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)' }}>
@@ -295,7 +295,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   return (
     <Screen title={`Room ${room.code}`} onBack={onBack} right={<SpectatorList spectators={room.spectators} />}>
       <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, margin: '0 0 1rem' }}>Share this code with your friends</p>
-      <div style={{ textAlign: 'center', fontSize: 52, fontWeight: 500, letterSpacing: 8, color: 'var(--color-text-primary)', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', padding: '1.5rem', marginBottom: '0.75rem' }}>{room.code}</div>
+      <div style={{ textAlign: 'center', fontSize: 52, fontWeight: 500, letterSpacing: 8, color: 'var(--color-text-primary)', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-lg)', padding: '1.5rem', marginBottom: '0.75rem' }}>{room.code}</div>
       <ShareLinkButton code={room.code} />
       {room.settings?.spectatorsAllowed !== false && <ShareLinkButton code={room.code} spectate style={{ marginTop: -8 }} />}
 
@@ -306,10 +306,10 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
         {/* Joined players */}
         {room.players.map(p => (
           <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--color-background-secondary)', borderRadius: confirmKick === p.id ? 'var(--border-radius-md) var(--border-radius-md) 0 0' : 'var(--border-radius-md)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--surface-card)', borderRadius: confirmKick === p.id ? 'var(--border-radius-md) var(--border-radius-md) 0 0' : 'var(--border-radius-md)' }}>
               <AvatarWithHover player={p} onViewProfile={!p.isBot ? onViewPlayer : null} />
               <span style={{ color: 'var(--color-text-primary)', fontSize: 15 }}>{p.name}</span>
-              {p.id === room.host && <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--color-text-tertiary)', background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-tertiary)', padding: '2px 6px', borderRadius: 99 }}>host</span>}
+              {p.id === room.host && <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--color-text-tertiary)', background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-tertiary)', padding: '2px 6px', borderRadius: 99 }}>host</span>}
               {isHost && p.id !== room.host && p.id !== confirmKick && (
                 <button
                   onClick={() => setConfirmKick(p.id)}
@@ -322,8 +322,8 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
               )}
             </div>
             {isHost && confirmKick === p.id && (
-              <div style={{ display: 'flex', gap: 0, background: 'var(--color-background-danger)', border: '0.5px solid var(--color-border-danger)', borderTop: 'none', borderRadius: '0 0 var(--border-radius-md) var(--border-radius-md)', overflow: 'hidden' }}>
-                <button onClick={() => kickPlayer(p.id)} style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', borderRight: '0.5px solid var(--color-border-danger)', fontSize: 13, color: 'var(--color-text-danger)', cursor: 'pointer' }}>Yes, remove</button>
+              <div style={{ display: 'flex', gap: 0, background: 'var(--color-background-danger)', border: '1px solid var(--color-border-danger)', borderTop: 'none', borderRadius: '0 0 var(--border-radius-md) var(--border-radius-md)', overflow: 'hidden' }}>
+                <button onClick={() => kickPlayer(p.id)} style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', borderRight: '1px solid var(--color-border-danger)', fontSize: 13, color: 'var(--color-text-danger)', cursor: 'pointer' }}>Yes, remove</button>
                 <button onClick={() => setConfirmKick(null)} style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', fontSize: 13, color: 'var(--color-text-secondary)', cursor: 'pointer' }}>Never mind</button>
               </div>
             )}
@@ -333,10 +333,10 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
         {/* Pending invitees (host view) */}
         {isHost && pendingInvitees.map(inv => (
           <div key={inv.id} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: cancelInviteId === inv.id ? 'var(--border-radius-md) var(--border-radius-md) 0 0' : 'var(--border-radius-md)', opacity: 0.75 }}>
-              <span style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-tertiary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, flexShrink: 0 }}>⏳</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: cancelInviteId === inv.id ? 'var(--border-radius-md) var(--border-radius-md) 0 0' : 'var(--border-radius-md)', opacity: 0.75 }}>
+              <span style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-tertiary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, flexShrink: 0 }}>⏳</span>
               <span style={{ color: 'var(--color-text-primary)', fontSize: 15 }}>{inv.invitee_name}</span>
-              <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)', background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-tertiary)', padding: '2px 6px', borderRadius: 99 }}>invited</span>
+              <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)', background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-tertiary)', padding: '2px 6px', borderRadius: 99 }}>invited</span>
               {cancelInviteId !== inv.id && (
                 <button
                   onClick={() => setCancelInviteId(inv.id)}
@@ -349,8 +349,8 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
               )}
             </div>
             {cancelInviteId === inv.id && (
-              <div style={{ display: 'flex', gap: 0, background: 'var(--color-background-danger)', border: '0.5px solid var(--color-border-danger)', borderTop: 'none', borderRadius: '0 0 var(--border-radius-md) var(--border-radius-md)', overflow: 'hidden' }}>
-                <button onClick={() => cancelInvite(inv.id)} style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', borderRight: '0.5px solid var(--color-border-danger)', fontSize: 13, color: 'var(--color-text-danger)', cursor: 'pointer' }}>Yes, cancel</button>
+              <div style={{ display: 'flex', gap: 0, background: 'var(--color-background-danger)', border: '1px solid var(--color-border-danger)', borderTop: 'none', borderRadius: '0 0 var(--border-radius-md) var(--border-radius-md)', overflow: 'hidden' }}>
+                <button onClick={() => cancelInvite(inv.id)} style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', borderRight: '1px solid var(--color-border-danger)', fontSize: 13, color: 'var(--color-text-danger)', cursor: 'pointer' }}>Yes, cancel</button>
                 <button onClick={() => setCancelInviteId(null)} style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', fontSize: 13, color: 'var(--color-text-secondary)', cursor: 'pointer' }}>Never mind</button>
               </div>
             )}
@@ -361,20 +361,20 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
         {isHost && !inviteOpen && (
           <button
             onClick={() => setInviteOpen(true)}
-            style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'transparent', border: '0.5px dashed var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', color: 'var(--color-text-tertiary)', fontSize: 13, cursor: 'pointer', textAlign: 'left' }}
+            style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'transparent', border: '1px dashed var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', color: 'var(--color-text-tertiary)', fontSize: 13, cursor: 'pointer', textAlign: 'left' }}
           >
             <span style={{ fontSize: 16, lineHeight: 1 }}>+</span> Invite a player
           </button>
         )}
         {isHost && inviteOpen && (
-          <div style={{ border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 0, borderBottom: inviteResults.length > 0 || inviteSearching ? '0.5px solid var(--color-border-tertiary)' : 'none' }}>
+          <div style={{ border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 0, borderBottom: inviteResults.length > 0 || inviteSearching ? '1px solid var(--color-border-tertiary)' : 'none' }}>
               <input
                 ref={inviteInputRef}
                 value={inviteQuery}
                 onChange={e => setInviteQuery(e.target.value)}
                 placeholder="Search by username…"
-                style={{ flex: 1, padding: '10px 14px', background: 'var(--color-background-secondary)', border: 'none', outlineOffset: -3, minWidth: 0, color: 'var(--color-text-primary)' }}
+                style={{ flex: 1, padding: '10px 14px', background: 'var(--surface-card)', border: 'none', outlineOffset: -3, minWidth: 0, color: 'var(--color-text-primary)' }}
               />
               <button
                 onClick={closeInvitePanel}
@@ -384,12 +384,12 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
               </button>
             </div>
             {inviteSearching && (
-              <div style={{ padding: '10px 14px', fontSize: 13, color: 'var(--color-text-tertiary)', background: 'var(--color-background-secondary)' }}>
+              <div style={{ padding: '10px 14px', fontSize: 13, color: 'var(--color-text-tertiary)', background: 'var(--surface-card)' }}>
                 Searching…
               </div>
             )}
             {!inviteSearching && inviteQuery.trim() && inviteResults.length === 0 && (
-              <div style={{ padding: '10px 14px', fontSize: 13, color: 'var(--color-text-tertiary)', background: 'var(--color-background-secondary)' }}>
+              <div style={{ padding: '10px 14px', fontSize: 13, color: 'var(--color-text-tertiary)', background: 'var(--surface-card)' }}>
                 No registered players found
               </div>
             )}
@@ -398,7 +398,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
                 key={user.id}
                 onClick={() => sendInvite(user)}
                 disabled={inviteSending === user.id}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', padding: '10px 14px', background: 'var(--color-background-secondary)', border: 'none', borderTop: '0.5px solid var(--color-border-tertiary)', fontSize: 14, color: inviteSending === user.id ? 'var(--color-text-tertiary)' : 'var(--color-text-primary)', cursor: inviteSending === user.id ? 'default' : 'pointer', textAlign: 'left' }}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', padding: '10px 14px', background: 'var(--surface-card)', border: 'none', borderTop: '1px solid var(--color-border-tertiary)', fontSize: 14, color: inviteSending === user.id ? 'var(--color-text-tertiary)' : 'var(--color-text-primary)', cursor: inviteSending === user.id ? 'default' : 'pointer', textAlign: 'left' }}
               >
                 <span>{user.username}</span>
                 <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>
@@ -433,7 +433,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
         <>
           {/* Guest-host confirmation gate */}
           {guestStartPrompt === 'confirming' ? (
-            <div style={{ padding: '12px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', marginBottom: 10 }}>
+            <div style={{ padding: '12px 14px', background: 'var(--color-background-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', marginBottom: 10 }}>
               <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: '0 0 10px' }}>
                 You're hosting as a guest. Return in this browser, or transfer the game before leaving. A participating Super Host can step in after 60 seconds away.
               </p>

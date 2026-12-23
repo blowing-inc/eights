@@ -90,12 +90,12 @@ function UserPill({ currentUser, isGuest, effectiveName, onLogout, onLogin }) {
       }}>
       <button type="button" aria-expanded={open}
         onClick={e => { e.stopPropagation(); setOpen(o => !o) }}
-        style={{ fontSize: 14, padding: '6px 12px', borderRadius: 99, background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', color: 'var(--color-text-primary)', cursor: 'pointer', userSelect: 'none' }}
+        style={{ fontSize: 14, padding: '6px 12px', borderRadius: 99, background: 'var(--color-background-secondary)', border: '1px solid var(--color-border-tertiary)', color: 'var(--color-text-primary)', cursor: 'pointer', userSelect: 'none' }}
       >
         {label}
       </button>
       {open && (
-        <div style={{ position: 'absolute', right: 0, top: 'calc(100% + 4px)', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '4px 0', width: 240, boxShadow: '0 4px 16px rgba(0,0,0,0.18)' }}>
+        <div style={{ position: 'absolute', right: 0, top: 'calc(100% + 4px)', background: 'var(--color-background-secondary)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '4px 0', width: 240, boxShadow: '0 4px 16px rgba(0,0,0,0.18)' }}>
           <MotionSetting />
           {isGuest ? (
             <button onClick={onLogin} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 14px', fontSize: 13, background: 'transparent', border: 'none', color: 'var(--color-text-primary)', cursor: 'pointer' }}>

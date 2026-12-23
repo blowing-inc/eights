@@ -13,7 +13,7 @@ export default function TagChips({ tags = [], onRemove, onFilter }) {
             display: 'inline-flex', alignItems: 'center', gap: 2,
             padding: '2px 7px',
             background: 'var(--color-background-tertiary)',
-            border: '0.5px solid var(--color-border-tertiary)',
+            border: '1px solid var(--color-border-tertiary)',
             borderRadius: 99,
             fontSize: 11,
             color: 'var(--color-text-secondary)',

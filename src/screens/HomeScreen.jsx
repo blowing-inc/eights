@@ -30,7 +30,7 @@ function HomeTicker() {
   // returns it to the start when it begins moving again.
   const still = { tabIndex: 0, role: 'region', 'aria-label': 'Ticker' }
   return (
-    <div key={isScrolling} className="ticker-window" {...(!isScrolling && still)} style={{ width: '100%', overflowX: isScrolling ? 'hidden' : 'auto', overflowY: 'hidden', borderRadius: 'var(--border-radius-md)', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', padding: '7px 0' }}>
+    <div key={isScrolling} className="ticker-window" {...(!isScrolling && still)} style={{ width: '100%', overflowX: isScrolling ? 'hidden' : 'auto', overflowY: 'hidden', borderRadius: 'var(--border-radius-md)', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', padding: '7px 0' }}>
       <style>{`@keyframes eights-ticker { from { transform: translateX(0) } to { transform: translateX(-50%) } }`}</style>
       <div className="home-ticker" style={{ display: 'inline-flex', whiteSpace: 'nowrap', ...(isScrolling && { willChange: 'transform', animation: `eights-ticker ${duration}s linear infinite` }) }}>
         <span style={{ fontSize: 13, color: 'var(--color-text-secondary)', letterSpacing: '0.01em' }}>{text}{TICKER_SEP}</span>
@@ -57,7 +57,7 @@ export default function HomeScreen({ onCreate, onJoin, onChronicles, onArchive, 
         <HomeTicker />
       </PageAction>
       {kickedNotice && (
-        <div style={{ marginBottom: '1rem', width: 'calc(100% - 2rem)', maxWidth: 320, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', zIndex: 10 }}>
+        <div style={{ marginBottom: '1rem', width: 'calc(100% - 2rem)', maxWidth: 320, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--color-background-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', zIndex: 10 }}>
           <span style={{ flex: 1, fontSize: 13, color: 'var(--color-text-warning)' }}>
             You were removed from game {kickedNotice.code} by the host.
           </span>
@@ -85,9 +85,9 @@ export default function HomeScreen({ onCreate, onJoin, onChronicles, onArchive, 
         {currentUser?.is_super_host && (
           <button data-focus-key="onSuperHost" onClick={onSuperHost} style={btn('ghost')}><Shield /> Super Host Tools</button>
         )}
-        <div style={{ borderTop: '0.5px solid var(--color-border-tertiary)', paddingTop: 12, marginTop: 4, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ borderTop: '1px solid var(--color-border-tertiary)', paddingTop: 12, marginTop: 4, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {currentUser ? (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
               <span style={{ fontSize: 14, color: 'var(--color-text-primary)' }}>⚔ {currentUser.username}</span>
               <button data-focus-key="onLogout" onClick={onLogout} style={{ background: 'transparent', border: 'none', fontSize: 12, color: 'var(--color-text-secondary)', cursor: 'pointer', padding: '8px 10px' }}>Log out</button>
             </div>

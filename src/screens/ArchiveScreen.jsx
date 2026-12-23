@@ -73,7 +73,7 @@ function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage
         const tags = c.tags || []
         return (
           <button key={c.id} data-focus-key={c.id} onClick={() => onViewCombatant(c)}
-            style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', background: 'var(--color-background-secondary)', border: `0.5px solid ${isVariant ? 'var(--color-border-info)' : 'var(--color-border-tertiary)'}`, borderRadius: 'var(--border-radius-md)', marginBottom: 8, cursor: 'pointer' }}>
+            style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', background: 'var(--surface-card)', border: `1px solid ${isVariant ? 'var(--color-border-info)' : 'var(--color-border-tertiary)'}`, borderRadius: 'var(--border-radius-md)', marginBottom: 8, cursor: 'pointer' }}>
             <span style={{ display: 'flex', gap: 12 }}>
             <LivePortrait combatantId={c.id} name={c.name} size={64} />
             <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
@@ -82,10 +82,10 @@ function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage
                 <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', minWidth: 24 }}>#{page * PAGE_SIZE + idx + 1}</span>
                 <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{c.name}</span>
                 {c.hall_of_fame && (
-                  <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 99, whiteSpace: 'nowrap' }}>Hall of Fame</span>
+                  <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 99, whiteSpace: 'nowrap' }}>Hall of Fame</span>
                 )}
                 {isVariant && (
-                  <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '0.5px solid var(--color-border-info)', borderRadius: 99, whiteSpace: 'nowrap' }}>
+                  <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '1px solid var(--color-border-info)', borderRadius: 99, whiteSpace: 'nowrap' }}>
                     ⚡ gen {c.lineage.generation}
                   </span>
                 )}
@@ -184,7 +184,7 @@ function GroupsTab({ query, activeTag, onFilterTag, isSuperHost }) {
         const tags = g.tags || []
         const isShEditing = shEditingId === g.id
         return (
-          <div key={g.id} style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8, overflow: 'hidden' }}>
+          <div key={g.id} style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8, overflow: 'hidden' }}>
             <button
               onClick={() => setExpanded(isExpanded ? null : g.id)}
               style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', background: 'none', border: 'none', cursor: 'pointer' }}>
@@ -203,13 +203,13 @@ function GroupsTab({ query, activeTag, onFilterTag, isSuperHost }) {
               )}
             </button>
             {isExpanded && (
-              <div style={{ padding: '0 14px 12px', borderTop: '0.5px solid var(--color-border-tertiary)' }}>
+              <div style={{ padding: '0 14px 12px', borderTop: '1px solid var(--color-border-tertiary)' }}>
                 {g.description
                   ? <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '8px 0 4px', lineHeight: 1.5 }}>{g.description}</p>
                   : <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: '8px 0 4px', fontStyle: 'italic' }}>No description.</p>}
                 <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: 0 }}>by {g.owner_name}</p>
                 {isSuperHost && (
-                  <div style={{ marginTop: 10, paddingTop: 10, borderTop: '0.5px solid var(--color-border-tertiary)' }}>
+                  <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--color-border-tertiary)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                       <span style={{ ...sectionTitle }}>Tags</span>
                       {!isShEditing && <button onClick={e => { e.stopPropagation(); setShEditingId(g.id); setShEditTags(tags) }} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 11 }}>Edit</button>}
@@ -287,7 +287,7 @@ function ArenasTab({ query, activeTag, activePool, onFilterTag, onFilterPool, on
         return (
           <button key={a.id} data-focus-key={a.id} onClick={() => onViewArena(a)}
             style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px',
-              background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)',
+              background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)',
               borderRadius: 'var(--border-radius-md)', marginBottom: 8, cursor: 'pointer' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 2 }}>
               <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{a.name}</span>
@@ -301,7 +301,7 @@ function ArenasTab({ query, activeTag, activePool, onFilterTag, onFilterPool, on
               <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 4 }}>
                 {pools.map(p => (
                   <span key={p} style={{ fontSize: 10, padding: '2px 6px', background: 'var(--color-background-success)',
-                    color: 'var(--color-text-success)', border: '0.5px solid var(--color-border-success)', borderRadius: 99 }}>
+                    color: 'var(--color-text-success)', border: '1px solid var(--color-border-success)', borderRadius: 99 }}>
                     {POOL_LABEL[p]}
                   </span>
                 ))}
@@ -359,7 +359,7 @@ function HofTab({ onViewCombatant }) {
         const isVariant = !!c.lineage
         return (
           <button key={c.id} data-focus-key={c.id} onClick={() => onViewCombatant(c)}
-            style={{ display: 'block', width: '100%', textAlign: 'left', padding: '14px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', marginBottom: 10, cursor: 'pointer' }}>
+            style={{ display: 'block', width: '100%', textAlign: 'left', padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', marginBottom: 10, cursor: 'pointer' }}>
             <span style={{ display: 'flex', gap: 12 }}>
             <LivePortrait combatantId={c.id} name={c.name} size={64} />
             <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
@@ -367,9 +367,9 @@ function HofTab({ onViewCombatant }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', minWidth: 20 }}>#{idx + 1}</span>
                 <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--color-text-primary)' }}>{c.name}</span>
-                <span style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 99, flexShrink: 0 }}>Hall of Fame</span>
+                <span style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 99, flexShrink: 0 }}>Hall of Fame</span>
                 {isVariant && (
-                  <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '0.5px solid var(--color-border-info)', borderRadius: 99 }}>
+                  <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '1px solid var(--color-border-info)', borderRadius: 99 }}>
                     ⚡ gen {c.lineage.generation}
                   </span>
                 )}
@@ -426,8 +426,8 @@ function TagsTab({ activeTag, onFilterTag }) {
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 5,
               padding: '5px 11px',
-              background:   activeTag === tag ? 'var(--color-background-info)' : 'var(--color-background-secondary)',
-              border:       `0.5px solid ${activeTag === tag ? 'var(--color-border-info)' : 'var(--color-border-tertiary)'}`,
+              background:   activeTag === tag ? 'var(--color-background-info)' : 'var(--surface-card)',
+              border:       `1px solid ${activeTag === tag ? 'var(--color-border-info)' : 'var(--color-border-tertiary)'}`,
               borderRadius: 99, fontSize: 13,
               color:        activeTag === tag ? 'var(--color-text-info)' : 'var(--color-text-primary)',
               cursor: 'pointer',
@@ -483,7 +483,7 @@ export default function ArchiveScreen({ onBack, onViewCombatant, onViewArena, is
       {activeTag && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: '0.75rem' }}>
           <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>Tag:</span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', background: 'var(--color-background-info)', border: '0.5px solid var(--color-border-info)', borderRadius: 99, fontSize: 12, color: 'var(--color-text-info)' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', background: 'var(--color-background-info)', border: '1px solid var(--color-border-info)', borderRadius: 99, fontSize: 12, color: 'var(--color-text-info)' }}>
             {activeTag}
             <button aria-label="Clear tag filter" onClick={clearTag} style={{ background: 'none', border: 'none', padding: '0 0 0 2px', cursor: 'pointer', color: 'var(--color-text-info)', fontSize: 13, lineHeight: 1 }}><X /></button>
           </span>

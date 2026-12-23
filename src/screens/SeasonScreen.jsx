@@ -11,7 +11,7 @@ import VotingPanel from '../components/VotingPanel.jsx'
 
 function ToggleRow({ label, description, value, onToggle }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid var(--color-border-tertiary)' }}>
       <div>
         <div style={{ fontSize: 14, color: 'var(--color-text-primary)' }}>{label}</div>
         {description && <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 1 }}>{description}</div>}
@@ -25,10 +25,10 @@ function StatusBadge({ status }) {
   const style = {
     fontSize: 11, padding: '2px 8px', borderRadius: 99, fontWeight: 500, whiteSpace: 'nowrap', flexShrink: 0,
     ...(status === 'active'
-      ? { background: 'var(--color-background-success)', color: 'var(--color-text-success)', border: '0.5px solid var(--color-border-success)' }
+      ? { background: 'var(--color-background-success)', color: 'var(--color-text-success)', border: '1px solid var(--color-border-success)' }
       : status === 'ended'
-        ? { background: 'var(--color-background-tertiary)', color: 'var(--color-text-tertiary)', border: '0.5px solid var(--color-border-tertiary)' }
-        : { background: 'var(--color-background-danger)', color: 'var(--color-text-danger)', border: '0.5px solid var(--color-border-danger)' })
+        ? { background: 'var(--color-background-tertiary)', color: 'var(--color-text-tertiary)', border: '1px solid var(--color-border-tertiary)' }
+        : { background: 'var(--color-background-danger)', color: 'var(--color-text-danger)', border: '1px solid var(--color-border-danger)' })
   }
   return <span style={style}>{status}</span>
 }
@@ -37,7 +37,7 @@ function StandingsTable({ rooms }) {
   const rows = computeSeriesStandings(rooms)
   if (rows.length === 0) return null
   return (
-    <div style={{ padding: '12px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem' }}>
+    <div style={{ padding: '12px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem' }}>
       <div style={{ ...sectionTitle, marginBottom: 8 }}>Standings</div>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
         <thead>
@@ -51,7 +51,7 @@ function StandingsTable({ rooms }) {
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.playerId} style={{ borderTop: i > 0 ? '0.5px solid var(--color-border-tertiary)' : 'none' }}>
+            <tr key={r.playerId} style={{ borderTop: i > 0 ? '1px solid var(--color-border-tertiary)' : 'none' }}>
               <td style={{ paddingTop: 5, paddingBottom: 5, paddingRight: 8, color: 'var(--color-text-primary)' }}>{r.playerName}</td>
               <td style={{ textAlign: 'right', paddingRight: 8, color: 'var(--color-text-success)', fontWeight: 500 }}>{r.wins}</td>
               <td style={{ textAlign: 'right', paddingRight: 8, color: 'var(--color-text-secondary)' }}>{r.draws}</td>
@@ -173,7 +173,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
       {(season.players || []).length > 0 && (
         <div style={{ marginBottom: '1rem', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {season.players.map((p, i) => (
-            <span key={i} style={{ fontSize: 12, padding: '3px 10px', borderRadius: 99, background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', color: 'var(--color-text-secondary)' }}>
+            <span key={i} style={{ fontSize: 12, padding: '3px 10px', borderRadius: 99, background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', color: 'var(--color-text-secondary)' }}>
               {p.name}
             </span>
           ))}
@@ -193,14 +193,14 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
         const display = computeSeasonToneDisplay(seasonRooms)
         if (!display) return null
         return (
-          <div style={{ marginBottom: '1rem', padding: '10px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
+          <div style={{ marginBottom: '1rem', padding: '10px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
             <div style={{ ...sectionTitle, marginBottom: 7 }}>Tone</div>
             {display.type === 'varied'
               ? <span style={{ fontSize: 13, color: 'var(--color-text-secondary)', fontStyle: 'italic' }}>So Many Tones</span>
               : <>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: display.premise ? 6 : 0 }}>
                     {display.tags.map(t => (
-                      <span key={t} style={{ fontSize: 12, padding: '2px 8px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-secondary)' }}>{t}</span>
+                      <span key={t} style={{ fontSize: 12, padding: '2px 8px', borderRadius: 99, background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-secondary)' }}>{t}</span>
                     ))}
                   </div>
                   {display.premise && (
@@ -223,14 +223,14 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
               const dateStr   = new Date(firstGame.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
               const totalRounds = item.rooms.reduce((n, r) => n + (r.rounds || []).filter(rd => rd.winner || rd.draw).length, 0)
               return (
-                <div key={item.seriesId} style={{ padding: '12px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-info)', borderRadius: 'var(--border-radius-md)' }}>
+                <div key={item.seriesId} style={{ padding: '12px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-info)', borderRadius: 'var(--border-radius-md)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: 11, padding: '1px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', borderRadius: 99, border: '0.5px solid var(--color-border-info)', fontWeight: 500 }}>Series {idx + 1}</span>
+                      <span style={{ fontSize: 11, padding: '1px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', borderRadius: 99, border: '1px solid var(--color-border-info)', fontWeight: 500 }}>Series {idx + 1}</span>
                       <span style={{ fontSize: 13, color: 'var(--color-text-primary)' }}>{item.rooms.length} game{item.rooms.length !== 1 ? 's' : ''} · {totalRounds} rounds</span>
                     </div>
                     <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                      {!allDone && <span style={{ fontSize: 11, padding: '1px 6px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', borderRadius: 99, border: '0.5px solid var(--color-border-warning)' }}>active</span>}
+                      {!allDone && <span style={{ fontSize: 11, padding: '1px 6px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', borderRadius: 99, border: '1px solid var(--color-border-warning)' }}>active</span>}
                       {dateStr}
                     </span>
                   </div>
@@ -242,7 +242,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
               const dateStr = new Date(r.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
               const rounds = (r.rounds || []).filter(rd => rd.winner || rd.draw).length
               return (
-                <div key={r.id} style={{ padding: '12px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
+                <div key={r.id} style={{ padding: '12px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: 13, color: 'var(--color-text-primary)' }}>{r.code} · {rounds} round{rounds !== 1 ? 's' : ''}</span>
                     <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>{dateStr}</span>
@@ -256,7 +256,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
 
       {/* Active series notice */}
       {anyActive && season.status === 'active' && (
-        <div style={{ padding: '12px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem' }}>
+        <div style={{ padding: '12px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem' }}>
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>
             A series is currently in progress. Close it between series to continue the season or close early.
           </p>
@@ -265,7 +265,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
 
       {/* Tone settings (season creator, between games) */}
       {season.status === 'active' && playerId === season.owner_id && !anyActive && (
-        <div style={{ marginBottom: '1.5rem', padding: '12px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
+        <div style={{ marginBottom: '1.5rem', padding: '12px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: toneEnabled ? 12 : 0 }}>
             <div style={{ fontSize: 14, color: 'var(--color-text-primary)' }}>Season tone</div>
             <button type="button" className="setting-switch" role="switch" aria-label="Season tone" aria-checked={toneEnabled} onClick={() => setToneEnabled(v => !v)} />
@@ -326,7 +326,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
       )}
 
       {confirmClose && (
-        <div style={{ padding: '14px 16px', background: 'var(--color-background-danger)', border: '0.5px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)' }}>
+        <div style={{ padding: '14px 16px', background: 'var(--color-background-danger)', border: '1px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)' }}>
           <p style={{ fontSize: 13, color: 'var(--color-text-danger)', margin: '0 0 12px' }}>
             Close this season early? Standings and history are preserved. This cannot be undone.
           </p>
@@ -351,7 +351,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
           <div>
             {/* Automatic awards */}
             {resolvedAutoAwards.length > 0 && (
-              <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
+              <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-lg)', border: '1px solid var(--color-border-tertiary)' }}>
                 <div style={{ ...sectionTitle, marginBottom: 10 }}>Season awards</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {resolvedAutoAwards.map(a => (
@@ -493,7 +493,7 @@ export function CreateSeasonForm({ playerId, playerName, onBack, onCreate }) {
       {players.length > 0 && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16 }}>
           {players.map((p, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, padding: '3px 8px 3px 10px', borderRadius: 99, background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-primary)' }}>
+            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, padding: '3px 8px 3px 10px', borderRadius: 99, background: 'var(--surface-card)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-primary)' }}>
               {p.name}
               <button aria-label={`Remove ${p.name}`} onClick={() => removePlayer(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-tertiary)', fontSize: 14, lineHeight: 1, padding: '0 2px' }}><X /></button>
             </div>
@@ -502,17 +502,17 @@ export function CreateSeasonForm({ playerId, playerName, onBack, onCreate }) {
       )}
 
       <div style={{ marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid var(--color-border-tertiary)' }}>
           <div>
             <div style={{ fontSize: 14, color: 'var(--color-text-primary)' }}>Series count</div>
             <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 1 }}>How many series make up this season</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, marginLeft: 16 }}>
             <button onClick={() => setSeriesCount(n => Math.max(1, n - 1))} disabled={seriesCount <= 1}
-              style={{ width: 28, height: 28, borderRadius: '50%', border: '0.5px solid var(--color-border-tertiary)', background: 'var(--color-background-tertiary)', color: 'var(--color-text-primary)', fontSize: 16, cursor: seriesCount <= 1 ? 'default' : 'pointer', opacity: seriesCount <= 1 ? 0.35 : 1, lineHeight: 1 }}>−</button>
+              style={{ width: 28, height: 28, borderRadius: '50%', border: '1px solid var(--color-border-tertiary)', background: 'var(--color-background-tertiary)', color: 'var(--color-text-primary)', fontSize: 16, cursor: seriesCount <= 1 ? 'default' : 'pointer', opacity: seriesCount <= 1 ? 0.35 : 1, lineHeight: 1 }}>−</button>
             <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)', minWidth: 18, textAlign: 'center' }}>{seriesCount}</span>
             <button onClick={() => setSeriesCount(n => Math.min(12, n + 1))} disabled={seriesCount >= 12}
-              style={{ width: 28, height: 28, borderRadius: '50%', border: '0.5px solid var(--color-border-tertiary)', background: 'var(--color-background-tertiary)', color: 'var(--color-text-primary)', fontSize: 16, cursor: seriesCount >= 12 ? 'default' : 'pointer', opacity: seriesCount >= 12 ? 0.35 : 1, lineHeight: 1 }}>+</button>
+              style={{ width: 28, height: 28, borderRadius: '50%', border: '1px solid var(--color-border-tertiary)', background: 'var(--color-background-tertiary)', color: 'var(--color-text-primary)', fontSize: 16, cursor: seriesCount >= 12 ? 'default' : 'pointer', opacity: seriesCount >= 12 ? 0.35 : 1, lineHeight: 1 }}>+</button>
           </div>
         </div>
         <ToggleRow
@@ -536,7 +536,7 @@ function SeasonRow({ season, onSelect }) {
   return (
     <button
       onClick={() => onSelect(season)}
-      style={{ display: 'block', width: '100%', textAlign: 'left', padding: '14px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)', marginBottom: 10, cursor: 'pointer' }}
+      style={{ display: 'block', width: '100%', textAlign: 'left', padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)', marginBottom: 10, cursor: 'pointer' }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

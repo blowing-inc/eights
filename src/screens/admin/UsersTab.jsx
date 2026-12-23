@@ -48,7 +48,7 @@ function PinResetSection() {
         </p>
       )}
       {filtered.map(u => (
-        <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8 }}>
+        <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8 }}>
           <span style={{ flex: 1, fontSize: 15, color: 'var(--color-text-primary)' }}>{u.username}</span>
           {resetTarget === u.id && <input aria-label={`New PIN for ${u.username}`} type="password" inputMode="numeric" maxLength={5} value={newPin} onChange={e => setNewPin(e.target.value.replace(/\D/g, ''))} placeholder="5-digit PIN" style={{ ...inp(), width: 110, margin: 0 }} />}
           <button onClick={() => resetTarget === u.id ? doReset(u.username) : (setResetTarget(u.id), setNewPin(''))} disabled={!!resetting || (resetTarget === u.id && newPin.length !== 5)}
@@ -104,7 +104,7 @@ function MergeSection() {
 
   return (
     <>
-      <div style={{ borderTop: '0.5px solid var(--color-border-tertiary)', marginTop: '1.5rem', paddingTop: '1.5rem' }}>
+      <div style={{ borderTop: '1px solid var(--color-border-tertiary)', marginTop: '1.5rem', paddingTop: '1.5rem' }}>
         <h3 style={{ ...sectionTitle, margin: '0 0 4px' }}>Merge accounts</h3>
         <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
           Transfers all room history and combatants from one account to another, then deletes the source account. Irreversible.
@@ -150,7 +150,7 @@ function MergeSection() {
         )}
 
         {preview && (
-          <div style={{ padding: '12px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', marginTop: 8 }}>
+          <div style={{ padding: '12px 14px', background: 'var(--color-background-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', marginTop: 8 }}>
             <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: '0 0 4px', fontWeight: 500 }}>
               Merge preview
             </p>
@@ -219,7 +219,7 @@ function GuestSection() {
   }
 
   return (
-    <div style={{ borderTop: '0.5px solid var(--color-border-tertiary)', marginTop: '1.5rem', paddingTop: '1.5rem' }}>
+    <div style={{ borderTop: '1px solid var(--color-border-tertiary)', marginTop: '1.5rem', paddingTop: '1.5rem' }}>
       <h3 style={{ ...sectionTitle, margin: '0 0 4px' }}>Re-attribute guest history</h3>
       <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
         Find the guest's player ID in Inspector. Confirming transfers game history, combatants, arenas, groups, playlists, seasons and leagues, then retires the guest. Repeat for each guest ID belonging to the same account.
@@ -261,7 +261,7 @@ function GuestSection() {
       )}
 
       {preview && (
-        <div style={{ padding: '12px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', marginTop: 8 }}>
+        <div style={{ padding: '12px 14px', background: 'var(--color-background-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', marginTop: 8 }}>
           <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: '0 0 4px', fontWeight: 500 }}>Preview</p>
           <p style={{ fontSize: 12, color: 'var(--color-text-warning)', margin: '0 0 10px' }}>
             Guest ID <code style={{ fontFamily: 'monospace' }}>{guestId.trim()}</code>:{' '}
@@ -316,7 +316,7 @@ function SuperHostSection() {
   )
 
   return (
-    <div style={{ borderTop: '0.5px solid var(--color-border-tertiary)', marginTop: '1.5rem', paddingTop: '1.5rem' }}>
+    <div style={{ borderTop: '1px solid var(--color-border-tertiary)', marginTop: '1.5rem', paddingTop: '1.5rem' }}>
       <h3 style={{ ...sectionTitle, margin: '0 0 4px' }}>Super Hosts</h3>
       <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
         Trusted users who can edit tags on any entity, manage group memberships, curate arena pools, merge tags globally, and induct combatants into the Hall of Fame.
@@ -335,10 +335,10 @@ function SuperHostSection() {
         </p>
       )}
       {filtered.map(u => (
-        <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8 }}>
+        <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8 }}>
           <span style={{ flex: 1, fontSize: 15, color: 'var(--color-text-primary)' }}>{u.username}</span>
           {u.is_super_host && (
-            <span style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', borderRadius: 99, border: '0.5px solid var(--color-border-info)' }}>Super Host</span>
+            <span style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', borderRadius: 99, border: '1px solid var(--color-border-info)' }}>Super Host</span>
           )}
           <button onClick={() => toggle(u)} disabled={saving === u.id}
             style={{ ...btn(u.is_super_host ? 'ghost' : 'primary'), padding: '4px 10px', fontSize: 12 }}>
@@ -365,7 +365,7 @@ export default function UsersTab() {
 
 function Notice({ msg }) {
   return (
-    <div style={{ padding: '8px 12px', background: 'var(--color-background-success)', border: '0.5px solid var(--color-border-success)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem', fontSize: 13, color: 'var(--color-text-success)' }}>
+    <div style={{ padding: '8px 12px', background: 'var(--color-background-success)', border: '1px solid var(--color-border-success)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem', fontSize: 13, color: 'var(--color-text-success)' }}>
       {msg}
     </div>
   )

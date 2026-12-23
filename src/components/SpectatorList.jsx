@@ -19,13 +19,13 @@ export default function SpectatorList({ spectators = [] }) {
     <div ref={wrapRef} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
       <button
         onClick={() => setOpen(o => !o)}
-        style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 8px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 99, cursor: 'pointer', fontSize: 12, color: 'var(--color-text-tertiary)' }}
+        style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 8px', background: 'var(--color-background-secondary)', border: '1px solid var(--color-border-tertiary)', borderRadius: 99, cursor: 'pointer', fontSize: 12, color: 'var(--color-text-tertiary)' }}
       >
         <span>👁</span>
         <span>{spectators.length}</span>
       </button>
       {open && (
-        <div style={{ position: 'absolute', top: 'calc(100% + 6px)', right: 0, zIndex: 500, minWidth: 160, background: 'var(--color-background-primary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '10px 12px', boxShadow: '0 6px 20px rgba(0,0,0,0.18)' }}>
+        <div style={{ position: 'absolute', top: 'calc(100% + 6px)', right: 0, zIndex: 500, minWidth: 160, background: 'var(--color-background-primary)', border: '1px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '10px 12px', boxShadow: '0 6px 20px rgba(0,0,0,0.18)' }}>
           <div style={{ ...sectionTitle, marginBottom: 7 }}>Watching</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
             {spectators.map(s => (

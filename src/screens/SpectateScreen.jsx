@@ -68,9 +68,9 @@ export default function SpectateScreen({ room: init, review, showSheet, playerId
         <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>Players</h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {realPlayers.map(p => (
-            <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)' }}>
+            <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-md)' }}>
               <span style={{ fontSize: 15, color: 'var(--color-text-primary)' }}>{p.name}</span>
-              {p.id === room.host && <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--color-text-tertiary)', background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-tertiary)', padding: '2px 6px', borderRadius: 99 }}>host</span>}
+              {p.id === room.host && <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--color-text-tertiary)', background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-tertiary)', padding: '2px 6px', borderRadius: 99 }}>host</span>}
             </div>
           ))}
         </div>
@@ -91,7 +91,7 @@ export default function SpectateScreen({ room: init, review, showSheet, playerId
           {realPlayers.map(p => {
             const ready = (room.combatants[p.id] || []).length === rosterSize
             return (
-              <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)' }}>
+              <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-md)' }}>
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: ready ? 'var(--color-text-success)' : 'var(--color-text-tertiary)', flexShrink: 0 }} />
                 <span style={{ fontSize: 15, color: 'var(--color-text-primary)' }}>{p.name}</span>
                 <span style={{ marginLeft: 'auto', fontSize: 12, color: ready ? 'var(--color-text-success)' : 'var(--color-text-tertiary)' }}>

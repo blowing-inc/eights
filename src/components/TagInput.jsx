@@ -68,7 +68,7 @@ export default function TagInput({ value = [], onChange }) {
           <div style={{
             position: 'absolute', top: 'calc(100% + 2px)', left: 0, right: 0,
             background: 'var(--color-background-primary)',
-            border: '0.5px solid var(--color-border-secondary)',
+            border: '1px solid var(--color-border-secondary)',
             borderRadius: 'var(--border-radius-md)',
             zIndex: 200, overflow: 'hidden',
             boxShadow: '0 6px 18px rgba(0,0,0,0.18)',
@@ -80,7 +80,7 @@ export default function TagInput({ value = [], onChange }) {
                 style={{
                   display: 'block', width: '100%', textAlign: 'left',
                   padding: '8px 12px', background: 'transparent', border: 'none',
-                  borderTop: i > 0 ? '0.5px solid var(--color-border-tertiary)' : 'none',
+                  borderTop: i > 0 ? '1px solid var(--color-border-tertiary)' : 'none',
                   cursor: 'pointer', fontSize: 13, color: 'var(--color-text-primary)',
                 }}
               >

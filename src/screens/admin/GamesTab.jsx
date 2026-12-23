@@ -78,7 +78,7 @@ export default function GamesTab() {
           const date      = r.createdAt ? new Date(r.createdAt).toLocaleDateString() : ''
 
           return (
-            <div key={r.id} style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
+            <div key={r.id} style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
               <div style={{ padding: '10px 14px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
                   <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)', letterSpacing: 2 }}>{r.code}</span>
@@ -153,7 +153,7 @@ export default function GamesTab() {
 function PhasePill({ phase }) {
   const active = ACTIVE_PHASES.includes(phase)
   return (
-    <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 99, border: '0.5px solid',
+    <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 99, border: '1px solid',
       ...(active
         ? { background: 'var(--color-background-info)', color: 'var(--color-text-info)', borderColor: 'var(--color-border-info)' }
         : { background: 'var(--color-background-tertiary)', color: 'var(--color-text-tertiary)', borderColor: 'var(--color-border-tertiary)' }) }}>
@@ -172,7 +172,7 @@ function FilterBtn({ label, active, onClick }) {
 
 function Notice({ msg }) {
   return (
-    <div style={{ padding: '8px 12px', background: 'var(--color-background-success)', border: '0.5px solid var(--color-border-success)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem', fontSize: 13, color: 'var(--color-text-success)' }}>
+    <div style={{ padding: '8px 12px', background: 'var(--color-background-success)', border: '1px solid var(--color-border-success)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem', fontSize: 13, color: 'var(--color-text-success)' }}>
       {msg}
     </div>
   )

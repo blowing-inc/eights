@@ -25,7 +25,7 @@ export default function CombatantStatsPill({ globalId, label, pillStyle, tooltip
       <span style={{ fontSize: 11, padding: '2px 6px', borderRadius: 99, whiteSpace: 'nowrap', ...pillStyle }}>{label}</span>
       <button onClick={toggle} style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontSize: 14, padding: '4px', color: 'var(--color-text-secondary)', lineHeight: 1, flexShrink: 0 }} title="View stats">📊</button>
       {open && (
-        <div style={{ position: 'absolute', top: 'calc(100% + 6px)', right: 0, zIndex: 400, minWidth: 180, background: 'var(--color-background-primary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', boxShadow: '0 6px 24px rgba(0,0,0,0.22)' }}>
+        <div style={{ position: 'absolute', top: 'calc(100% + 6px)', right: 0, zIndex: 400, minWidth: 180, background: 'var(--color-background-primary)', border: '1px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', boxShadow: '0 6px 24px rgba(0,0,0,0.22)' }}>
           {!stats && <span style={{ fontSize: 13, color: 'var(--color-text-tertiary)' }}>Loading…</span>}
           {stats && <>
             <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)', marginBottom: 6 }}>{stats.name}</div>

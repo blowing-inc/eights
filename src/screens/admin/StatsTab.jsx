@@ -72,7 +72,7 @@ export default function StatsTab() {
 
       {error && <p role="alert">{error}</p>}
       {msg && (
-        <div style={{ padding: '8px 12px', background: 'var(--color-background-success)', border: '0.5px solid var(--color-border-success)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem', fontSize: 13, color: 'var(--color-text-success)' }}>
+        <div style={{ padding: '8px 12px', background: 'var(--color-background-success)', border: '1px solid var(--color-border-success)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem', fontSize: 13, color: 'var(--color-text-success)' }}>
           {msg}
         </div>
       )}
@@ -95,7 +95,7 @@ export default function StatsTab() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {diffs.map(d => (
-              <div key={d.id} style={{ padding: '10px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
+              <div key={d.id} style={{ padding: '10px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
                 <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)', marginBottom: 6 }}>{d.name}</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {Object.entries(d.diffs).map(([field, { was, now }]) => (

@@ -65,7 +65,7 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
 
   return (
     <Screen title={isOwnProfile ? 'Your profile' : username} onBack={onBack}>
-      <div style={{ padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)', marginBottom: '1.5rem' }}>
+      <div style={{ padding: '14px 16px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-lg)', border: '1px solid var(--color-border-tertiary)', marginBottom: '1.5rem' }}>
         <div style={{ fontSize: 17, fontWeight: 500, color: 'var(--color-text-primary)', marginBottom: 8 }}>{username}</div>
         <PlayerStatsBlurb stats={stats} favoriteName={profile?.favorite_combatant_name} />
       </div>
@@ -77,7 +77,7 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
           <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>
             Awards
           </h3>
-          <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
+          <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-lg)', border: '1px solid var(--color-border-tertiary)' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {awards.map(a => (
                 <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 13 }}>
@@ -111,12 +111,12 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
               return (
                 <div key={g.id}
                   onClick={clickable ? () => onViewRoom(g.id) : undefined}
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8, cursor: clickable ? 'pointer' : 'default' }}>
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8, cursor: clickable ? 'pointer' : 'default' }}>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
                       <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', letterSpacing: '0.04em' }}>{g.code}</span>
                       {g.headline && <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Brackets</span>}
-                      {g.seriesId && <span style={{ fontSize: 11, padding: '1px 5px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '0.5px solid var(--color-border-info)', borderRadius: 99 }}>Series</span>}
+                      {g.seriesId && <span style={{ fontSize: 11, padding: '1px 5px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '1px solid var(--color-border-info)', borderRadius: 99 }}>Series</span>}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>{dateStr} · {opponents}</div>
                     {g.headline && <div style={{ fontSize: 13, color: 'var(--color-text-primary)', marginTop: 2 }}>{g.headline}</div>}
@@ -146,7 +146,7 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
       {!combLoading && combatants.map(c => {
         const isFav = profile?.favorite_combatant_id === c.id
         return (
-          <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 14px', background: isFav ? 'var(--color-background-info)' : 'var(--color-background-secondary)', border: isFav ? '0.5px solid var(--color-border-info)' : '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8 }}>
+          <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 14px', background: isFav ? 'var(--color-background-info)' : 'var(--surface-card)', border: isFav ? '1px solid var(--color-border-info)' : '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8 }}>
             <button onClick={() => onViewCombatant(c)} style={{ flex: 1, textAlign: 'left', background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)' }}>{isFav ? '⭐ ' : ''}{c.name}</span>

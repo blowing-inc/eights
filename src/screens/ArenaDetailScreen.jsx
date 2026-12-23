@@ -45,7 +45,7 @@ function ArenaLineageTree({ tree, currentId, onViewArena }) {
           </span>
           {isCurrent && (
             <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)',
-              color: 'var(--color-text-info)', border: '0.5px solid var(--color-border-info)', borderRadius: 99 }}>
+              color: 'var(--color-text-info)', border: '1px solid var(--color-border-info)', borderRadius: 99 }}>
               this arena
             </span>
           )}
@@ -60,7 +60,7 @@ function ArenaLineageTree({ tree, currentId, onViewArena }) {
                     ⚡ variant
                     {child.born_from.gameCode && (
                       <span style={{ fontStyle: 'normal', marginLeft: 4, padding: '1px 5px',
-                        background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-secondary)',
+                        background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-secondary)',
                         borderRadius: 4, fontSize: 10, color: 'var(--color-text-secondary)', letterSpacing: '0.03em' }}>
                         {child.born_from.gameCode} R{child.born_from.roundNumber}
                       </span>
@@ -78,8 +78,8 @@ function ArenaLineageTree({ tree, currentId, onViewArena }) {
   }
 
   return (
-    <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)',
-      borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
+    <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--surface-card)',
+      borderRadius: 'var(--border-radius-lg)', border: '1px solid var(--color-border-tertiary)' }}>
       <h3 style={{ ...sectionTitle, margin: '0 0 12px' }}>Variants</h3>
       {renderNode(root)}
     </div>
@@ -202,7 +202,7 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
           {allPools.map(p => (
             <span key={p} style={{ fontSize: 11, padding: '3px 9px',
               background: 'var(--color-background-success)', color: 'var(--color-text-success)',
-              border: '0.5px solid var(--color-border-success)', borderRadius: 99 }}>
+              border: '1px solid var(--color-border-success)', borderRadius: 99 }}>
               {POOL_LABELS[p] || p}
             </span>
           ))}
@@ -222,8 +222,8 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
 
       {/* ── House rules ──────────────────────────────────────────────────── */}
       {hasRules && (
-        <div style={{ marginBottom: '1rem', padding: '10px 14px', background: 'var(--color-background-secondary)',
-          borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
+        <div style={{ marginBottom: '1rem', padding: '10px 14px', background: 'var(--surface-card)',
+          borderRadius: 'var(--border-radius-md)', border: '1px solid var(--color-border-tertiary)' }}>
           <p style={{ ...sectionTitle, margin: '0 0 4px' }}>House rules</p>
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0, lineHeight: 1.5 }}>{arena.rules}</p>
         </div>
@@ -286,8 +286,8 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
           {historyOpen && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {timeline.map((entry, i) => (
-                <div key={i} style={{ padding: '8px 12px', background: 'var(--color-background-secondary)',
-                  borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)', fontSize: 13,
+                <div key={i} style={{ padding: '8px 12px', background: 'var(--surface-card)',
+                  borderRadius: 'var(--border-radius-md)', border: '1px solid var(--color-border-tertiary)', fontSize: 13,
                   cursor: entry.type === 'variant' ? 'pointer' : 'default' }}
                   onClick={entry.type === 'variant' ? () => setExpandedVariantIdx(expandedVariantIdx === i ? null : i) : undefined}
                 >
@@ -300,7 +300,7 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
                           Variant born: <strong style={{ color: 'var(--color-text-primary)' }}>{entry.childName}</strong>
                           {entry.born_from?.gameCode && (
                             <span style={{ marginLeft: 6, padding: '1px 5px', background: 'var(--color-background-tertiary)',
-                              border: '0.5px solid var(--color-border-secondary)', borderRadius: 4, fontSize: 11,
+                              border: '1px solid var(--color-border-secondary)', borderRadius: 4, fontSize: 11,
                               color: 'var(--color-text-secondary)', letterSpacing: '0.03em' }}>
                               {entry.born_from.gameCode} R{entry.born_from.roundNumber}
                             </span>
@@ -346,8 +346,8 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
                   {appearances.map((ap, i) => (
                     <button key={i} onClick={() => setRoomOverlay({ room: ap.roomData, initialRound: ap.roundNumber, returnTo: window.scrollY })}
                       style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                        padding: '8px 12px', background: 'var(--color-background-secondary)',
-                        border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)',
+                        padding: '8px 12px', background: 'var(--surface-card)',
+                        border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)',
                         cursor: 'pointer', textAlign: 'left' }}>
                       <span style={{ fontSize: 13, color: 'var(--color-text-primary)' }}>
                         {ap.gameCode}
@@ -365,7 +365,7 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
 
       {/* ── Super Host panel ─────────────────────────────────────────────── */}
       {isSuperHost && arena.status === 'published' && (
-        <div style={{ marginTop: '1.5rem', borderTop: '0.5px solid var(--color-border-tertiary)', paddingTop: '1.5rem' }}>
+        <div style={{ marginTop: '1.5rem', borderTop: '1px solid var(--color-border-tertiary)', paddingTop: '1.5rem' }}>
           <h3 style={{ ...sectionTitle, margin: '0 0 12px' }}>Super Host</h3>
 
           {/* Tags */}
@@ -413,7 +413,7 @@ export default function ArenaDetailScreen({ arena: init, playerId, isSuperHost, 
             ) : (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {CURATED_POOLS.map(pool => (
-                  <span key={pool} style={{ fontSize: 12, padding: '3px 10px', borderRadius: 99, border: '0.5px solid var(--color-border-secondary)', color: (arena.pools || []).includes(pool) ? 'var(--color-text-primary)' : 'var(--color-text-tertiary)', background: (arena.pools || []).includes(pool) ? 'var(--color-background-secondary)' : 'transparent' }}>
+                  <span key={pool} style={{ fontSize: 12, padding: '3px 10px', borderRadius: 99, border: '1px solid var(--color-border-secondary)', color: (arena.pools || []).includes(pool) ? 'var(--color-text-primary)' : 'var(--color-text-tertiary)', background: (arena.pools || []).includes(pool) ? 'var(--color-background-secondary)' : 'transparent' }}>
                     {POOL_LABELS[pool]}
                   </span>
                 ))}

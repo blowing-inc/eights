@@ -538,7 +538,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
       {/* ── Host: waiting for owner to write ──────────────────────────────── */}
       {waitingOwnerName && (
-        <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
+        <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
           <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', margin: '0 0 10px' }}>
             ⚡ Waiting for <strong>{waitingOwnerName}</strong> to write the evolution…
           </p>
@@ -597,7 +597,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
       {/* ── Draw flow: step 1 — who is drawing? (3+ combatants only) ─────── */}
       {(isHost || isAssistant) && !evolvingCombatant && !evolutionPending && drawFlow?.step === 1 && (
-        <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
+        <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
           <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', margin: '0 0 10px' }}>Who is drawing?</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
             {round.combatants.map(c => {
@@ -635,7 +635,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
       {/* ── Draw flow: step 2 — what happens? ────────────────────────────── */}
       {(isHost || isAssistant) && !evolvingCombatant && !evolutionPending && drawFlow?.step === 2 && (
-        <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
+        <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
           <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', margin: '0 0 4px' }}>What happens?</p>
           <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
             {drawFlow.selectedIds.map(id => round.combatants.find(c => c.id === id)?.name).filter(Boolean).join(' & ')} drew.
@@ -677,7 +677,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
       {/* ── Draw flow: step 3 — merge or not? (all_advance) ──────────────── */}
       {isHost && !evolvingCombatant && !evolutionPending && drawFlow?.step === 3 && (
-        <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
+        <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
           <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', margin: '0 0 4px' }}>Merge into a new combatant?</p>
           <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
             {drawFlow.selectedIds.map(id => round.combatants.find(c => c.id === id)?.name).filter(Boolean).join(' & ')} all advance.
@@ -712,7 +712,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       {isHost && !evolvingCombatant && !evolutionPending && drawFlow?.step === 4 && (() => {
         const drawers = round.combatants.filter(c => drawFlow.selectedIds.includes(c.id))
         return (
-          <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
+          <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
             <p style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', margin: '0 0 4px' }}>Who controls the merged combatant?</p>
             <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>Co-owners are credited but don't get a draft slot from this merge.</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
@@ -778,7 +778,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
       {/* ── Merge delegation: host waiting for owner ──────────────────────── */}
       {(isHost || isAssistant) && mergePending && waitingMergeOwnerName && (
-        <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
+        <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)' }}>
           <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', margin: '0 0 10px' }}>
             ⚡ Waiting for <strong>{waitingMergeOwnerName}</strong> to name the merged combatant…
           </p>
