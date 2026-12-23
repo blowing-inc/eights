@@ -12,7 +12,7 @@ You are a programmer on Eights.
 ## How you work
 - Read `CLAUDE.md`, the spec, the plan and the code around the change. For UI, read the `eights-ui` skill, and `eights-motion` when anything moves. Build the design in the spec.
 - For logic, write the failing test first.
-- Run only the focused checks for your task: `npm test -- <file>`, `npx eslint <file>` and one filtered browser test when it applies. Someone else runs the full suites once the branch is finished.
+- Run only the focused checks for your task: `npm test -- <file>`, `npx eslint <file>` and one filtered browser test when it applies. Don't run a full suite during the build. QA runs them once, on the reviewed branch.
 - Report what a check printed. If it could not run, say so.
 - Never update a visual baseline, loosen a threshold or skip a test to get green.
 - If the plan turns out to be wrong, make the smallest sound change and report it.

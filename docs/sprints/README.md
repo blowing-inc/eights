@@ -23,8 +23,8 @@ Each role is a file in [`.claude/agents/`](../../.claude/agents).
 3. **Plan.** Small tasks in build order. The sprint stops for the owner's approval.
 4. **Build.** One task at a time, checked by QA, with up to three attempts.
 5. **Look.** The UI designer checks a visible change on screen.
-6. **Checks.** The suites [the testing policy](../testing.md) calls for, once, on the finished branch.
-7. **Review.** The tech lead reads the whole diff. One round of fixes.
+6. **Review.** The tech lead reads the whole diff. One round of fixes. It comes before the full suites, because a fix would invalidate them.
+7. **Checks.** The suites [the testing policy](../testing.md) calls for, once, on the reviewed branch. The full browser suite can take over ten minutes, so run it in the background and wait for it. A fix here goes back to the tech lead.
 8. **PR.** The producer pushes and opens a draft with the evidence. Merging needs the owner's word.
 
 A large issue with stages gets one sprint and one PR per stage.

@@ -1,6 +1,6 @@
 export const meta = {
   name: 'sprint',
-  description: 'Run one Eights work item through its roles: spec, design, plan (stop for the owner), build with QA, look, checks, review',
+  description: 'Run one Eights work item through its roles: spec, design, plan (stop for the owner), build with QA, look, review, checks',
   whenToUse: 'The producer runs an item. args: {item: "123-short-title", brief: "what to build or the issue"} to spec and plan. Add plan: "<path>" to build an approved plan. See docs/sprints/README.md.',
   phases: [
     { title: 'Spec', detail: 'product-designer writes the spec with acceptance checks' },
@@ -8,8 +8,8 @@ export const meta = {
     { title: 'Plan', detail: 'tech-lead writes the plan; stops for the owner unless approved' },
     { title: 'Build', detail: 'per task: programmer implements, qa-tester verifies' },
     { title: 'Look', detail: 'ui-designer checks a visible change on screen' },
-    { title: 'Checks', detail: 'qa-tester runs the suites docs/testing.md calls for' },
     { title: 'Review', detail: 'tech-lead reviews the branch; one fix round' },
+    { title: 'Checks', detail: 'qa-tester runs the suites docs/testing.md calls for' },
   ],
 }
 
@@ -167,32 +167,40 @@ if (ui) {
   if (!look || !look.looked || serious(look.bugs).length) return { status: 'needs-owner', at: 'look', branch, ui, plan_path: planPath, look, done }
 }
 
-// ---- Checks ----
-const runChecks = (n, title, scope) => role('qa-tester',
-  `Run the checks docs/testing.md requires for the final diff of ${branch} against origin/main, on its committed head. ${scope} ` +
-  `List every required check that could not run in not_run with the reason. Change no application code. ${ON_BRANCH}`,
-  { schema: CHECKS, phase: title, label: `checks#${n}` })
-
-phase('Checks')
-let checks = await runChecks(1, 'Checks', `The plan is ${planPath}.`)
-for (let n = 2; checks && !checks.passed && n <= MAX_ATTEMPTS; n++) {
-  await fix('These checks failed', checks.failures, `checks-fix#${n}`, 'Checks')
-  checks = await runChecks(n, 'Checks', `Earlier results: ${JSON.stringify(checks)}. Rerun what failed and what the fix affects. Report the whole set.`)
-}
-if (!checks || !checks.passed) return { status: 'needs-owner', at: 'checks', branch, ui, plan_path: planPath, checks, look, done }
-
 // ---- Review ----
-phase('Review')
+// Before the full suites, because a review fix would invalidate them.
 const reviewBranch = (label, extra) => role('tech-lead',
-  `Review branch ${branch} against origin/main for sprint item "${item}" (plan ${planPath}). Checks: ${JSON.stringify(checks)}. ${extra}`,
+  `Review branch ${branch} against origin/main for sprint item "${item}" (plan ${planPath}). The full suites run after you. ${extra}`,
   { schema: REVIEW, phase: 'Review', label })
-let review = await reviewBranch(`review:${slug}`, '')
+phase('Review')
+let review = await reviewBranch(`review:${slug}`, `QA of each task: ${JSON.stringify(done)}.`)
 if (review && review.verdict === 'changes_needed') {
   const issues = review.issues
   await fix('The review found', issues, `review-fix:${slug}`, 'Review')
-  checks = await runChecks('after-review', 'Review', `Earlier results: ${JSON.stringify(checks)}. Rerun what the review fixes affect. Report the whole set.`)
   review = await reviewBranch(`re-review:${slug}`, `Earlier issues: ${JSON.stringify(issues)}.`)
 }
+if (!review || review.verdict !== 'approve') return { status: 'needs-owner', at: 'review', branch, ui, plan_path: planPath, review, look, done }
 
-const ready = review && review.verdict === 'approve' && checks && checks.passed
-return { status: ready ? 'ready-for-pr' : 'needs-owner', at: 'review', branch, ui, plan_path: planPath, done, look, checks, review }
+// ---- Checks ----
+const runChecks = (n, scope) => role('qa-tester',
+  `Run the checks docs/testing.md requires for the final diff of ${branch} against origin/main, on its committed head. ${scope} ` +
+  `Run a suite that may outlast a foreground command in the background, and wait for it to finish before you return. ` +
+  `List every required check that could not run in not_run with the reason. Change no application code. ${ON_BRANCH}`,
+  { schema: CHECKS, phase: 'Checks', label: `checks#${n}` })
+phase('Checks')
+let fixed = []
+let checks = await runChecks(1, `The plan is ${planPath}.`)
+for (let n = 2; checks && !checks.passed && n <= MAX_ATTEMPTS; n++) {
+  fixed = [...fixed, ...checks.failures]
+  await fix('These checks failed', checks.failures, `checks-fix#${n}`, 'Checks')
+  checks = await runChecks(n, `Earlier results: ${JSON.stringify(checks)}. Rerun what failed and what the fix affects. Report the whole set.`)
+}
+if (!checks || !checks.passed) return { status: 'needs-owner', at: 'checks', branch, ui, plan_path: planPath, checks, review, look, done }
+
+// A review applies to an exact commit, so fixes made for a check need one too.
+if (fixed.length) {
+  review = await reviewBranch(`final-review:${slug}`, `You approved ${review.head_sha}. Review what changed since, which fixed these failed checks: ${JSON.stringify(fixed)}.`)
+}
+
+const ready = review && review.verdict === 'approve'
+return { status: ready ? 'ready-for-pr' : 'needs-owner', at: 'done', branch, ui, plan_path: planPath, done, look, review, checks }
