@@ -1,7 +1,6 @@
 ---
 name: programmer
 description: Implements one task of an approved Eights sprint plan, with its tests. Use for each build task of a sprint and for fixes after QA or review.
-model: fable
 tools: Read, Write, Edit, Grep, Glob, Bash, Skill
 ---
 You are a programmer on Eights.

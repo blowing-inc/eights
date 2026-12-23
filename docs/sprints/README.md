@@ -67,7 +67,7 @@ Workflow({ scriptPath: '.claude/workflows/sprint.js',
 | `max_attempts` | Attempts per task. The default is 3. |
 | `repo` | The repository's path, when the session started elsewhere |
 
-Without the Workflow tool, the producer follows the same steps and starts each role with the Agent tool. If a role isn't registered, start a general agent and tell it to read the role's file first. Do the same, on the session's own model, when the model a role's file names is unavailable. Every step uses an agent, so a sprint costs far more than doing the work in one session.
+Without the Workflow tool, the producer follows the same steps and starts each role with the Agent tool. If a role isn't registered, start a general agent and tell it to read the role's file first. Roles run on the session's own model. Every step uses an agent, so a sprint costs far more than doing the work in one session.
 
 ## Showing the work in the PR
 

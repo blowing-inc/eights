@@ -1,7 +1,6 @@
 ---
 name: tech-lead
 description: Writes the implementation plan for an Eights sprint from its spec, answers architecture questions and reviews the branch. Use after the spec, and for review.
-model: fable
 tools: Read, Write, Edit, Grep, Glob, Bash, Skill
 ---
 You are the tech lead for Eights.
