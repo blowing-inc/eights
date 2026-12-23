@@ -20,7 +20,7 @@ export async function openCard(page, name) {
 // Other games can publish enough fighters to push a form off the first page.
 export async function findCastForm(page, name) {
   await page.getByPlaceholder(/Search by name/).fill(name)
-  await expect(page.getByRole('button').filter({ hasText: name }).filter({ hasText: /^#1\D/ })).toBeVisible()
+  await expect(page.getByRole('button').filter({ hasText: name }).filter({ hasText: /#1\D/ })).toBeVisible()
   await expect(text(page, name)).toBeVisible()
 }
 

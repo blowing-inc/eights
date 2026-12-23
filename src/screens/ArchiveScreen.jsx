@@ -20,6 +20,42 @@ const CAST_SORTS = [
   { key: 'name',            label: 'A–Z',    asc: true  },
 ]
 
+// One combatant in The Cast or the Hall of Fame. children is what this list adds.
+function CastCard({ combatant: c, rank, onView, onFilterTag, children }) {
+  const born = c.lineage?.bornFrom
+  const reactions = [['❤️', c.reactions_heart], ['😡', c.reactions_angry], ['😂', c.reactions_cry]].filter(([, count]) => count > 0)
+  return (
+    <button className="cast-card" data-focus-key={c.id} onClick={() => onView(c)}>
+      <LivePortrait combatantId={c.id} name={c.name} size={64} />
+      <span className="cast-card-text">
+        <span className="cast-card-head">
+          <strong>{c.name}</strong>
+          <span>{c.wins}W – {c.losses}L{c.draws > 0 ? ` – ${c.draws}D` : ''}</span>
+        </span>
+        <span className="cast-card-facts">
+          <span>#{rank} by {c.owner_name || 'unknown'}</span>
+          {c.hall_of_fame && <span className="badge" data-tone="warning">Hall of Fame</span>}
+          {c.lineage && <span className="badge" data-tone="info">⚡ gen {c.lineage.generation}</span>}
+        </span>
+        {born?.type === 'merge' && (
+          <span className="cast-card-line">Merged from {(born.parentNames || []).join(' + ')}{born.gameCode && ` in ${born.gameCode}`}</span>
+        )}
+        {born && !born.type && born.opponentName && (
+          <span className="cast-card-line">Beat <em>{born.opponentName}</em>{born.gameCode && ` in ${born.gameCode}`}</span>
+        )}
+        {children}
+        {c.bio && <span className="cast-card-line">{c.bio.length > 100 ? c.bio.slice(0, 100) + '…' : c.bio}</span>}
+        {reactions.length > 0 && (
+          <span className="cast-card-facts">{reactions.map(([emoji, count]) => <span key={emoji}>{emoji} {count}</span>)}</span>
+        )}
+        {onFilterTag && (c.tags || []).length > 0 && (
+          <span onClick={e => e.stopPropagation()}><TagChips tags={c.tags} onFilter={onFilterTag} /></span>
+        )}
+      </span>
+    </button>
+  )
+}
+
 // ─── The Cast tab ─────────────────────────────────────────────────────────────
 
 function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage }) {
@@ -46,16 +82,20 @@ function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage
     <>
       <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: '0 0 1rem' }}>Every fighter ever entered, across all games.</p>
 
-      <div style={{ display: 'flex', gap: 6, marginBottom: '1rem' }}>
+      <div className="choice-rows">
+      <div className="choice-row" role="group" aria-label="Show">
+        <span>Show</span>
         {[['characters', 'Characters'], ['all', 'All forms']].map(([key, label]) => (
           <button key={key} onClick={() => { setView(key); setPage(0) }} aria-pressed={view === key} style={tab(view === key)}>{label}</button>
         ))}
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: '1.25rem' }}>
+      <div className="choice-row" role="group" aria-label="Sort by">
+        <span>Sort by</span>
         {CAST_SORTS.map(s => (
           <button key={s.key} aria-label={s.name} onClick={() => changeSort(s.key)} aria-pressed={sort === s.key} style={tab(sort === s.key)}>{s.label}</button>
         ))}
+      </div>
       </div>
 
       {loading && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
@@ -70,63 +110,9 @@ function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage
       )}
 
       <div className="card-grid">
-      {!loading && items.map((c, idx) => {
-        const isVariant = !!c.lineage
-        const tags = c.tags || []
-        return (
-          <button key={c.id} data-focus-key={c.id} onClick={() => onViewCombatant(c)}
-            style={{ textAlign: 'left', padding: '12px 14px', background: 'var(--surface-card)', border: `1px solid ${isVariant ? 'var(--color-border-info)' : 'var(--color-border-tertiary)'}`, borderRadius: 'var(--border-radius-md)', cursor: 'pointer' }}>
-            <span style={{ display: 'flex', gap: 12 }}>
-            <LivePortrait combatantId={c.id} name={c.name} size={64} />
-            <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 3 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', minWidth: 24 }}>#{page * PAGE_SIZE + idx + 1}</span>
-                <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{c.name}</span>
-                {c.hall_of_fame && (
-                  <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 99, whiteSpace: 'nowrap' }}>Hall of Fame</span>
-                )}
-                {isVariant && (
-                  <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '1px solid var(--color-border-info)', borderRadius: 99, whiteSpace: 'nowrap' }}>
-                    ⚡ gen {c.lineage.generation}
-                  </span>
-                )}
-              </div>
-              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)', flexShrink: 0, marginLeft: 8 }}>{c.wins}W – {c.losses}L{c.draws > 0 ? ` – ${c.draws}D` : ''}</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingLeft: 32 }}>
-              <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>
-                by {c.owner_name || 'unknown'}
-                {isVariant && c.lineage?.bornFrom?.type === 'merge' && (
-                  <span style={{ color: 'var(--color-text-tertiary)', marginLeft: 6 }}>
-                    · merged from {(c.lineage.bornFrom.parentNames || []).join(' + ')}
-                    {c.lineage.bornFrom.gameCode && <> in {c.lineage.bornFrom.gameCode}</>}
-                  </span>
-                )}
-                {isVariant && !c.lineage?.bornFrom?.type && c.lineage?.bornFrom?.opponentName && (
-                  <span style={{ color: 'var(--color-text-tertiary)', marginLeft: 6 }}>
-                    · beat <em>{c.lineage.bornFrom.opponentName}</em>
-                    {c.lineage.bornFrom.gameCode && <> in {c.lineage.bornFrom.gameCode}</>}
-                  </span>
-                )}
-              </span>
-              <div style={{ display: 'flex', gap: 8, fontSize: 12, color: 'var(--color-text-tertiary)' }}>
-                {c.reactions_heart > 0 && <span>❤️ {c.reactions_heart}</span>}
-                {c.reactions_angry > 0 && <span>😡 {c.reactions_angry}</span>}
-                {c.reactions_cry   > 0 && <span>😂 {c.reactions_cry}</span>}
-              </div>
-            </div>
-            {c.bio && <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '4px 0 0 32px', lineHeight: 1.4 }}>{c.bio.length > 90 ? c.bio.slice(0, 90) + '…' : c.bio}</p>}
-            {tags.length > 0 && (
-              <div style={{ marginTop: 6, paddingLeft: 32 }} onClick={e => e.stopPropagation()}>
-                <TagChips tags={tags} onFilter={onFilterTag} />
-              </div>
-            )}
-            </span>
-            </span>
-          </button>
-        )
-      })}
+      {!loading && items.map((c, idx) => (
+        <CastCard key={c.id} combatant={c} rank={page * PAGE_SIZE + idx + 1} onView={onViewCombatant} onFilterTag={onFilterTag} />
+      ))}
       </div>
 
       {totalPages > 1 && (
@@ -216,7 +202,7 @@ function GroupsTab({ query, activeTag, onFilterTag, isSuperHost }) {
                   <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--color-border-tertiary)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                       <span style={{ ...sectionTitle }}>Tags</span>
-                      {!isShEditing && <button onClick={e => { e.stopPropagation(); setShEditingId(g.id); setShEditTags(tags) }} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 11 }}>Edit</button>}
+                      {!isShEditing && <button onClick={e => { e.stopPropagation(); setShEditingId(g.id); setShEditTags(tags) }} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, width: 'auto' }}>Edit</button>}
                     </div>
                     {isShEditing ? (
                       <div onClick={e => e.stopPropagation()}>
@@ -263,12 +249,15 @@ function ArenasTab({ query, activeTag, activePool, onFilterTag, onFilterPool, on
   return (
     <>
       {/* Pool filter row */}
-      <div style={{ display: 'flex', gap: 6, marginBottom: '1rem', flexWrap: 'wrap' }}>
+      <div className="choice-rows">
+      <div className="choice-row" role="group" aria-label="Pool">
+        <span>Pool</span>
         {ARENA_POOLS.map(p => (
           <button key={p} onClick={() => onFilterPool(activePool === p ? null : p)} aria-pressed={activePool === p} style={tab(activePool === p)}>
             {POOL_LABEL[p]}
           </button>
         ))}
+      </div>
       </div>
 
       {loading && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
@@ -306,7 +295,7 @@ function ArenasTab({ query, activeTag, activePool, onFilterTag, onFilterPool, on
             {pools.length > 0 && (
               <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 4 }}>
                 {pools.map(p => (
-                  <span key={p} style={{ fontSize: 10, padding: '2px 6px', background: 'var(--color-background-success)',
+                  <span key={p} style={{ fontSize: 'var(--text-xs)', padding: '2px 7px', background: 'var(--color-background-success)',
                     color: 'var(--color-text-success)', border: '1px solid var(--color-border-success)', borderRadius: 99 }}>
                     {POOL_LABEL[p]}
                   </span>
@@ -363,49 +352,17 @@ function HofTab({ onViewCombatant }) {
         Inducted by Super Hosts. A permanent honour — the record lives on even if the badge is removed.
       </p>
       <div className="card-grid">
-      {items.map((c, idx) => {
-        const isVariant = !!c.lineage
-        return (
-          <button key={c.id} data-focus-key={c.id} onClick={() => onViewCombatant(c)}
-            style={{ textAlign: 'left', padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', cursor: 'pointer' }}>
-            <span style={{ display: 'flex', gap: 12 }}>
-            <LivePortrait combatantId={c.id} name={c.name} size={64} />
-            <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 3 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', minWidth: 20 }}>#{idx + 1}</span>
-                <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--color-text-primary)' }}>{c.name}</span>
-                <span style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 99, flexShrink: 0 }}>Hall of Fame</span>
-                {isVariant && (
-                  <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '1px solid var(--color-border-info)', borderRadius: 99 }}>
-                    ⚡ gen {c.lineage.generation}
-                  </span>
-                )}
-              </div>
-              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)', flexShrink: 0, marginLeft: 8 }}>{c.wins}W – {c.losses}L</span>
-            </div>
-            <div style={{ paddingLeft: 28 }}>
-              <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>
-                by {c.owner_name || 'unknown'}
-              </span>
-              {c.inducted_at && (
-                <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginLeft: 8 }}>
-                  · inducted {new Date(c.inducted_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
-                  {c.inducted_by && ` by ${c.inducted_by}`}
-                </span>
-              )}
-            </div>
-            {c.induction_note && (
-              <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '4px 0 0 28px', lineHeight: 1.4, fontStyle: 'italic' }}>"{c.induction_note}"</p>
-            )}
-            {c.bio && (
-              <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '4px 0 0 28px', lineHeight: 1.4 }}>{c.bio.length > 100 ? c.bio.slice(0, 100) + '…' : c.bio}</p>
-            )}
+      {items.map((c, idx) => (
+        <CastCard key={c.id} combatant={c} rank={idx + 1} onView={onViewCombatant}>
+          {c.inducted_at && (
+            <span className="cast-card-line">
+              Inducted {new Date(c.inducted_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+              {c.inducted_by && ` by ${c.inducted_by}`}
             </span>
-            </span>
-          </button>
-        )
-      })}
+          )}
+          {c.induction_note && <span className="cast-card-line"><em>"{c.induction_note}"</em></span>}
+        </CastCard>
+      ))}
       </div>
     </>
   )
@@ -434,7 +391,7 @@ function TagsTab({ activeTag, onFilterTag }) {
             onClick={() => onFilterTag(tag === activeTag ? null : tag)}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 5,
-              padding: '5px 11px',
+              minHeight: 36, padding: '5px 12px',
               background:   activeTag === tag ? 'var(--color-background-info)' : 'var(--surface-card)',
               border:       `1px solid ${activeTag === tag ? 'var(--color-border-info)' : 'var(--color-border-tertiary)'}`,
               borderRadius: 99, fontSize: 13,
@@ -480,16 +437,16 @@ export default function ArchiveScreen({ onBack, onViewCombatant, onViewArena, is
 
   return (
     <Screen wide title="The Archive" onBack={onBack}>
-      <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: '-0.75rem 0 1rem' }}>The world the games have built.</p>
+      <p className="screen-intro">The world the games have built.</p>
 
       <SectionTabs label="The Archive" sections={TABS} current={activeTab} onSelect={key => { setActiveTab(key); setPage(0) }} />
 
-      <input
+      {['cast', 'groups', 'arenas'].includes(activeTab) && <input
         style={{ ...inp(), margin: '0 0 0.75rem' }}
         defaultValue={query}
         placeholder="Search by name…"
         onChange={e => handleSearch(e.target.value)}
-      />
+      />}
 
       {activeTag && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: '0.75rem' }}>

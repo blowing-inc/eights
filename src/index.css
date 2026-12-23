@@ -281,6 +281,20 @@ button:disabled {
 .join-columns { display: grid; gap: var(--space-6); }
 .join-columns > div { min-width: 0; }
 @media (min-width: 768px) { .join-columns { grid-template-columns: 1fr 1fr; gap: 48px; } }
+/* A caption beside each row of small choices says what the row does. */
+.choice-rows { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
+.choice-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.choice-row > span { min-width: 52px; font-size: var(--text-sm); color: var(--color-text-secondary); }
+.badge { display: inline-block; padding: 2px 7px; border: 1px solid; border-radius: 99px; font-size: var(--text-xs); white-space: nowrap; }
+.badge[data-tone=info] { background: var(--color-background-info); color: var(--color-text-info); border-color: var(--color-border-info); }
+.badge[data-tone=warning] { background: var(--color-background-warning); color: var(--color-text-warning); border-color: var(--color-border-warning); }
+.cast-card { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; font: inherit; color: var(--color-text-primary); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); cursor: pointer; }
+.cast-card-text { flex: 1; min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; font-size: var(--text-sm); color: var(--color-text-secondary); }
+.cast-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.cast-card-head strong { font-size: var(--text-md); font-weight: 600; color: var(--color-text-primary); }
+.cast-card-head > span { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.cast-card-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.cast-card-line { line-height: 1.4; }
 /* The way forward and the way out of a wide form, no wider than a form. */
 .form-actions { max-width: 468px; margin: 0 auto; }
 .share-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-2); }
