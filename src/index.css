@@ -289,6 +289,34 @@ button:disabled {
   max-width: min(calc(100% - 2rem), var(--round-width));
   margin: 12px auto 0;
 }
+.section-tabs {
+  display: flex;
+  margin-bottom: var(--space-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--color-border-secondary);
+}
+.section-tabs::-webkit-scrollbar { display: none; }
+.section-tabs button {
+  flex: none;
+  min-height: var(--control-height);
+  padding: 0 6px;
+  font-size: var(--text-md);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+}
+.section-tabs button:hover { color: var(--color-text-primary); }
+.section-tabs button[aria-current] { color: var(--color-text-primary); border-bottom-color: var(--color-accent); }
+/* The row scrolls, so a ring outside a tab would be cut off. */
+.section-tabs button:focus-visible { outline-offset: -3px; }
+/* All five tabs of The Archive fit every phone. */
+@media (max-width: 389px) { .section-tabs { justify-content: space-between; } .section-tabs button { padding: 0 2px; font-size: var(--text-sm); } }
+@media (min-width: 768px) { .section-tabs { gap: var(--space-3); } }
 .connection-strip { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 11px; }
 .connection-strip.stacked { font-size: 13px; gap: 4px 16px; }
 .connection-strip.stacked > * { min-height: 26px; }

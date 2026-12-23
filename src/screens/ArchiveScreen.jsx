@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, X } from 'lucide-react'
 import { useBrowseState } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
+import SectionTabs from '../components/SectionTabs.jsx'
 import TagChips from '../components/TagChips.jsx'
 import { btn, tab, inp, sectionTitle } from '../styles.js'
 import LivePortrait from '../components/LivePortrait.jsx'
@@ -473,6 +474,8 @@ export default function ArchiveScreen({ onBack, onViewCombatant, onViewArena, is
     <Screen title="The Archive" onBack={onBack}>
       <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: '-0.75rem 0 1rem' }}>The world the games have built.</p>
 
+      <SectionTabs label="The Archive" sections={TABS} current={activeTab} onSelect={key => { setActiveTab(key); setPage(0) }} />
+
       <input
         style={{ ...inp(), margin: '0 0 0.75rem' }}
         defaultValue={query}
@@ -490,11 +493,6 @@ export default function ArchiveScreen({ onBack, onViewCombatant, onViewArena, is
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: 6, marginBottom: '1.25rem', flexWrap: 'wrap' }}>
-        {TABS.map(t => (
-          <button key={t.key} onClick={() => { setActiveTab(t.key); setPage(0) }} aria-pressed={activeTab === t.key} style={tab(activeTab === t.key)}>{t.label}</button>
-        ))}
-      </div>
 
       {activeTab === 'cast'   && <CastTab page={page} setPage={setPage} query={query} activeTag={activeTag} onFilterTag={handleFilterTag} onViewCombatant={onViewCombatant} />}
       {activeTab === 'hof'    && <HofTab    onViewCombatant={onViewCombatant} />}

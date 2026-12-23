@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import { useBrowseState, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
+import SectionTabs from '../components/SectionTabs.jsx'
 import TagInput from '../components/TagInput.jsx'
 import TagChips from '../components/TagChips.jsx'
 import { btn, tab, inp, lbl, sectionTitle } from '../styles.js'
@@ -1270,6 +1271,13 @@ function GroupCard({ group, onEdit, onPublish, onUnpublish, onDelete }) {
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
 
+const SECTIONS = [
+  { key: 'combatants', label: 'Combatants' },
+  { key: 'arenas', label: 'Arenas' },
+  { key: 'playlists', label: 'Playlists' },
+  { key: 'groups', label: 'Groups' },
+]
+
 export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, form, onOpenForm, onDraw, onSaved }) {
   const [section,    setSection]    = useBrowseState('section', 'combatants')  // 'combatants' | 'arenas' | 'playlists' | 'groups'
 
@@ -1489,12 +1497,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
       </p>
 
       {/* ── Section tabs: Combatants / Arenas / Playlists / Groups ── */}
-      <div style={{ display: 'flex', gap: 6, marginBottom: '1.25rem', flexWrap: 'wrap' }}>
-        <button onClick={() => setSection('combatants')} aria-pressed={section === 'combatants'} style={tab(section === 'combatants')}>Combatants</button>
-        <button onClick={() => setSection('arenas')}     aria-pressed={section === 'arenas'} style={tab(section === 'arenas')}>Arenas</button>
-        <button onClick={() => setSection('playlists')}  aria-pressed={section === 'playlists'} style={tab(section === 'playlists')}>Playlists</button>
-        <button onClick={() => setSection('groups')}     aria-pressed={section === 'groups'} style={tab(section === 'groups')}>Groups</button>
-      </div>
+      <SectionTabs label="The Workshop" sections={SECTIONS} current={section} onSelect={setSection} />
 
       {/* ── Groups section ── */}
       {section === 'groups' && (
