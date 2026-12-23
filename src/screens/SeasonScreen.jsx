@@ -536,7 +536,7 @@ function SeasonRow({ season, onSelect }) {
   return (
     <button
       onClick={() => onSelect(season)}
-      style={{ display: 'block', width: '100%', textAlign: 'left', padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)', marginBottom: 10, cursor: 'pointer' }}
+      style={{ textAlign: 'left', padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)', cursor: 'pointer' }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -563,6 +563,7 @@ export default function SeasonScreen({ playerId, onBack, onSelect, onCreate }) {
   // List view
   return (
     <Screen
+      wide
       title="Seasons"
       onBack={onBack}
       right={
@@ -580,9 +581,11 @@ export default function SeasonScreen({ playerId, onBack, onSelect, onCreate }) {
           </button>
         </div>
       )}
+      <div className="card-grid">
       {(seasons || []).map(s => (
         <SeasonRow key={s.id} season={s} onSelect={onSelect} />
       ))}
+      </div>
     </Screen>
   )
 }

@@ -93,7 +93,7 @@ export default function AdminScreen({ onBack, tab, onTab }) {
   }
 
   return (
-    <Screen title="Admin" onBack={onBack}>
+    <Screen wide title="Admin" onBack={onBack}>
       <SectionTabs label="Admin" sections={TABS.map(key => ({ key, label: key }))} current={tab} onSelect={onTab} />
 
       {tab === 'Games'      && <GamesTab />}

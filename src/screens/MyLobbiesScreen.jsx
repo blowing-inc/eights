@@ -18,10 +18,11 @@ function isReady(room, id) {
 
 export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, onAcceptInvitation, onDeclineInvitation }) {
   return (
-    <Screen title="My open lobbies" onBack={onBack}>
+    <Screen wide title="My open lobbies" onBack={onBack}>
       <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: '-0.5rem 0 1.25rem' }}>
         These games are still in progress. Rejoin anytime.
       </p>
+      <div className="card-grid">
       {lobbies.map(r => {
         const isInvite  = !!r.isInvitation
         const host      = r.players.find(p => p.id === r.host)
@@ -38,7 +39,7 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
             : '1px solid var(--color-border-tertiary)'
 
         return (
-          <div key={isInvite ? `inv-${r.invitation.id}` : r.id} style={{ padding: '14px 16px', background: 'var(--surface-card)', border: borderStyle, borderRadius: 'var(--border-radius-lg)', marginBottom: 12 }}>
+          <div key={isInvite ? `inv-${r.invitation.id}` : r.id} style={{ padding: '14px 16px', background: 'var(--surface-card)', border: borderStyle, borderRadius: 'var(--border-radius-lg)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 18, fontWeight: 500, letterSpacing: 2, color: 'var(--color-text-primary)' }}>{r.code}</span>
@@ -93,6 +94,7 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
           </div>
         )
       })}
+      </div>
     </Screen>
   )
 }

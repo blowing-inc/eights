@@ -70,7 +70,7 @@ export default function GamesTab() {
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>No {filter === 'active' ? 'active' : ''} games found.</p>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="card-grid">
         {displayed.map(r => {
           const isActive  = ACTIVE_PHASES.includes(r.phase)
           const isWorking = working === r.id

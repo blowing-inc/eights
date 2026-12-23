@@ -1,8 +1,9 @@
 import { PageBack } from '../components/PageHeader.jsx'
 
-export default function Screen({ title, onBack, right, children }) {
+// A wide screen holds a card-grid, so a list fills a desktop. Forms and reading stay narrow.
+export default function Screen({ title, onBack, right, wide, children }) {
   return (
-    <div style={{ padding: '1rem', maxWidth: 500, margin: '0 auto' }}>
+    <div className="screen" data-wide={wide}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {onBack && <PageBack onClick={onBack} />}

@@ -69,12 +69,13 @@ function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage
         </p>
       )}
 
+      <div className="card-grid">
       {!loading && items.map((c, idx) => {
         const isVariant = !!c.lineage
         const tags = c.tags || []
         return (
           <button key={c.id} data-focus-key={c.id} onClick={() => onViewCombatant(c)}
-            style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', background: 'var(--surface-card)', border: `1px solid ${isVariant ? 'var(--color-border-info)' : 'var(--color-border-tertiary)'}`, borderRadius: 'var(--border-radius-md)', marginBottom: 8, cursor: 'pointer' }}>
+            style={{ textAlign: 'left', padding: '12px 14px', background: 'var(--surface-card)', border: `1px solid ${isVariant ? 'var(--color-border-info)' : 'var(--color-border-tertiary)'}`, borderRadius: 'var(--border-radius-md)', cursor: 'pointer' }}>
             <span style={{ display: 'flex', gap: 12 }}>
             <LivePortrait combatantId={c.id} name={c.name} size={64} />
             <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
@@ -126,6 +127,7 @@ function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage
           </button>
         )
       })}
+      </div>
 
       {totalPages > 1 && (
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: '1.25rem' }}>
@@ -180,15 +182,16 @@ function GroupsTab({ query, activeTag, onFilterTag, isSuperHost }) {
 
   return (
     <>
+      <div className="card-grid">
       {groups.map(g => {
         const isExpanded = expanded === g.id
         const tags = g.tags || []
         const isShEditing = shEditingId === g.id
         return (
-          <div key={g.id} style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8, overflow: 'hidden' }}>
+          <div key={g.id} style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
             <button
               onClick={() => setExpanded(isExpanded ? null : g.id)}
-              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', background: 'none', border: 'none', cursor: 'pointer' }}>
+              style={{ textAlign: 'left', padding: '12px 14px', background: 'none', border: 'none', cursor: 'pointer' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 2 }}>
                 <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{g.name}</span>
                 <span style={{ fontSize: 12, color: 'var(--color-text-secondary)', flexShrink: 0, marginLeft: 8 }}>{g.wins}W – {g.losses}L</span>
@@ -233,6 +236,7 @@ function GroupsTab({ query, activeTag, onFilterTag, isSuperHost }) {
           </div>
         )
       })}
+      </div>
     </>
   )
 }
@@ -281,15 +285,16 @@ function ArenasTab({ query, activeTag, activePool, onFilterTag, onFilterPool, on
         </p>
       )}
 
+      <div className="card-grid">
       {!loading && items.map(a => {
         const tags   = a.tags || []
         const pools  = (a.pools || []).filter(p => POOL_LABEL[p])
         const hasRules = !!a.rules?.trim()
         return (
           <button key={a.id} data-focus-key={a.id} onClick={() => onViewArena(a)}
-            style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px',
+            style={{ textAlign: 'left', padding: '12px 14px',
               background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)',
-              borderRadius: 'var(--border-radius-md)', marginBottom: 8, cursor: 'pointer' }}>
+              borderRadius: 'var(--border-radius-md)', cursor: 'pointer' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 2 }}>
               <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{a.name}</span>
               <div style={{ display: 'flex', gap: 6, fontSize: 12, color: 'var(--color-text-tertiary)', flexShrink: 0, marginLeft: 8, alignItems: 'center' }}>
@@ -321,6 +326,7 @@ function ArenasTab({ query, activeTag, activePool, onFilterTag, onFilterPool, on
           </button>
         )
       })}
+      </div>
 
       {totalPages > 1 && (
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: '1.25rem' }}>
@@ -356,11 +362,12 @@ function HofTab({ onViewCombatant }) {
       <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: '0 0 1.25rem' }}>
         Inducted by Super Hosts. A permanent honour — the record lives on even if the badge is removed.
       </p>
+      <div className="card-grid">
       {items.map((c, idx) => {
         const isVariant = !!c.lineage
         return (
           <button key={c.id} data-focus-key={c.id} onClick={() => onViewCombatant(c)}
-            style={{ display: 'block', width: '100%', textAlign: 'left', padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', marginBottom: 10, cursor: 'pointer' }}>
+            style={{ textAlign: 'left', padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', cursor: 'pointer' }}>
             <span style={{ display: 'flex', gap: 12 }}>
             <LivePortrait combatantId={c.id} name={c.name} size={64} />
             <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
@@ -399,6 +406,7 @@ function HofTab({ onViewCombatant }) {
           </button>
         )
       })}
+      </div>
     </>
   )
 }
@@ -471,7 +479,7 @@ export default function ArchiveScreen({ onBack, onViewCombatant, onViewArena, is
   function clearTag()             { setActiveTag(null); setPage(0) }
 
   return (
-    <Screen title="The Archive" onBack={onBack}>
+    <Screen wide title="The Archive" onBack={onBack}>
       <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: '-0.75rem 0 1rem' }}>The world the games have built.</p>
 
       <SectionTabs label="The Archive" sections={TABS} current={activeTab} onSelect={key => { setActiveTab(key); setPage(0) }} />

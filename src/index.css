@@ -289,6 +289,15 @@ button:disabled {
   max-width: min(calc(100% - 2rem), var(--round-width));
   margin: 12px auto 0;
 }
+/* Pages outside a round */
+.screen { max-width: 500px; margin: 0 auto; padding: var(--space-4); }
+.screen[data-wide] { max-width: 1120px; }
+.screen[data-wide] > input { max-width: 500px; }
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--space-2); }
+.card-grid > button { display: flex; flex-direction: column; align-items: stretch; }
+.series-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); border-bottom: 1px solid var(--color-border-tertiary); }
+@media (min-width: 768px) { .card-grid { gap: var(--space-3); } }
+
 .section-tabs {
   display: flex;
   margin-bottom: var(--space-4);

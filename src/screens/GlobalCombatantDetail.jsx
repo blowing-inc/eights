@@ -558,7 +558,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
             </h3>
             {LAYER_ORDER.filter(l => byLayer[l]).map(layer => (
               <div key={layer} style={{ marginBottom: 10 }}>
-                <div style={{ ...sectionTitle, marginBottom: 5 }}>{layer}</div>
+                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-tertiary)', textTransform: 'capitalize', marginBottom: 5 }}>{layer}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {byLayer[layer].map(a => (
                     <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 13 }}>

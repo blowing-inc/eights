@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, Download } from 'lucide-react'
 import { PageBack } from '../components/PageHeader.jsx'
 import { useBrowseState } from '../navigation.js'
 import { useState, useEffect } from 'react'
+import Screen from '../components/Screen.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
 import RoundHistory from '../components/RoundHistory.jsx'
 import { ChatCard, RoundLayout } from '../components/RoundLayout.jsx'
@@ -154,7 +155,7 @@ function RoomRow({ room, onSelect, playerId }) {
   const dateStr = new Date(room.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
   const isHost = playerId && room.host === playerId
   return (
-    <button onClick={() => onSelect(room)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)', marginBottom: 10, cursor: 'pointer' }}>
+    <button onClick={() => onSelect(room)} style={{ textAlign: 'left', padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)', cursor: 'pointer' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--color-text-primary)', letterSpacing: 1 }}>{room.code}</span>
@@ -180,7 +181,7 @@ function StandingsTable({ rooms }) {
   const rows = computeSeriesStandings(rooms)
   if (rows.length === 0) return null
   return (
-    <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--color-border-tertiary)' }}>
+    <div style={{ padding: '12px 16px' }}>
       <div style={{ ...sectionTitle, marginBottom: 8 }}>Series standings</div>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
         <thead>
@@ -238,7 +239,7 @@ function SeriesRow({ item, onSelect, playerId }) {
   const resolvedAwards = (awards || []).filter(a => a.awarded_at)
 
   return (
-    <div style={{ marginBottom: 10 }}>
+    <div style={expanded ? { gridColumn: '1 / -1' } : undefined}>
       <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-info)', borderRadius: expanded ? 'var(--border-radius-lg) var(--border-radius-lg) 0 0' : 'var(--border-radius-lg)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -263,10 +264,11 @@ function SeriesRow({ item, onSelect, playerId }) {
       </div>
       {expanded && (
         <div style={{ background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-info)', borderTop: 'none', borderRadius: '0 0 var(--border-radius-lg) var(--border-radius-lg)', overflow: 'hidden' }}>
+          <div className="series-facts">
           <StandingsTable rooms={rooms} />
           {awards === false && <p role="alert">Could not load awards. Reopen this series to retry.</p>}
           {resolvedAwards.length > 0 && (
-            <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--color-border-tertiary)' }}>
+            <div style={{ padding: '12px 16px' }}>
               <div style={{ ...sectionTitle, marginBottom: 8 }}>Series awards</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                 {resolvedAwards.map(a => (
@@ -288,7 +290,7 @@ function SeriesRow({ item, onSelect, playerId }) {
             const display = computeSeasonToneDisplay(rooms)
             if (!display) return null
             return (
-              <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--color-border-tertiary)' }}>
+              <div style={{ padding: '12px 16px' }}>
                 <div style={{ ...sectionTitle, marginBottom: 7 }}>Tone</div>
                 {display.type === 'varied'
                   ? <span style={{ fontSize: 13, color: 'var(--color-text-secondary)', fontStyle: 'italic' }}>So Many Tones</span>
@@ -306,7 +308,8 @@ function SeriesRow({ item, onSelect, playerId }) {
               </div>
             )
           })()}
-          <div style={{ padding: '0 12px 4px' }}>
+          </div>
+          <div className="card-grid" style={{ padding: 12 }}>
             {rooms.map(r => <RoomRow key={r.id} room={r} onSelect={onSelect} playerId={playerId} />)}
           </div>
         </div>
@@ -335,26 +338,20 @@ export default function ChroniclesScreen({ onBack, onSelect, playerId, onSeasons
   const items = rooms ? groupRoomsForHistory(rooms) : []
 
   return (
-    <div style={{ padding: '1rem', maxWidth: 500, margin: '0 auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: '1.5rem' }}>
-        <PageBack onClick={onBack} />
-        <h2 style={{ fontSize: 22, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>The Chronicles</h2>
-        {onSeasons && (
-          <button onClick={onSeasons} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12, marginLeft: 'auto' }}>
-            Seasons ↗
-          </button>
-        )}
-      </div>
-
+    <Screen wide title="The Chronicles" onBack={onBack} right={onSeasons && (
+      <button onClick={onSeasons} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }}>Seasons ↗</button>
+    )}>
       {rooms === null && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
       {rooms !== null && rooms.length === 0 && (
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>No games found. Play a session first!</p>
       )}
+      <div className="card-grid">
       {items.map(item =>
         item.type === 'series'
           ? <SeriesRow key={item.seriesId} item={item} onSelect={onSelect} playerId={playerId} />
           : <RoomRow   key={item.room.id}  room={item.room} onSelect={onSelect} playerId={playerId} />
       )}
-    </div>
+      </div>
+    </Screen>
   )
 }

@@ -502,7 +502,7 @@ function WorkshopCard({ combatant, onDraw, onEdit, onPublish, onUnpublish, onDel
   const hasRecord   = (combatant.wins || 0) + (combatant.losses || 0) + (combatant.draws || 0) > 0
 
   return (
-    <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 8 }}>
+    <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
         <LivePortrait combatantId={combatant.id} name={combatant.name} size={72} />
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -570,7 +570,7 @@ function ArenaCard({ arena, onEdit, onPublish, onUnpublish, onDelete }) {
   const isPublished = arena.status === 'published'
 
   return (
-    <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 8 }}>
+    <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px' }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{arena.name}</span>
@@ -892,7 +892,7 @@ function PlaylistCard({ playlist, onEdit, onPublish, onUnpublish, onDelete }) {
   const isPublished = playlist.status === 'published'
 
   return (
-    <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 8 }}>
+    <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{playlist.name}</span>
         {isStashed && (
@@ -1217,7 +1217,7 @@ function GroupCard({ group, onEdit, onPublish, onUnpublish, onDelete }) {
   const isPublished = group.status === 'published'
 
   return (
-    <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px', marginBottom: 8 }}>
+    <div style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '12px 14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{group.name}</span>
         {isStashed && (
@@ -1491,7 +1491,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
   }
 
   return (
-    <Screen title="The Workshop" onBack={onBack}>
+    <Screen wide title="The Workshop" onBack={onBack}>
       <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: '-0.75rem 0 1rem' }}>
         Your bench. Stashed creations stay out of public listings, but their data is readable.
       </p>
@@ -1504,7 +1504,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
         <>
           <button
             onClick={() => onOpenForm(section)}
-            style={{ ...btn('primary'), marginBottom: '1.25rem' }}
+            style={{ ...btn('primary'), maxWidth: 500, marginBottom: '1.25rem' }}
           >
             + New group
           </button>
@@ -1531,6 +1531,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
             </p>
           )}
 
+          <div className="card-grid">
           {groupVisible.map(group => (
             <GroupCard
               key={group.id}
@@ -1541,6 +1542,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
               onDelete={handleGroupDelete}
             />
           ))}
+          </div>
         </>
       )}
 
@@ -1549,7 +1551,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
         <>
           <button
             onClick={() => onOpenForm(section)}
-            style={{ ...btn('primary'), marginBottom: '1.25rem' }}
+            style={{ ...btn('primary'), maxWidth: 500, marginBottom: '1.25rem' }}
           >
             + New combatant
           </button>
@@ -1576,6 +1578,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
             </p>
           )}
 
+          <div className="card-grid">
           {visible.map(combatant => (
             <WorkshopCard
               key={combatant.id}
@@ -1587,6 +1590,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
               onDelete={handleDelete}
             />
           ))}
+          </div>
         </>
       )}
 
@@ -1595,7 +1599,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
         <>
           <button
             onClick={() => onOpenForm(section)}
-            style={{ ...btn('primary'), marginBottom: '1.25rem' }}
+            style={{ ...btn('primary'), maxWidth: 500, marginBottom: '1.25rem' }}
           >
             + New arena
           </button>
@@ -1622,6 +1626,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
             </p>
           )}
 
+          <div className="card-grid">
           {arenaVisible.map(arena => (
             <ArenaCard
               key={arena.id}
@@ -1632,6 +1637,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
               onDelete={handleArenaDelete}
             />
           ))}
+          </div>
         </>
       )}
 
@@ -1640,7 +1646,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
         <>
           <button
             onClick={() => onOpenForm(section)}
-            style={{ ...btn('primary'), marginBottom: '1.25rem' }}
+            style={{ ...btn('primary'), maxWidth: 500, marginBottom: '1.25rem' }}
           >
             + New playlist
           </button>
@@ -1667,6 +1673,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
             </p>
           )}
 
+          <div className="card-grid">
           {playlistVisible.map(playlist => (
             <PlaylistCard
               key={playlist.id}
@@ -1677,6 +1684,7 @@ export default function WorkshopScreen({ currentUser, onBack, onLogin, holding, 
               onDelete={handlePlaylistDelete}
             />
           ))}
+          </div>
         </>
       )}
     </Screen>

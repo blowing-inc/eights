@@ -64,7 +64,7 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
   const username = profile?.username || '…'
 
   return (
-    <Screen title={isOwnProfile ? 'Your profile' : username} onBack={onBack}>
+    <Screen wide title={isOwnProfile ? 'Your profile' : username} onBack={onBack}>
       <div style={{ padding: '14px 16px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-lg)', border: '1px solid var(--color-border-tertiary)', marginBottom: '1.5rem' }}>
         <div style={{ fontSize: 17, fontWeight: 500, color: 'var(--color-text-primary)', marginBottom: 8 }}>{username}</div>
         <PlayerStatsBlurb stats={stats} favoriteName={profile?.favorite_combatant_name} />
@@ -103,7 +103,7 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
           <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>
             Games ({games.length})
           </h3>
-          <div style={{ marginBottom: '1.5rem' }}>
+          <div className="card-grid" style={{ marginBottom: '1.5rem' }}>
             {games.map(g => {
               const dateStr = new Date(g.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
               const opponents = g.otherPlayers.length > 0 ? `${g.headline ? 'with' : 'vs'} ${g.otherPlayers.join(', ')}` : 'solo'
@@ -111,7 +111,7 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
               return (
                 <div key={g.id}
                   onClick={clickable ? () => onViewRoom(g.id) : undefined}
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8, cursor: clickable ? 'pointer' : 'default' }}>
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', cursor: clickable ? 'pointer' : 'default' }}>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
                       <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', letterSpacing: '0.04em' }}>{g.code}</span>
@@ -143,10 +143,11 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
 
       {(loading || combLoading) && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
       {!combLoading && combatants.length === 0 && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>No published combatants yet.</p>}
+      <div className="card-grid">
       {!combLoading && combatants.map(c => {
         const isFav = profile?.favorite_combatant_id === c.id
         return (
-          <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 14px', background: isFav ? 'var(--color-background-info)' : 'var(--surface-card)', border: isFav ? '1px solid var(--color-border-info)' : '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8 }}>
+          <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 14px', background: isFav ? 'var(--color-background-info)' : 'var(--surface-card)', border: isFav ? '1px solid var(--color-border-info)' : '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
             <button onClick={() => onViewCombatant(c)} style={{ flex: 1, textAlign: 'left', background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)' }}>{isFav ? '⭐ ' : ''}{c.name}</span>
@@ -164,6 +165,7 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
           </div>
         )
       })}
+      </div>
 
       {totalPages > 1 && (
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: '1.25rem' }}>

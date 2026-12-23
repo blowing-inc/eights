@@ -37,7 +37,7 @@ function PinResetSection() {
       <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>Reset PIN</h3>
       {msg && <Notice msg={msg} />}
       <input
-        style={{ ...inp(), marginBottom: '1rem' }}
+        style={{ ...inp(), maxWidth: 500, marginBottom: '1rem' }}
         placeholder="Search by username…"
         value={search}
         onChange={e => setSearch(e.target.value)}
@@ -47,8 +47,9 @@ function PinResetSection() {
           {users.length === 0 ? 'No registered users yet.' : 'No users match that search.'}
         </p>
       )}
+      <div className="card-grid">
       {filtered.map(u => (
-        <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8 }}>
+        <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
           <span style={{ flex: 1, fontSize: 15, color: 'var(--color-text-primary)' }}>{u.username}</span>
           {resetTarget === u.id && <input aria-label={`New PIN for ${u.username}`} type="password" inputMode="numeric" maxLength={5} value={newPin} onChange={e => setNewPin(e.target.value.replace(/\D/g, ''))} placeholder="5-digit PIN" style={{ ...inp(), width: 110, margin: 0 }} />}
           <button onClick={() => resetTarget === u.id ? doReset(u.username) : (setResetTarget(u.id), setNewPin(''))} disabled={!!resetting || (resetTarget === u.id && newPin.length !== 5)}
@@ -58,6 +59,7 @@ function PinResetSection() {
           {resetTarget === u.id && <button onClick={() => { setResetTarget(null); setNewPin('') }} disabled={!!resetting} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }}>Cancel</button>}
         </div>
       ))}
+      </div>
     </>
   )
 }
@@ -324,7 +326,7 @@ function SuperHostSection() {
       {msg && <Notice msg={msg} />}
       {error && <p style={{ fontSize: 13, color: 'var(--color-text-danger)', margin: '0 0 10px' }}>{error}</p>}
       <input
-        style={{ ...inp(), marginBottom: '1rem' }}
+        style={{ ...inp(), maxWidth: 500, marginBottom: '1rem' }}
         placeholder="Search by username…"
         value={search}
         onChange={e => setSearch(e.target.value)}
@@ -334,18 +336,20 @@ function SuperHostSection() {
           {users.length === 0 ? 'No registered users yet.' : 'No users match that search.'}
         </p>
       )}
+      <div className="card-grid">
       {filtered.map(u => (
-        <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8 }}>
+        <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
           <span style={{ flex: 1, fontSize: 15, color: 'var(--color-text-primary)' }}>{u.username}</span>
           {u.is_super_host && (
             <span style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', borderRadius: 99, border: '1px solid var(--color-border-info)' }}>Super Host</span>
           )}
           <button onClick={() => toggle(u)} disabled={saving === u.id}
-            style={{ ...btn(u.is_super_host ? 'ghost' : 'primary'), padding: '4px 10px', fontSize: 12 }}>
+            style={{ ...btn(u.is_super_host ? 'ghost' : 'primary'), width: 'auto', padding: '4px 10px', fontSize: 12 }}>
             {saving === u.id ? '…' : u.is_super_host ? 'Revoke' : 'Grant'}
           </button>
         </div>
       ))}
+      </div>
     </div>
   )
 }
