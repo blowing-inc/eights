@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { motion } from './motion.js'
-import { buildRoom, card, createTable, disclosure, expand, portrait } from './matchup-fixtures.js'
+import { buildBracket, serveBracket } from './bracket-fixtures.js'
+import { buildRoom, card, cards, createTable, disclosure, expand, expansion, laundromat, longText, portrait, reaction, vote } from './matchup-fixtures.js'
+import { buildResolved, goHome, openChronicle, outcome, outcomes, resolvedAt, review } from './results-fixtures.js'
 
 // The rest of the browser suite runs on Off. These hold a card partway by pausing
 // the browser's own animation, so nothing here depends on how fast the machine is.
@@ -205,6 +207,326 @@ test.describe('on Full', () => {
     await expect(details(moss)).toBeHidden()
     await expect(details(nova)).toBeVisible()
   })
+})
+
+// The table around a moving card.
+test.describe('on Full, around a moving card', () => {
+  test.use({ storageState: motion('full') })
+
+  let errors
+  test.beforeEach(async ({ page }) => {
+    errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+    // Counts every start, so one that is over before a test looks is still seen.
+    await page.addInitScript(() => {
+      window.starts = 0
+      new MutationObserver(changes => { window.starts += changes.filter(({ target, oldValue }) => oldValue === null && target.hasAttribute('data-moving')).length })
+        .observe(document, { subtree: true, attributeFilter: ['data-moving'], attributeOldValue: true })
+    })
+  })
+  test.afterEach(() => expect(errors).toEqual([]))
+  const starts = page => page.evaluate(() => window.starts)
+  const TIMES = [0, 20, 60, 120, 200, DURATION - 0.001]
+
+  // Where everything is in the frame on screen, and anything out of place in it.
+  const look = scope => scope.evaluate(el => {
+    const rect = node => node.getBoundingClientRect(), wrong = []
+    const page = document.documentElement
+    if (page.scrollWidth > page.clientWidth) wrong.push('scrolls sideways')
+    const all = [...el.parentElement.children].map(li => {
+      const name = li.querySelector('h3').innerText, { top, bottom } = rect(li)
+      const surface = top + parseFloat(getComputedStyle(li, '::before').height)
+      const action = li.querySelector('.matchup-vote, .matchup-change')
+      const details = li.querySelector('.matchup-details')
+      if (surface > bottom + 0.1) wrong.push(name + ' is drawn past its row')
+      if (!details.hidden && rect(details).bottom > surface + 0.1) wrong.push(name + ' has details outside its card')
+      for (const control of [li.querySelector('.matchup-toggle'), action].filter(Boolean)) {
+        const { left, width, top, height } = rect(control)
+        const front = document.elementFromPoint(left + width / 2, top + height / 2) // null when off screen
+        if (front && !li.contains(front)) wrong.push(name + ' has a covered control')
+      }
+      return { top, surface, action: action && rect(action).top }
+    })
+    for (const a of all) for (const b of all) {
+      if (a.top === b.top && a.action !== null && b.action !== null && Math.abs(a.action - b.action) > 0.1) wrong.push('Vote buttons are not level')
+    }
+    const arena = el.parentElement.parentElement.querySelector('.arena-panel')
+    if (arena && Math.max(...all.map(card => card.surface)) > rect(arena).top + 0.1) wrong.push('a card is drawn over the arena')
+    return { wrong, top: rect(el).top, action: (rect(el.querySelector('.matchup-vote') ?? el.querySelector('.matchup-marks')).top - rect(el).top), scroll: scrollY, grid: rect(el.parentElement).height }
+  })
+
+  const many = (count, first = 0) => Array.from({ length: count }, (_, i) => portrait('f' + (first + i)))
+  // f0 has a very long name and bio, and f1 has no bio at all.
+  const live = (count, long = true) => () => {
+    const room = buildRoom({ count, long, round: { arena: laundromat } })
+    delete room.rounds[0].combatants[1].bio
+    return room
+  }
+  const result = () => {
+    const room = buildResolved('winner', { count: 4, round: { playerReactions: { p1: { f0: 'heart' }, p2: { f0: 'cry' }, s: { f0: 'angry' } } } })
+    room.rounds[0].combatants[0].bio = longText.bio
+    return room
+  }
+  for (const [name, build, portraits, width] of [
+    ['two combatants without portraits', live(2), []],
+    ['three combatants with some portraits', live(3), many(1)],
+    ['four combatants with all their portraits', live(4), many(4)],
+    ['five combatants without portraits', live(5), []],
+    ['six combatants with some portraits at 320px', live(6), many(2, 1), 320],
+    ['a result with every mark at 320px', result, [portrait('f0', 5), portrait('f0', 20), ...many(3, 1)], 320],
+  ]) {
+    test(`${name}: nothing else moves out of place`, async ({ page }) => {
+      if (width) await page.setViewportSize({ width, height: 568 })
+      await sit(page, build(), { portraits })
+      await ready(page)
+      const tall = cards(page).nth(0), short = cards(page).nth(1)
+      if (await disclosure(tall).getAttribute('aria-expanded') === 'true') { await disclosure(tall).click(); await atRest(page) }
+      if (build === result) await expect(tall.locator('.matchup-marks')).toHaveText(/Winner.*Then.*1.*1.*1/)
+      const isBeside = (await look(tall)).top === (await look(short)).top
+
+      for (const [scope, opens, step] of [
+        [tall, true, 'open beside a closed card'], [short, true, 'open beside a taller card'], [tall, false, 'close the taller card'],
+        [tall, true, 'open beside a shorter card'], [short, false, 'close the shorter card'], [tall, false, 'close the last card'],
+      ]) {
+        await page.evaluate(() => window.scrollTo(0, 40))
+        const before = await look(scope)
+        await tapAndHold(scope, 0)
+        const frames = []
+        for (const time of TIMES) {
+          await seek(scope, time)
+          frames.push(await look(scope))
+        }
+        await release(scope)
+        await atRest(page)
+        const after = await look(scope)
+        expect(before.wrong, step).toEqual([])
+        for (const frame of [...frames, after]) {
+          expect(frame.wrong, step).toEqual([])
+          expect(frame.action, step).toBeCloseTo(frames[0].action, 1)
+          if (!opens) continue // a shorter page may have to scroll
+          expect(frame.top, step).toBeCloseTo(before.top, 1)
+          expect(frame.scroll, step).toBe(before.scroll)
+        }
+        const heights = [...frames, after].map(frame => frame.grid)
+        expect(Math.abs(frames.at(-1).grid - after.grid), step).toBeLessThan(0.5)
+        for (let i = 1; i < heights.length; i++) expect((heights[i] - heights[i - 1]) * (opens ? 1 : -1), step).toBeGreaterThan(-0.1)
+        if (isBeside && scope === short) expect(Math.max(...heights) - Math.min(...heights), step).toBeLessThan(0.1)
+      }
+    })
+  }
+
+  test('one card opens while its neighbor closes', async ({ page }) => {
+    await sit(page, live(4)(), { portraits: many(4) })
+    await ready(page)
+    const [tall, short] = [cards(page).nth(0), cards(page).nth(1)]
+    await disclosure(tall).click()
+    await atRest(page)
+    for (let i = 0; i < 2; i++) {
+      await tapAndHold(tall, 0)
+      await tapAndHold(short, 0)
+      for (const [a, b] of [[0, 0], [60, 20], [120, 200], [DURATION - 0.001, 60]]) {
+        await seek(tall, a)
+        await seek(short, b)
+        expect((await look(tall)).wrong).toEqual([])
+      }
+      // The first to finish must not settle the other.
+      await release(tall)
+      await expect(tall).not.toHaveAttribute('data-moving')
+      await expect(short).toHaveAttribute('data-moving')
+      expect((await look(short)).wrong).toEqual([])
+      await release(short)
+      await atRest(page)
+      expect((await expansion(page)).slice(0, 2)).toEqual(i ? [true, false] : [false, true])
+    }
+  })
+
+  test('touch, mouse and keyboard move a card, keep focus on it and never vote', async ({ page, isMobile }) => {
+    const table = await sit(page)
+    await ready(page)
+    const moss = card(page, 'Moss'), toggle = disclosure(moss)
+    const press = isMobile ? () => toggle.tap() : () => toggle.click()
+    for (const [open, act] of [[true, press], [false, press], [true, () => page.keyboard.press('Enter')], [false, () => page.keyboard.press('Space')]]) {
+      // The input is real, so the pause has to be waiting for it.
+      await toggle.evaluate((button, time) => button.addEventListener('click', () => requestAnimationFrame(() => {
+        const [animation] = button.closest('li').getAnimations()
+        animation.pause()
+        animation.currentTime = time
+      }), { once: true }), DURATION / 5)
+      await act()
+      await expect.poll(() => moss.evaluate(el => el.getAnimations()[0]?.playState)).toBe('paused')
+      await expect(toggle).toHaveAttribute('aria-expanded', String(open))
+      await expect(toggle).toBeFocused()
+      await release(moss)
+      await atRest(page)
+      await expect(toggle).toBeFocused()
+    }
+    expect(table.picks).toEqual([])
+    expect(table.saves).toEqual([])
+  })
+
+  test('votes, reactions and table updates count once and leave the movement alone', async ({ page }) => {
+    const table = await sit(page)
+    await ready(page)
+    const moss = card(page, 'Moss')
+    for (const [open, picks, reactions] of [[true, { p1: 'f0' }, { p1: { f0: 'heart' } }], [false, {}, { p1: { f0: 'heart' } }]]) {
+      await tapAndHold(moss, open ? DURATION * 0.9 : DURATION / 5)
+      const held = await moss.evaluateHandle(el => el.getAnimations()[0])
+      const before = await progress(moss)
+      const sent = table.picks.length
+      await vote(moss).click()
+      await expect(vote(moss)).toHaveAttribute('aria-pressed', String(open))
+      expect(table.picks).toHaveLength(sent + 1)
+      if (open) {
+        await reaction(moss, '❤').click()
+        await expect(reaction(moss, '❤')).toHaveAttribute('aria-pressed', 'true')
+        expect(table.picks).toHaveLength(sent + 1)
+      }
+      const text = 'Never trust a sock, part ' + sent
+      table.update(round => { round.chat = [{ playerName: 'Sage', text }]; round.picks = { ...round.picks, p2: 'f0' } })
+      await expect(page.getByText(text)).toBeAttached()
+      expect(table.round().picks).toEqual({ ...picks, p2: 'f0' })
+      expect(table.round().playerReactions).toEqual(reactions)
+      expect(await moss.evaluate((el, held) => el.getAnimations().length === 1 && el.getAnimations()[0] === held, held)).toBe(true)
+      expect(await progress(moss)).toBe(before)
+      await release(moss)
+      await atRest(page)
+      await expect(disclosure(moss)).toHaveAttribute('aria-expanded', String(open))
+      if (!open) continue
+      // At rest, an update must not play the opening again.
+      const played = await starts(page)
+      table.submitPortrait(portrait('f0'))
+      await expect(moss.locator('.matchup-art img[data-loaded=true]')).toBeVisible()
+      table.update(round => { round.chat = [{ playerName: 'Sage', text: 'I stand by it.' }] })
+      await expect(page.getByText('I stand by it.')).toBeAttached()
+      expect(await starts(page)).toBe(played)
+      await expect(details(moss)).toBeVisible()
+    }
+  })
+
+  const nextRound = (round, room) => {
+    room.rounds.push({ ...round, id: 'r2', number: 2, picks: {}, playerReactions: {} })
+    Object.assign(round, { winner: round.combatants[0], resolvedAt: 2 })
+    room.currentRound = 2
+  }
+  for (const [name, leave, arrive] of [
+    ['a new round', (page, table) => table.update(nextRound), page => expect(page.getByText(/Round 2/).first()).toBeVisible()],
+    ['a result', (page, table) => table.update((round, room) => {
+      Object.assign(round, outcomes.winner.result(round.combatants), { resolvedAt, serverResolvedAt: resolvedAt })
+      room.phase = 'battle'
+    }), page => expect(outcome(page)).toContainText('Moss wins')],
+    ['Home', page => goHome(page), page => expect(cards(page)).toHaveCount(0)],
+  ]) {
+    test(`${name} takes over from moving cards and leaves nothing behind`, async ({ page }) => {
+      const table = await sit(page)
+      await ready(page)
+      const moss = card(page, 'Moss'), nova = card(page, 'Nova')
+      await disclosure(moss).click()
+      await atRest(page)
+      await tapAndHold(moss, DURATION / 5) // closing
+      await tapAndHold(nova, DURATION / 5) // opening
+      const played = await starts(page)
+      await leave(page, table)
+      // The held cards would wait for ever, so this also shows that nothing waits for them.
+      await arrive(page)
+      await expect(page.locator('[data-moving], [inert]')).toHaveCount(0)
+      expect(await page.evaluate(() => document.getAnimations().filter(a => a.effect.target?.closest('.matchup')).length)).toBe(0)
+      expect(await starts(page)).toBe(played)
+      if (name === 'Home') return
+      await atRest(page)
+      expect(await expansion(page)).toEqual([name === 'a result', false, false])
+      await disclosure(nova).click()
+      await atRest(page)
+      await expect(details(nova)).toBeVisible()
+    })
+  }
+
+  test('reload, Review and history start settled', async ({ page }) => {
+    await sit(page, buildResolved('winner', { roster: 1 }))
+    await ready(page)
+    const settled = async (scope, open) => {
+      await expect(cards(scope)).toHaveCount(3)
+      await expect(scope.locator('.matchup')).toHaveAttribute('data-motion', 'full')
+      expect(await expansion(scope)).toEqual(open)
+      expect(await starts(page)).toBe(0)
+    }
+    await settled(page, [true, false, false])
+    await page.reload()
+    await settled(page, [true, false, false])
+    await page.getByRole('button', { name: 'Review', exact: true }).click()
+    await settled(review(page), await expansion(review(page)))
+    await page.keyboard.press('Escape')
+    await goHome(page)
+    await openChronicle(page)
+    await settled(page, [true, true, true])
+    // The counter works, and a tap on an old round still moves.
+    await disclosure(card(page, 'Moss')).click()
+    await atRest(page)
+    expect(await starts(page)).toBe(1)
+  })
+
+  test('Motion arriving late does not move a card that is already open', async ({ page }) => {
+    let arrive
+    const wait = new Promise(resolve => { arrive = resolve })
+    await page.route('**/src/motionEngine.js*', async route => { await wait; await route.continue() })
+    await sit(page)
+    const moss = card(page, 'Moss')
+    await expand(moss)
+    await expect(details(moss)).toBeVisible()
+    arrive()
+    await ready(page)
+    await atRest(page)
+    expect(await starts(page)).toBe(0)
+    await expect(details(moss)).toBeVisible()
+    await tapAndHold(moss, DURATION / 5)
+    await release(moss)
+    await atRest(page)
+    await expect(details(moss)).toBeHidden()
+  })
+
+  test('a new Brackets vote starts closed while a card is moving', async ({ page }) => {
+    const table = await serveBracket(page, buildBracket({ decided: 4, live: true, as: 'p1' }))
+    await ready(page)
+    const [first, second] = [cards(page).nth(0), cards(page).nth(1)]
+    await disclosure(first).click()
+    await atRest(page)
+    await tapAndHold(second, DURATION / 5)
+    const played = await starts(page)
+    await table.update(view => {
+      Object.assign(view.rounds.find(round => round.status === 'live'), { voteNumber: 2, picks: {} })
+      return view
+    })
+    await expect(page.getByText('Vote 2', { exact: true })).toBeVisible()
+    expect(await expansion(page)).toEqual([false, false])
+    await atRest(page)
+    expect(await starts(page)).toBe(played)
+  })
+
+  for (const [role, actor] of [['player', 'p1'], ['spectator', 's']]) {
+    test(`no frame shows a ${role} a hidden owner or vote`, async ({ page }) => {
+      const table = createTable(buildRoom({ settings: { anonymousCombatants: true, blindVoting: true }, round: { picks: { p2: 'f1' } } }))
+      await table.seat(page, actor)
+      await table.live(page)
+      await ready(page)
+      const nova = card(page, 'Nova')
+      // Attributes count too. A label or title would give a name away.
+      const leaked = () => page.locator('.matchup').evaluate(el => el.outerHTML.match(/Robin|Morgan|Sage|Picked by|Your pick/g))
+      for (const opens of [true, false]) {
+        await tapAndHold(nova, 0)
+        for (const time of TIMES) {
+          await seek(nova, time)
+          expect(await leaked()).toBeNull()
+        }
+        // Another vote lands while the card is held.
+        table.update(round => { round.picks = opens ? { p2: 'f1', p0: 'f1' } : { p2: 'f1' } })
+        await expect(page.getByText((opens ? 2 : 1) + ' of 3 picked')).toBeVisible()
+        expect(await leaked()).toBeNull()
+        await release(nova)
+        await atRest(page)
+        expect(await leaked()).toBeNull()
+      }
+    })
+  }
 })
 
 test.describe('on Reduced', () => {
