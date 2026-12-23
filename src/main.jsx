@@ -7,6 +7,7 @@ import './components/Round.css'
 import App, { recoveryLink } from './App.jsx'
 import { supabase } from './supabase.js'
 import { createIdentityService } from './identity.js'
+import { useStillPage } from './hooks/useMotionSetting.js'
 
 const identity = createIdentityService(supabase, window.localStorage)
 let initialIdentityRequest
@@ -28,6 +29,7 @@ function SessionBootstrap() {
   const [actor, setActor] = useState(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  useStillPage()
   useEffect(() => {
     let active = true
     startIdentity().then(value => { if (active) setActor(value) }).catch(reason => { if (active) setError(reason.message) })
