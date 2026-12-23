@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react'
 import { useState } from 'react'
-import { btn } from '../../styles.js'
+import { btn, sectionTitle } from '../../styles.js'
 import { adminStatsSource, adminSetCombatantStats } from '../../supabase.js'
 import { recalcStatsFromRooms, diffStats } from '../../adminLogic.js'
 
@@ -61,12 +61,12 @@ export default function StatsTab() {
 
   return (
     <>
-      <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 4px' }}>Stats recalculation</p>
-      <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
+      <h3 style={{ ...sectionTitle, margin: '0 0 4px' }}>Stats recalculation</h3>
+      <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)', margin: '0 0 12px' }}>
         Scans all room history and compares wins, losses, draws and reactions against The Cast. Shows only combatants with discrepancies.
       </p>
       <button onClick={runRecalc} disabled={loading || applying}
-        style={{ ...btn('ghost'), padding: '8px 16px', fontSize: 13, width: 'auto', marginBottom: '1.25rem' }}>
+        style={{ ...btn(), padding: '9px 16px', fontSize: 13, width: 'auto', marginBottom: '1.25rem' }}>
         {loading ? 'Scanning…' : <><Search /> Scan for discrepancies</>}
       </button>
 

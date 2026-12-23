@@ -62,7 +62,7 @@ export default function GamesTab() {
       <div style={{ display: 'flex', gap: 8, marginBottom: '1rem', alignItems: 'center' }}>
         <FilterBtn label="Active" active={filter === 'active'} onClick={() => setFilter('active')} />
         <FilterBtn label="All"    active={filter === 'all'}    onClick={() => setFilter('all')} />
-        <button onClick={load} style={{ ...btn('ghost'), padding: '5px 12px', fontSize: 12, width: 'auto', marginLeft: 'auto' }}><RefreshCw /> Refresh</button>
+        <button onClick={load} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, width: 'auto', marginLeft: 'auto' }}><RefreshCw /> Refresh</button>
       </div>
 
       {rooms === null && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
@@ -92,18 +92,18 @@ export default function GamesTab() {
                 <div style={{ padding: '0 14px 10px', display: 'flex', gap: 8 }}>
                   {isActive && (
                     <button onClick={() => { setConfirmId(r.id); setMsg('') }} disabled={isWorking}
-                      style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)', width: 'auto' }}>
+                      style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)', width: 'auto' }}>
                       End game
                     </button>
                   )}
                   {isBracket(r) && r.phase === 'ended' && !r.cancelledAt && (
                     <button onClick={() => { setConfirmId('reopen-' + r.id); setMsg('') }} disabled={isWorking}
-                      style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12, width: 'auto' }}>
+                      style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, width: 'auto' }}>
                       Reopen
                     </button>
                   )}
                   <button onClick={() => { setConfirmId('delete-' + r.id); setMsg('') }} disabled={isWorking}
-                    style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12, width: 'auto' }}>
+                    style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, width: 'auto' }}>
                     Delete
                   </button>
                 </div>
