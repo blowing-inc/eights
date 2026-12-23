@@ -1,4 +1,4 @@
-import { Download } from 'lucide-react'
+import { Download, Pencil } from 'lucide-react'
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
@@ -415,7 +415,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
             {c.source === 'created' && <span style={{ color: 'var(--color-text-tertiary)', marginLeft: 6 }}>· Made in The Workshop</span>}
             {isVariant && <span style={{ color: 'var(--color-text-info)', marginLeft: 6 }}>· gen {c.lineage.generation}</span>}
           </p>
-          {canEdit && onDraw && <button type="button" onClick={() => onDraw(c)} style={{ ...btn('ghost'), marginTop: 8, padding: '8px 14px', fontSize: 13 }}>✏️ Draw portrait</button>}
+          {canEdit && onDraw && <button type="button" onClick={() => onDraw(c)} style={{ ...btn('ghost'), marginTop: 8, padding: '8px 14px', fontSize: 13 }}><Pencil /> Draw portrait</button>}
         </div>
       </div>
 

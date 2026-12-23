@@ -1,4 +1,4 @@
-import { FlaskConical, X } from 'lucide-react'
+import { FlaskConical, Lock, X } from 'lucide-react'
 import { PageBack } from '../components/PageHeader.jsx'
 import { useUnsavedWork } from '../navigation.js'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
@@ -441,7 +441,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
 
         <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {isSeriesOwner
-            ? <button style={btn('primary')} disabled={combatantPending || evolutionPending || bestCombatantStarting || bestEvolutionStarting} onClick={onEndSeries}>Close series →</button>
+            ? <button style={btn('primary')} disabled={combatantPending || evolutionPending || bestCombatantStarting || bestEvolutionStarting} onClick={onEndSeries}>Close series</button>
             : <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0, textAlign: 'center' }}>
                 Waiting for the series owner to close the series…
               </p>
@@ -619,7 +619,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                 <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-success)', color: 'var(--color-text-success)', borderRadius: 99, border: '1px solid var(--color-border-success)', whiteSpace: 'nowrap', flexShrink: 0 }}>🏆 champion</span>
               )}
               {!isPrevWinnerSlot && globalIds[i] && (
-                <CombatantStatsPill globalId={globalIds[i]} label="↩ loaded" pillStyle={{ background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '1px solid var(--color-border-info)' }} tooltip="Pulled from an existing record — name and bio are pre-filled from their history." />
+                <CombatantStatsPill globalId={globalIds[i]} label="Loaded" pillStyle={{ background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '1px solid var(--color-border-info)' }} tooltip="Pulled from an existing record — name and bio are pre-filled from their history." />
               )}
               {names[i].trim() && (
                 <button
@@ -653,7 +653,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                       onClick={() => stashSlot(i)}
                       disabled={stashing}
                       style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12, color: 'var(--color-text-info)', borderColor: 'var(--color-border-info)' }}
-                    >{stashing ? 'Stashing…' : '🔒 Stash it'}</button>
+                    >{stashing ? 'Stashing…' : <><Lock /> Stash it</>}</button>
                   )}
                   <button
                     onClick={() => { clearSlotData(i); setConfirmClearFor(null) }}

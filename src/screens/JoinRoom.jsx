@@ -190,7 +190,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
           <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-tertiary)', margin: '-4px 0 0' }}>
             Playing as guest. <button onClick={onLogin} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-info)', fontSize: 'inherit', cursor: 'pointer', textDecoration: 'underline' }}>Log in or create account</button>
             {isGuest && openLobbies.length > 0 && (
-              <> · <button onClick={onLobbies} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-info)', fontSize: 'inherit', cursor: 'pointer', textDecoration: 'underline' }}>{openLobbies.length} open game{openLobbies.length !== 1 ? 's' : ''} →</button></>
+              <> · <button onClick={onLobbies} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-info)', fontSize: 'inherit', cursor: 'pointer', textDecoration: 'underline' }}>{openLobbies.length} open game{openLobbies.length !== 1 ? 's' : ''}</button></>
             )}
           </p>
         )}

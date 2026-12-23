@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Download } from 'lucide-react'
+import { Download, Link2 } from 'lucide-react'
 import { PageBack } from '../components/PageHeader.jsx'
 import BracketHistory from '../brackets/BracketHistory.jsx'
 import { bracketHeadline } from '../bracketStory.js'
@@ -28,7 +28,7 @@ export default function BracketRecordScreen({ room, sheet, showSheet, onCloseShe
           {onReturn && <button type="button" className="round-button" onClick={onReturn}>Return to the table</button>}
           <button type="button" className="round-button" onClick={() => downloadFile(file + '.json', JSON.stringify(publicRecord(room), null, 2), 'application/json')}><Download /> JSON</button>
           <button type="button" className="round-button" onClick={() => downloadFile(file + '.txt', formatRoomAsText(room))}><Download /> Plain text</button>
-          <button type="button" className="round-button" onClick={copyShareLink}>{linkCopied ? '✓ Copied' : '🔗 Share'}</button>
+          <button type="button" className="round-button" onClick={copyShareLink}>{linkCopied ? '✓ Copied' : <><Link2 /> Share</>}</button>
         </div>
       </section>
     </BracketHistory>

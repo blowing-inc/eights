@@ -29,7 +29,7 @@ test('three players and a spectator complete a game', async ({ table }) => {
   await join(viewer, 'River')
   await expect(text(host, 'Sage')).toBeVisible({ timeout: 16_000 })
   await expect(button(host, 'Transfer game host')).toBeVisible({ timeout: 15_000 })
-  await expect(button(host, /👁.*1/)).toBeVisible({ timeout: 15_000 })
+  await expect(button(host, '1 watching')).toBeVisible({ timeout: 15_000 })
   await expect.poll(async () => (await room()).spectators.length).toBe(1)
   await capture(host, 'Lobby')
   await button(host, /Start game/).click()

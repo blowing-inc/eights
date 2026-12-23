@@ -155,7 +155,7 @@ export default function CreateRoom({ playerId, playerName, setPlayerName, locked
       {isGuest && (
         <p style={{ fontSize: 12, color: 'var(--color-text-warning)', margin: '-4px 0 var(--space-4)' }}>
           Hosting as a guest? Return in this browser to keep your seat. A participating Super Host can step in after 60 seconds away.{' '}
-          <button onClick={onLogin} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-warning)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>Log in first →</button>
+          <button onClick={onLogin} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-warning)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>Log in first</button>
         </p>
       )}
 

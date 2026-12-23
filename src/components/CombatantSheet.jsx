@@ -1,4 +1,4 @@
-import { ArrowLeft, X } from 'lucide-react'
+import { ArrowLeft, Pencil, X } from 'lucide-react'
 import Modal from './Modal.jsx'
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { Suspense, lazy, useState, useEffect } from 'react'
@@ -275,7 +275,7 @@ function GlobalView({ combatant: init, playerId, playerName, onDraw, onViewComba
             by {c.owner_name || 'unknown'}
             {isVariant && <span style={{ color: 'var(--color-text-info)', marginLeft: 6 }}>· gen {c.lineage.generation}</span>}
           </div>
-          {onDraw && <button type="button" onClick={() => onDraw(c)} style={{ ...btn('ghost'), marginTop: 8, padding: '8px 14px', fontSize: 13 }}>✏️ Draw portrait</button>}
+          {onDraw && <button type="button" onClick={() => onDraw(c)} style={{ ...btn('ghost'), marginTop: 8, padding: '8px 14px', fontSize: 13 }}><Pencil /> Draw portrait</button>}
         </div>
       </div>
 

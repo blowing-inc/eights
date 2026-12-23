@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import AvatarWithHover from './AvatarWithHover.jsx'
 import Pill from './Pill.jsx'
 import Portrait from './Portrait.jsx'
-import { ChevronDown, Image as PictureIcon } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, Image as PictureIcon } from 'lucide-react'
 import { getEphemeralBadges, tallyReactions } from '../gameLogic.js'
 import { useCardMotion, useReadyMotion } from '../hooks/useCardMotion.js'
 import { combatantResult, matchupColumns, portraitTreatment } from '../matchup.js'
@@ -50,7 +50,7 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
     {onVote && <button type="button" className="matchup-vote" aria-pressed={picked} disabled={voteDisabled} onClick={onVote}
       aria-label={(picked ? 'Your pick: ' : 'Vote for ') + c.name}>{picked ? '✓ Your pick' : 'Vote'}</button>}
     {became && (onShowForm && form.toId
-      ? <button type="button" className="matchup-change" onClick={() => onShowForm({ id: form.toId })}><span>{became}</span><span aria-hidden="true">↗</span></button>
+      ? <button type="button" className="matchup-change" onClick={() => onShowForm({ id: form.toId })}><span>{became}</span><ArrowUpRight aria-hidden="true" /></button>
       : <p className="matchup-change">{became}</p>)}
 
     <div ref={detailsRef} className="matchup-details" id={detailsId} hidden={!open && !isClosing} inert={isClosing}>{(open || isClosing) && <div className="matchup-details-row">

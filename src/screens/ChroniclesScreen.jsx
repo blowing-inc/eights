@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Download } from 'lucide-react'
+import { ChartColumn, ChevronDown, ChevronUp, Download, Link2 } from 'lucide-react'
 import { PageBack } from '../components/PageHeader.jsx'
 import { useBrowseState } from '../navigation.js'
 import { useState, useEffect } from 'react'
@@ -73,7 +73,7 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
                       <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 2 }}>by {owner?.name || c.ownerName}</div>
                     </button>
                     <button aria-label={'View record for ' + c.name} onClick={() => showSheet(c)} title={c.name}
-                      style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderLeft: 'none', borderRadius: '0 var(--border-radius-md) var(--border-radius-md) 0', padding: '0 10px', fontSize: 13, cursor: 'pointer', color: 'var(--color-text-tertiary)' }}>📊</button>
+                      style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderLeft: 'none', borderRadius: '0 var(--border-radius-md) var(--border-radius-md) 0', padding: '0 10px', fontSize: 13, cursor: 'pointer', color: 'var(--color-text-tertiary)' }}><ChartColumn /></button>
                   </div>
                 )
               })
@@ -102,7 +102,7 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
                       {c.bio && <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2, paddingLeft: 60 }}>{c.bio}</div>}
                     </button>
                     <button aria-label={'View record for ' + c.name} onClick={() => showSheet(c)} title={c.name}
-                      style={{ background: bg, border, borderLeft: 'none', borderRadius: '0 var(--border-radius-md) var(--border-radius-md) 0', padding: '0 10px', fontSize: 13, cursor: 'pointer', color: 'var(--color-text-tertiary)' }}>📊</button>
+                      style={{ background: bg, border, borderLeft: 'none', borderRadius: '0 var(--border-radius-md) var(--border-radius-md) 0', padding: '0 10px', fontSize: 13, cursor: 'pointer', color: 'var(--color-text-tertiary)' }}><ChartColumn /></button>
                   </div>
                 )
               })
@@ -121,7 +121,7 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
     <div className="round-tools">
       <button type="button" className="round-button" onClick={() => downloadFile(`eights-${room.code}-${new Date(room.createdAt).toISOString().slice(0,10)}.json`, JSON.stringify(room, null, 2), 'application/json')}><Download /> JSON</button>
       <button type="button" className="round-button" onClick={() => downloadFile(`eights-${room.code}-${new Date(room.createdAt).toISOString().slice(0,10)}.txt`, formatRoomAsText(room))}><Download /> Plain text</button>
-      <button type="button" className="round-button" onClick={copyShareLink}>{linkCopied ? '✓ Copied' : '🔗 Share'}</button>
+      <button type="button" className="round-button" onClick={copyShareLink}>{linkCopied ? '✓ Copied' : <><Link2 /> Share</>}</button>
     </div>
 
     {canReopen && <div className="round-notice" data-tone="info">
@@ -339,7 +339,7 @@ export default function ChroniclesScreen({ onBack, onSelect, playerId, onSeasons
 
   return (
     <Screen wide title="The Chronicles" onBack={onBack} right={onSeasons && (
-      <button onClick={onSeasons} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }}>Seasons ↗</button>
+      <button onClick={onSeasons} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }}>Seasons</button>
     )}>
       {rooms === null && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
       {rooms !== null && rooms.length === 0 && (

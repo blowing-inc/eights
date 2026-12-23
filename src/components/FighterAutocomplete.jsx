@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronRight, Lock } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { inp } from '../styles.js'
 import { searchCombatants, getPlayerRecentCombatants } from '../supabase.js'
@@ -78,12 +78,12 @@ export default function FighterAutocomplete({ value, onChange, onSelect, placeho
           </span>
           {isStashed && (
             <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 99, background: 'var(--color-background-secondary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)', flexShrink: 0 }}>
-              🔒 stashed
+              <Lock /> stashed
             </span>
           )}
         </div>
         {f._evolvedFrom && (
-          <div style={{ fontSize: 10, color: 'var(--color-text-info)', marginTop: 1 }}>↗ evolved from {f._evolvedFrom}</div>
+          <div style={{ fontSize: 10, color: 'var(--color-text-info)', marginTop: 1 }}>Evolved from {f._evolvedFrom}</div>
         )}
         <div style={{ fontSize: 11, color: isPinned ? 'var(--color-text-success)' : 'var(--color-text-tertiary)', marginTop: 1 }}>
           {describe ? describe(f) : <>{f.wins}W – {f.losses}L · {f.owner_name || ''}{f.bio ? ` · ${f.bio.slice(0, 40)}${f.bio.length > 40 ? '…' : ''}` : ''}</>}
@@ -134,7 +134,7 @@ export default function FighterAutocomplete({ value, onChange, onSelect, placeho
                   borderTop: resolvedPinned.length > 0 ? '1px solid var(--color-border-tertiary)' : 'none',
                 })}
               >
-                <span>🔒 Your stash ({resolvedStashed.length})</span>
+                <span><Lock /> Your stash ({resolvedStashed.length})</span>
                 {stashOpen ? <ChevronDown /> : <ChevronRight />}
               </button>
               {stashOpen && resolvedStashed.map(f => renderItem(f, { isStashed: true }))}

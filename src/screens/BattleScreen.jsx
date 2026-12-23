@@ -1,3 +1,4 @@
+import { Undo2 } from 'lucide-react'
 import { PageBack } from '../components/PageHeader.jsx'
 import { Suspense, lazy, useState, useEffect, useRef } from 'react'
 import { RoundResult } from '../components/RoundRecord.jsx'
@@ -246,7 +247,7 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
   return <RoundLayout sidebar={sidebar}>
     <PageBack onClick={onHome} home />
     {room.devMode && <DevBanner />}
-    {undoNotice && <div className="round-notice" data-tone="warning" role="status">↩ {undoNotice}</div>}
+    {undoNotice && <div className="round-notice" data-tone="warning" role="status"><Undo2 /> {undoNotice}</div>}
     {!isHost && hostOnline === false && <div className="round-notice">Host is out of the room</div>}
 
     {!round && <>
@@ -321,7 +322,7 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
           <p>The game will end as no-contest. Unpublished combatants stay unpublished. This can&apos;t be undone.</p>
         </ConfirmPanel>}
         {isHost && !arenaEvolveFlow && <div className="round-corrections">
-          {canUndo && !confirmUndo && <button type="button" onClick={() => setConfirmUndo(true)}>↩ Undo last round</button>}
+          {canUndo && !confirmUndo && <button type="button" onClick={() => setConfirmUndo(true)}><Undo2 /> Undo last round</button>}
           {hasMore && !confirmEnd && <button type="button" onClick={() => setConfirmEnd(true)}>End game early</button>}
         </div>}
       </section>

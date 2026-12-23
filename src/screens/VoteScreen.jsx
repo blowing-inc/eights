@@ -1,4 +1,4 @@
-import { FlaskConical, X } from 'lucide-react'
+import { ArrowRight, FlaskConical, X } from 'lucide-react'
 import { PageBack } from '../components/PageHeader.jsx'
 import { confirmLeave } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
@@ -580,7 +580,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       {!isHost && myPick && isGuest && !voteNudgeDone && (
         <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', textAlign: 'center', margin: '6px 0 0' }}>
           Playing as guest — your vote might not follow you if you switch devices.{' '}
-          <button onClick={() => { setVoteNudgeDone(true); onLogin?.() }} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-info)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>Log in →</button>
+          <button onClick={() => { setVoteNudgeDone(true); onLogin?.() }} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-info)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>Log in</button>
           {' '}<button aria-label="Dismiss voting tip" onClick={() => setVoteNudgeDone(true)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-tertiary)', fontSize: 12, cursor: 'pointer' }}><X /></button>
         </p>
       )}
@@ -624,7 +624,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
               disabled={drawFlow.selectedIds.length < 2}
               style={{ ...btn('primary'), flex: 2, fontSize: 13, padding: '8px' }}
             >
-              Next →
+              Next <ArrowRight />
             </button>
             <button onClick={() => setDrawFlow(null)} style={{ ...btn('ghost'), flex: 1, fontSize: 13, padding: '8px' }}>
               Never mind
@@ -734,7 +734,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
               onClick={() => setDrawFlow({ step: 5, selectedIds: drawFlow.selectedIds, primaryOwnerId: drawFlow.primaryOwnerId })}
               style={{ ...btn('primary'), width: '100%', fontSize: 13, padding: '8px', marginBottom: 8 }}
             >
-              Next →
+              Next <ArrowRight />
             </button>
             <button
               onClick={() => setDrawFlow({ step: 3, selectedIds: drawFlow.selectedIds })}

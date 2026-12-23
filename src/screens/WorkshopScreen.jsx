@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Lock, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Lock, Pencil, X } from 'lucide-react'
 import { useBrowseState, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
@@ -533,7 +533,7 @@ function WorkshopCard({ combatant, onDraw, onEdit, onPublish, onUnpublish, onDel
       ) : (
         <div style={{ marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <button onClick={() => onEdit(combatant)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>Edit</button>
-          <button aria-label={'Draw ' + combatant.name} onClick={() => onDraw(combatant)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>✏️ Draw</button>
+          <button aria-label={'Draw ' + combatant.name} onClick={() => onDraw(combatant)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}><Pencil /> Draw</button>
           {isStashed && (
             <button onClick={() => onPublish(combatant)} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, color: 'var(--color-text-success)', borderColor: 'var(--color-border-success)' }}>Publish</button>
           )}

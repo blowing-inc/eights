@@ -51,7 +51,7 @@ export default function AvatarWithHover({ player, onViewProfile }) {
           <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)', marginBottom: 6 }}>{player.name}</div>
           <PlayerStatsBlurb stats={stats} favoriteName={profile?.favorite_combatant_name} />
           {onViewProfile && (
-            <button onClick={e => { e.stopPropagation(); onViewProfile(player.id); setOpen(false) }} style={{ marginTop: 10, background: 'transparent', border: 'none', fontSize: 13, color: 'var(--color-text-info)', cursor: 'pointer', padding: 0 }}>View profile →</button>
+            <button onClick={e => { e.stopPropagation(); onViewProfile(player.id); setOpen(false) }} style={{ marginTop: 10, background: 'transparent', border: 'none', fontSize: 13, color: 'var(--color-text-info)', cursor: 'pointer', padding: 0 }}>View profile</button>
           )}
         </div>
       )}
