@@ -26,6 +26,7 @@ export function createMotionStore() {
 
   function choose(level) {
     start()
+    if (level === saved) return // one tap can report itself twice
     saved = level
     try { localStorage.setItem(KEY, level) } catch { /* The choice lasts until reload. */ }
     listeners.forEach(notify => notify())
@@ -49,4 +50,5 @@ const withoutBrowser = resolveMotion(null, false)
 
 export const chooseMotion = store.choose
 export const currentMotion = () => store.read().level
+export const onMotionChange = store.subscribe
 export const useMotionSetting = () => useSyncExternalStore(store.subscribe, store.read, () => withoutBrowser)

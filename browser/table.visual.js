@@ -325,7 +325,7 @@ test('revealed matchups and battle review', async ({ page }) => {
   await expect(review.getByText('Unrevealed')).toHaveCount(0)
   // The winner stands in front, closed. Opening it opens them all, and each comes forward by name.
   const toggle = c => review.locator('.matchup').getByRole('button', { name: c.name, exact: true })
-  for (const c of fighters) await expect(toggle(c)).toHaveAttribute('aria-expanded', 'false')
+  await expect(toggle(fighters[1])).toHaveAttribute('aria-expanded', 'false')
   await toggle(fighters[1]).click()
   for (const c of [fighters[0], fighters[2], fighters[1]]) {
     await review.getByRole('group', { name: 'Bring to the front' }).getByRole('button', { name: c.name, exact: true }).click()

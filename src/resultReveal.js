@@ -5,7 +5,7 @@
 //   data-arrives    what the result adds around the cards
 import { flushSync } from 'react-dom'
 import { loadedAnimate } from './hooks/useCardMotion.js'
-import { currentMotion } from './hooks/useMotionSetting.js'
+import { currentMotion, onMotionChange } from './hooks/useMotionSetting.js'
 import { mergeAppears, mergeArrives, mergeAside, mergeParent, reducedFade, resultArrives, resultFront, resultSettle } from './motionPresets.js'
 
 // A waking phone delivers what it slept through. Give it a moment to catch up.
@@ -21,14 +21,25 @@ export const isResultRevealing = () => isRevealing
 
 const cards = () => [...document.querySelectorAll('[data-combatant]')]
 
+// Every card still moving, so all of them can be put to rest together.
+const moving = new Set()
+let stopWatching = null
+// Ends the reveal where it was going. A new Motion setting does this, and so does
+// touching a card, which would otherwise wait for the reveal to let go of it.
+export function endReveal() { for (const clear of [...moving]) clear() }
+
 // Motion leaves its last frame behind as an inline style. The stylesheet already says
 // where everything rests, so nothing may stay.
 function play(element, keyframes, options) {
   const movement = loadedAnimate()(element, keyframes, options)
   const clear = () => {
+    if (!moving.delete(clear)) return
+    if (!moving.size) { stopWatching(); stopWatching = null }
     movement.cancel()
     for (const name of Object.keys(keyframes)) element.style.removeProperty(name)
   }
+  moving.add(clear)
+  stopWatching ??= onMotionChange(endReveal)
   movement.finished.then(clear, clear)
 }
 
