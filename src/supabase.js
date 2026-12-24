@@ -1187,16 +1187,17 @@ export async function setGroupCombatants(groupId, combatantIds) {
   } catch (e) { console.error('setGroupCombatants exception', e); return false }
 }
 
-// Fetch combatant IDs belonging to a group — used when opening the group edit form.
+// Fetch combatant IDs belonging to a group, for an editor that will replace the whole set.
+// null means the read failed. An empty list means the group has no members.
 export async function getGroupCombatantIds(groupId) {
   try {
     const { data, error } = await supabase
       .from('combatant_groups')
       .select('combatant_id')
       .eq('group_id', groupId)
-    if (error) { console.error('getGroupCombatantIds error', error); return [] }
+    if (error) { console.error('getGroupCombatantIds error', error); return null }
     return (data || []).map(r => r.combatant_id)
-  } catch (e) { console.error('getGroupCombatantIds exception', e); return [] }
+  } catch (e) { console.error('getGroupCombatantIds exception', e); return null }
 }
 
 // Returns combatants available to add to a group: the owner's own combatants (any status)
@@ -1523,13 +1524,15 @@ export async function deleteWorkshopPlaylist(id) {
 
 // Returns a playlist row with its slots joined to arena metadata for the edit form.
 // slots: [{ id, position, arena_id, arenaName, arenaBio, arenaStatus }] ordered by position.
+// null means the playlist or its slots could not be read. The form replaces every slot on save.
 export async function getPlaylistWithSlots(playlistId) {
   try {
     const [playlistRes, slotsRes] = await Promise.all([
       supabase.from('arena_playlists').select('*').eq('id', playlistId).single(),
       supabase.from('arena_playlist_slots').select('id, position, arena_id').eq('playlist_id', playlistId).order('position'),
     ])
-    if (playlistRes.error) { console.error('getPlaylistWithSlots error', playlistRes.error); return null }
+    const error = playlistRes.error || slotsRes.error
+    if (error) { console.error('getPlaylistWithSlots error', error); return null }
     const slots = slotsRes.data || []
     if (!slots.length) return { ...playlistRes.data, slots: [] }
     const { data: arenas } = await supabase.from('arenas').select('id, name, bio, status').in('id', slots.map(s => s.arena_id))
