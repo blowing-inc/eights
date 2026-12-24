@@ -1,5 +1,5 @@
 import { ArrowRight, FlaskConical, X } from 'lucide-react'
-import { PageBack } from '../components/PageHeader.jsx'
+import { PageBack, PageRoomCode } from '../components/PageHeader.jsx'
 import { confirmLeave } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
 import DevBanner from '../components/DevBanner.jsx'
@@ -445,13 +445,15 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
   return (
     <RoundLayout sidebar={sidebar}>
       <PageBack onClick={onHome} home />
+      <PageRoomCode code={room.code} />
       {room.devMode && <DevBanner />}
       {room.devMode && (
         <button onClick={simulateToEnd} disabled={simulating} style={{ ...btn('ghost'), width: '100%', fontSize: 13, color: 'var(--color-text-warning)' }}>
           {simulating ? 'Simulating…' : <><FlaskConical /> Simulate to end of game</>}
         </button>
       )}
-      <RoundHeading number={round.number} total={totalRoundsFor(room)} voting={voting} spectators={room.spectators} onReview={review} />
+      <RoundHeading number={round.number} total={totalRoundsFor(room)} voting={voting} spectators={room.spectators} onReview={review}
+        hint={evolvingCombatant || evolutionPending ? undefined : myPick ? 'Tap again to undo' : 'Tap a card to vote'} />
 
       {!isHost && hostOnline === false && <div className="round-notice">Host is out of the room</div>}
       {/* The form itself is below the arena, so point to it from the top. */}
@@ -585,7 +587,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
         </p>
       )}
       {isHost && !myPick && !evolvingCombatant && !evolutionPending && (
-        <p style={{ textAlign: 'center', color: 'var(--color-text-tertiary)', fontSize: 13 }}>Vote for a combatant, then confirm the winner here.</p>
+        <p style={{ textAlign: 'center', color: 'var(--color-text-tertiary)', fontSize: 13 }}>Tap a combatant to vote, then confirm the winner here.</p>
       )}
 
       {/* ── Declare draw (host only, no evolution in progress) ───────────── */}

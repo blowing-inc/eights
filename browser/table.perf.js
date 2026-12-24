@@ -95,10 +95,10 @@ async function runTable(page) {
   expect(withMotion(startupScripts), 'Motion before joining').toEqual([])
   await measure('join', () => button('Join room').click(), button('Vote for Sage 7'))
   await measure('vote', () => button('Vote for Sage 7').click(), button(/Confirm .* as winner/))
-  await button('Sage 7').click()
-  await measure('stats', () => button('View record for Sage 7').click(),
+  await button('More about Sage 7').click()
+  await measure('stats', () => button('View stats for Sage 7').click(),
     page.getByRole('dialog').getByText('Wins', { exact: true }).first())
-  await button('Close record').click()
+  await button('Close stats').click()
   await measure('resolve', () => button(/Confirm .* as winner/).click(), button('Reveal Round 8'))
   await measure('reveal', () => button('Reveal Round 8').click(), button('Vote for Sage 8'))
   expect(game.rounds[6].winner.id).toBe('p16')

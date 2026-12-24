@@ -85,11 +85,11 @@ Round chat (3)                        ▾
 
 ### Card interaction
 
-- Show the name, applicable portrait treatment, compact reaction counts and a dedicated **Vote** button for eligible players.
-- Tapping the card body expands or collapses it in place. Allow several cards to stay open for comparison. Grow the row with its expanded content while leaving the neighboring card's content collapsed unless opened separately.
-- Tapping **Vote** registers a pick independently of expansion. Highlight the selection with color and a **✓ Your pick** label. Preserve existing rules for changing a pick.
+- Show the name, applicable portrait treatment, and a bottom bar with reactions on the left, the owner's initial (and name, when it fits), and the expand button on the right. A closed card shows the start of the bio: one line, or two beside a picture on larger screens, ending in … when there is more. **Picked by** sits just above the bar and keeps its space while voting is open.
+- The expand button opens or closes the card in place, and the bar moves down with it. The picture on an open card is the closed one grown. Allow several cards to stay open for comparison. Grow the row with its expanded content while leaving the neighboring card's content collapsed unless opened separately.
+- Tapping anywhere above the bar picks that combatant, and tapping again takes it back. The bar never votes. Without a vote to cast, that area opens the card. Highlight the selection with color and a **✓ Your pick** bubble. Preserve existing rules for changing a pick.
 - Give expansion and voting separate keyboard-accessible controls. Expose expanded and selected states to assistive technology. Keep reactions, record access and editing independent of both actions.
-- Show the full bio, any submitted portrait, reaction controls, permitted voter information, record access and authorized editing controls inside the expanded card.
+- Show the full bio, any submitted portrait, record access and authorized editing controls inside the expanded card.
 - Preserve expansion across room updates. Reset expansion when the round changes.
 - Respect anonymous combatants, blind voting, pending evolutions and merges. Preserve interactive spectators' ability to react without giving them voting or host controls.
 

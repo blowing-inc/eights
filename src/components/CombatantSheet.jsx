@@ -37,7 +37,7 @@ export default function CombatantSheet({ combatantId, combatant: inRoom, playerI
   const waiting = loading && !inRoom?.name
 
   return (
-    <Modal label="Combatant record" onDismiss={onBack}>
+    <Modal label="Combatant stats" onDismiss={onBack}>
     <div
       onClick={onClose}
       className="sheet-backdrop record-backdrop"
@@ -54,14 +54,14 @@ export default function CombatantSheet({ combatantId, combatant: inRoom, playerI
           <span style={{ flex: 1, fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {waiting ? 'Loading…' : current?.name || '—'}
           </span>
-          <button aria-label="Close record" onClick={onClose} style={{ background: 'transparent', border: 'none', fontSize: 20, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '0 0 0 8px', lineHeight: 1 }}><X /></button>
+          <button aria-label="Close stats" onClick={onClose} style={{ background: 'transparent', border: 'none', fontSize: 20, color: 'var(--color-text-tertiary)', cursor: 'pointer', padding: '0 0 0 8px', lineHeight: 1 }}><X /></button>
         </div>
 
         {/* Sheet body */}
         <div style={{ overflowY: 'auto', flex: 1 }}>
           {onEdit && <button style={{ ...btn('ghost'), margin: 12 }} onClick={onEdit}>Edit in this round</button>}
           {waiting && <p style={{ padding: '2rem', color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
-          {!loading && !current && <p style={{ padding: '2rem', color: 'var(--color-text-secondary)', fontSize: 14 }}>No record found.</p>}
+          {!loading && !current && <p style={{ padding: '2rem', color: 'var(--color-text-secondary)', fontSize: 14 }}>No stats found.</p>}
           {!waiting && !record && inRoom && <InRoomView combatant={inRoom} loading={loading} />}
           {!loading && record && (
             <GlobalView

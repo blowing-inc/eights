@@ -32,8 +32,8 @@ export function layoutIssues() {
     if (r.left < -1 || r.right > width + 1) issues.add('Outside viewport · ' + name)
     const style = getComputedStyle(el)
     const field = el.matches('input,textarea,select')
-    // Editable values may scroll. Allow deliberately ellipsized labels.
-    if (!field && style.textOverflow !== 'ellipsis' && el.clientWidth &&
+    // Editable values may scroll. Allow deliberately shortened text.
+    if (!field && style.textOverflow !== 'ellipsis' && style.webkitLineClamp === 'none' && el.clientWidth &&
         (el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2)) {
       issues.add('Text exceeds box · ' + name)
     }
@@ -69,8 +69,8 @@ export function layoutIssues() {
     if (!node.textContent.trim() || isBehind(parent) || parent.closest('button,input,textarea,select,a,[role=button],style,script') ||
         !parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
     range.selectNodeContents(node)
-    // Clipped text is not drawn outside its box.
-    const clip = getComputedStyle(parent).overflow === 'hidden' && parent.getBoundingClientRect()
+    // Clipped text is not drawn outside its box, or the box around it.
+    const clip = [parent, parent.parentElement].find(el => getComputedStyle(el).overflow === 'hidden')?.getBoundingClientRect()
     for (const line of range.getClientRects()) {
       const r = visible(parent, clip ? { left: Math.max(line.left, clip.left), right: Math.min(line.right, clip.right),
         top: Math.max(line.top, clip.top), bottom: Math.min(line.bottom, clip.bottom) } : line)

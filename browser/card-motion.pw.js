@@ -35,7 +35,12 @@ const progress = scope => scope.evaluate(el => Number(getComputedStyle(el).getPr
 const sizes = scope => scope.evaluate(el => {
   const height = node => node.getBoundingClientRect().height
   return { card: height(el), surface: parseFloat(getComputedStyle(el, '::before').height), grid: height(el.parentElement),
-    voteTop: el.querySelector('.matchup-vote').getBoundingClientRect().top - el.getBoundingClientRect().top }
+    ...Object.fromEntries(['.matchup-name', '.matchup-bio', '.matchup-art'].flatMap(part => {
+      const node = el.querySelector(part), from = el.getBoundingClientRect()
+      if (!node) return []
+      const { left, top, width } = (node.querySelector('[data-moves]') ?? node).getBoundingClientRect()
+      return [[part + ' x', left - from.left], [part + ' y', top - from.top], ...(part === '.matchup-art' ? [[part + ' width', width]] : [])]
+    })) }
 })
 const expectSizes = async (scope, expected) => {
   const actual = await sizes(scope)
@@ -49,7 +54,7 @@ async function atRest(page) {
       moving: inside('[data-moving]').length,
       animations: grids.flatMap(el => el.getAnimations({ subtree: true })).length,
       // Where a card stands after a win is a style of its own. Only leftovers count.
-      styles: inside('.matchup-card, .matchup-details').map(node => node.getAttribute('style')).filter(style => /transform|opacity|--(open|closed|natural)/.test(style)),
+      styles: inside('.matchup-card, .matchup-details, [data-moves]').map(node => node.getAttribute('style')).filter(style => /transform|opacity|--(open|closed|natural|x|y|scale|cut)/.test(style)),
       inert: inside('.matchup-card:not([data-aside]) [inert]').length,
     }
   })).toEqual({ moving: 0, animations: 0, styles: [], inert: 0 })
@@ -66,8 +71,12 @@ test.describe('on Full', () => {
     const tall = card(page, /^The Last Cartographer/)
     const closed = await sizes(tall)
 
+    const nameHeight = () => tall.locator('.matchup-name').evaluate(el => el.getBoundingClientRect().height)
+    const closedName = await nameHeight()
     await tapAndHold(tall, 0)
-    await expectSizes(tall, closed)
+    // The larger picture can wrap the name onto another line. The bio starts below it, never under it.
+    const wrapped = await nameHeight() - closedName
+    await expectSizes(tall, { ...closed, '.matchup-bio y': closed['.matchup-bio y'] + wrapped })
     await expect(disclosure(tall)).toHaveAttribute('aria-expanded', 'true')
     await seek(tall, DURATION / 4)
     const partway = await sizes(tall)
@@ -81,7 +90,9 @@ test.describe('on Full', () => {
       expect(partway[key]).toBeLessThan(open[key] - 10)
       expect(Math.abs(nearlyOpen[key] - open[key]), 'no jump at the end').toBeLessThan(0.5)
     }
-    expect(partway.voteTop).toBeCloseTo(closed.voteTop, 1)
+    for (const key in open) expect(Math.abs(nearlyOpen[key] - open[key]), key + ' ends in place').toBeLessThan(0.5)
+    expect(partway['.matchup-art width']).toBeGreaterThan(closed['.matchup-art width'])
+    expect(partway['.matchup-art width']).toBeLessThan(open['.matchup-art width'])
 
     await tapAndHold(tall, 0)
     await expectSizes(tall, open)
@@ -140,7 +151,7 @@ test.describe('on Full', () => {
     await release(moss)
     await atRest(page)
     await expect(disclosure(moss)).toHaveAttribute('aria-expanded', 'true')
-    await expect(details(moss)).toContainText('Grows on the north side')
+    await expect(details(moss)).toContainText('Stats')
   })
 
   test('quick taps end where the button says', async ({ page }) => {
@@ -172,7 +183,7 @@ test.describe('on Full', () => {
     await tapAndHold(moss, DURATION / 5)
     await expect(details(moss)).toHaveAttribute('inert')
     expect(await record.evaluate(el => { el.focus(); return el === document.activeElement })).toBe(false)
-    await expect(details(moss)).toContainText('Grows on the north side')
+    await expect(details(moss)).toContainText('Stats')
     await tapAndHold(moss, DURATION / 5)
     await expect(details(moss)).not.toHaveAttribute('inert')
     expect(await record.evaluate((el, before) => el === before, original)).toBe(true)
@@ -202,16 +213,16 @@ test.describe('on Full', () => {
     await ready(page)
     const tall = card(page, /^The Last Cartographer/)
     await tapAndHold(tall, DURATION / 4)
-    const heights = () => tall.evaluate(el => [parseFloat(el.style.getPropertyValue('--natural')), el.querySelector('.matchup-details-row').offsetHeight])
-    const [before] = await heights()
+    const natural = () => tall.evaluate(el => parseFloat(el.style.getPropertyValue('--natural')))
+    const before = await natural()
     // What a scrollbar does: the grid narrows and the window does not.
     await grid(page).evaluate(el => { el.style.width = el.offsetWidth * 0.6 + 'px' })
-    await expect.poll(async () => (await heights())[0]).toBeGreaterThan(before + 10)
-    const [natural, actual] = await heights()
-    expect(Math.abs(natural - actual)).toBeLessThan(1)
+    await expect.poll(natural).toBeGreaterThan(before + 10)
+    const measured = await natural()
     expect(await progress(tall), 'the movement goes on').toBeLessThan(1)
     await release(tall)
     await atRest(page)
+    expect(Math.abs(measured - await tall.evaluate(el => el.offsetHeight))).toBeLessThan(1)
     expect(errors).toEqual([])
   })
 
@@ -261,23 +272,23 @@ test.describe('on Full, around a moving card', () => {
     const all = [...el.parentElement.children].map(li => {
       const name = li.querySelector('h3').innerText, { top, bottom } = rect(li)
       const surface = top + parseFloat(getComputedStyle(li, '::before').height)
-      const action = li.querySelector('.matchup-vote, .matchup-change')
-      const details = li.querySelector('.matchup-details')
+      const action = li.querySelector('.matchup-bar')
+      const inside = li.querySelector('.matchup-head-row') // clips what a moving card has no room for yet
       if (surface > bottom + 0.1) wrong.push(name + ' is drawn past its row')
-      if (!details.hidden && rect(details).bottom > surface + 0.1) wrong.push(name + ' has details outside its card')
-      for (const control of [li.querySelector('.matchup-toggle'), action].filter(Boolean)) {
+      if (rect(inside).bottom > rect(action).top + 0.1 || rect(action).bottom > surface + 0.1) wrong.push(name + ' has content outside its card')
+      for (const control of [li.querySelector('.matchup-expand'), li.querySelector('h3 [data-moves]')]) {
         const { left, width, top, height } = rect(control)
         const front = document.elementFromPoint(left + width / 2, top + height / 2) // null when off screen
-        if (front && !li.contains(front)) wrong.push(name + ' has a covered control')
+        if (front && !li.contains(front) && !front.closest('header')) wrong.push(name + ' has a covered control')
       }
-      return { top, surface, action: action && rect(action).top }
+      return { top, surface, isOpen: li.dataset.open === 'true', bar: rect(action).bottom }
     })
     for (const a of all) for (const b of all) {
-      if (a.top === b.top && a.action !== null && b.action !== null && Math.abs(a.action - b.action) > 0.1) wrong.push('Vote buttons are not level')
+      if (a.top === b.top && !a.isOpen && !b.isOpen && Math.abs(a.bar - b.bar) > 0.1) wrong.push('bars are not level')
     }
     const arena = el.parentElement.parentElement.querySelector('.arena-panel')
     if (arena && Math.max(...all.map(card => card.surface)) > rect(arena).top + 0.1) wrong.push('a card is drawn over the arena')
-    return { wrong, top: rect(el).top, action: (rect(el.querySelector('.matchup-vote') ?? el.querySelector('.matchup-marks')).top - rect(el).top), scroll: scrollY, grid: rect(el.parentElement).height }
+    return { wrong, top: rect(el).top, under: rect(el).top + parseFloat(getComputedStyle(el, '::before').height) - rect(el.querySelector('.matchup-bar')).bottom, scroll: scrollY, grid: rect(el.parentElement).height }
   })
 
   const many = (count, first = 0) => Array.from({ length: count }, (_, i) => portrait('f' + (first + i)))
@@ -306,7 +317,7 @@ test.describe('on Full, around a moving card', () => {
       await ready(page)
       const tall = cards(page).nth(0), short = cards(page).nth(1)
       if (await disclosure(tall).getAttribute('aria-expanded') === 'true') { await disclosure(tall).click(); await atRest(page) }
-      if (build === result) await expect(tall.locator('.matchup-marks')).toHaveText(/Draw.*Then.*1.*1.*1/)
+      if (build === result) await expect(tall.locator('.matchup-marks')).toHaveText(/Draw.*Then/)
       const isBeside = (await look(tall)).top === (await look(short)).top
 
       for (const [scope, opens, step] of [
@@ -327,7 +338,7 @@ test.describe('on Full, around a moving card', () => {
         expect(before.wrong, step).toEqual([])
         for (const frame of [...frames, after]) {
           expect(frame.wrong, step).toEqual([])
-          expect(frame.action, step).toBeCloseTo(frames[0].action, 1)
+          expect(frame.under, step + ', the bar stays on the bottom edge').toBeCloseTo(frames[0].under, 1)
           if (!opens) continue // a shorter page may have to scroll
           expect(frame.top, step).toBeCloseTo(before.top, 1)
           expect(frame.scroll, step).toBe(before.scroll)
@@ -398,7 +409,8 @@ test.describe('on Full, around a moving card', () => {
       const held = await moss.evaluateHandle(el => el.getAnimations()[0])
       const before = await progress(moss)
       const sent = table.picks.length
-      await vote(moss).click()
+      // Anywhere above the bar votes, on every frame.
+      await moss.locator('.matchup-head').click({ position: { x: 24, y: 24 } })
       await expect(vote(moss)).toHaveAttribute('aria-pressed', String(open))
       expect(table.picks).toHaveLength(sent + 1)
       if (open) {

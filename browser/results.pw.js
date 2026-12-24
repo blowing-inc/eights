@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { arena, artwork, bringForward, card, cards, createTable, disclosure, expansion, indicator, laundromat, longText, portrait, sidebar, vote } from './matchup-fixtures.js'
+import { arena, artwork, bringForward, card, cards, createTable, disclosure, expand, expansion, laundromat, longText, portrait, sidebar, vote } from './matchup-fixtures.js'
 import { buildResolved, chat, decisions, evolvedArena, goHome, marks, mergeOf, openChronicle, outcome, outcomes, pager, review } from './results-fixtures.js'
 import { layoutIssues } from './visual-checks.js'
 
@@ -45,7 +45,7 @@ for (const [i, [kind, { title, story, marks: expected }]] of Object.entries(outc
       await expect(links).toHaveCount(kind === 'merge' ? 2 : 1)
       await links.first().focus()
       await page.keyboard.press('Enter')
-      const sheet = page.getByRole('dialog', { name: 'Combatant record' })
+      const sheet = page.getByRole('dialog', { name: 'Combatant stats' })
       for (const text of form) await expect(sheet).toContainText(text)
       await page.goBack()
       await expect(sheet).toHaveCount(0)
@@ -183,7 +183,7 @@ for (const place of ['at the table', 'in The Chronicles']) test(`portraits switc
   await table.seat(page, 's')
   if (place === 'at the table') await table.live(page)
   else await goHome(page).then(() => openChronicle(page)) // reads again as it connects, so nothing below can be missed
-  const moss = card(page, 'Moss'), shown = moss.locator('.matchup-details').locator('.portrait img[data-loaded=true]')
+  const moss = card(page, 'Moss'), shown = moss.locator('.portrait img[data-loaded=true]')
   await expect(shown).toHaveAttribute('src', /f0-5/)
   await expect(then(page)).toHaveCount(0)
 
@@ -194,7 +194,7 @@ for (const place of ['at the table', 'in The Chronicles']) test(`portraits switc
   await then(moss).focus()
   await page.keyboard.press('Enter')
   await expect(shown).toHaveAttribute('src', /f0-20/)
-  await expect(moss.locator('.matchup-details .portrait-empty')).toBeHidden() // it would show through a round portrait
+  await expect(moss.locator('.portrait-empty')).toBeHidden() // it would show through a round portrait
   await expect(now(moss)).toBeFocused()
   await expect(disclosure(moss)).toHaveAttribute('aria-expanded', 'true')
   await page.keyboard.press('Space')
@@ -202,19 +202,21 @@ for (const place of ['at the table', 'in The Chronicles']) test(`portraits switc
 
   const nova = card(page, 'Nova')
   table.submitPortrait(late)
-  if (place === 'at the table') {
-    await expect(indicator(nova)).toBeVisible()
-    await bringForward(page, 'Nova')
-  }
+  if (place === 'at the table') await bringForward(page, 'Nova')
   await expect(nova.getByText('Now', { exact: true }).first()).toBeVisible()
   await expect(button(nova, /^(Then|Now)\./)).toHaveCount(0)
 
-  // With everyone drawn, every card gets a thumbnail of the same size.
+  // With everyone drawn, every closed card gets a thumbnail of the same size.
   table.submitPortrait(portrait('f2', 20))
-  const thumbs = page.locator('.matchup-thumb')
+  const thumbs = page.locator('[data-open=false] .matchup-art')
+  await expect(cards(page).locator('.portrait')).toHaveCount(3)
+  for (const toggle of await disclosure(cards(page)).all()) if (await toggle.getAttribute('aria-expanded') === 'true') await toggle.click()
   await expect(artwork(thumbs)).toHaveCount(3)
   const sizes = await thumbs.evaluateAll(all => all.map(el => el.offsetWidth + 'x' + el.offsetHeight))
   expect(new Set(sizes).size).toBe(1)
+  if (place === 'at the table') await bringForward(page, 'Moss')
+  await expand(moss)
+  await expect(thumbs).toHaveCount(place === 'at the table' ? 0 : 2) // cards around a winner open together
   table.removePortrait('f0-5')
   await expect(shown).toHaveAttribute('src', /f0-20/)
   await expect(button(moss, /^(Then|Now)\./)).toHaveCount(0)

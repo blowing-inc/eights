@@ -1,4 +1,4 @@
-import { PageBack } from '../components/PageHeader.jsx'
+import { PageBack, PageRoomCode } from '../components/PageHeader.jsx'
 import { useState, useEffect } from 'react'
 import MatchupGrid from '../components/MatchupGrid.jsx'
 import ArenaPanel from '../components/ArenaPanel.jsx'
@@ -123,6 +123,7 @@ export default function SpectateScreen({ room, review, showSheet, playerId, setR
 
     return <RoundLayout sidebar={<>{table}{round && <ChatCard round={round} />}</>}>
       <PageBack onClick={onHome} home />
+      <PageRoomCode code={room.code} />
       {room.devMode && <DevBanner />}
       {!round && !hasEnded && <>
         <header className="round-heading"><h2>The Scene</h2><SpectatorList spectators={spectators} /></header>
@@ -157,10 +158,11 @@ export default function SpectateScreen({ room, review, showSheet, playerId, setR
 
     return <RoundLayout sidebar={table}>
       <PageBack onClick={onHome} home />
+      <PageRoomCode code={room.code} />
       {room.devMode && <DevBanner />}
       <RoundHeading number={round.number} total={totalRoundsFor(room)} voting={voting} spectators={spectators} onReview={review} />
       <RoundEvents trap={sprungTrap(round, room.players)} anonymous={anonymous} wars={civilWars(round.combatants, groups)} />
-      <p className="round-hint">Deliberation in progress. Open a combatant to react while you wait.</p>
+      <p className="round-hint">Deliberation in progress. React along the bottom of a card while you wait.</p>
       <MatchupGrid key={round.id} combatants={round.combatants} players={room.players} playerId={playerId}
         anonymous={anonymous} reactions={round.playerReactions} voting={voting} groups={groups}
         onReact={castReaction} onRecord={showSheet} />
