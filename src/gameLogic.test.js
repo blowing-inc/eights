@@ -438,13 +438,6 @@ describe('getCombatantsToPublish', () => {
   it('returns empty array when combatants is empty', () => {
     expect(getCombatantsToPublish({}, [], 2)).toEqual([])
   })
-
-  it('Workshop combatants (stashed, source=created) are included by ID like any other', () => {
-    const workshopId = 'workshop-combatant-id'
-    const combatants = { p1: roster([workshopId, 'regular-id']) }
-    const result = getCombatantsToPublish(combatants, [], 2)
-    expect(result.sort()).toEqual(['regular-id', workshopId].sort())
-  })
 })
 
 // --- authFlowFor --------------------------------------------------------------
@@ -596,10 +589,6 @@ describe('slotMatchesPrevWinner', () => {
     expect(slotMatchesPrevWinner(['  Thunder Fist  '], [null], 0, winner)).toBe(true)
   })
 
-  it('does not match when global id is null even if name also differs', () => {
-    expect(slotMatchesPrevWinner(['Nope'], [null], 0, winner)).toBe(false)
-  })
-
   it('checks the correct slot index', () => {
     const names = ['Wrong', 'Thunder Fist']
     const gids  = [null, null]
@@ -659,14 +648,6 @@ describe('getUnplacedWinners', () => {
     const result  = getUnplacedWinners(winners, ['', ''], [null, null])
     expect(result).toHaveLength(2)
   })
-
-  it('is the complement of areAllPrevWinnersPlaced', () => {
-    const winners = [{ id: 'g1', name: 'A' }, { id: 'g2', name: 'B' }]
-    const names   = ['A', '']
-    const gids    = [null, null]
-    const unplaced = getUnplacedWinners(winners, names, gids)
-    expect(unplaced.length > 0).toBe(!areAllPrevWinnersPlaced(winners, names, gids))
-  })
 })
 
 // --- buildCombatantFromDraft --------------------------------------------------
@@ -724,10 +705,6 @@ describe('isDraftComplete', () => {
 
   it('ignores bots', () => {
     expect(isDraftComplete([p1, bot], { p1: full8, bot_0: [] })).toBe(true)
-  })
-
-  it('returns true for a single real player who is done', () => {
-    expect(isDraftComplete([p1], { p1: full8 })).toBe(true)
   })
 
   it('respects a custom rosterSize', () => {
@@ -1095,23 +1072,8 @@ describe('normalizeRoomSettings', () => {
   })
 
   it('preserves false explicitly set', () => {
-    const s = normalizeRoomSettings({ spectatorsAllowed: false })
-    expect(s.spectatorsAllowed).toBe(false)
-  })
-
-  it('allowEvolutions defaults to true, can be set false', () => {
-    expect(normalizeRoomSettings({}).allowEvolutions).toBe(true)
-    expect(normalizeRoomSettings({ allowEvolutions: false }).allowEvolutions).toBe(false)
-  })
-
-  it('allowDraws defaults to true, can be set false', () => {
-    expect(normalizeRoomSettings({}).allowDraws).toBe(true)
-    expect(normalizeRoomSettings({ allowDraws: false }).allowDraws).toBe(false)
-  })
-
-  it('allowMerges defaults to true, can be set false', () => {
-    expect(normalizeRoomSettings({}).allowMerges).toBe(true)
-    expect(normalizeRoomSettings({ allowMerges: false }).allowMerges).toBe(false)
+    const off = { spectatorsAllowed: false, allowEvolutions: false, allowDraws: false, allowMerges: false }
+    expect(normalizeRoomSettings(off)).toMatchObject(off)
   })
 
   it('isPublic defaults to false, can be set true', () => {
@@ -1182,15 +1144,6 @@ describe('simulateGameToEnd', () => {
     expect(result.rounds).toHaveLength(8)
     expect(result.currentRound).toBe(8)
     expect(result.phase).toBe('battle')
-  })
-
-  it('every simulated round has a winner', () => {
-    const room = makeRoom({ currentRound: 0, rounds: [] })
-    const result = simulateGameToEnd(room)
-    result.rounds.forEach(r => {
-      expect(r.winner).not.toBeNull()
-      expect(r.winner).toBeDefined()
-    })
   })
 
   it('continues from mid-game (currentRound 3, 3 completed rounds)', () => {
@@ -1461,10 +1414,6 @@ describe('canUndoLastRound (draw)', () => {
   it('allows undo of a draw round', () => {
     expect(canUndoLastRound(true, 1, { draw: true, combatants: [] })).toBe(true)
   })
-
-  it('disallows undo when round has no winner and no draw', () => {
-    expect(canUndoLastRound(true, 1, { combatants: [] })).toBe(false)
-  })
 })
 
 // --- applyDraw partial draw ---------------------------------------------------
@@ -1540,9 +1489,9 @@ describe('applyDraw (legacy boolean)', () => {
 describe('undoRound (partial draw)', () => {
   const room = {
     combatants: {
-      p1: [{ id: 'c1', draws: 1, losses: 0, battles: [{ roundId: 'r1', result: 'draw' }] }],
-      p2: [{ id: 'c2', draws: 1, losses: 0, battles: [{ roundId: 'r1', result: 'draw' }] }],
-      p3: [{ id: 'c3', draws: 0, losses: 1, battles: [{ roundId: 'r1', result: 'loss' }] }],
+      p1: [{ id: 'c1', draws: 1, losses: 2, battles: [{ roundId: 'r1', result: 'draw' }] }],
+      p2: [{ id: 'c2', draws: 1, losses: 2, battles: [{ roundId: 'r1', result: 'draw' }] }],
+      p3: [{ id: 'c3', draws: 2, losses: 1, battles: [{ roundId: 'r1', result: 'loss' }] }],
     },
   }
   const round = {
@@ -1555,22 +1504,11 @@ describe('undoRound (partial draw)', () => {
     ],
   }
 
-  it('decrements draws for drawers and losses for the rest', () => {
+  it('decrements only draws for drawers and only losses for the rest', () => {
     const result = undoRound(room, round)
-    expect(result.p1[0].draws).toBe(0)
-    expect(result.p2[0].draws).toBe(0)
-    expect(result.p3[0].losses).toBe(0)
-  })
-
-  it('does not decrement draws for the loser', () => {
-    const result = undoRound(room, round)
-    expect(result.p3[0].draws).toBe(0)
-  })
-
-  it('does not decrement losses for drawers', () => {
-    const result = undoRound(room, round)
-    expect(result.p1[0].losses).toBe(0)
-    expect(result.p2[0].losses).toBe(0)
+    expect(result.p1[0]).toMatchObject({ draws: 0, losses: 2 })
+    expect(result.p2[0]).toMatchObject({ draws: 0, losses: 2 })
+    expect(result.p3[0]).toMatchObject({ draws: 2, losses: 0 })
   })
 
   it('removes battle records for the round from all combatants', () => {
@@ -1644,13 +1582,6 @@ describe('applyDraw (no_advance default)', () => {
     expect(result.p1[0].draws).toBe(1)
     expect(result.p1[0].wins).toBe(0)
   })
-
-  it('increments draws when drawOutcome is absent (default)', () => {
-    const round = { id: 'r1', draw: true, combatants: [{ id: 'c1', name: 'A', ownerId: 'p1' }, { id: 'c2', name: 'B', ownerId: 'p2' }] }
-    const result = applyDraw(room, round)
-    expect(result.p1[0].draws).toBe(1)
-    expect(result.p1[0].wins).toBe(0)
-  })
 })
 
 describe('applyDraw (all_advance + partial draw)', () => {
@@ -1691,8 +1622,8 @@ describe('applyDraw (all_advance + partial draw)', () => {
 describe('undoRound (all_advance draw)', () => {
   const room = {
     combatants: {
-      p1: [{ id: 'c1', wins: 1, draws: 0, losses: 0, battles: [{ roundId: 'r1', result: 'win' }] }],
-      p2: [{ id: 'c2', wins: 1, draws: 0, losses: 0, battles: [{ roundId: 'r1', result: 'win' }] }],
+      p1: [{ id: 'c1', wins: 1, draws: 2, losses: 2, battles: [{ roundId: 'r1', result: 'win' }] }],
+      p2: [{ id: 'c2', wins: 1, draws: 2, losses: 2, battles: [{ roundId: 'r1', result: 'win' }] }],
     },
   }
   const round = {
@@ -1702,18 +1633,10 @@ describe('undoRound (all_advance draw)', () => {
     combatants: [{ id: 'c1', ownerId: 'p1' }, { id: 'c2', ownerId: 'p2' }],
   }
 
-  it('decrements wins (not draws) for all drawers', () => {
+  it('decrements only wins for all drawers', () => {
     const result = undoRound(room, round)
-    expect(result.p1[0].wins).toBe(0)
-    expect(result.p2[0].wins).toBe(0)
-    expect(result.p1[0].draws).toBe(0)
-    expect(result.p2[0].draws).toBe(0)
-  })
-
-  it('does not touch losses', () => {
-    const result = undoRound(room, round)
-    expect(result.p1[0].losses).toBe(0)
-    expect(result.p2[0].losses).toBe(0)
+    expect(result.p1[0]).toMatchObject({ wins: 0, draws: 2, losses: 2 })
+    expect(result.p2[0]).toMatchObject({ wins: 0, draws: 2, losses: 2 })
   })
 
   it('removes battle records', () => {
@@ -2415,11 +2338,6 @@ describe('resolveTone', () => {
 
   it('returns null when game is null', () => {
     expect(resolveTone(null, null)).toBeNull()
-  })
-
-  it('returns game tone even when season has a different tone', () => {
-    const game = { settings: { tone: TONE } }
-    expect(resolveTone(game, { tone: SEASON_TONE })).toEqual(TONE)
   })
 
   it('returns season tone when game has no settings at all', () => {

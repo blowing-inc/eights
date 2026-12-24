@@ -73,7 +73,7 @@ async function scribble(page) {
   await expect(page.frameLocator('iframe').getByRole('button', { name: 'Undo', exact: true })).toBeEnabled()
 }
 
-test('normal play never loads the editor, and opening it loads it once', async ({ page }) => {
+test('normal play never loads the editor, and opening it loads it once', { tag: '@once' }, async ({ page }) => {
   const server = await start(page, { images: [portrait('a', 1)] })
   await expect(page.locator('.matchup-drawn')).toBeVisible()
   const editorFiles = () => server.requests.filter(path => /portrait-editor|PortraitEditor|portraitApi|portraitSave|functions\/v1\/portraits/.test(path))
@@ -121,7 +121,7 @@ test('leaving unsaved work asks first, and a copy can be restored', async ({ pag
   expect(await copies()).toBe(0)
 })
 
-test('only the editor window can save', async ({ page }) => {
+test('only the editor window can save', { tag: '@once' }, async ({ page }) => {
   const server = await start(page)
   await openEditor(page)
   const before = server.requests.filter(path => path.endsWith('/portraits')).length
@@ -137,7 +137,7 @@ test('only the editor window can save', async ({ page }) => {
   expect(server.requests.filter(path => path.endsWith('/portraits'))).toHaveLength(before)
 })
 
-test('a reconnect finds a missed portrait, and the old image stays until the new one loads', async ({ page }) => {
+test('a reconnect finds a missed portrait, and the old image stays until the new one loads', { tag: '@once' }, async ({ page }) => {
   const server = await start(page, { images: [portrait('a', 1)] })
   await openCard(page)
   await expect(loaded(page)).toHaveAttribute('src', /a\.png/)
@@ -194,7 +194,7 @@ test('a see-through portrait hides the placeholder only once it is there', async
   await expect(box.locator('.portrait-empty')).toBeHidden()
 })
 
-test('a failed read recovers while Realtime stays connected, and live updates continue', async ({ page }) => {
+test('a failed read recovers while Realtime stays connected, and live updates continue', { tag: '@once' }, async ({ page }) => {
   const server = await start(page, { images: [portrait('a', 1)], prepare: server => { server.failing = true } })
   await openCard(page)
   await expect(page.locator('[data-open=true]').getByText('Hoots.')).toBeVisible() // closed cards preview theirs
@@ -221,7 +221,7 @@ test('a failed read recovers while Realtime stays connected, and live updates co
   expect(server.lookups).toBe(recovered) // and no longer asking
 })
 
-test('failed reads slow down, and stop when no card needs them', async ({ page }) => {
+test('failed reads slow down, and stop when no card needs them', { tag: '@once' }, async ({ page }) => {
   await page.clock.install()
   const server = await start(page, { prepare: server => { server.failing = true } })
   await expect.poll(() => server.joined.length).toBe(1)
@@ -243,7 +243,7 @@ test('failed reads slow down, and stop when no card needs them', async ({ page }
   expect(await during(180)).toBe(0)
 })
 
-test('a resolved round finds its old image past the server row limit', async ({ page }) => {
+test('a resolved round finds its old image past the server row limit', { tag: '@once' }, async ({ page }) => {
   const images = [portrait('c', 3), portrait('b', 2), portrait('a', 1)]
   const resolved = { ...room.rounds[0], winner: fighters[0], serverResolvedAt: Date.UTC(2026, 0, 1, 12) }
   await page.route('**/rest/v1/combatant_portraits*', route => {
@@ -257,7 +257,7 @@ test('a resolved round finds its old image past the server row limit', async ({ 
   expect(server.lookups).toBeGreaterThanOrEqual(3)
 })
 
-test('an admin removes an image and the previous one returns', async ({ page }) => {
+test('an admin removes an image and the previous one returns', { tag: '@once' }, async ({ page }) => {
   await start(page, { images: [portrait('a', 1), portrait('b', 2)], url: '/' })
   const removed = []
   await page.route('**/functions/v1/admin-action', route => {
