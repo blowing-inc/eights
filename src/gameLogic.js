@@ -96,6 +96,19 @@ export function buildArenaSnapshot(arena) {
   }
 }
 
+/**
+ * The arena a playlist delivers for a round. An evolved arena takes over only its own
+ * slot, so the rest of the playlist still plays and the new form waits for its next turn.
+ */
+export function playlistArena(arenas, rounds, roundNumber) {
+  if (!arenas?.length) return null
+  const slot = number => (number - 1) % arenas.length
+  return (rounds || [])
+    .filter(round => round.arenaEvolution && round.number < roundNumber && slot(round.number) === slot(roundNumber))
+    // Matching the arena keeps an edited playlist from giving a slot another arena's new form.
+    .reduce((arena, round) => round.arena?.id === arena.id ? round.arenaEvolution.snapshot : arena, arenas[slot(roundNumber)])
+}
+
 // ─── Dev helpers ─────────────────────────────────────────────────────────────
 
 // Instant dummy roster for dev mode draft screen
@@ -847,6 +860,8 @@ export function prepareNextGame(completedRoom, { newRoomCode, hostId, now = Date
     ...(completedRoom.seasonId && { seasonId: completedRoom.seasonId }),
     createdAt: now, prevWinners,
     ...(completedRoom.settings  && { settings:  completedRoom.settings }),
+    // Only the lobby resolves the tone, and later games in a series skip the lobby.
+    ...(completedRoom.tone      && { tone:      completedRoom.tone }),
     ...(completedRoom.devMode   && { devMode:   true }),
   }
 
@@ -985,7 +1000,8 @@ export function computeSeriesStandings(rooms) {
   const standings = {}  // { [playerId]: { playerName, wins, losses, draws, games } }
 
   for (const room of (rooms || [])) {
-    if (room.devMode) continue
+    // A canceled draft was never played, including the one left behind when a series ends.
+    if (room.devMode || room.cancelledAt) continue
     // Register every real player who participated
     for (const p of (room.players || []).filter(p => !p.isBot)) {
       if (!standings[p.id]) standings[p.id] = { playerName: p.name, wins: 0, losses: 0, draws: 0, games: 0 }
@@ -1008,6 +1024,20 @@ export function computeSeriesStandings(rooms) {
   return Object.entries(standings)
     .map(([playerId, s]) => ({ playerId, ...s }))
     .sort((a, b) => b.wins - a.wins || a.losses - b.losses)
+}
+
+// ─── Season progress ─────────────────────────────────────────────────────────
+
+/**
+ * The games that count toward a season. A canceled room or draft was never played,
+ * so it uses up none of the season's series.
+ */
+export function seasonGames(rooms) {
+  return (rooms || []).filter(room => !room.devMode && !room.cancelledAt)
+}
+
+export function countSeasonSeries(rooms) {
+  return new Set(seasonGames(rooms).map(room => room.seriesId || room.id)).size
 }
 
 // ─── History grouping ─────────────────────────────────────────────────────────

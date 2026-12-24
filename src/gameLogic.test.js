@@ -20,6 +20,9 @@ import {
   groupRoomsForHistory,
   prepareNextGame,
   computeSeriesStandings,
+  countSeasonSeries,
+  playlistArena,
+  seasonGames,
   applyDraw,
   applyMerge,
   combatantIdsInGame,
@@ -879,6 +882,12 @@ describe('prepareNextGame', () => {
     expect(updatedCompletedRoom.seriesId).toBe('ROOM1')
   })
 
+  it('keeps the tone for the next game', () => {
+    const tone = { tags: ['spooky'], premise: 'After midnight' }
+    expect(prepareNextGame({ ...baseRoom, tone }, { newRoomCode: 'ROOM2', hostId: 'p1' }).newRoom.tone).toEqual(tone)
+    expect(prepareNextGame(baseRoom, { newRoomCode: 'ROOM2', hostId: 'p1' }).newRoom).not.toHaveProperty('tone')
+  })
+
   it('inherits existing seriesId', () => {
     const room = { ...baseRoom, seriesId: 'ORIG', seriesIndex: 2 }
     const { newRoom, updatedCompletedRoom } = prepareNextGame(room, { newRoomCode: 'ROOM3', hostId: 'p1', now: 3000 })
@@ -1268,6 +1277,58 @@ describe('simulateGameToEnd', () => {
   })
 })
 
+// --- playlistArena -----------------------------------------------------------
+
+describe('playlistArena', () => {
+  const arena = id => ({ id, name: id })
+  const playlist = [arena('lake'), arena('barn'), arena('roof')]
+  const round = (number, id, into) => ({ number, arena: arena(id), ...(into && { arenaEvolution: { variantId: into, snapshot: arena(into) } }) })
+  const at = (rounds, number, arenas = playlist) => playlistArena(arenas, rounds, number)?.id
+
+  it('plays the playlist in order and starts again at the end', () => {
+    expect([1, 2, 3, 4].map(number => at([], number))).toEqual(['lake', 'barn', 'roof', 'lake'])
+    expect(playlistArena([], [], 1)).toBeNull()
+  })
+
+  it('gives an evolved arena only its own slot', () => {
+    const rounds = [round(1, 'lake', 'ice')]
+    expect([2, 3, 4, 5].map(number => at(rounds, number))).toEqual(['barn', 'roof', 'ice', 'barn'])
+  })
+
+  it('keeps every form in its slot, including one that evolved again', () => {
+    const rounds = [round(1, 'lake', 'ice'), round(2, 'barn', 'ash'), round(3, 'roof'), round(4, 'ice', 'steam')]
+    expect([5, 6, 7].map(number => at(rounds, number))).toEqual(['ash', 'roof', 'steam'])
+  })
+
+  it('leaves the same arena in another slot alone', () => {
+    expect(at([round(1, 'lake', 'ice')], 2, [arena('lake'), arena('lake')])).toBe('lake')
+  })
+
+  it('ignores a form whose arena is no longer in the slot', () => {
+    expect(at([round(1, 'lake', 'ice')], 3, [arena('barn'), arena('roof')])).toBe('barn')
+  })
+})
+
+// --- season progress ---------------------------------------------------------
+
+describe('season progress', () => {
+  const played = { id: 'A', seriesId: 'A', phase: 'ended' }
+  const second = { id: 'B', seriesId: 'A', phase: 'battle' }
+  const canceledDraft = { id: 'C', seriesId: 'A', phase: 'ended', cancelledAt: 1 }
+  const canceledLobby = { id: 'D', phase: 'ended', cancelledAt: 1 }
+
+  it('leaves out canceled and dev rooms', () => {
+    expect(seasonGames([played, second, canceledDraft, canceledLobby, { id: 'E', devMode: true }])).toEqual([played, second])
+    expect(seasonGames(null)).toEqual([])
+  })
+
+  it('counts each series once and a canceled room not at all', () => {
+    expect(countSeasonSeries([played, second, canceledDraft])).toBe(1)
+    expect(countSeasonSeries([played, canceledLobby, { id: 'F', phase: 'lobby' }])).toBe(2)
+    expect(countSeasonSeries([canceledLobby])).toBe(0)
+  })
+})
+
 // --- computeSeriesStandings ---------------------------------------------------
 
 describe('computeSeriesStandings', () => {
@@ -1282,6 +1343,12 @@ describe('computeSeriesStandings', () => {
   it('returns empty array for no rooms', () => {
     expect(computeSeriesStandings([])).toEqual([])
     expect(computeSeriesStandings(null)).toEqual([])
+  })
+
+  it('does not count a canceled draft as a game', () => {
+    const rounds = [{ winner: { id: 'c1', ownerId: 'p1' }, combatants: [{ id: 'c1', ownerId: 'p1' }, { id: 'c2', ownerId: 'p2' }] }]
+    const rows = computeSeriesStandings([makeRoom([p1, p2], rounds), makeRoom([p1, p2], [], { phase: 'ended', cancelledAt: 1 })])
+    expect(rows.map(row => row.games)).toEqual([1, 1])
   })
 
   it('counts wins and losses across a single room', () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useLayoutEffect } from 'react'
 
 export default function PinKeypad({ pin, onChange }) {
   const press = useCallback(key => {
@@ -8,7 +8,8 @@ export default function PinKeypad({ pin, onChange }) {
     })
   }, [onChange])
 
-  useEffect(() => {
+  // Listen before the keypad is painted, so a digit typed the moment it appears is not lost.
+  useLayoutEffect(() => {
     function typeDigit(event) {
       if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.repeat) return
       if (event.key === 'Backspace') {
