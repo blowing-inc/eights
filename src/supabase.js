@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js'
 import { markCatchUp } from './catchUp.js'
 import { createSessionFetch } from './sessionFetch.js'
 import { readRoomPages } from './roomPages.js'
+import { withoutUndoneForms } from './lineage.js'
 
 const sortByUpdatedDesc = rows => [...rows].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''))
 
@@ -649,7 +650,7 @@ export async function createVariantCombatant({ id, name, bio, ownerId, ownerName
 }
 
 // Returns the full lineage tree for a character: root + all variants, oldest first.
-// Includes stashed — lineage display shouldn't hide in-progress forms.
+// Includes stashed — lineage display shouldn't hide in-progress forms. Leaves out forms whose round was undone.
 export async function getLineageTree(rootId) {
   try {
     const { data, error } = await supabase
@@ -658,8 +659,17 @@ export async function getLineageTree(rootId) {
       .or(`id.eq.${rootId},lineage->>rootId.eq.${rootId}`)
       .order('created_at', { ascending: true })
     if (error) { console.error('getLineageTree error', error); return [] }
-    return data || []
+    return await leaveOutUndone(data || [])
   } catch (e) { console.error('getLineageTree exception', e); return [] }
+}
+
+// Undoing a round keeps the form it made as a stashed record. Only the game can tell it from a form in play.
+async function leaveOutUndone(tree) {
+  const codes = [...new Set(tree.filter(c => c.status === 'stashed').map(c => c.lineage?.bornFrom?.gameCode).filter(Boolean))]
+  if (!codes.length) return tree
+  const { data, error } = await supabase.from('rooms').select('id, rounds:data->rounds').in('id', codes)
+  if (error) { console.error('getLineageTree rooms error', error); return tree }
+  return withoutUndoneForms(tree, data || [])
 }
 
 // All published combatants owned by a player — base version for autocomplete.

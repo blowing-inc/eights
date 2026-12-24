@@ -4,6 +4,7 @@ import {
   buildActiveFormMap,
   buildChainEvolutionStory,
   buildStoryFromLineageTree,
+  withoutUndoneForms,
   applyActiveFormMap,
 } from './lineage.js'
 
@@ -355,6 +356,23 @@ describe('buildStoryFromLineageTree', () => {
 })
 
 // ─── applyActiveFormMap ───────────────────────────────────────────────────────
+
+describe('withoutUndoneForms', () => {
+  const form = (id, status = 'stashed', gameCode = 'GAME') => ({ id, status, lineage: { rootId: 'moth', parentId: 'moth', bornFrom: { gameCode } } })
+  const root = { id: 'moth', status: 'stashed', lineage: null }
+  const ids = (tree, rooms) => withoutUndoneForms(tree, rooms).map(c => c.id)
+  const rooms = [{ id: 'GAME', rounds: [{ evolution: { toId: 'kept' } }, { merge: { toId: 'blend' } }, {}] }]
+
+  it('leaves out a form no round in its game made', () => {
+    expect(ids([root, form('undone'), form('kept'), form('blend')], rooms)).toEqual(['moth', 'kept', 'blend'])
+    expect(ids([root, form('undone')], [{ id: 'GAME', rounds: [] }])).toEqual(['moth'])
+    expect(ids([root, form('undone')], [{ id: 'GAME', rounds: null }])).toEqual(['moth'])
+  })
+
+  it('keeps published forms and forms whose game could not be found', () => {
+    expect(ids([root, form('famous', 'published'), form('elsewhere', 'stashed', 'GONE')], rooms)).toEqual(['moth', 'famous', 'elsewhere'])
+  })
+})
 
 describe('applyActiveFormMap', () => {
   const variant = { id: 'c2', name: 'MJ scuffed', bio: 'took a tumble' }
