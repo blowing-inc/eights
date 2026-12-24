@@ -1,6 +1,7 @@
 import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
 import { Suspense, lazy, useCallback, useRef, useState, useEffect, useEffectEvent } from 'react'
 import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, useScrollRestore } from './navigation.js'
+import { acceptInvitation } from './invitations.js'
 import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, settleRoomInvitations, updateSeason } from './supabase.js'
 import { isBracket } from './bracketStory.js'
 import { isCatchUp } from './catchUp.js'
@@ -415,20 +416,14 @@ export default function App({ initialActor, identity }) {
     enterGame(latest)
   }
 
-  async function handleAcceptInvitation(roomEntry, invitation) {
-    const r = await sget('room:' + roomEntry.id)
-    if (!r || r.phase !== 'lobby') {
-      // Room ended or game already started — decline the stale invite and refresh
-      await updateRoomInvitationStatus(invitation.id, 'declined')
+  async function handleAcceptInvitation(invitation) {
+    setIdentityError('')
+    try {
+      enterGame(await acceptInvitation(invitation, { id: playerId, name: effectiveName }))
+    } catch (error) {
+      setIdentityError(error.message)
       await refreshLobbies()
-      return
     }
-    const count = (r.players || []).length
-    const newPlayer = { id: playerId, name: effectiveName, color: playerColor(count), ready: false, isGuest: false }
-    const updated = { ...r, players: [...(r.players || []), newPlayer] }
-    await sset('room:' + r.id, updated)
-    await settleRoomInvitations(r.id, playerId)
-    enterGame(updated)
   }
 
   async function handleDeclineInvitation(invitation) {

@@ -79,7 +79,7 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
 
             {isInvite ? (
               <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
-                <button onClick={() => onAcceptInvitation(r, r.invitation)} style={{ ...btn('primary'), flex: 1 }}>
+                <button onClick={() => onAcceptInvitation(r.invitation)} style={{ ...btn('primary'), flex: 1 }}>
                   Accept
                 </button>
                 <button onClick={() => onDeclineInvitation(r.invitation)} style={btn('ghost')}>
