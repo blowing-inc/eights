@@ -240,4 +240,4 @@ At the time of that check, the round styles had no motion. Cards have opened and
 
 The first pass is complete when typical three- and four-player rounds are easy to understand at a glance, player-created content remains the focal point and desktop gameplay makes productive use of the available space.
 
-Every other page got its own pass afterward. Before and after pictures are in [ui-pass](ui-pass), numbered in the order of the commits.
+Every other page got its own pass afterward. Before and after pictures are in [PR 192](https://github.com/blowing-inc/eights/pull/192), one for each change.
