@@ -92,6 +92,46 @@ test('partial draw, undo, all advance and a three-parent merge survive publicati
   await findCastForm(host, merge.toName)
 })
 
+async function delegateMerge(host, owner) {
+  await draw(host, null, /All advance/)
+  await button(host, /^Merge/).click()
+  await button(host, new RegExp('^(✓ )?' + owner)).click()
+  await button(host, /Next/).click()
+  await button(host, 'Let ' + owner + ' write it').click()
+}
+
+async function transferTo(host, name) {
+  await button(host, 'Transfer game host').click()
+  await host.getByLabel('New game host').selectOption({ label: name })
+  await button(host, 'Transfer').click()
+}
+
+test('a player asked to name a merge can write it, or skip it, after becoming the host', async ({ table }) => {
+  const seats = [await table.seat({ username: 'Lars' }), await table.seat({ username: 'Mina', phone: true })]
+  const { read } = await seed(table, 'PASS', seats, 'voting')
+  const [lars, mina] = seats
+  await delegateMerge(lars, 'Mina')
+  await expect(button(mina, /Confirm merge/)).toBeVisible()
+  await transferTo(lars, 'Mina')
+  await expect(button(mina, 'Transfer game host')).toBeVisible({ timeout: 15_000 })
+  await mina.getByPlaceholder('What are they called now?').fill('Owl Squared')
+  await capture(mina, 'New host writes the merge')
+  await button(mina, /Confirm merge/).click()
+  await button(mina, /Round 2/).click()
+  expect((await read()).rounds[0].merge).toMatchObject({ toName: 'Owl Squared', authorId: table.actor(mina).id })
+
+  await expect(button(lars, 'Vote for Lars Fox')).toBeVisible()
+  await delegateMerge(mina, 'Lars')
+  await expect(button(lars, /Confirm merge/)).toBeVisible()
+  await transferTo(mina, 'Lars')
+  await expect(button(lars, 'Transfer game host')).toBeVisible({ timeout: 15_000 })
+  await button(lars, /Decline/).click()
+  await expect(button(lars, /Round 3/)).toBeVisible()
+  const skipped = (await read()).rounds[1]
+  expect(skipped).toMatchObject({ drawOutcome: 'all_advance' })
+  expect(skipped.merge).toBeUndefined()
+})
+
 async function roster(page, names, { champion, trap } = {}) {
   for (const [index, name] of names.entries()) {
     const field = page.getByPlaceholder('Combatant ' + (index + 1))

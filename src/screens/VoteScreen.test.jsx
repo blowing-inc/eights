@@ -104,6 +104,17 @@ describe('VoteScreen room setting gates', () => {
     expect(html).not.toContain('Declare draw')
   })
 
+  it('lets a player asked to name a merge write it after becoming the host', () => {
+    const room = makeRoom()
+    room.rounds[0].mergePending = { fromIds: ['c1', 'c2'], primaryOwnerId: 'p1', requestedFrom: 'p1' }
+    for (const host of ['p1', 'p2']) {
+      const html = renderVoteScreen({ ...room, host })
+      expect(html).toContain('Go to the form')
+      expect(html).toContain('WritingForm')
+      expect(html).not.toContain('Skip merge')
+    }
+  })
+
   it('hides who picked during a blind vote and shows it otherwise', () => {
     expect(renderVoteScreen(makeRoom())).not.toContain('Votes hidden')
     const blind = renderVoteScreen(makeRoom({ blindVoting: true }))

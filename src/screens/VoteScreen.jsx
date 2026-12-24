@@ -452,7 +452,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
       {!isHost && hostOnline === false && <div className="round-notice">Host is out of the room</div>}
       {/* The form itself is below the arena, so point to it from the top. */}
-      {(ownerPromptWinner || (mergeOwnerPrompt && !isHost)) && (
+      {(ownerPromptWinner || mergeOwnerPrompt) && (
         <div className="round-notice" data-tone="info">
           <span>⚡ {ownerPromptWinner ? <>The host asked how this win changed <strong>{ownerPromptWinner.name}</strong>.</> : 'The host asked you to name the merged combatant.'}</span>
           <button type="button" className="round-button" onClick={() => {
@@ -581,7 +581,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
           {' '}<button aria-label="Dismiss voting tip" onClick={() => setVoteNudgeDone(true)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-tertiary)', fontSize: 12, cursor: 'pointer' }}><X /></button>
         </p>
       )}
-      {isHost && !myPick && !evolvingCombatant && !evolutionPending && (
+      {isHost && !myPick && !evolvingCombatant && !evolutionPending && !mergePending && (
         <p style={{ textAlign: 'center', color: 'var(--color-text-tertiary)', fontSize: 13 }}>Tap a combatant to vote, then confirm the winner here.</p>
       )}
 
@@ -789,7 +789,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       )}
 
       {/* ── Merge delegation: owner prompted to name the merge ────────────── */}
-      {mergeOwnerPrompt && !isHost && (() => {
+      {mergeOwnerPrompt && (() => {
         const parents = round.combatants.filter(c => mergeOwnerPrompt.fromIds.includes(c.id))
         return (
           <div className="round-delegated" style={{ background: 'var(--surface-card)', border: '1.5px solid var(--color-border-info)', borderRadius: 'var(--border-radius-lg)', overflow: 'hidden' }}>
