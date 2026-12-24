@@ -74,6 +74,11 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
   const [picking, setPicking] = useState(false)
   const [pickError, setPickError] = useState('')
+  useEffect(() => {
+    const clear = () => setPickError('')
+    window.addEventListener('online', clear)
+    return () => window.removeEventListener('online', clear)
+  }, [])
 
   async function loadMatchup() {
     const fresh = await sget('room:' + room.id)
@@ -104,7 +109,8 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       const updated = await pickRound(room.id, round.id, myPick === combatantId ? null : combatantId)
       setRoom(current => current?._revision > updated._revision ? current : updated)
     } catch (error) {
-      setPickError(error.message || 'Could not confirm your pick. Please retry.')
+      // Only an answer from the server has a code. Without one, the vote may still have arrived.
+      setPickError(error.code ? error.message : 'Could not confirm your vote. Check your connection, then vote again if it is not showing.')
     } finally { setPicking(false) }
   }
 

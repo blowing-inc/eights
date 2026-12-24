@@ -326,6 +326,22 @@ test('a double tap on Confirm, Reveal or Undo counts once', async ({ table }) =>
   await expect(alarm(host)).toHaveCount(0)
 })
 
+test('a vote cast offline says so plainly until the connection returns', async ({ table }) => {
+  const host = await table.seat({ username: 'Vera' })
+  const guest = await table.seat({ guestName: 'Emil', phone: true })
+  const { read } = await seed(table, 'WIFI', [host, guest], 'voting')
+  const notice = guest.getByText(/Could not confirm your vote/)
+  await guest.context().setOffline(true)
+  await pick(guest, 'Vera Owl').click()
+  await expect(notice).toBeVisible()
+  await expect(guest.getByText(/Failed to fetch/)).toHaveCount(0)
+  await guest.context().setOffline(false)
+  await expect(notice).toHaveCount(0)
+  await pick(guest, 'Vera Owl').click()
+  await expect(pick(guest, 'Vera Owl')).toHaveAttribute('aria-pressed', 'true')
+  expect(Object.keys((await read()).rounds[0].picks)).toEqual([table.actor(guest).id])
+})
+
 test('a failed chat send keeps the message and keyboard voting survives checking a record', async ({ table }) => {
   const host = await table.seat({ username: 'Hollis' })
   const guest = await table.seat({ guestName: 'Ashby', phone: true })
