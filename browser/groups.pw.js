@@ -70,7 +70,7 @@ test('a Super Host cannot save groups that did not load, and can try again', asy
   expect(server.saved).toEqual([['old', 'sky']])
 })
 
-test('a combatant with no groups can join its first', async ({ page }) => {
+test('a combatant with no groups can join its first', { tag: '@once' }, async ({ page }) => {
   const server = await start(page, [])
   await manage(page)
   await expect(old(page)).not.toBeChecked()
@@ -80,7 +80,7 @@ test('a combatant with no groups can join its first', async ({ page }) => {
   expect(server.saved).toEqual([['sky']])
 })
 
-test('a group save that fails keeps the choices, and Cancel returns to the saved groups', async ({ page }) => {
+test('a group save that fails keeps the choices, and Cancel returns to the saved groups', { tag: '@once' }, async ({ page }) => {
   const server = await start(page, ['old'])
   await manage(page)
   await sky(page).check()
@@ -105,7 +105,7 @@ test('a group save that fails keeps the choices, and Cancel returns to the saved
   await expect(sky(page)).toBeChecked()
 })
 
-test('Cancel works while groups are still loading or saving', async ({ page }) => {
+test('Cancel works while groups are still loading or saving', { tag: '@once' }, async ({ page }) => {
   const server = await start(page, ['old'])
   const load = hold(server, 'holdRead')
   await manage(page)
@@ -135,7 +135,7 @@ test('Cancel works while groups are still loading or saving', async ({ page }) =
   await expect(sky(page)).toBeChecked()
 })
 
-test('a Workshop edit waits for the groups instead of clearing them', async ({ page }) => {
+test('a Workshop edit waits for the groups instead of clearing them', { tag: '@once' }, async ({ page }) => {
   const server = await start(page, ['old'])
   server.failRead = true
   await button(page, /The Workshop/).click()

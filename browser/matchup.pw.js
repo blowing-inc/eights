@@ -80,7 +80,7 @@ test('the bar never votes, the card does, and a second tap withdraws only my pic
 })
 
 // The table downloads after the first screen. Losing that download must not lose the seat.
-test('a table that fails to download offers another try and keeps the seat', async ({ page }) => {
+test('a table that fails to download offers another try and keeps the seat', { tag: '@once' }, async ({ page }) => {
   const table = createTable(buildRoom())
   await table.seat(page, 'p1')
   let blocked = true, attempts = 0
@@ -105,7 +105,7 @@ test('a table that fails to download offers another try and keeps the seat', asy
 test.describe('on Full', () => {
   test.use({ storageState: motion('full') })
 
-  test('the table works without Motion and asks for it again next round', async ({ page }) => {
+  test('the table works without Motion and asks for it again next round', { tag: '@once' }, async ({ page }) => {
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     let blocked = true
@@ -138,7 +138,7 @@ test.describe('on Full', () => {
 })
 
 // A record opens over the table, so its missing download is explained there too.
-test('a record that fails to download explains itself over the table', async ({ page }) => {
+test('a record that fails to download explains itself over the table', { tag: '@once' }, async ({ page }) => {
   const table = createTable(buildRoom())
   let blocked = true
   await page.route('**/src/components/CombatantSheet.jsx*', route => blocked ? route.abort() : route.continue())
@@ -329,7 +329,7 @@ test('a spectator reads and reacts without voting or host controls', async ({ pa
 })
 
 for (const [role, actor] of [['player', 'p1'], ['host', 'p0'], ['assisting host', 'p1'], ['spectator', 's']]) {
-  test(`${role} cannot see owners or early votes when both are hidden`, async ({ page }) => {
+  test(`${role} cannot see owners or early votes when both are hidden`, { tag: '@once' }, async ({ page }) => {
     const table = createTable(buildRoom({ settings: { anonymousCombatants: true, blindVoting: true },
       round: { picks: { p2: 'f1' } } }), { actingHost: role === 'assisting host' ? 'p1' : null })
     await table.seat(page, actor)
@@ -459,7 +459,7 @@ for (const [role, actor] of [['player', 'p1'], ['spectator', 's']]) {
     await expect(indicator(all)).toHaveCount(0)
   })
 
-  test(`an image that fails to download still counts as a portrait for a ${role}`, async ({ page }) => {
+  test(`an image that fails to download still counts as a portrait for a ${role}`, { tag: '@once' }, async ({ page }) => {
     const table = createTable(buildRoom(), { portraits: [portrait('f0'), portrait('f1')] })
     table.brokenImages.add('f2-1')
     await table.seat(page, actor)
@@ -544,7 +544,7 @@ test('a spectator keeps the last result when the game ends', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'Review', exact: true })).toBeVisible()
 })
 
-test('a two-combatant Classic draw opens What happens and allows merging', async ({ page }) => {
+test('a two-combatant Classic draw opens What happens and allows merging', { tag: '@once' }, async ({ page }) => {
   const table = createTable(buildRoom({ count: 2, settings: { allowDraws: true, allowMerges: true } }))
   await table.seat(page, 'p0')
   await button(page, /Declare draw/).click()

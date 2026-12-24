@@ -29,7 +29,7 @@ test.describe('Getting ready', () => {
 test.describe('The draft', () => {
   const submitted = (view, slotId, entry) => { Object.assign(view.draft.mine.find(s => s.slotId === slotId), { status: 'submitted', entry }); return view }
 
-  test('a lost reply keeps the words and asks again without submitting twice', async ({ page }) => {
+  test('a lost reply keeps the words and asks again without submitting twice', { tag: '@once' }, async ({ page }) => {
     let isLost = true
     const table = await serveBracket(page, buildDraft({ as: 'p1' }), { answer(action, payload, view) {
       if (action !== 'submit_slot') return view
@@ -62,7 +62,7 @@ test.describe('The draft', () => {
     await expect(button(page, 'Review the field', false)).toHaveAttribute('aria-pressed', 'true')
   })
 
-  test('Submit all retries only the unfinished slot after a lost reply', async ({ page }) => {
+  test('Submit all retries only the unfinished slot after a lost reply', { tag: '@once' }, async ({ page }) => {
     const table = await serveBracket(page, buildDraft({ as: 'p1' }), { answer(action, payload, view) {
       if (action !== 'submit_slot') return view
       const next = submitted(view, payload.slotId, { id: payload.slotId, ...payload.work })
@@ -81,7 +81,7 @@ test.describe('The draft', () => {
     expect(requests[2].requestId).toBe(requests[1].requestId)
   })
 
-  test('someone typing is not interrupted when the table changes', async ({ page }) => {
+  test('someone typing is not interrupted when the table changes', { tag: '@once' }, async ({ page }) => {
     const table = await serveBracket(page, buildDraft({ as: 'p1' }))
     const bio = page.getByRole('region', { name: 'Combatant 3' }).getByLabel('Bio (optional)')
     await bio.fill('Still thinking about')
@@ -104,7 +104,7 @@ test.describe('The draft', () => {
     expect(table.asked('take_on')[0].payload).toEqual({ slotId: 'b1' })
   })
 
-  test('losing a race for the Block is explained and leaves the rest alone', async ({ page }) => {
+  test('losing a race for the Block is explained and leaves the rest alone', { tag: '@once' }, async ({ page }) => {
     await serveBracket(page, buildDraft({ as: 'p1' }), { answer: (_a, _p, view) => ({ refuse: 'taken', message: 'Taken.', next: { ...view, draft: { ...view.draft, block: view.draft.block.slice(1) } } }) })
     await button(page, 'Take on a combatant').click()
     await expect(page.getByText('Someone else got to that one first.')).toBeVisible()
@@ -264,7 +264,7 @@ test.describe('A round', () => {
     expect(table.asked('edit_bio').map(a => a.payload)).toEqual([{ roundId: 'r5', combatantId: 'c8', bio: 'For everyone.', from: STEVE, originalVersion: 3, confirmed: true }])
   })
 
-  test('an original changed elsewhere is not overwritten and the words stay', async ({ page }) => {
+  test('an original changed elsewhere is not overwritten and the words stay', { tag: '@once' }, async ({ page }) => {
     await serveBracket(page, live({ as: 'p2', you: { bios: { c8: { reach: 'original', version: 3, isPublished: false, bio: STEVE } } } }), { answer(_action, _payload, view) {
       view.you.bios.c8 = { reach: 'original', version: 4, isPublished: false, bio: 'From the Workshop.' }
       return { refuse: 'stale', message: 'Your original changed while you were writing.', next: view }
@@ -283,7 +283,7 @@ test.describe('A round', () => {
     await expect(editor.getByText(/From the Workshop/)).toBeVisible()
   })
 
-  test('words written while the round ended stay on screen to copy', async ({ page }) => {
+  test('words written while the round ended stay on screen to copy', { tag: '@once' }, async ({ page }) => {
     const table = await serveBracket(page, live({ as: 'p2', you: { bios: { c8: { reach: 'original', version: 3, isPublished: false, bio: STEVE } } } }))
     await button(page, 'More about Steve').click()
     await button(page, 'Edit Steve').click()
@@ -305,7 +305,7 @@ test.describe('A round', () => {
       { roundId: 'r5', voteNumber: 1, combatantId: 'c8' }, { roundId: 'r5', voteNumber: 1, combatantId: null }])
   })
 
-  test('a vote for a round that has moved on is refused in words', async ({ page }) => {
+  test('a vote for a round that has moved on is refused in words', { tag: '@once' }, async ({ page }) => {
     await serveBracket(page, live({ as: 'p1' }), { answer: (_a, _p, view) => ({ refuse: 'stale_round', message: 'A new vote was called. Pick again.', next: view }) })
     await button(page, 'Vote for Steve').click()
     await expect(page.getByRole('alert')).toContainText('Pick again')
@@ -359,7 +359,7 @@ test.describe('A round', () => {
     expect(table.asked('decline_writing')[0].payload).toEqual({ roundId: 'r5', kind: 'evolution' })
   })
 
-  test('changing back after a lost reply sends a new vote', async ({ page }) => {
+  test('changing back after a lost reply sends a new vote', { tag: '@once' }, async ({ page }) => {
     let isLost = true
     const table = await serveBracket(page, live({ as: 'p1' }), { answer(_a, { combatantId }, view) {
       if (isLost) { isLost = false; return 'lost' }
@@ -374,7 +374,7 @@ test.describe('A round', () => {
     expect(table.asked('pick').some(a => a.isRepeat)).toBe(false)
   })
 
-  test('a slow reaction does not swallow a vote', async ({ page }) => {
+  test('a slow reaction does not swallow a vote', { tag: '@once' }, async ({ page }) => {
     const table = await serveBracket(page, live({ as: 'p1' }))
     let release
     const held = new Promise(resolve => { release = resolve })
@@ -426,7 +426,7 @@ test.describe('Putting it right', () => {
     expect(table.asked('apply_correction')[0].payload).toEqual({ roundId: 'r1', change: { winnerId: 'c1' }, previewToken: 'seen', path: 'replay' })
   })
 
-  test('a preview that has gone stale must be read again', async ({ page }) => {
+  test('a preview that has gone stale must be read again', { tag: '@once' }, async ({ page }) => {
     await serveBracket(page, buildBracket({ decided: 9 }), { preview, answer: () => moved })
     await toPreview(page)
     await button(page, 'Correct and revise').click()
@@ -456,7 +456,7 @@ test.describe('The end', () => {
     await expect(button(page, 'Publish championship')).toBeEnabled()
   })
 
-  for (const [who, as] of [['the host takes it back', 'p0'], ['the writer finishes it', 'p3'], ['the writer passes it back', 'p3']]) test('arena writing still open after the final: ' + who, async ({ page }) => {
+  for (const [who, as] of [['the host takes it back', 'p0'], ['the writer finishes it', 'p3'], ['the writer passes it back', 'p3']]) test('arena writing still open after the final: ' + who, { tag: '@once' }, async ({ page }) => {
     const view = review([])
     view.you = { ...view.you, id: as, isHost: as === 'p0', canHost: as === 'p0', writing: as === 'p3' ? [{ roundId: 'r15', kind: 'arena' }] : [] }
     view.rounds[14].arenaEvolutionPending = { writerId: 'p3' }
@@ -476,7 +476,7 @@ test.describe('The end', () => {
     expect(table.actions.map(a => a.action)).toEqual([who.includes('finishes') ? 'write_arena_evolution' : 'decline_writing'])
   })
 
-  test('the host can leave out an award a correction changed', async ({ page }) => {
+  test('the host can leave out an award a correction changed', { tag: '@once' }, async ({ page }) => {
     const table = await serveBracket(page, review([{ type: 'memorable_combatant', awardId: 'w1', flagged: true }]), {
       awards: { w1: award('w1', { result: [{ id: 'c0', name: 'Moss' }] }) }, answer(_a, _p, view) { view.championship.awards = []; return view } })
     await expect(button(page, 'Publish championship')).toBeDisabled()
@@ -521,13 +521,13 @@ test.describe('The end', () => {
     await expect(button(page, 'Start Opening round 6')).toBeVisible()
   })
 
-  test('a lobby an admin closed has nothing to reopen', async ({ page }) => {
+  test('a lobby an admin closed has nothing to reopen', { tag: '@once' }, async ({ page }) => {
     await serveBracket(page, { ...lobby, phase: 'ended', endedEarly: true, endedByAdmin: true })
     await expect(page.getByRole('heading', { name: 'Ended early' })).toBeVisible()
     await expect(button(page, 'Reopen this bracket')).toHaveCount(0)
   })
 
-  test('the host’s JSON copy of an unfinished draft holds only the public record', async ({ page }) => {
+  test('the host’s JSON copy of an unfinished draft holds only the public record', { tag: '@once' }, async ({ page }) => {
     await serveBracket(page, { ...buildDraft(), phase: 'ended', endedReason: 'early', stoppedIn: 'draft' })
     await page.evaluate(() => history.replaceState({ eights: { page: 'history-room', id: 'BRKT', index: 1 } }, ''))
     await page.reload()

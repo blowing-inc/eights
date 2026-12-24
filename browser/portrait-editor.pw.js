@@ -16,6 +16,8 @@ const host = `<!doctype html><meta name="viewport" content="width=device-width">
     return { width: c.width, height: c.height, data: x.getImageData(0, 0, c.width, c.height).data } }
 </script>`
 
+// Recording every step of the editor costs a third of the time here. Add `--trace on` to look into a failure.
+test.use({ trace: 'off' })
 test.beforeEach(async ({ page }) => {
   const missing = []
   page.on('response', response => { if (response.status() >= 400) missing.push(response.url()) })
@@ -74,8 +76,11 @@ async function layers(page) {
   return rows.map(([, name]) => name)
 }
 async function setVisible(page, name, isVisible) {
+  await setAllVisible(page, { [name]: isVisible })
+}
+async function setAllVisible(page, choices) {
   await tool(page, 'Layers').click()
-  await layerRow(page, name).getByRole('checkbox').setChecked(isVisible)
+  for (const [name, isVisible] of Object.entries(choices)) await layerRow(page, name).getByRole('checkbox').setChecked(isVisible)
   await tool(page, 'Layers').click()
 }
 async function drag(page, box, points) {
@@ -110,7 +115,7 @@ async function redDisc(page, box) {
   await page.mouse.click(box.cx - box.r * .4, box.cy)
 }
 
-test('draw, fill and submit, then reopen with the same layers', async ({ page }, info) => {
+test('draw, fill and submit, then reopen with the same layers', async ({ page }) => {
   await openEditor(page)
   const box = await canvas(page)
   await circle(page, box, 0, 0, .6)
@@ -119,7 +124,6 @@ test('draw, fill and submit, then reopen with the same layers', async ({ page },
   await page.mouse.click(box.cx, box.cy)
   await tool(page, 'Yellow').click()
   await page.mouse.click(box.cx - box.r * .85, box.cy - box.r * .85)
-  await page.screenshot({ path: info.outputPath('drawn.png') })
   await tool(page, 'Submit').click()
   await heard(page, 'submit')
 
@@ -137,7 +141,6 @@ test('draw, fill and submit, then reopen with the same layers', async ({ page },
   // Add a hidden and a named layer, then reopen the saved file in a new editor.
   await tool(page, 'Layers').click()
   await editor(page).locator('#layers').getByTitle(/Add New Layer|New Layer/i).first().click()
-  await page.screenshot({ path: info.outputPath('layers.png') })
   await tool(page, 'Layers').click()
   await tool(page, 'Pen').click()
   await circle(page, box, .3, .3, .2)
@@ -156,7 +159,7 @@ test('draw, fill and submit, then reopen with the same layers', async ({ page },
   expect(await layers(page)).toEqual(['Layer 1', 'Drawing', 'Background · White'])
 })
 
-test('turning the device keeps the drawing and nothing scrolls', async ({ page }, info) => {
+test('turning the device keeps the drawing and nothing scrolls', async ({ page }) => {
   await openEditor(page)
   let box = await canvas(page)
   await circle(page, box, 0, 0, .5)
@@ -169,7 +172,6 @@ test('turning the device keeps the drawing and nothing scrolls', async ({ page }
   const before = await save()
   const { width, height } = page.viewportSize()
   await page.setViewportSize({ width: height, height: width })
-  await page.screenshot({ path: info.outputPath('turned.png') })
   for (const name of ['Pick', 'View', 'Purple', 'Submit']) {
     const button = await tool(page, name).boundingBox()
     expect(button.x + button.width).toBeLessThanOrEqual(height)
@@ -225,7 +227,7 @@ test('undo, redo, eraser, eyedropper and clear', async ({ page }) => {
   expect(await center()).toEqual([33, 88, 214])
 })
 
-test('the editor only opens a drawing for the page that holds it', async ({ page }) => {
+test('the editor only opens a drawing for the page that holds it', { tag: '@once' }, async ({ page }) => {
   await page.evaluate(() => {
     const frame = document.createElement('iframe'); frame.src = '/portrait-editor/index.html'; document.body.append(frame)
   })
@@ -245,7 +247,7 @@ test('the editor only opens a drawing for the page that holds it', async ({ page
   await heard(page, 'cancel')
 })
 
-test('the editor build names its source and carries its notices', async ({ page }) => {
+test('the editor build names its source and carries its notices', { tag: '@once' }, async ({ page }) => {
   const notices = await page.evaluate(() => fetch('/portrait-editor/LICENSES.txt').then(r => r.text()))
   expect(notices).toContain('b86ba7d0edb2c48ad21ca58aae4775fccf329632')
   expect(notices).toContain('Copyright (c) 2026 bitbof')
@@ -270,7 +272,7 @@ test('a tap works right after a quick touch stroke', async ({ page }, info) => {
   await expect(tool(page, 'Undo')).toBeEnabled()
 })
 
-test('a quick stroke ends where the pointer is lifted', async ({ page }) => {
+test('a quick stroke ends where the pointer is lifted', { tag: '@once' }, async ({ page }) => {
   await openEditor(page)
   const box = await canvas(page)
   await page.mouse.move(box.cx - box.r * .5, box.cy); await page.mouse.down()
@@ -309,7 +311,7 @@ test('quick taps fill at once, in the color chosen', async ({ page }, info) => {
   }
 })
 
-test('steady drawing is still copied, and Eights can ask for a copy at once', async ({ page }) => {
+test('steady drawing is still copied, and Eights can ask for a copy at once', { tag: '@once' }, async ({ page }) => {
   test.setTimeout(60_000)
   await openEditor(page)
   const box = await canvas(page)
@@ -330,7 +332,7 @@ test('steady drawing is still copied, and Eights can ask for a copy at once', as
   await expect.poll(async () => (await copies()).at(-1)).toBe(true)
 })
 
-test('a new drawing keeps its background on a layer of its own', async ({ page }, info) => {
+test('a new drawing keeps its background on a layer of its own', { tag: '@once' }, async ({ page }) => {
   await openEditor(page)
   const box = await canvas(page)
   expect(await layers(page)).toEqual(['Drawing', 'Background · White'])
@@ -372,7 +374,6 @@ test('a new drawing keeps its background on a layer of its own', async ({ page }
   await drag(page, box, [[-.9, -.8], [-.7, -.8]])
   await setVisible(page, 'Background', false)
   expect(await colors(page, [-.8, -.8], [0, 0], [0, .3], [.9, .9])).toEqual([[0, 0, 0, 255], CLEAR, RED, CLEAR])
-  await page.screenshot({ path: info.outputPath('no-background.png') })
 
   // Clearing starts over with the same two layers, in one undo step.
   await setVisible(page, 'Background', true)
@@ -388,7 +389,7 @@ test('a new drawing keeps its background on a layer of its own', async ({ page }
   expect(await colors(page, [0, .3], [.9, .9])).toEqual([RED, WHITE])
 })
 
-test('a drawing saved with one layer opens and saves as it was', async ({ page }) => {
+test('a drawing saved with one layer opens and saves as it was', { tag: '@once' }, async ({ page }) => {
   const old = gunzipSync(readFileSync('browser/portrait-one-layer.psd.gz')).toString('base64')
   await page.evaluate(async data => { window.old = await (await fetch('data:image/vnd.adobe.photoshop;base64,' + data)).blob() }, old)
   for (const source of ['old', 'sent']) {
@@ -412,7 +413,7 @@ test('a drawing saved with one layer opens and saves as it was', async ({ page }
   expect(await layers(page)).toEqual(['Drawing'])
 })
 
-test('select and move part of a drawing without touching the background', async ({ page }, info) => {
+test('select and move part of a drawing without touching the background', async ({ page }) => {
   await openEditor(page)
   const box = await canvas(page)
   await redDisc(page, box)
@@ -426,7 +427,6 @@ test('select and move part of a drawing without touching the background', async 
   await expect(tool(page, 'Lasso')).toHaveAttribute('aria-pressed', 'true')
   await expect(editor(page).getByText('Draw around something on the “Drawing” layer.')).toBeVisible()
   await expect(tool(page, 'Red')).toBeHidden()
-  await page.screenshot({ path: info.outputPath('select.png') })
 
   // Cancel puts it back. So does Undo, which must not reach the earlier fill.
   for (const name of ['Cancel move', 'Undo']) {
@@ -434,7 +434,6 @@ test('select and move part of a drawing without touching the background', async 
     await expect(tool(page, 'Apply')).toBeVisible()
     if (name === 'Cancel move') {
       await drag(page, box, [here, there])
-      await page.screenshot({ path: info.outputPath('moving.png') })
     }
     await tool(page, name).click()
     await expect(tool(page, 'Lasso')).toBeVisible()
@@ -471,7 +470,7 @@ test('select and move part of a drawing without touching the background', async 
   expect(await layers(page)).toEqual(['Drawing', 'Background · Meadow'])
 })
 
-test('an unfinished move is applied by other tools and saved in every copy', async ({ page }) => {
+test('an unfinished move is applied by other tools and saved in every copy', { tag: '@once' }, async ({ page }) => {
   await openEditor(page)
   const box = await canvas(page)
   await redDisc(page, box)
@@ -572,7 +571,6 @@ test('fingers can select, move, resize and still pinch', async ({ page }, info) 
   await swipe(...around(-.4, 0, .25).map(at))
   await expect(tool(page, 'Apply')).toBeVisible()
   await swipe(at([-.4, 0]), at([.3, .3]))
-  await page.screenshot({ path: info.outputPath('touch-moving.png') })
 
   // A finger just outside the corner still catches it.
   const grip = await editor(page).locator('.kl-free-transform__grip.at-2').boundingBox()
@@ -611,7 +609,6 @@ test('the editor controls are labeled and large enough at every size', async ({ 
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height })
     await tool(page, 'Background').click()
-    await page.screenshot({ path: info.outputPath(`${width}-Background-open.png`) })
     const panel = await editor(page).locator('#background').boundingBox()
     expect(panel.x).toBeGreaterThanOrEqual(0)
     expect(panel.y).toBeGreaterThanOrEqual(0)
@@ -624,7 +621,6 @@ test('the editor controls are labeled and large enough at every size', async ({ 
       }
       for (const isMoving of name === 'Select' ? [false, true] : [false]) {
         if (isMoving) await tool(page, 'Whole layer').click()
-        await page.screenshot({ path: info.outputPath(`${width}-${name}-${isMoving ? 'moving' : 'idle'}.png`) })
         const { violations } = await new AxeBuilder({ page }).include(['iframe', 'body'])
           .exclude(['iframe', '.top-overlay']) // Klecks' zoom message, caught while it fades
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
@@ -642,7 +638,7 @@ test('the editor controls are labeled and large enough at every size', async ({ 
   }
 })
 
-test('backgrounds change behind the drawing and stay with it', async ({ page }, info) => {
+test('backgrounds change behind the drawing and stay with it', { tag: '@once' }, async ({ page }) => {
   await openEditor(page)
   const box = await canvas(page)
   const pick = name => pickBackground(page, name)
@@ -665,7 +661,6 @@ test('backgrounds change behind the drawing and stay with it', async ({ page }, 
     return wrong
   })
   expect(await wrongInside()).toBe(0)
-  await page.screenshot({ path: info.outputPath('sunburst.png') })
 
   await pick('Night')
   expect(await colors(page, [0, 0], [-.95, -.95])).toEqual([RED, NIGHT])
@@ -710,13 +705,12 @@ test('backgrounds change behind the drawing and stay with it', async ({ page }, 
   expect(await colors(page, [0, .3], [-.95, -.95])).toEqual([RED, WHITE])
 })
 
-test('the background layer cannot be drawn on, moved, merged or removed', async ({ page }, info) => {
+test('the background layer cannot be drawn on, moved, merged or removed', { tag: '@once' }, async ({ page }) => {
   await openEditor(page)
   const box = await canvas(page)
   const panel = editor(page).locator('#layers')
   const row = name => layerRow(page, name)
   await tool(page, 'Layers').click()
-  await page.screenshot({ path: info.outputPath('locked.png') })
   await expect(row('Background')).toContainText('Locked')
   await row('Background').locator('.kl-layer__label').click()
   await row('Background').locator('.kl-layer__label').dblclick()
@@ -767,7 +761,7 @@ test('the background layer cannot be drawn on, moved, merged or removed', async 
   await expect(panel.locator('.kl-layer--selected .kl-layer__label')).toHaveText(full[0])
 })
 
-test('moving over the edge of the canvas cuts the drawing only when applied', async ({ page }) => {
+test('moving over the edge of the canvas cuts the drawing only when applied', { tag: '@once' }, async ({ page }) => {
   await openEditor(page)
   const box = await canvas(page)
   await redDisc(page, box)
@@ -824,7 +818,7 @@ const changedPixels = page => page.evaluate(async () => {
 })
 const CORNER = [-.88, -.88], RIM = [0, -.91] // under a circle's cut, and on every frame's band
 
-test('frames go over the drawing, cut true corners and come off again', async ({ page }, info) => {
+test('frames go over the drawing, cut true corners and come off again', { tag: '@once' }, async ({ page }) => {
   await openEditor(page)
   const box = await canvas(page)
   await redDisc(page, box)
@@ -855,7 +849,6 @@ test('frames go over the drawing, cut true corners and come off again', async ({
   await tool(page, 'Fit to screen').click()
   await tool(page, 'View').click()
   await expect.poll(() => shown(page, box, CORNER, [-.4, 0])).toEqual([CLEAR, RED])
-  await page.screenshot({ path: info.outputPath('circle.png') })
 
   // Each choice was one step.
   await tool(page, 'Undo').click()
@@ -893,7 +886,7 @@ test('frames go over the drawing, cut true corners and come off again', async ({
   expect((await colors(page, [0, .6], CORNER))).toEqual([[0, 0, 0, 255], mark])
 })
 
-test('the frame stays on top, out of the way of every tool', async ({ page }, info) => {
+test('the frame stays on top, out of the way of every tool', { tag: '@once' }, async ({ page }) => {
   await openEditor(page)
   const box = await canvas(page)
   const panel = editor(page).locator('#layers'), row = name => layerRow(page, name)
@@ -931,7 +924,6 @@ test('the frame stays on top, out of the way of every tool', async ({ page }, in
   for (let i = 0; i < 5; i++) await add.click()
   await expect(add).toBeDisabled()
   await expect(panel.getByTitle(/Duplicate Layer/i)).toBeDisabled()
-  await page.screenshot({ path: info.outputPath('full.png') })
   await tool(page, 'Layers').click()
   const framed = await layers(page)
   expect(framed).toHaveLength(8)
@@ -969,7 +961,7 @@ test('the frame stays on top, out of the way of every tool', async ({ page }, in
   expect(await colors(page, [0, 0], CORNER)).toEqual([RED, CLEAR])
 })
 
-test('a full drawing says how to make room for a frame and changes nothing itself', async ({ page }, info) => {
+test('a full drawing says how to make room for a frame and changes nothing itself', { tag: '@once' }, async ({ page }) => {
   await openEditor(page)
   const box = await canvas(page)
   const panel = editor(page).locator('#layers'), frames = editor(page).locator('#frames button')
@@ -992,7 +984,6 @@ test('a full drawing says how to make room for a frame and changes nothing itsel
     await expect(note).toContainText('open Layers and merge or remove one')
     for (const choice of await frames.all()) await expect(choice).toBeDisabled()
     await frames.first().dispatchEvent('click')
-    await page.screenshot({ path: info.outputPath('no-room.png') })
     const { violations } = await new AxeBuilder({ page }).include(['iframe', '#frame']).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
     expect(violations.map(v => v.id)).toEqual([])
     await tool(page, 'Frame').click()
@@ -1039,7 +1030,7 @@ test('a full drawing says how to make room for a frame and changes nothing itsel
   expect(await changedPixels(page)).toBe(0)
 })
 
-test('a recovery copy keeps the frame and everything under it', async ({ page }) => {
+test('a recovery copy keeps the frame and everything under it', { tag: '@once' }, async ({ page }) => {
   await openEditor(page)
   const box = await canvas(page)
   await redDisc(page, box)
@@ -1059,7 +1050,7 @@ test('a recovery copy keeps the frame and everything under it', async ({ page })
   expect(await colors(page, [-.4, 0], CORNER)).toEqual([SKY, RED])
 })
 
-test('a drawing saved with one layer can have a frame and lose it again', async ({ page }) => {
+test('a drawing saved with one layer can have a frame and lose it again', { tag: '@once' }, async ({ page }) => {
   const old = gunzipSync(readFileSync('browser/portrait-one-layer.psd.gz')).toString('base64')
   await page.evaluate(async data => { window.old = await (await fetch('data:image/vnd.adobe.photoshop;base64,' + data)).blob() }, old)
   await reopen(page, 'old')
@@ -1094,7 +1085,7 @@ async function addLayer(page) {
 }
 // Keeps the pixels of one layer in window[key], with every other layer hidden.
 async function keepAlone(page, name, key) {
-  for (const other of await layers(page)) await setVisible(page, other, other === name)
+  await setAllVisible(page, Object.fromEntries((await layers(page)).map(other => [other, other === name])))
   await submit(page)
   await page.evaluate(async key => { window[key] = (await window.pixels(window.sent.png)).data }, key)
 }
@@ -1105,7 +1096,7 @@ const differences = (page, a, b) => page.evaluate(([a, b]) => {
 }, [a, b])
 
 // Fill works as if the selected layer were the only one (#147).
-for (const place of ['below', 'above']) test(`a stroke on a layer ${place} neither stops a fill nor leaves a fringe`, async ({ page }, info) => {
+for (const place of ['below', 'above']) test(`a stroke on a layer ${place} neither stops a fill nor leaves a fringe`, { tag: '@once' }, async ({ page }) => {
   test.setTimeout(120_000)
   await openEditor(page)
   const box = await canvas(page)
@@ -1125,7 +1116,8 @@ for (const place of ['below', 'above']) test(`a stroke on a layer ${place} neith
 
   const beside = [0, -.35], over = [0, -.05]
   let first = true
-  for (const isVisible of [false, true]) for (const taps of [[beside], [over], [beside, over]]) {
+  // The stroke cannot matter while it is hidden, so that is what every other fill is compared with.
+  for (const [isVisible, taps] of [[false, [beside]], [true, [beside]], [true, [over]], [true, [beside, over]]]) {
     const name = `stroke ${isVisible ? 'visible' : 'hidden'}, taps at ${taps.join(' then ')}`
     await reopen(page, 'start')
     await setVisible(page, other, isVisible)
@@ -1133,7 +1125,6 @@ for (const place of ['below', 'above']) test(`a stroke on a layer ${place} neith
     await tool(page, 'Yellow').click()
     await tool(page, 'Fill').click()
     for (const [x, y] of taps) await page.mouse.click(box.cx + box.r * x, box.cy + box.r * y)
-    if (isVisible && taps.length > 1) await page.screenshot({ path: info.outputPath('filled.png') })
     await keepAlone(page, filled, first ? 'expected' : 'actual')
     if (first) {
       // Everything inside the outline is filled, up to the middle of the line, and nothing outside it.
@@ -1153,13 +1144,13 @@ for (const place of ['below', 'above']) test(`a stroke on a layer ${place} neith
   }
 })
 
-test('an empty layer under an outline on another layer fills completely', async ({ page }) => {
+test('an empty layer under an outline on another layer fills completely', { tag: '@once' }, async ({ page }) => {
   await openEditor(page)
   const box = await canvas(page)
   await addLayer(page)
   await circle(page, box, 0, 0, .6)
   await keepAlone(page, 'Layer 1', 'outlineBefore')
-  for (const name of await layers(page)) await setVisible(page, name, true)
+  await setAllVisible(page, Object.fromEntries((await layers(page)).map(name => [name, true])))
   await selectLayer(page, 'Drawing')
   await tool(page, 'Red').click()
   await tool(page, 'Fill').click()
@@ -1171,7 +1162,7 @@ test('an empty layer under an outline on another layer fills completely', async 
   expect(await differences(page, 'outlineBefore', 'outlineAfter')).toBe(0)
 })
 
-test('recoloring a stroke on its own layer keeps its edges smooth', async ({ page }) => {
+test('recoloring a stroke on its own layer keeps its edges smooth', { tag: '@once' }, async ({ page }) => {
   await openEditor(page)
   const box = await canvas(page)
   await tool(page, 'Green').click()
@@ -1202,7 +1193,7 @@ const part = async (page, selector) => editor(page).locator(selector).evaluate(e
 })
 const overlaps = (a, b) => a.left < b.right - .5 && b.left < a.right - .5 && a.top < b.bottom - .5 && b.top < a.bottom - .5
 
-test('Background and Frame are galleries that show the current choice', async ({ page }, info) => {
+test('Background and Frame are galleries that show the current choice', async ({ page }) => {
   await openEditor(page)
   const swatch = name => tool(page, name).locator('canvas').evaluate(el => el.toDataURL())
   // Apart from the tools, with the names in view at every size.
@@ -1224,7 +1215,6 @@ test('Background and Frame are galleries that show the current choice', async ({
   const chosen = [await swatch('Background'), await swatch('Frame')]
   expect(chosen[0]).not.toBe(plain[0])
   expect(chosen[1]).not.toBe(plain[1])
-  await page.screenshot({ path: info.outputPath('chosen.png') })
   // They follow Undo and a reopened drawing too.
   for (let i = 0; i < 2; i++) await tool(page, 'Undo').click()
   expect([await swatch('Background'), await swatch('Frame')]).toEqual(plain)
@@ -1245,7 +1235,7 @@ test('Background and Frame are galleries that show the current choice', async ({
   await expect(tool(page, 'Background')).toBeFocused()
 })
 
-test('Layers stays open while drawing, filling, moving and choosing, until it is closed', async ({ page }, info) => {
+test('Layers stays open while drawing, filling, moving and choosing, until it is closed', async ({ page }) => {
   await openEditor(page)
   const panel = editor(page).locator('#layers')
   const isOpen = async step => {
@@ -1280,7 +1270,6 @@ test('Layers stays open while drawing, filling, moving and choosing, until it is
   await layerRow(page, 'Layer 1').locator('.kl-layer__label').click()
   await drag(page, box, around(-.4, 0, .3))
   await drag(page, box, [[-.4, 0], [.4, 0]])
-  await page.screenshot({ path: info.outputPath('moving.png') })
   await tool(page, 'Apply').click()
   await isOpen('moving')
   expect(await colors(page, [-.4, 0], [.4, 0])).toEqual([WHITE, RED])
@@ -1353,7 +1342,6 @@ test('Layers leaves a usable canvas and controls at every size', async ({ page }
     await expect(editor(page).locator('.kl-layer--selected .kl-layer__label')).toBeInViewport()
     await expect(tool(page, 'Black')).toBeInViewport()
     for (const tall of ['Pen', 'View', 'Background', 'Frame', 'Close layers']) await expect(tool(page, tall)).toBeInViewport({ ratio: 1 })
-    await page.screenshot({ path: info.outputPath(`${name}.png`) })
     const { violations } = await new AxeBuilder({ page }).include(['iframe', 'body']).exclude(['iframe', '.top-overlay'])
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
     expect(violations.map(v => [v.id, v.nodes.map(n => n.target)]), name).toEqual([])
