@@ -717,6 +717,18 @@ export function buildEvolutionRound(round, winnerId, newId, newName, variantBio,
   return finalRound
 }
 
+/**
+ * Whether a new form may not use this name, given the combatants found under it.
+ * Undoing a round keeps the form it created as an unpublished record. That record does not
+ * hold its name in the same game, or a host who undoes a slip could never write it again.
+ */
+export function isNameTaken(name, holders, room) {
+  const wanted = name.trim().toLowerCase()
+  const formsInPlay = new Set((room.rounds || []).flatMap(rd => [rd.evolution?.toId, rd.merge?.toId]))
+  const isUndone = c => c.status === 'stashed' && c.lineage?.bornFrom?.gameCode === room.code && !formsInPlay.has(c.id)
+  return holders.some(c => c.name.trim().toLowerCase() === wanted && !isUndone(c))
+}
+
 // ─── Reaction tallying ────────────────────────────────────────────────────────
 
 /**

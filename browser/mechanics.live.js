@@ -13,9 +13,10 @@ async function undo(host) {
   await button(host, 'Yes, undo it').click()
 }
 
-async function evolve(host, name, variant) {
+async function evolve(host, name, variant, { forOwner } = {}) {
   await pick(host, name).click()
   await button(host, /Evolve/).click()
+  if (forOwner) await button(host, "I'll write it").click()
   await host.getByPlaceholder(name).fill(variant)
   await button(host, /Confirm evolution/).click()
 }
@@ -132,7 +133,7 @@ test('a player asked to name a merge can write it, or skip it, after becoming th
   expect(skipped.merge).toBeUndefined()
 })
 
-test('declining or writing an evolution leaves the votes as cast', async ({ table }) => {
+test('declining or writing an evolution leaves the votes as cast, and an undone name can be used again', async ({ table }) => {
   const [host, owner] = [await table.seat({ username: 'Nell' }), await table.seat({ guestName: 'Otto', phone: true })]
   const { read } = await seed(table, 'CAST', [host, owner], 'voting')
   const votes = { [table.actor(host).id]: 'CAST' + table.actor(owner).id + '0', [table.actor(owner).id]: 'CAST' + table.actor(host).id + '0' }
@@ -158,6 +159,18 @@ test('declining or writing an evolution leaves the votes as cast', async ({ tabl
   const evolved = (await read()).rounds[0]
   expect(evolved.evolution.toName).toBe('Owl at Law')
   expect(evolved.picks).toEqual(votes)
+  await undo(host)
+  await button(host, /Begin Round 1/).click()
+  await evolve(host, 'Otto Owl', 'Owl at Law', { forOwner: true })
+  await expect(button(host, /Round 2/)).toBeVisible()
+  const again = (await read()).rounds[0].evolution
+  expect(again.toName).toBe('Owl at Law')
+  expect(again.toId).not.toBe(evolved.evolution.toId)
+  // The undone form is kept, and a name this game still uses stays taken.
+  expect((await fighter(evolved.evolution.toId)).status).toBe('stashed')
+  await button(host, /Round 2/).click()
+  await evolve(host, 'Nell Fox', 'owl at law')
+  await expect(host.getByText(/already exists/)).toBeVisible()
 })
 
 async function roster(page, names, { champion, trap } = {}) {

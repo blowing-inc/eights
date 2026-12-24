@@ -1,6 +1,6 @@
 import { bracketHeadline, isBracket } from './bracketStory.js'
 import { activeSeat, LIVE_PHASES } from './roomNavigation.js'
-import { classicPlayerCareer, computeCombatantRivalries } from './gameLogic.js'
+import { classicPlayerCareer, computeCombatantRivalries, isNameTaken } from './gameLogic.js'
 import { createClient } from '@supabase/supabase-js'
 import { markCatchUp } from './catchUp.js'
 import { createSessionFetch } from './sessionFetch.js'
@@ -702,20 +702,18 @@ export async function getEligibleCombatants(ownerId) {
   } catch (e) { console.error('getEligibleCombatants exception', e); return [] }
 }
 
-// Returns true if a published combatant with this name already exists.
-// Case-insensitive. Used to enforce the novel-entry constraint on evolution.
-export async function checkCombatantNameExists(name) {
+// Returns true if another combatant already has this name. Case-insensitive.
+// Used to enforce the novel-entry constraint on evolutions and merges in this room.
+export async function checkCombatantNameExists(name, room) {
   // Check all combatants, not just published — an unpublished name in a running game
   // must not be reused as an evolution target (both would publish with the same name).
   try {
     const { data, error } = await supabase
       .from('combatants')
-      .select('id')
+      .select('id, name, status, lineage')
       .ilike('name', name.trim())
-      .limit(1)
-      .maybeSingle()
     if (error) { console.error('checkCombatantNameExists error', error); return false }
-    return !!data
+    return isNameTaken(name, data, room)
   } catch (e) { console.error('checkCombatantNameExists exception', e); return false }
 }
 

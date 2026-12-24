@@ -212,7 +212,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     setMergeSubmitting(true)
     setMergeError(null)
     try {
-    const nameTaken = await checkCombatantNameExists(newName)
+    const nameTaken = await checkCombatantNameExists(newName, room)
     if (nameTaken) {
       setMergeError(`"${newName}" already exists — the merged combatant must have a new name.`)
       return
@@ -303,7 +303,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     setEvolveSubmitting(true)
     setEvolveError(null)
     try {
-    const nameTaken = await checkCombatantNameExists(newName)
+    const nameTaken = await checkCombatantNameExists(newName, room)
     if (nameTaken) {
       setEvolveError(`"${newName}" already exists — evolution must be a new entry.`)
       return

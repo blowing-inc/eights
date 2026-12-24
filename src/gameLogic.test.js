@@ -25,6 +25,7 @@ import {
   combatantIdsInGame,
   replacePlayerIdInRoom,
   buildEvolutionRound,
+  isNameTaken,
   getEphemeralBadges,
   getCombatantsToPublish,
   getUndoGlobalStats,
@@ -2168,6 +2169,30 @@ describe('buildEvolutionRound', () => {
   it('throws when newName is blank', () => {
     expect(() => buildEvolutionRound(makeRound(), 'c1', 'v1', '   ', '', 'p1'))
       .toThrow('newName is required')
+  })
+})
+
+describe('isNameTaken', () => {
+  const room = { code: 'GAME', rounds: [{ evolution: { toId: 'kept' } }, { merge: { toId: 'merged' } }, {}] }
+  const undone = { id: 'undone', name: 'Moth King', status: 'stashed', lineage: { bornFrom: { gameCode: 'GAME' } } }
+
+  it('is free when nobody has it, or only an undone form from this game does', () => {
+    expect(isNameTaken('Moth King', [], room)).toBe(false)
+    expect(isNameTaken(' moth king ', [undone, { ...undone, id: 'undone-again' }], room)).toBe(false)
+  })
+
+  it.each([
+    ['a published combatant', { status: 'published' }],
+    ['an evolution this game still uses', { id: 'kept' }],
+    ['a merge this game still uses', { id: 'merged' }],
+    ['an unpublished form from another game', { lineage: { bornFrom: { gameCode: 'ELSE' } } }],
+    ['a stashed original', { lineage: null }],
+  ])('is taken by %s', (_, change) => {
+    expect(isNameTaken('MOTH KING', [undone, { ...undone, ...change }], room)).toBe(true)
+  })
+
+  it('ignores names that only match a wildcard in the search', () => {
+    expect(isNameTaken('M%', [{ ...undone, status: 'published' }], room)).toBe(false)
   })
 })
 
