@@ -59,11 +59,17 @@ export function createTable(room, { portraits = [], actingHost = null, season = 
       send('combatant_portraits', row)
     },
     // Later updates would be missed by a page whose channels are still joining.
-    live: (page, tables = ['rooms', 'combatant_portraits']) => expect.poll(() => tables.every(name =>
-      channels.some(c => c.page === page && c.changes.some(change => change.table === name)))).toBe(true),
+    live: page => listens(page, ['rooms', 'combatant_portraits']),
+    listens,
     // Cuts one page off. Its live messages are lost, and it reads the room again when it reconnects.
     drop: page => Promise.all(channels.splice(0, Infinity, ...channels.filter(c => c.page !== page)).map(c => c.socket.close())),
     seat,
+  }
+
+  // One page gets live messages about these tables.
+  function listens(page, names) {
+    return expect.poll(() => names.every(name =>
+      channels.some(c => c.page === page && c.changes.some(change => change.table === name)))).toBe(true)
   }
 
   function send(name, record) {

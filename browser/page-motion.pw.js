@@ -80,7 +80,7 @@ async function sitBefore(page, phase, room = {}) {
   const base = buildRoom({ count: 3 })
   const table = createTable({ ...base, phase, rounds: [], currentRound: 0, combatants: {}, ...room(base) })
   await table.seat(page, 'p1', phase === 'lobby' ? 'Players (3)' : 'Draft submitted!')
-  await table.live(page, ['rooms'])
+  await table.listens(page, ['rooms'])
   await ready(page)
   await settled(page)
   await forget(page)
