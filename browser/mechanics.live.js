@@ -111,7 +111,7 @@ async function transferTo(host, name) {
 
 test('a player asked to name a merge can write it, or skip it, after becoming the host', async ({ table }) => {
   const seats = [await table.seat({ username: 'Lars' }), await table.seat({ username: 'Mina', phone: true })]
-  const { read } = await seed(table, 'PASS', seats, 'voting')
+  const { read } = await seed(table, 'BATN', seats, 'voting')
   const [lars, mina] = seats
   await delegateMerge(lars, 'Mina')
   await expect(button(mina, /Confirm merge/)).toBeVisible()
