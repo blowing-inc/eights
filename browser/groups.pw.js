@@ -151,3 +151,51 @@ test('a Workshop edit waits for the groups instead of clearing them', async ({ p
   await exact(page, 'Save').click()
   await expect.poll(() => server.saved).toEqual([['old']])
 })
+
+// Groups and playlists save their whole contents too, even when only the name changed.
+async function workshop(page, section) {
+  await createTable(buildResolved('evolution')).seat(page, 'p1')
+  await goHome(page)
+  const server = { failRead: true, saved: [] }
+  const read = json => route => route.fulfill(server.failRead ? refuse : { json })
+  const save = key => route => { server.saved.push(route.request().postDataJSON()[key]); return route.fulfill({ json: null }) }
+  const session = { id: 'p1', username: 'Morgan' }
+  const mine = { owner_id: 'p1', owner_name: 'Morgan', status: 'stashed', tags: [] }
+  const answer = async (path, reply) => page.route('**/' + path, reply)
+  await answer('rest/v1/users?**', route => route.fulfill({ json: [session] }))
+  await answer('rpc/eights_session', route => route.fulfill({ json: session }))
+  await answer('rest/v1/combatants?**', route => route.fulfill({ json: [{ ...mine, id: 'moon', name: 'The Uncharted Moon', bio: '' }, { ...mine, id: 'goose', name: 'Goose', bio: '' }] }))
+  await answer('rest/v1/arenas?**', route => route.fulfill({ json: [{ ...mine, id: 'lake', name: 'The Lake', bio: '' }, { ...mine, id: 'roof', name: 'The Roof', bio: '' }] }))
+  await answer('rest/v1/groups?**', route => route.fulfill({ json: [{ ...mine, id: 'sky', name: 'Sky things', description: 'Up there.' }] }))
+  const tour = { ...mine, id: 'tour', name: 'The tour' }
+  await answer('rest/v1/arena_playlists?**', route => route.fulfill({ json: route.request().url().includes('&id=eq.') ? tour : [tour] }))
+  await answer('rest/v1/combatant_groups?**', route => route.request().url().includes('group_id=eq.')
+    ? read([{ combatant_id: 'moon' }, { combatant_id: 'goose' }])(route) : route.fulfill({ json: [] }))
+  await answer('rest/v1/arena_playlist_slots?**', route => route.request().url().includes('playlist_id=eq.')
+    ? read([{ id: 's1', position: 1, arena_id: 'lake' }, { id: 's2', position: 2, arena_id: 'roof' }])(route) : route.fulfill({ json: [] }))
+  await answer('rpc/eights_replace_group_combatants', save('p_combatant_ids'))
+  await answer('rpc/eights_replace_playlist_slots', save('p_arena_ids'))
+  await page.reload()
+  await button(page, /The Workshop/).click()
+  await exact(page, section).click()
+  await exact(page, 'Edit').click()
+  return server
+}
+
+for (const { section, add, first, contents } of [
+  { section: 'Groups', add: '+ Add member', first: 'Remove Goose', contents: ['moon', 'goose'] },
+  { section: 'Playlists', add: '+ Add arena', first: 'Remove The Lake', contents: ['lake', 'roof'] },
+]) test(`renaming in ${section} waits for the contents instead of clearing them`, async ({ page }) => {
+  const server = await workshop(page, section)
+  const name = page.getByRole('textbox').first()
+  await name.fill('A better name')
+  await expect(page.getByRole('alert')).toContainText('Could not load')
+  await expect(exact(page, 'Save')).toBeDisabled()
+  await expect(button(page, add)).toHaveCount(0)
+  server.failRead = false
+  await button(page, 'Try again').click()
+  await expect(exact(page, first)).toBeVisible()
+  await expect(name).toHaveValue('A better name')
+  await exact(page, 'Save').click()
+  await expect.poll(() => server.saved).toEqual([contents])
+})
