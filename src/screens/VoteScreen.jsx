@@ -17,6 +17,20 @@ import ContextStrip from '../components/ContextStrip.jsx'
 import { uid, canEditCombatant, simulateGameToEnd, applyWinner, applyDraw, applyMerge, toggleReaction, normalizeRoomSettings, buildEvolutionRound, resolveAllAdvanceSelection, totalRoundsFor } from '../gameLogic.js'
 import { civilWars, sprungTrap, votingStatus } from '../matchup.js'
 
+const PARENTS_UNREAD = 'Could not load the lineage, so nothing was saved. Try again.'
+
+// The records a new form takes its place in the lineage from, or null if any could not be
+// read. That place is permanent, so a failed read must not pass for having no ancestors.
+// A record that does not exist is null in the list, as for the bots in a dev game.
+async function readParents(parents) {
+  try {
+    return await Promise.all(parents.map(c => getCombatant(c.id, { throwOnError: true })))
+  } catch (error) {
+    console.error('Could not read the parents of a new form', error)
+    return null
+  }
+}
+
 export default function VoteScreen({ room, review, showSheet, playerId, setRoom, isAssistant, onResult, onViewPlayer, onHome, isGuest, onLogin, onDraw, manageRef }) {
   const [simulating, setSimulating] = useState(false)
 
@@ -230,7 +244,8 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     const coParents     = parents.filter(c => c.id !== primaryParent.id)
 
     // Fetch all parent global records to compute accurate lineage (generation, rootId).
-    const globalParents = await Promise.all(parents.map(c => getCombatant(c.id)))
+    const globalParents = await readParents(parents)
+    if (!globalParents) { setMergeError(PARENTS_UNREAD); return }
     const globalPrimary = globalParents.find(g => g?.id === primaryParent.id)
     const maxGen        = Math.max(...globalParents.map(g => g?.lineage?.generation || 0))
     const lineage = {
@@ -324,7 +339,9 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     // is built from the draft and does not carry lineage data. Without this,
     // a gen1 combatant would produce a gen1 variant instead of gen2, and the
     // rootId would point to the wrong ancestor.
-    const globalWinner = await getCombatant(winner.id)
+    const globalParents = await readParents([winner])
+    if (!globalParents) { setEvolveError(PARENTS_UNREAD); return }
+    const [globalWinner] = globalParents
     const lineage = {
       rootId:     globalWinner?.lineage?.rootId || winner.id,
       parentId:   winner.id,
@@ -528,7 +545,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
             from={evolvingCombatant}
             autoFocus
             error={evolveError}
-            errorField="name"
+            errorField={evolveError === PARENTS_UNREAD ? 'form' : 'name'}
             busy={evolveSubmitting}
             onBack={evolvingCombatant.ownerId !== playerId ? () => { setEvolveFlow({ stage: 'pending', combatantId: evolvingCombatant.id }); setEvolveError(null) } : null}
             cancelLabel="Never mind"
@@ -566,7 +583,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
             from={ownerPromptWinner}
             autoFocus
             error={evolveError}
-            errorField="name"
+            errorField={evolveError === PARENTS_UNREAD ? 'form' : 'name'}
             busy={evolveSubmitting}
             cancelLabel="Decline evolution"
             onSubmit={({ name, bio }) => handleEvolution(evolutionPending.winnerId, name || ownerPromptWinner.name, bio, playerId)}
@@ -763,7 +780,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
             showTableNote
             autoFocus
             error={mergeError}
-            errorField="name"
+            errorField={mergeError === PARENTS_UNREAD ? 'form' : 'name'}
             busy={mergeSubmitting}
             cancelLabel="Never mind"
             extraAction={!hostIsOwner ? (
@@ -808,7 +825,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
               showTableNote
               autoFocus
               error={mergeError}
-              errorField="name"
+              errorField={mergeError === PARENTS_UNREAD ? 'form' : 'name'}
               busy={mergeSubmitting}
               cancelLabel="Decline — all just win"
               onSubmit={({ name, bio, note }) => handleMerge(mergeOwnerPrompt.fromIds, mergeOwnerPrompt.primaryOwnerId, name, bio, note || null, playerId)}

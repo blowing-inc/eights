@@ -574,12 +574,17 @@ export async function updateGlobalCombatant(id, updates, version) {
   }
 }
 
-export async function getCombatant(id) {
+// null means no such combatant or, without throwOnError, that it could not be read.
+export async function getCombatant(id, { throwOnError = false } = {}) {
   try {
     const { data, error } = await supabase.from('combatants').select('*').eq('id', id).maybeSingle()
-    if (error) { console.error('getCombatant error', error); return null }
+    if (error) throw error
     return data ?? null
-  } catch (e) { console.error('getCombatant exception', e); return null }
+  } catch (e) {
+    if (throwOnError) throw e
+    console.error('getCombatant error', e)
+    return null
+  }
 }
 
 // Name search for DraftScreen autocomplete — only published (game-complete) fighters
@@ -1677,16 +1682,21 @@ export async function listPublishedArenas({ query = '', tag = null, pool = null,
 }
 
 // Fetch a single published arena by id (full row for detail page).
-export async function getArena(id) {
+// null means no such arena or, without throwOnError, that it could not be read.
+export async function getArena(id, { throwOnError = false } = {}) {
   try {
     const { data, error } = await supabase
       .from('arenas')
       .select('id, name, bio, bio_history, rules, tags, pools, likes, dislikes, owner_id, owner_name, status, root_id, parent_id, generation, born_from, created_at, updated_at')
       .eq('id', id)
       .maybeSingle()
-    if (error) { console.error('getArena error', error); return null }
+    if (error) throw error
     return data ?? null
-  } catch (e) { console.error('getArena exception', e); return null }
+  } catch (e) {
+    if (throwOnError) throw e
+    console.error('getArena error', e)
+    return null
+  }
 }
 
 // Returns the full lineage tree for an arena: root + all variants, oldest first.
