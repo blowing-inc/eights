@@ -4,58 +4,15 @@
 //   data-combatant  a card, found again by id after VoteScreen gives way to the result
 //   data-arrives    what the result adds around the cards
 import { flushSync } from 'react-dom'
-import { loadedAnimate } from './hooks/useCardMotion.js'
-import { currentMotion, onMotionChange } from './hooks/useMotionSetting.js'
+import { currentMotion } from './hooks/useMotionSetting.js'
 import { mergeAppears, mergeArrives, mergeAside, mergeParent, reducedFade, resultArrives, resultFront, resultSettle } from './motionPresets.js'
-
-// A waking phone delivers what it slept through. Give it a moment to catch up.
-const WAKE_MS = 1000
-let shownSince = -WAKE_MS
-if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) shownSince = performance.now() })
-
-const canPlay = () => loadedAnimate() && !document.hidden && performance.now() - shownSince >= WAKE_MS && !document.querySelector('dialog[open]')
+import { canMove, drawAt, middle, play, restOf } from './moves.js'
 
 let isRevealing = false
 // True only while the page first shows a result everyone was watching for.
 export const isResultRevealing = () => isRevealing
 
 const cards = () => [...document.querySelectorAll('[data-combatant]')]
-
-// Every card still moving, so all of them can be put to rest together.
-const moving = new Set()
-let stopWatching = null
-// Ends the reveal where it was going. A new Motion setting does this, and so does
-// touching a card, which would otherwise wait for the reveal to let go of it.
-export function endReveal() { for (const clear of [...moving]) clear() }
-
-// Motion leaves its last frame behind as an inline style. The stylesheet already says
-// where everything rests, so nothing may stay.
-function play(element, keyframes, options) {
-  const movement = loadedAnimate()(element, keyframes, options)
-  const clear = () => {
-    if (!moving.delete(clear)) return
-    if (!moving.size) { stopWatching(); stopWatching = null }
-    movement.cancel()
-    for (const name of Object.keys(keyframes)) element.style.removeProperty(name)
-  }
-  moving.add(clear)
-  stopWatching ??= onMotionChange(endReveal)
-  movement.finished.then(clear, clear)
-}
-
-// Where a card rests, without the turn and depth its place gives it.
-function restOf(card) {
-  card.style.transition = 'none'
-  card.style.transform = 'none'
-  const rest = card.getBoundingClientRect()
-  card.style.removeProperty('transform')
-  card.style.removeProperty('transition')
-  return rest
-}
-
-// Draws a card resting at `rest` with its top edge centered on another point.
-const middle = box => box.left + box.width / 2
-const drawAt = (rest, x, y, scale = 1, turn = 0) => `translate3d(${x - middle(rest)}px, ${y - rest.top}px, 0px) rotateY(${turn}deg) scale(${scale})`
 
 function moveCard(card, from, kind) {
   const rest = restOf(card)
@@ -102,7 +59,7 @@ function mergeCards(round, places) {
 
 export function revealResult(result, update) {
   const level = result ? currentMotion() : 'off'
-  if (level === 'off' || !canPlay()) return update()
+  if (level === 'off' || !canMove()) return update()
   const places = new Map(cards().map(card => [card.dataset.combatant, card.getBoundingClientRect()]))
   isRevealing = level === 'full'
   try { flushSync(update) } finally { isRevealing = false }
