@@ -12,6 +12,12 @@ import { buildActiveFormMap, applyActiveFormMap } from './lineage.js'
 
 export function uid() { return Math.random().toString(36).slice(2, 9) }
 
+export function joinNames(names) {
+  if (!names || names.length === 0) return 'unknown'
+  if (names.length <= 2) return names.join(' and ')
+  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`
+}
+
 export function initials(name) {
   return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)
 }
@@ -1162,6 +1168,12 @@ export function arenaText(arena) {
   }
 }
 
+// Dev games never count, and a bracket counts only once its championship is published.
+function countsTowardCareer(room) {
+  if (!room || room.devMode) return false
+  return room.mode !== 'brackets' || (room.phase === 'ended' && room.endedReason === 'published')
+}
+
 const RIVALRY_RANK = { win: 2, draw: 1, loss: 0 }
 
 /**
@@ -1172,9 +1184,7 @@ const RIVALRY_RANK = { win: 2, draw: 1, loss: 0 }
  */
 export function computeCombatantRivalries(rooms, combatantId) {
   const record = {}
-  for (const room of rooms || []) {
-    if (!room || room.devMode) continue
-    if (room.mode === 'brackets' && !(room.phase === 'ended' && room.endedReason === 'published')) continue
+  for (const room of (rooms || []).filter(countsTowardCareer)) {
     for (const round of room.rounds || []) {
       const combatants = round?.combatants || []
       if (!combatants.some(c => c.id === combatantId)) continue
@@ -1194,6 +1204,67 @@ export function computeCombatantRivalries(rooms, combatantId) {
   }
   return Object.values(record)
     .sort((a, b) => (b.wins + b.losses + b.draws) - (a.wins + a.losses + a.draws))
+}
+
+// One form's scored rounds in the order they happened.
+function careerRounds(rooms, combatantId) {
+  const career = []
+  for (const room of (rooms || []).filter(countsTowardCareer)) {
+    let next = Infinity
+    const played = []
+    for (const round of [...(room.rounds || [])].reverse()) {
+      if (!round?.winner && !round?.draw && !round?.merge) continue
+      // A bracket round repaired after a correction takes a new time. It still came before the rounds that followed.
+      // Prefer the server's time. resolvedAt comes from a player's device.
+      next = Math.min(next, round.serverResolvedAt ?? round.resolvedAt ?? round.createdAt ?? room.createdAt ?? 0)
+      if (!round.combatants?.some(c => c.id === combatantId)) continue
+      const result = roundResultFor(round, combatantId)
+      if (!result) continue
+      played.unshift({ room, round, result, at: next })
+    }
+    career.push(...played)
+  }
+  return career.sort((a, b) => a.at - b.at)
+}
+
+/**
+ * One form's debut, longest run of round wins and current run, across Classic and Brackets.
+ * Returns null when it has no scored rounds.
+ *
+ * A moment is { room, round, result, at, opponents, winners, tied }, with names from the
+ * round's own snapshot. winners is empty when nobody won.
+ *   debut    the first scored round
+ *   best     { length, first, last, end } or null below two wins. The earlier run wins a tie.
+ *            end is the round that broke it, or null while it is still going.
+ *   current  the same shape, or null when it is the best run or below two wins
+ */
+export function computeCombatantStory(rooms, combatantId) {
+  const career = careerRounds(rooms, combatantId)
+  if (!career.length) return null
+
+  const runs = []
+  let run = null
+  for (const entry of career) {
+    if (entry.result === 'win') {
+      if (!run) runs.push(run = { length: 0, first: entry, end: null })
+      run.length++
+      run.last = entry
+    } else if (run) {
+      run.end = entry
+      run = null
+    }
+  }
+
+  function moment({ round, ...entry }) {
+    const others = [...new Map(round.combatants.map(c => [c.id, c])).values()].filter(c => c.id !== combatantId)
+    const named = result => others.filter(c => roundResultFor(round, c.id) === result).map(c => c.name)
+    return { ...entry, round, opponents: others.map(c => c.name), winners: named('win'), tied: named('draw') }
+  }
+  const tell = r => r && r.length >= 2
+    ? { length: r.length, first: moment(r.first), last: moment(r.last), end: r.end && moment(r.end) }
+    : null
+  const best = runs.reduce((longest, r) => !longest || r.length > longest.length ? r : longest, null)
+  return { debut: moment(career[0]), best: tell(best), current: run === best ? null : tell(run) }
 }
 
 // How long a round took, in the largest units that still say something: 12m, 1h 5m, 3 days.

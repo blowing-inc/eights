@@ -108,7 +108,8 @@ The codebase should be readable by someone who didn't write it — including fut
   `ContextStrip` (context visibility paths), `CombatantCard` (portrait,
   placeholder and Then/Now paths), `MatchupGrid` (portrait treatment, voting
   and spectator paths), `ArenaPanel` (absent and partial arenas), `RoundResult` (outcomes, and what stays
-  private at the table), `RoomAuthority` (who can transfer the game host), `Career` (champion, lineage and no-bracket paths), and
+  private at the table), `RoomAuthority` (who can transfer the game host), `Career` (champion, lineage and no-bracket paths),
+  `CombatantStory` (how a run ended, and nothing to tell), and
   `Brackets` (`src/brackets/Brackets.test.jsx`: `BracketTree`, `Decision`,
   `Pending`, `Champions`, and `BracketHistory`). Add to this list when a new
   component qualifies — do not add tests simply because a component is complex.

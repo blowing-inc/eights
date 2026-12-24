@@ -1,6 +1,6 @@
 ﻿import { describe, it, expect, beforeEach } from 'vitest'
 import {
-  arenaText, describeDuration, computeCombatantRivalries, initials, playerColor, COLORS, classicPlayerCareer,
+  arenaText, describeDuration, computeCombatantRivalries, computeCombatantStory, joinNames, initials, playerColor, COLORS, classicPlayerCareer,
   BOT_COMBATANTS, BOT_BIOS, makeBotCombatants, makeBots,
   totalRoundsFor, matchupForRound,
   applyWinner, undoRound,
@@ -2701,6 +2701,121 @@ describe('computeCombatantRivalries', () => {
       { opponentName: 'C', wins: 1, losses: 1, draws: 0 },
       { opponentName: 'B', wins: 1, losses: 0, draws: 0 },
     ])
+  })
+})
+
+describe('joinNames', () => {
+  it('reads as a sentence at any length', () => {
+    expect([undefined, [], ['A'], ['A', 'B'], ['A', 'B', 'C']].map(joinNames))
+      .toEqual(['unknown', 'unknown', 'A', 'A and B', 'A, B, and C'])
+  })
+})
+
+describe('computeCombatantStory', () => {
+  const f = (id, name = id.toUpperCase()) => ({ id, name })
+  const fight = (number, resolvedAt, winner, others = ['b']) =>
+    ({ number, resolvedAt, combatants: [f('a'), ...others.map(id => f(id))], ...(winner && { winner: f(winner) }) })
+  const drawn = (number, resolvedAt, ids, extra) => ({ ...fight(number, resolvedAt, null, ['b', 'c']), draw: { combatantIds: ids }, ...extra })
+  const game = (code, ...rounds) => ({ code, createdAt: 1, rounds })
+  const where = moment => moment && moment.room.code + moment.round.number
+  const story = (...rooms) => computeCombatantStory(rooms, 'a')
+
+  it('joins wins across games and names who ended the run', () => {
+    const { debut, best, current } = story(game('Z', fight(1, 30, 'c', ['c'])), game('X', fight(1, 10, 'a')), game('Y', fight(1, 20, 'a')))
+    expect(where(debut)).toBe('X1')
+    expect(debut).toMatchObject({ result: 'win', opponents: ['B'], at: 10 })
+    expect(best.length).toBe(2)
+    expect([best.first, best.last, best.end].map(where)).toEqual(['X1', 'Y1', 'Z1'])
+    expect(best.end).toMatchObject({ result: 'loss', winners: ['C'] })
+    expect(current).toBeNull()
+  })
+
+  it('ends a run on a draw and credits nobody', () => {
+    const { best } = story(game('X', fight(1, 1, 'a'), fight(2, 2, 'a'), drawn(3, 3, ['a', 'c'])))
+    expect(best.end).toMatchObject({ result: 'draw', winners: [], tied: ['C'] })
+  })
+
+  it('credits nobody when others drew and nobody won', () => {
+    const { best } = story(game('X', fight(1, 1, 'a'), fight(2, 2, 'a'), drawn(3, 3, ['b', 'c'])))
+    expect(best.end).toMatchObject({ result: 'loss', winners: [], tied: ['B', 'C'] })
+  })
+
+  it('names every joint winner, and only the winner of a round with other losers', () => {
+    const joint = story(game('X', fight(1, 1, 'a'), fight(2, 2, 'a'), drawn(3, 3, ['b', 'c'], { drawOutcome: 'all_advance' })))
+    expect(joint.best.end.winners).toEqual(['B', 'C'])
+    const crowd = story(game('X', fight(1, 1, 'a'), fight(2, 2, 'a'), fight(3, 3, 'c', ['b', 'c', 'd'])))
+    expect(crowd.best.end.winners).toEqual(['C'])
+  })
+
+  it('counts shared wins and merges, and passes over a round that left it out', () => {
+    const advance = { drawOutcome: 'all_advance' }
+    const { debut, best } = story(game('X', drawn(1, 1, ['a', 'b'], advance), drawn(2, 2, ['b', 'c'], { ...advance, merge: { fromIds: ['b', 'c'] } }),
+      drawn(3, 3, ['a', 'c'], { ...advance, merge: { fromIds: ['a', 'c'] } })))
+    expect(best).toMatchObject({ length: 2, end: null })
+    expect([best.first, best.last].map(where)).toEqual(['X1', 'X3'])
+    expect([debut, best.last].map(m => m.winners)).toEqual([['B'], ['C']])
+  })
+
+  it('keeps the earlier of two equal runs and shows the later one while it lasts', () => {
+    const rounds = ['a', 'a', 'b', 'a', 'a'].map((winner, i) => fight(i + 1, i, winner))
+    const { best, current } = story(game('X', ...rounds))
+    expect(where(best.first)).toBe('X1')
+    expect(current).toMatchObject({ length: 2, end: null })
+    expect(where(current.first)).toBe('X4')
+    expect(story(game('X', ...rounds, fight(6, 6, 'a'))).current).toBeNull()
+    expect(story(game('X', ...rounds.slice(0, 4))).current).toBeNull()
+  })
+
+  it('shortens when the last win is undone', () => {
+    const rounds = [1, 2, 3].map(n => fight(n, n, 'a'))
+    expect(story(game('X', ...rounds)).best.length).toBe(3)
+    expect(story(game('X', ...rounds.slice(0, 2), fight(3))).best.length).toBe(2)
+  })
+
+  it('trusts the server over a device with the wrong time', () => {
+    const lost = { ...fight(1, 99, 'b'), serverResolvedAt: 2 }
+    expect(story(game('X', fight(1, 1, 'a')), game('Y', lost), game('Z', fight(1, 3, 'a'))).best).toBeNull()
+  })
+
+  it('keeps a repaired last round before later rounds it was not in', () => {
+    const others = { number: 2, resolvedAt: 20, combatants: [f('b'), f('c')], winner: f('b') }
+    const cup = { ...game('CUP', fight(1, 90, 'b'), others), mode: 'brackets', phase: 'ended', endedReason: 'published' }
+    expect(story(cup, game('X', fight(1, 10, 'a'), fight(2, 50, 'a'))).best).toBeNull()
+  })
+
+  it('keeps a repaired round before the rounds that followed it', () => {
+    const cup = { ...game('CUP', fight(1, 90, 'a'), fight(2, 20, 'a'), fight(3, 30, 'b')), mode: 'brackets', phase: 'ended', endedReason: 'published' }
+    const { debut, best } = story(cup, game('X', fight(1, 40, 'a')))
+    expect(debut).toMatchObject({ at: 20 })
+    expect([debut, best.first, best.last, best.end].map(where)).toEqual(['CUP1', 'CUP1', 'CUP2', 'CUP3'])
+  })
+
+  it('interleaves games played side by side', () => {
+    const { best } = story(game('X', fight(1, 1, 'a'), fight(2, 4, 'b')), game('Y', fight(1, 2, 'a'), fight(2, 3, 'a')))
+    expect(best.length).toBe(3)
+    expect(where(best.end)).toBe('X2')
+  })
+
+  it('falls back to when a round, then its game, began', () => {
+    const untimed = { ...game('X', fight(1, undefined, 'a')), createdAt: 5 }
+    const started = game('Y', { ...fight(1, undefined, 'a'), createdAt: 3 })
+    expect(where(story(untimed, started).debut)).toBe('Y1')
+    expect(story({ code: 'Z', rounds: [fight(1, undefined, 'a')] }).debut.at).toBe(0)
+  })
+
+  it('ignores dev games and unpublished brackets', () => {
+    const real = game('X', fight(1, 5, 'b'))
+    const dev = { ...game('D', fight(1, 1, 'a')), devMode: true }
+    const open = { ...game('O', fight(1, 1, 'a')), mode: 'brackets', phase: 'review' }
+    const early = { ...open, phase: 'ended', endedReason: 'early' }
+    expect(story(dev, open, early, null, real)).toEqual(story(real))
+  })
+
+  it('has nothing to tell without a scored round', () => {
+    expect(story()).toBeNull()
+    expect(computeCombatantStory(null, 'a')).toBeNull()
+    expect(story(game('X', fight(1)), { code: 'Y' }, game('Z', { number: 1, winner: f('b') }))).toBeNull()
+    expect(story(game('X', fight(1, 1, 'a')))).toMatchObject({ best: null, current: null })
   })
 })
 

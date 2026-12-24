@@ -206,6 +206,7 @@ test('combatant history', async ({ page }) => {
   await inspect(page, 'History', 'cast')
   await page.getByText(longName, { exact: true }).click()
   await expect(page.getByText('The Uncharted Moon', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Story' })).toBeVisible()
   await inspect(page, 'History', 'lineage')
 })
 
