@@ -5,7 +5,8 @@ import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import Pill from '../components/Pill.jsx'
 import ShareLinkButton from '../components/ShareLinkButton.jsx'
 import SpectatorList from '../components/SpectatorList.jsx'
-import { createRoomInvitation, deleteRoomInvitation, getRoomInvitations, searchUsers } from '../supabase.js'
+import { createRoomInvitation, deleteRoomInvitation, searchUsers } from '../supabase.js'
+import { usePendingInvitations } from '../hooks/usePendingInvitations.js'
 import { useUnsavedWork } from '../navigation.js'
 import { Button, Confirm, Problem, count } from './Bits.jsx'
 import { playlistProblem } from '../bracketRules.js'
@@ -14,13 +15,11 @@ import { playerArenaSlots, shareLabel } from './bracketLayout.js'
 import { useActions } from './useActions.js'
 
 function Invitations({ view, playerId }) {
-  const [pending, setPending] = useState([])
+  const [pending, setPending] = usePendingInvitations(view.id, view.players, true)
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [found, setFound] = useState(null)
   const [failed, setFailed] = useState(false)
-  const seats = view.players.length
-  useEffect(() => { getRoomInvitations(view.id).then(setPending) }, [view.id, seats])
   useEffect(() => {
     if (!query.trim()) return
     let active = true
@@ -33,11 +32,11 @@ function Invitations({ view, playerId }) {
   async function invite(user) {
     const id = await createRoomInvitation(view.id, user.id, user.username, playerId)
     setFailed(!id)
-    if (id) { setPending([...pending, { id, invitee_id: user.id, invitee_name: user.username }]); setQuery('') }
+    if (id) { setPending(known => [...known, { id, invitee_id: user.id, invitee_name: user.username }]); setQuery('') }
   }
   async function cancel(id) {
     await deleteRoomInvitation(id)
-    setPending(pending.filter(p => p.id !== id))
+    setPending(known => known.filter(p => p.id !== id))
   }
 
   return <>

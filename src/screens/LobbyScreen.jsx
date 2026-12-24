@@ -8,7 +8,8 @@ import SpectatorList from '../components/SpectatorList.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import TagInput from '../components/TagInput.jsx'
 import { btn, inp, sectionTitle } from '../styles.js'
-import { sset, leaveLobby, subscribeToRoom, trackRoomPresence, searchUsers, createRoomInvitation, deleteRoomInvitation, getRoomInvitations, getSeason } from '../supabase.js'
+import { sset, leaveLobby, subscribeToRoom, trackRoomPresence, searchUsers, createRoomInvitation, deleteRoomInvitation, getSeason } from '../supabase.js'
+import { usePendingInvitations } from '../hooks/usePendingInvitations.js'
 import { normalizeRoomSettings, resolveTone, kickPlayerFromRoom } from '../gameLogic.js'
 
 function ToneSection({ isHost, toneEnabled, toneTags, tonePremise, seasonTone, onToggle, onTagsChange, onPremiseChange }) {
@@ -157,8 +158,6 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   const [toneTags, setToneTags]       = useState(() => room.settings?.tone?.tags || [])
   const [tonePremise, setTonePremise] = useState(() => room.settings?.tone?.premise || '')
 
-  // Pending invitations (host-only view)
-  const [pendingInvitees, setPendingInvitees] = useState([])
   const [cancelInviteId, setCancelInviteId] = useState(null)
 
   // Invite panel state
@@ -170,6 +169,9 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   const inviteInputRef = useRef(null)
 
   const isHost = room.host === playerId
+
+  // Pending invitations (host-only view)
+  const [pendingInvitees, setPendingInvitees] = usePendingInvitations(room.id, room.players, isHost)
 
   useEffect(() => {
     return subscribeToRoom(room, r => {
@@ -196,12 +198,6 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
     if (!room.seasonId) return
     getSeason(room.seasonId).then(setSeason)
   }, [room.seasonId])
-
-  // Load pending invitees for host; refresh when player count changes (catches accepts)
-  useEffect(() => {
-    if (!isHost) return
-    getRoomInvitations(room.id).then(setPendingInvitees)
-  }, [room.id, room.players?.length, isHost])
 
   // Debounced user search for the invite panel
   useEffect(() => {

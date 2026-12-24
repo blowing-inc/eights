@@ -777,7 +777,7 @@ export async function updateRoomInvitationStatus(invitationId, status) {
   } catch (e) { console.error('updateRoomInvitationStatus exception', e); return false }
 }
 
-// Pending invitations for a room — for the host's lobby view.
+// Pending invitations for a room — for the host's lobby view. Null when they could not be read.
 export async function getRoomInvitations(roomId) {
   try {
     const { data, error } = await supabase
@@ -786,9 +786,9 @@ export async function getRoomInvitations(roomId) {
       .eq('room_id', roomId)
       .eq('status', 'pending')
       .order('invited_at', { ascending: true })
-    if (error) { console.error('getRoomInvitations error', error); return [] }
+    if (error) { console.error('getRoomInvitations error', error); return null }
     return data || []
-  } catch (e) { console.error('getRoomInvitations exception', e); return [] }
+  } catch (e) { console.error('getRoomInvitations exception', e); return null }
 }
 
 // Pending invitations for a player — drives the "Invited" entries in My Open Lobbies.
