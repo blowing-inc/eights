@@ -847,6 +847,8 @@ export function prepareNextGame(completedRoom, { newRoomCode, hostId, now = Date
     ...(completedRoom.seasonId && { seasonId: completedRoom.seasonId }),
     createdAt: now, prevWinners,
     ...(completedRoom.settings  && { settings:  completedRoom.settings }),
+    // Only the lobby resolves the tone, and later games in a series skip the lobby.
+    ...(completedRoom.tone      && { tone:      completedRoom.tone }),
     ...(completedRoom.devMode   && { devMode:   true }),
   }
 

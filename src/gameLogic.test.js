@@ -881,6 +881,12 @@ describe('prepareNextGame', () => {
     expect(updatedCompletedRoom.seriesId).toBe('ROOM1')
   })
 
+  it('keeps the tone for the next game', () => {
+    const tone = { tags: ['spooky'], premise: 'After midnight' }
+    expect(prepareNextGame({ ...baseRoom, tone }, { newRoomCode: 'ROOM2', hostId: 'p1' }).newRoom.tone).toEqual(tone)
+    expect(prepareNextGame(baseRoom, { newRoomCode: 'ROOM2', hostId: 'p1' }).newRoom).not.toHaveProperty('tone')
+  })
+
   it('inherits existing seriesId', () => {
     const room = { ...baseRoom, seriesId: 'ORIG', seriesIndex: 2 }
     const { newRoom, updatedCompletedRoom } = prepareNextGame(room, { newRoomCode: 'ROOM3', hostId: 'p1', now: 3000 })
