@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test'
+import { appURL as baseURL, motion } from './browser/motion.js'
 
-const baseURL = 'http://127.0.0.1:4174'
 const stack = process.env.EIGHTS_STACK
 const storage = process.env.EIGHTS_STORAGE === '1'
 const a11y = process.env.EIGHTS_A11Y === '1'
@@ -20,7 +20,8 @@ export default defineConfig({
   snapshotPathTemplate: '{testDir}/baselines/{projectName}/{arg}{ext}',
   updateSnapshots: 'none',
   reporter: [['list'], ['html', { open: 'never' }], ...(visual ? [['./browser/gallery.js']] : [])],
-  use: { baseURL, screenshot: 'only-on-failure', trace: stack ? 'off' : 'retain-on-failure' },
+  // Performance is measured as a player gets it, movement included.
+  use: { baseURL, ...(!perf && { storageState: motion('off') }), screenshot: 'only-on-failure', trace: stack ? 'off' : 'retain-on-failure' },
   expect: { toHaveScreenshot: { fullPage: true, animations: 'disabled', maxDiffPixels: 0 } },
   projects: a11y ? matrix.filter(p => ['small-dark', 'wide-light'].includes(p.name)) : perf ? [matrix.find(p => p.name === 'mobile-light')] : stack ? [{ name: 'multiplayer' }] : visual ? matrix : [
     { name: 'desktop', use: { viewport: { width: 1280, height: 800 }, colorScheme: 'light' } },

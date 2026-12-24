@@ -43,7 +43,7 @@ export default function ContextStrip({ room, currentArena, live = false }) {
     : null
 
   return (
-    <div style={{ marginBottom: '1rem', padding: '8px 12px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
+    <div style={{ marginBottom: '1rem', padding: '8px 12px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
         {seasonLabel && (
           <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)' }}>

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../supabase.js'
 import Screen from '../components/Screen.jsx'
+import SectionTabs from '../components/SectionTabs.jsx'
 import PinKeypad from '../components/PinKeypad.jsx'
 import GamesTab      from './admin/GamesTab.jsx'
 import UsersTab      from './admin/UsersTab.jsx'
@@ -73,11 +74,11 @@ export default function AdminScreen({ onBack, tab, onTab }) {
   if (!expires) {
     return (
       <Screen title="Admin" onBack={onBack}>
-        <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, margin: '-0.5rem 0 1.5rem', textAlign: 'center' }}>
+        <p className="screen-intro">
           Enter the admin PIN to continue.
         </p>
         {pinError && (
-          <p role="alert" style={{ color: 'var(--color-text-danger)', fontSize: 13, textAlign: 'center', margin: '-8px 0 16px' }}>
+          <p role="alert" style={{ color: 'var(--color-text-danger)', fontSize: 13, margin: '0 0 16px' }}>
             {pinError}
           </p>
         )}
@@ -92,21 +93,8 @@ export default function AdminScreen({ onBack, tab, onTab }) {
   }
 
   return (
-    <Screen title="Admin" onBack={onBack}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 0, marginBottom: '1.25rem', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
-        {TABS.map(t => (
-          <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => { if (tab !== t) onTab(t) }}
-            style={{
-              background: 'none', border: 'none', whiteSpace: 'nowrap',
-              borderBottom: tab === t ? '2px solid var(--color-text-primary)' : '2px solid transparent',
-              padding: '6px 14px', fontSize: 13,
-              color: tab === t ? 'var(--color-text-primary)' : 'var(--color-text-tertiary)',
-              cursor: 'pointer', marginBottom: -1,
-            }}>
-            {t}
-          </button>
-        ))}
-      </div>
+    <Screen wide title="Admin" onBack={onBack}>
+      <SectionTabs label="Admin" sections={TABS.map(key => ({ key, label: key }))} current={tab} onSelect={onTab} />
 
       {tab === 'Games'      && <GamesTab />}
       {tab === 'Users'      && <UsersTab />}

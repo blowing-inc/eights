@@ -263,7 +263,7 @@ test('two devices rewrite one combatant at once and neither loses words unseen',
 
 async function signIn(page, username, heading) {
   await button(page, /guest\)/).click()
-  await button(page, /Log in/).last().click()
+  await button(page, 'Log in / Register').click()
   await page.getByLabel('Username').fill(username)
   await button(page, /Continue/).click()
   await expect(page.getByRole('heading', { name: heading })).toBeVisible()

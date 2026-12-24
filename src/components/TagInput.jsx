@@ -50,7 +50,7 @@ export default function TagInput({ value = [], onChange }) {
   return (
     <div>
       {value.length > 0 && (
-        <div style={{ marginBottom: 6 }}>
+        <div style={{ marginBottom: 8 }}>
           <TagChips tags={value} onRemove={removeTag} />
         </div>
       )}
@@ -68,7 +68,7 @@ export default function TagInput({ value = [], onChange }) {
           <div style={{
             position: 'absolute', top: 'calc(100% + 2px)', left: 0, right: 0,
             background: 'var(--color-background-primary)',
-            border: '0.5px solid var(--color-border-secondary)',
+            border: '1px solid var(--color-border-secondary)',
             borderRadius: 'var(--border-radius-md)',
             zIndex: 200, overflow: 'hidden',
             boxShadow: '0 6px 18px rgba(0,0,0,0.18)',
@@ -79,8 +79,8 @@ export default function TagInput({ value = [], onChange }) {
                 onMouseDown={() => addTag(tag)}
                 style={{
                   display: 'block', width: '100%', textAlign: 'left',
-                  padding: '8px 12px', background: 'transparent', border: 'none',
-                  borderTop: i > 0 ? '0.5px solid var(--color-border-tertiary)' : 'none',
+                  minHeight: 40, padding: '8px 12px', background: 'transparent', border: 'none',
+                  borderTop: i > 0 ? '1px solid var(--color-border-tertiary)' : 'none',
                   cursor: 'pointer', fontSize: 13, color: 'var(--color-text-primary)',
                 }}
               >
@@ -90,7 +90,7 @@ export default function TagInput({ value = [], onChange }) {
           </div>
         )}
       </div>
-      <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: '4px 0 0' }}>
+      <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)', margin: '6px 0 0' }}>
         Lowercase, spaces allowed. Press Enter or comma to add.
       </p>
     </div>

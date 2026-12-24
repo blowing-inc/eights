@@ -3,6 +3,10 @@ import { Suspense, lazy, useCallback, useRef, useState, useEffect, useEffectEven
 import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, useScrollRestore } from './navigation.js'
 import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { isBracket } from './bracketStory.js'
+import { isCatchUp } from './catchUp.js'
+import { isUndecided, newResult } from './resultEvents.js'
+import { revealResult } from './resultReveal.js'
+import { roundOutcome } from './narrative.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
 // Screens
@@ -12,6 +16,7 @@ import PortraitEditor from './components/PortraitSheet.jsx'
 import PortraitQueue from './components/PortraitQueue.jsx'
 import { PageHeader } from './components/PageHeader.jsx'
 import Screen from './components/Screen.jsx'
+import MotionSetting from './components/MotionSetting.jsx'
 import { deferred } from './components/DeferredPart.jsx'
 import RoomAuthority from './components/RoomAuthority.jsx'
 import { revealedHistory, transformationRecord } from './revealedHistory.js'
@@ -76,7 +81,7 @@ function UserPill({ currentUser, isGuest, effectiveName, onLogout, onLogin }) {
     return () => window.removeEventListener('click', close)
   }, [open])
 
-  const label = isGuest ? `${effectiveName || 'guest'} (guest)` : `⚔ ${currentUser.username}`
+  const label = isGuest ? effectiveName ? `${effectiveName} (guest)` : 'Guest' : `⚔ ${currentUser.username}`
 
   return (
     <div className="account-menu"
@@ -89,18 +94,19 @@ function UserPill({ currentUser, isGuest, effectiveName, onLogout, onLogin }) {
       }}>
       <button type="button" aria-expanded={open}
         onClick={e => { e.stopPropagation(); setOpen(o => !o) }}
-        style={{ fontSize: 14, padding: '6px 12px', borderRadius: 99, background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', color: 'var(--color-text-primary)', cursor: 'pointer', userSelect: 'none' }}
+        style={{ fontSize: 14, padding: '6px 12px', borderRadius: 99, background: 'var(--surface-card)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-primary)', cursor: 'pointer', userSelect: 'none' }}
       >
         {label}
       </button>
       {open && (
-        <div style={{ position: 'absolute', right: 0, top: 'calc(100% + 4px)', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '4px 0', minWidth: 148, boxShadow: '0 4px 16px rgba(0,0,0,0.18)' }}>
+        <div style={{ position: 'absolute', right: 0, top: 'calc(100% + 4px)', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '4px 0', width: 240, boxShadow: '0 4px 16px rgba(0,0,0,0.18)' }}>
+          <MotionSetting />
           {isGuest ? (
-            <button onClick={onLogin} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 14px', fontSize: 13, background: 'transparent', border: 'none', color: 'var(--color-text-primary)', cursor: 'pointer' }}>
+            <button onClick={onLogin} style={{ display: 'block', width: '100%', textAlign: 'left', minHeight: 44, padding: '8px 14px', fontSize: 'var(--text-md)', background: 'transparent', border: 'none', color: 'var(--color-text-primary)', cursor: 'pointer' }}>
               Log in / Register
             </button>
           ) : (
-            <button onClick={onLogout} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 14px', fontSize: 13, background: 'transparent', border: 'none', color: 'var(--color-text-danger)', cursor: 'pointer' }}>
+            <button onClick={onLogout} style={{ display: 'block', width: '100%', textAlign: 'left', minHeight: 44, padding: '8px 14px', fontSize: 'var(--text-md)', background: 'transparent', border: 'none', color: 'var(--color-text-danger)', cursor: 'pointer' }}>
               Log out
             </button>
           )}
@@ -167,8 +173,12 @@ function Destination({ entry, load, back, children }) {
 }
 
 export default function App({ initialActor, identity }) {
+  // The newest room, readable between renders. Leaving a game forgets it, so returning
+  // to one is a first look and never a new result.
+  const latestRoom = useRef(null)
   const { entry, open, replace, home, back, leave, finishForm, sheet, showSheet } = useNavigation(start, next => {
     setAssistance(null)
+    latestRoom.current = null
     updateRoom(null)
     if (next.page === 'home' || next.page === 'lobbies') refreshLobbies()
   })
@@ -242,12 +252,20 @@ export default function App({ initialActor, identity }) {
     if (step && lastStep.current) window.scrollTo(0, 0)
     lastStep.current = step
   }, [step])
+  // Outlives every screen, so a screen reader hears a result as the screens change under it.
+  const [announcement, setAnnouncement] = useState('')
   // RoomAuthority depends on this callback. A new identity on every render
   // would restart its timer after each successful heartbeat.
   const setRoom = useCallback(value => {
-    updateRoom(current => {
-      const next = typeof value === 'function' ? value(current) : value
-      return current && next && current.id === next.id && current._revision > next._revision ? current : next
+    const current = latestRoom.current
+    const next = typeof value === 'function' ? value(current) : value
+    if (current && next && current.id === next.id && current._revision > next._revision) return
+    latestRoom.current = next
+    const result = newResult(current, next)
+    revealResult(isCatchUp(next) ? null : result, () => {
+      updateRoom(next)
+      if (result) setAnnouncement(roundOutcome(result.round).title)
+      else if (isUndecided(next)) setAnnouncement('') // so the same winner after an undo is said again
     })
   }, [])
   const isAssistant = !!room && room.host !== playerId && assistance?.roomId === room.id && assistance.hostId === room.host && assistance.actingHostId === playerId
@@ -532,7 +550,7 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'admin')
     content = <AdminScreen key={entry.index} tab={entry.id || 'Games'} onTab={tab => open('admin', tab)} onBack={back} />
   else if (screen === 'home' || screen === 'superhost')
-    content = <HomeScreen onCreate={() => open('create')} onJoin={() => open('join')} onChronicles={() => open('chronicles')} onArchive={() => open('archive')} onPlayers={() => open('players')} onWorkshop={() => open('workshop')} onSuperHost={() => open('superhost')} onDev={startDevMode} currentUser={currentUser} onLogin={goAuth} onLogout={logout} onAdmin={() => open('admin')} openLobbies={openLobbies} onLobbies={() => open('lobbies')} onHelp={() => open('help')} />
+    content = <HomeScreen onCreate={() => open('create')} onJoin={() => open('join')} onChronicles={() => open('chronicles')} onArchive={() => open('archive')} onPlayers={() => open('players')} onWorkshop={() => open('workshop')} onSuperHost={() => open('superhost')} onDev={startDevMode} currentUser={currentUser} onLogin={goAuth} onAdmin={() => open('admin')} openLobbies={openLobbies} onLobbies={() => open('lobbies')} onHelp={() => open('help')} />
   else if (screen === 'create')
     content = createRoom()
   else if (screen === 'join')
@@ -545,15 +563,15 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'spectate')
     content = <SpectateScreen review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} onHome={goHome} />
   else if (screen === 'lobby')
-    content = <LobbyScreen room={room} playerId={playerId} setRoom={setRoom} isGuest={isGuest} isAssistant={isAssistant} onLogin={goAuth} onStart={() => nav('draft')} onBack={back} onHome={goHome} onViewPlayer={id => open('profile', id)} />
+    content = <LobbyScreen manageRef={setManageSlot} room={room} playerId={playerId} setRoom={setRoom} isGuest={isGuest} isAssistant={isAssistant} onLogin={goAuth} onStart={() => nav('draft')} onBack={back} onHome={goHome} onViewPlayer={id => open('profile', id)} />
   else if (screen === 'draft')
-    content = <DraftScreen holding={holding} onDraw={draw} room={room} playerId={playerId} setRoom={setRoom} onDone={() => nav('round')} isGuest={isGuest} onLogin={goAuth} onBack={leave} onHome={goHome} onEndSeries={handleEndSeries} />
+    content = <DraftScreen manageRef={setManageSlot} holding={holding} onDraw={draw} room={room} playerId={playerId} setRoom={setRoom} onDone={() => nav('round')} isGuest={isGuest} onLogin={goAuth} onBack={leave} onHome={goHome} onEndSeries={handleEndSeries} />
   else if (screen === 'round')
     content = <BattleScreen manageRef={setManageSlot} onDraw={draw} review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onVote={() => nav('vote')} onChronicles={() => open('chronicles')} onHome={goHome} onNextGame={handleHostNextGame} onRejoinNextGame={resumeRoom} />
   else if (screen === 'vote')
     content = <VoteScreen manageRef={setManageSlot} onDraw={draw} review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={id => open('profile', id)} onHome={goHome} isGuest={isGuest} onLogin={goAuth} />
 
-  return <PageHeader account={userPill}>{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'bracket', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} inRound={['vote', 'round', 'bracket'].includes(roomScreen(room.phase))} manageSlot={manageSlot} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={updateAssistance} />}<Suspense fallback={<p className="page-status" role="status">Loading...</p>}>{content}</Suspense>{inRoom && renderSheet(room)}
+  return <PageHeader account={userPill}>{inRoom && <p className="sr-only" role="status">{announcement}</p>}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'bracket', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} manageSlot={manageSlot} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={updateAssistance} />}<Suspense fallback={<p className="page-status" role="status">Loading...</p>}>{content}</Suspense>{inRoom && renderSheet(room)}
     <PortraitQueue playerId={playerId} room={room} />
     {sheet?.kind === 'draw' && <PortraitEditor key={sheet.id + sheet.depth} combatantId={sheet.id} name={sheet.combatant?.name} playerId={playerId} onClose={back} />}
     {sheet?.kind === 'hold' && !canHold && <CloseSheet onClose={back} />}</PageHeader>

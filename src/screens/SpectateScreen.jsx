@@ -7,16 +7,14 @@ import { ChatCard, RoundEvents, RoundHeading, RoundLayout } from '../components/
 import { RoundResult } from '../components/RoundRecord.jsx'
 import DevBanner from '../components/DevBanner.jsx'
 import SpectatorList from '../components/SpectatorList.jsx'
-import { btn } from '../styles.js'
+import { btn, sectionTitle } from '../styles.js'
 import { getGroupsForCombatants, sget, sset, subscribeToRoom } from '../supabase.js'
 import { totalRoundsFor, normalizeRoomSettings, toggleReaction } from '../gameLogic.js'
 import { civilWars, sprungTrap, votingStatus } from '../matchup.js'
 
-export default function SpectateScreen({ room: init, review, showSheet, playerId, setRoom, onHome }) {
-  const [room, setLocal] = useState(init)
-
+export default function SpectateScreen({ room, review, showSheet, playerId, setRoom, onHome }) {
   useEffect(() => {
-    return subscribeToRoom(room, r => { setLocal(r); setRoom(r) })
+    return subscribeToRoom(room, setRoom)
   }, [room.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const spectators   = room.spectators || []
@@ -40,7 +38,7 @@ export default function SpectateScreen({ room: init, review, showSheet, playerId
     const rounds = [...r.rounds]; rounds[r.currentRound - 1] = rd
     const updated = { ...r, rounds }
     await sset('room:' + r.id, updated)
-    setLocal(updated); setRoom(updated)
+    setRoom(updated)
   }
 
   // ── Phase views ───────────────────────────────────────────────────────────────
@@ -65,12 +63,12 @@ export default function SpectateScreen({ room: init, review, showSheet, playerId
       <div style={{ padding: '1rem', maxWidth: 500, margin: '0 auto' }}>
         <Header title={`Room ${room.code}`} />
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, margin: '0 0 1.25rem' }}>Waiting for the host to start the game.</p>
-        <h3 style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', margin: '0 0 10px' }}>Players</h3>
+        <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>Players</h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {realPlayers.map(p => (
-            <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)' }}>
+            <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-md)' }}>
               <span style={{ fontSize: 15, color: 'var(--color-text-primary)' }}>{p.name}</span>
-              {p.id === room.host && <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--color-text-tertiary)', background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-tertiary)', padding: '2px 6px', borderRadius: 99 }}>host</span>}
+              {p.id === room.host && <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--color-text-tertiary)', background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-tertiary)', padding: '2px 6px', borderRadius: 99 }}>host</span>}
             </div>
           ))}
         </div>
@@ -91,7 +89,7 @@ export default function SpectateScreen({ room: init, review, showSheet, playerId
           {realPlayers.map(p => {
             const ready = (room.combatants[p.id] || []).length === rosterSize
             return (
-              <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)' }}>
+              <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-md)' }}>
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: ready ? 'var(--color-text-success)' : 'var(--color-text-tertiary)', flexShrink: 0 }} />
                 <span style={{ fontSize: 15, color: 'var(--color-text-primary)' }}>{p.name}</span>
                 <span style={{ marginLeft: 'auto', fontSize: 12, color: ready ? 'var(--color-text-success)' : 'var(--color-text-tertiary)' }}>
