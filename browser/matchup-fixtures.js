@@ -61,6 +61,9 @@ export function createTable(room, { portraits = [], actingHost = null, season = 
     // Later updates would be missed by a page whose channels are still joining.
     live: page => expect.poll(() => ['rooms', 'combatant_portraits'].every(name =>
       channels.some(c => c.page === page && c.changes.some(change => change.table === name)))).toBe(true),
+    // Like a server nobody has used for a while: it accepts pages at once and sends them no changes yet.
+    sleep: () => { table.idle = [] },
+    wake() { for (const start of table.idle.splice(0)) start(); table.idle = null },
     // Cuts one page off. Its live messages are lost, and it reads the room again when it reconnects.
     drop: page => Promise.all(channels.splice(0, Infinity, ...channels.filter(c => c.page !== page)).map(c => c.socket.close())),
     seat,
@@ -84,7 +87,15 @@ export function createTable(room, { portraits = [], actingHost = null, season = 
       const changes = (payload?.config?.postgres_changes || []).map((change, i) => ({ id: i + 1, ...change }))
       const reply = { status: 'ok', response: event === 'phx_join' ? { postgres_changes: changes } : {} }
       socket.send(JSON.stringify(isArray ? [joinRef, ref, topic, 'phx_reply', reply] : { join_ref: joinRef, ref, topic, event: 'phx_reply', payload: reply }))
-      if (event === 'phx_join') channels.push({ page, socket, isArray, topic, changes })
+      if (event === 'phx_join') {
+        const start = () => {
+          channels.push({ page, socket, isArray, topic, changes })
+          const ready = { extension: 'postgres_changes', status: 'ok', message: 'Subscribed to PostgreSQL', channel: topic.replace('realtime:', '') }
+          if (changes.length) socket.send(JSON.stringify(isArray ? [null, null, topic, 'system', ready] : { topic, event: 'system', payload: ready, ref: null }))
+        }
+        if (table.idle) table.idle.push(start)
+        else start()
+      }
       if (event === 'phx_leave') channels.splice(0, Infinity, ...channels.filter(c => c.page !== page || c.topic !== topic))
     }))
     await page.route('**/storage/v1/object/public/portraits/*', route => {

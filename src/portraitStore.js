@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { supabase } from './supabase.js'
+import { listen } from './listen.js'
 import { choosePortrait, mergePortraits, readEveryPage } from './portraits.js'
 
 // Submitted portraits for the combatants currently on screen. Every card asks for
@@ -73,17 +74,15 @@ function flush() {
 
 // Realtime events can be missed, so read again after every connection.
 function connect() {
-  channel = supabase.channel('portraits')
+  channel = listen(supabase.channel('portraits')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'combatant_portraits' }, ({ new: row }) => {
       // A card waiting for a retry still takes live updates.
       if (current.has(row?.combatant_id) || watching.has(row?.combatant_id)) add([row])
-    })
-    .subscribe(status => {
-      current.clear()
-      if (status !== 'SUBSCRIBED') return
-      watching.forEach((_, id) => pending.add(id))
-      flush()
-    })
+    }), () => {
+    current.clear()
+    watching.forEach((_, id) => pending.add(id))
+    flush()
+  }, () => current.clear())
 }
 
 function watch(id) {
