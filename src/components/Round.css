@@ -11,10 +11,8 @@
 .round-layout :is(p, h3, h4, li, summary) { overflow-wrap: anywhere; }
 
 .round-eyebrow {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--color-text-tertiary);
 }
 .round-button {
@@ -369,6 +367,7 @@ button.matchup-change:hover { border-color: currentColor; }
 .round-manage :is(label, p) { flex-basis: 100%; font-size: var(--text-sm); color: var(--color-text-secondary); }
 .round-manage select { width: 100%; margin-top: 4px; }
 .round-manage :is(button, select) { min-height: var(--control-compact); padding: 6px 10px; font-size: var(--text-sm); color: var(--color-text-primary); background: var(--surface-control); border: 1px solid var(--color-border-secondary); border-radius: var(--border-radius-md); }
+@media (pointer: coarse) { .round-manage select { font-size: 16px; } } /* Smaller makes an iPhone zoom in. */
 .round-manage button { cursor: pointer; }
 
 @media (min-width: 768px) {

@@ -1,3 +1,4 @@
+import { Pencil } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import LiveCombatantCard from './LiveCombatantCard.jsx'
 import { btn } from '../styles.js'
@@ -24,7 +25,7 @@ export default function OwnCombatants({ room, playerId, onDraw, open = false }) 
     <summary>Draw your combatants</summary>
     {shown && owned && !drawable.length && <p>No combatants of yours were found here. Close and reopen this list to check again.</p>}
     {shown && drawable.map(c => <LiveCombatantCard key={c.id} combatant={c} size={72} showBio={false}>
-      <button type="button" aria-label={'Draw ' + c.name} onClick={() => onDraw(c)} style={{ ...btn('ghost'), marginTop: 6, padding: '8px 14px', fontSize: 13 }}>✏️ Draw</button>
+      <button type="button" aria-label={'Draw ' + c.name} onClick={() => onDraw(c)} style={{ ...btn('ghost'), marginTop: 6, padding: '8px 14px', fontSize: 13 }}><Pencil /> Draw</button>
     </LiveCombatantCard>)}
   </details>
 }

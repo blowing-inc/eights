@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import AvatarWithHover from './AvatarWithHover.jsx'
 import Pill from './Pill.jsx'
 import Portrait from './Portrait.jsx'
-import { ChevronDown, Image as PictureIcon } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, Image as PictureIcon } from 'lucide-react'
 import { getEphemeralBadges, tallyReactions } from '../gameLogic.js'
 import { useCardMotion, useReadyMotion } from '../hooks/useCardMotion.js'
 import { combatantResult, matchupColumns, portraitTreatment } from '../matchup.js'
@@ -76,7 +76,7 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
 
     <div className="matchup-foot">
       {became && (onShowForm && form.toId
-        ? <button type="button" className="matchup-change" onClick={() => onShowForm({ id: form.toId })}><span>{became}</span><span aria-hidden="true">↗</span></button>
+        ? <button type="button" className="matchup-change" onClick={() => onShowForm({ id: form.toId })}><span>{became}</span><ArrowUpRight aria-hidden="true" /></button>
         : <p className="matchup-change">{became}</p>)}
       <div className="matchup-bar"><div className="matchup-bar-row">
         {onReact ? <div className="matchup-reactions" role="group" aria-label={'React to ' + c.name}>
