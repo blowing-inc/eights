@@ -1010,6 +1010,20 @@ export function computeSeriesStandings(rooms) {
     .sort((a, b) => b.wins - a.wins || a.losses - b.losses)
 }
 
+// ─── Season progress ─────────────────────────────────────────────────────────
+
+/**
+ * The games that count toward a season. A canceled room or draft was never played,
+ * so it uses up none of the season's series.
+ */
+export function seasonGames(rooms) {
+  return (rooms || []).filter(room => !room.devMode && !room.cancelledAt)
+}
+
+export function countSeasonSeries(rooms) {
+  return new Set(seasonGames(rooms).map(room => room.seriesId || room.id)).size
+}
+
 // ─── History grouping ─────────────────────────────────────────────────────────
 
 /**

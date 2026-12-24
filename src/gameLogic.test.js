@@ -20,6 +20,8 @@ import {
   groupRoomsForHistory,
   prepareNextGame,
   computeSeriesStandings,
+  countSeasonSeries,
+  seasonGames,
   applyDraw,
   applyMerge,
   combatantIdsInGame,
@@ -1265,6 +1267,26 @@ describe('simulateGameToEnd', () => {
       const ids = r.combatants.map(c => c.id)
       expect(ids).toContain(r.winner.id)
     })
+  })
+})
+
+// --- season progress ---------------------------------------------------------
+
+describe('season progress', () => {
+  const played = { id: 'A', seriesId: 'A', phase: 'ended' }
+  const second = { id: 'B', seriesId: 'A', phase: 'battle' }
+  const canceledDraft = { id: 'C', seriesId: 'A', phase: 'ended', cancelledAt: 1 }
+  const canceledLobby = { id: 'D', phase: 'ended', cancelledAt: 1 }
+
+  it('leaves out canceled and dev rooms', () => {
+    expect(seasonGames([played, second, canceledDraft, canceledLobby, { id: 'E', devMode: true }])).toEqual([played, second])
+    expect(seasonGames(null)).toEqual([])
+  })
+
+  it('counts each series once and a canceled room not at all', () => {
+    expect(countSeasonSeries([played, second, canceledDraft])).toBe(1)
+    expect(countSeasonSeries([played, canceledLobby, { id: 'F', phase: 'lobby' }])).toBe(2)
+    expect(countSeasonSeries([canceledLobby])).toBe(0)
   })
 })
 

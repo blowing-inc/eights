@@ -686,6 +686,44 @@ test('an original changed elsewhere is not overwritten from the Workshop or its 
   expect(saves).toEqual([2, 'eq.2'])
 })
 
+test('a canceled room does not use up a season', async ({ page }) => {
+  const season = { id: 'spring', owner_id: 'guest', owner_name: 'Finch', name: 'Spring Cup', status: 'active',
+    series_count: 1, series_played: 1, players: [], votes: {} }
+  const writes = []
+  await page.route('**/rest/v1/seasons?**', route => {
+    if (route.request().method() === 'PATCH') writes.push(route.request().postDataJSON())
+    return route.fulfill({ json: new URL(route.request().url()).searchParams.has('id') ? season : [season] })
+  })
+  await page.route('**/rest/v1/rooms?*', route => route.fulfill({ json: [{ data: {
+    id: 'GONE', code: 'GONE', seasonId: 'spring', phase: 'ended', cancelledAt: 2, createdAt: 1, host: 'guest',
+    players: [{ id: 'guest', name: 'Finch' }], combatants: {}, rounds: [],
+  } }] }))
+  await button(page, /The Chronicles/).click()
+  await button(page, /Seasons/).click()
+  await button(page, /Spring Cup/).click()
+  await expect(page.getByText('0 / 1 series played')).toBeVisible()
+  await expect(button(page, /Start first series/)).toBeVisible()
+  expect(writes).toEqual([])
+})
+
+test('a season closes once its last series has been played', async ({ page }) => {
+  const season = { id: 'spring', owner_id: 'guest', owner_name: 'Finch', name: 'Spring Cup', status: 'active',
+    series_count: 1, series_played: 1, players: [], votes: {} }
+  await page.route('**/rest/v1/seasons?**', route => {
+    if (route.request().method() === 'PATCH') Object.assign(season, route.request().postDataJSON())
+    return route.fulfill({ json: new URL(route.request().url()).searchParams.has('id') ? season : [season] })
+  })
+  await page.route('**/rest/v1/rooms?*', route => route.fulfill({ json: [{ data: {
+    id: 'DONE', code: 'DONE', seasonId: 'spring', phase: 'ended', createdAt: 1, host: 'guest',
+    players: [{ id: 'guest', name: 'Finch' }], combatants: {}, rounds: [],
+  } }] }))
+  await button(page, /The Chronicles/).click()
+  await button(page, /Seasons/).click()
+  await button(page, /Spring Cup/).click()
+  await expect.poll(() => season.status).toBe('ended')
+  await expect(page.getByText('1 / 1 series played')).toBeVisible()
+})
+
 test('a season participant can open the season and see ballots without owner controls', async ({ page }) => {
   const season = {
     id: 'S1', name: 'Spring Season', owner_id: 'p1', owner_name: 'Owner',
