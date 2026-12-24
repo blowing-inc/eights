@@ -181,7 +181,10 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
       if (!rd?.arena) return
 
       // Fetch parent from DB for accurate lineage (snapshot doesn't carry root_id/generation)
-      const parentRow = await getArena(rd.arena.id)
+      const parentRow = await getArena(rd.arena.id, { throwOnError: true }).catch(error => {
+        console.error('Could not read the parent of a new arena', error)
+        throw new Error('Could not load the lineage, so nothing was saved. Try again.')
+      })
 
       const newId = uid()
       const hostPlayer = r.players.find(p => p.id === r.host)
