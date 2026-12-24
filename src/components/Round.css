@@ -118,6 +118,7 @@
   border: 0;
 }
 .matchup-vote { display: flex; align-items: flex-start; cursor: pointer; }
+.matchup-vote > span { flex: 1; min-width: 0; }
 .matchup-vote:disabled { opacity: 1; }
 /* The one Vote button reaches over everything above the bar. */
 .matchup-vote::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: var(--border-radius-lg); }
@@ -199,6 +200,8 @@ button.matchup-change:hover { border-color: currentColor; }
 .matchup-details[hidden] { display: none; }
 .matchup-bio { font-size: var(--text-md); line-height: 1.45; white-space: pre-line; color: var(--color-text-primary); }
 [data-open=true] .matchup-bio { cursor: auto; }
+/* Also how useCardMotion reads the closed card while the open one is laid out. */
+[data-open=false] :is(.matchup-details, .matchup-art[data-appears]), [data-open=true] :is(.matchup-when, .matchup-marks:not(:has(.matchup-result))) { display: none; }
 [data-open=false] .matchup-bio { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; font-size: var(--text-sm); line-height: 20px; white-space: normal; color: var(--color-text-secondary); }
 .matchup-bio + .matchup-details { margin-top: 10px; }
 .matchup-quiet { color: var(--color-text-tertiary); }
@@ -258,6 +261,29 @@ button.matchup-change:hover { border-color: currentColor; }
   .matchup-owner:not(:has(> div)) { display: flex; }
   .matchup-owner-name { display: flex; }
 }
+
+/* A moving card. useCardMotion runs --open from 0 to 1 and removes all of this at rest.
+   The card is laid out open throughout, at a height between the two, with its bar on the
+   bottom edge. Each [data-moves] part is drawn from where the closed card had it: --x and
+   --y away, --scale of its size and with --cut hidden from its end. Every scale is even,
+   so nothing stretches. Without @property the card snaps to the same result. */
+@property --open { syntax: "<number>"; inherits: true; initial-value: 0; }
+.matchup-card[data-moving] {
+  --left: calc(1 - var(--open));
+  height: calc(var(--closed) + var(--open) * (var(--natural) - var(--closed)));
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.matchup-card[data-moving] .matchup-head { min-height: 0; }
+.matchup-card[data-moving] .matchup-head-row { min-height: 0; overflow: clip; }
+.matchup-card[data-moving] .matchup-pickers { flex: none; }
+.matchup-card[data-moving] [data-moves] {
+  transform: translate(calc(var(--left) * var(--x)), calc(var(--left) * var(--y))) scale(calc(1 - var(--left) * (1 - var(--scale))));
+  transform-origin: 0 0;
+}
+.matchup-card[data-moving] .matchup-bio { clip-path: inset(0 0 calc(var(--left) * var(--cut))); }
+/* This text and picture have no place on the closed card, so they appear once there is room. */
+.matchup-card[data-moving] :is(.matchup-details, .matchup-art[data-appears]) { opacity: clamp(0, 2 * var(--open) - 0.4, 1); }
+.matchup-card[data-moving] .icon-chevron { transform: rotate(calc(var(--open) * 180deg)); }
 
 /* Arena and context */
 .arena-panel { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }

@@ -38,6 +38,16 @@ You can type your PIN or use the keypad. Backspace removes a digit. During a mat
 
 In round chat, press Enter or use the send arrow. If a message is unconfirmed, check the chat for a copy before retrying. Unsent text stays in the open round until you leave or the round changes.
 
+### Motion
+
+Open the account menu at the top of any screen to choose how much moves.
+
+- **Full** opens and closes combatant cards smoothly and scrolls the ticker on Home.
+- **Reduced** opens a card at once with a brief fade. The ticker stays still.
+- **Off** stops all of it.
+
+Until you choose, Eights follows your device's reduced-motion setting. **Reset** goes back to that. Your choice stays on that device, whether or not you are logged in. It changes nothing for anyone else at the table.
+
 ### Returning to a game
 
 Refresh reopens the current screen in the same tab. If your seat is still active, you return to the current phase. Back leaves the screen without giving up your seat. Cancel a discard warning to keep editing. Only confirmed saves can be relied on after reload.

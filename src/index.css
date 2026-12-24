@@ -136,11 +136,6 @@ button:disabled {
   cursor: not-allowed !important;
   opacity: 0.55;
 }
-@media (prefers-reduced-motion: reduce) {
-  .ticker-window { overflow-x: auto !important; }
-  .home-ticker { animation: none !important; }
-  .home-ticker [aria-hidden] { display: none; }
-}
 
 .pin-key:active {
   transform: scale(.95);
@@ -196,6 +191,70 @@ html { scroll-padding-top: var(--header-height); }
   z-index: 999;
 }
 .account-menu > button { display: block; }
+.motion-setting {
+  min-width: 0;
+  padding: 0 14px var(--space-3);
+  margin-bottom: var(--space-1);
+  border: 0;
+  border-bottom: 1px solid var(--color-border-tertiary);
+}
+.motion-setting legend {
+  padding: var(--space-2) 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.motion-setting p {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+.motion-source { position: relative; margin-top: var(--space-2); padding-right: 40px; }
+/* A full-size target that takes no room, so choosing never moves what is below. */
+.motion-source button { position: absolute; top: 50%; right: -8px; translate: 0 -50%; min-height: 40px; padding: 0 8px; font-size: var(--text-xs); line-height: inherit; color: var(--color-text-secondary); text-decoration: underline; background: none; border: 0; cursor: pointer; }
+/* Motion is off: nothing fades or shrinks under a finger either. */
+html[data-still] :is(*, ::before, ::after) { transition: none !important; }
+html[data-still] .pin-key:active { transform: none; }
+.motion-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--border-radius-md);
+}
+.motion-choice {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--control-height);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+.motion-choice + .motion-choice { border-left: 1px solid var(--color-border-secondary); }
+.motion-choice:first-child { border-radius: calc(var(--border-radius-md) - 1px) 0 0 calc(var(--border-radius-md) - 1px); }
+.motion-choice:last-child { border-radius: 0 calc(var(--border-radius-md) - 1px) calc(var(--border-radius-md) - 1px) 0; }
+.motion-choice:has(:checked) {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+/* Forced colors drop the background, which is the only strong mark. */
+@media (forced-colors: active) {
+  .motion-choice:has(:checked) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
+/* The radio fills its segment unseen, so the segment shows its focus ring. */
+.motion-choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.motion-choice:has(:focus-visible) {
+  z-index: 1;
+  outline: 3px solid var(--color-text-primary);
+  outline-offset: 2px;
+}
 @media (max-width: 720px) {
   .page-header { grid-template-columns: auto minmax(0, 1fr); }
   .ticker-window { grid-area: 2 / 1 / 3 / -1; }

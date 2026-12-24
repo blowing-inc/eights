@@ -12,6 +12,7 @@ import PortraitEditor from './components/PortraitSheet.jsx'
 import PortraitQueue from './components/PortraitQueue.jsx'
 import { PageHeader } from './components/PageHeader.jsx'
 import Screen from './components/Screen.jsx'
+import MotionSetting from './components/MotionSetting.jsx'
 import { deferred } from './components/DeferredPart.jsx'
 import RoomAuthority from './components/RoomAuthority.jsx'
 import { revealedHistory, transformationRecord } from './revealedHistory.js'
@@ -94,7 +95,8 @@ function UserPill({ currentUser, isGuest, effectiveName, onLogout, onLogin }) {
         {label}
       </button>
       {open && (
-        <div style={{ position: 'absolute', right: 0, top: 'calc(100% + 4px)', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '4px 0', minWidth: 148, boxShadow: '0 4px 16px rgba(0,0,0,0.18)' }}>
+        <div style={{ position: 'absolute', right: 0, top: 'calc(100% + 4px)', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', padding: '4px 0', width: 240, boxShadow: '0 4px 16px rgba(0,0,0,0.18)' }}>
+          <MotionSetting />
           {isGuest ? (
             <button onClick={onLogin} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 14px', fontSize: 13, background: 'transparent', border: 'none', color: 'var(--color-text-primary)', cursor: 'pointer' }}>
               Log in / Register

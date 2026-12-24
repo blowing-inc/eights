@@ -4,6 +4,7 @@ import Pill from './Pill.jsx'
 import Portrait from './Portrait.jsx'
 import { ChevronDown, Image as PictureIcon } from 'lucide-react'
 import { getEphemeralBadges, tallyReactions } from '../gameLogic.js'
+import { useCardMotion, useReadyMotion } from '../hooks/useCardMotion.js'
 import { combatantResult, matchupColumns, portraitTreatment } from '../matchup.js'
 import { usePortraits } from '../portraitStore.js'
 
@@ -19,7 +20,10 @@ const BADGES = {
 // button that opens the card, so neither can cast a vote. Without a vote, the same area
 // opens the card. An open card is the closed one grown: the same picture, larger.
 function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open, onToggle, owner, anonymous, pickers, votesHidden,
-  isResolved, picked, voteDisabled, onVote, reactions, playerId, onReact, onRecord, onEdit, onDraw, groups, onViewPlayer }) {
+  isResolved, picked, voteDisabled, onVote, reactions, playerId, onReact, onRecord, onEdit, onDraw, groups, onViewPlayer, motion }) {
+  const { cardRef, detailsRef, isClosing } = useCardMotion(open, motion)
+  // A closing card is laid out as open until it is out of sight.
+  const isShown = open || isClosing
   const detailsId = useId()
   const tally = tallyReactions(reactions, c.id)
   const mine = reactions?.[playerId]?.[c.id]
@@ -32,25 +36,25 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
 
   const hasDrawing = treatment === 'some' && !open && image
   // Too small a picture to label. An open card labels the large one.
-  const when = treatment === 'all' && !open && image?.label
-  const isPictured = treatment === 'all' || (open && image)
-  return <li className="matchup-card" data-open={open} data-picked={picked} data-result={result?.tone}>
+  const when = treatment === 'all' && image?.label
+  const isPictured = treatment === 'all' || (isShown && image)
+  return <li ref={cardRef} className="matchup-card" data-open={isShown} data-picked={picked} data-result={result?.tone}>
     {picked && <span className="matchup-pick" aria-hidden="true">✓ Your pick</span>}
     <div className="matchup-head" onClick={onVote ? undefined : onToggle}>
       <div className="matchup-head-row">
-        {isPictured && <div className="matchup-art"><Portrait name={c.name} image={open ? image : image && { src: image.src }} alt={open ? 'Portrait of ' + c.name : ''} size="100%" /></div>}
+        {isPictured && <div className="matchup-art" data-moves data-appears={treatment !== 'all' || undefined}><Portrait name={c.name} image={isShown ? image : image && { src: image.src }} alt={isShown ? 'Portrait of ' + c.name : ''} size="100%" /></div>}
         <div className="matchup-title">
           {/* Named here, or the heading would read as the button's "Vote for". */}
           <h3 aria-label={c.name}>{onVote ? <button type="button" className="matchup-name matchup-vote" aria-pressed={picked} disabled={voteDisabled} onClick={onVote}
-            aria-label={(picked ? 'Your pick: ' : 'Vote for ') + c.name}>{c.name}</button> : <span className="matchup-name">{c.name}</span>}</h3>
-          {(result || when) && <div className="matchup-marks">
+            aria-label={(picked ? 'Your pick: ' : 'Vote for ') + c.name}><span data-moves>{c.name}</span></button> : <span className="matchup-name" data-moves>{c.name}</span>}</h3>
+          {(result || when) && <div className="matchup-marks" data-moves>
             {result && <strong className="matchup-result">{result.label}</strong>}
             {when && <span className="matchup-when"><PictureIcon /> {when}</span>}
           </div>}
           {/* One element in both states: a closed card shows how it starts, an open one all of it. */}
-          {c.bio && <p className="matchup-bio" onClick={open ? event => event.stopPropagation() : undefined}>{c.bio}</p>}
+          {c.bio && <p className="matchup-bio" data-moves onClick={open ? event => event.stopPropagation() : undefined}>{c.bio}</p>}
           {/* Only a card that opens with a tap stops one here, so its text can be selected. */}
-          <div className="matchup-details" id={detailsId} hidden={!open} onClick={event => event.stopPropagation()}>{open && <>
+          <div ref={detailsRef} className="matchup-details" id={detailsId} hidden={!isShown} inert={isClosing} onClick={event => event.stopPropagation()}>{isShown && <>
             {!c.bio && <p className="matchup-quiet">No bio yet.</p>}
             {/* The bar drops a name that does not fit. Without a profile to tap, this is where to read it. */}
             {by && !hasProfile && <p>by {by} {owner?.isBot && <Pill>bot</Pill>}</p>}
@@ -107,9 +111,10 @@ export default function MatchupGrid({ combatants, players, playerId, anonymous, 
   const [openIds, setOpenIds] = useState(startOpen)
   const images = usePortraits(combatants.map(c => c.id), round)
   const treatment = portraitTreatment(images)
+  const motion = useReadyMotion()
   const { phone, wide } = matchupColumns(combatants.length)
 
-  return <ul className="matchup" data-portraits={treatment} data-phone={phone} data-wide={wide}>
+  return <ul className="matchup" data-portraits={treatment} data-phone={phone} data-wide={wide} data-motion={motion}>
     {combatants.map((c, i) => <MatchupCard key={c.id} combatant={c} image={images[i]} treatment={treatment}
       open={openIds.includes(c.id)} result={round && combatantResult(round, c.id)} onShowForm={onRecord}
       onToggle={() => setOpenIds(ids => ids.includes(c.id) ? ids.filter(id => id !== c.id) : [...ids, c.id])}
@@ -119,6 +124,6 @@ export default function MatchupGrid({ combatants, players, playerId, anonymous, 
       reactions={reactions} playerId={playerId} onReact={onReact && (emoji => onReact(c.id, emoji))}
       onRecord={onRecord && (() => onRecord(c))} onEdit={canEdit?.(c) ? () => onEdit(c) : undefined}
       onDraw={onDraw && playerId && c.ownerId === playerId ? () => onDraw(c) : undefined}
-      groups={groups[c.id]} onViewPlayer={onViewPlayer} />)}
+      groups={groups[c.id]} onViewPlayer={onViewPlayer} motion={motion} />)}
   </ul>
 }

@@ -29,6 +29,7 @@ export default defineConfig({
         'src/gameLogic.js',
         'src/lineage.js',
         'src/matchup.js',
+        'src/motionPreference.js',
         'src/narrative.js',
         'src/portraits.js',
         'src/portraitSave.js',
