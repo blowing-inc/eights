@@ -324,6 +324,19 @@ export function canForceStart(isHost, readyCount, totalRealPlayers) {
 
 // ─── Round logic ──────────────────────────────────────────────────────────────
 
+/** Whether the room is still voting on this round. False once it has a result or the table has moved on. */
+export function isRoundOpen(room, roundId) {
+  const round = room?.rounds?.[room.currentRound - 1]
+  return Boolean(round) && round.id === roundId && !round.winner && !round.draw && ['voting', 'vote'].includes(room.phase)
+}
+
+/** Returns the room with `change` applied to this round, or null if the round is no longer open. */
+export function changeOpenRound(room, roundId, change) {
+  if (!isRoundOpen(room, roundId)) return null
+  const idx = room.currentRound - 1
+  return { ...room, rounds: room.rounds.map((round, i) => i === idx ? change(round) : round) }
+}
+
 /**
  * Whether the host can undo the last round.
  * Requires: is host, at least one round has been played, and that round is resolved (winner or draw).

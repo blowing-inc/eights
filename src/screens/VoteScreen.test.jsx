@@ -5,6 +5,9 @@ import VoteScreen from './VoteScreen.jsx'
 vi.mock('../supabase.js', () => ({
   sget: vi.fn(),
   sset: vi.fn(),
+  updateRoom: vi.fn(),
+  pickRound: vi.fn(),
+  saveRoomVariant: vi.fn(),
   incrementCombatantStats: vi.fn(),
   subscribeToRoom: vi.fn(() => () => {}),
   createVariantCombatant: vi.fn(),

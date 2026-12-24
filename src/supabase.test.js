@@ -5,7 +5,7 @@ vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({ rpc, from, functions: { invoke } }),
 }))
 
-import { adminExportData, getCombatantGroupIds, sset } from './supabase.js'
+import { adminExportData, getCombatantGroupIds, sset, updateRoom } from './supabase.js'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -32,6 +32,58 @@ describe('room saving', () => {
     rpc.mockResolvedValue({ error: failure })
     await expect(sset('room:ABC', { id: 'ABC' })).rejects.toBe(failure)
     expect(dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'eights:room-save-failed' }))
+  })
+})
+
+describe('changing a room that others are changing', () => {
+  const clash = { data: null, error: { code: '40001', message: 'Room changed since it was loaded' } }
+  const reads = (...rooms) => {
+    for (const data of rooms) from.mockReturnValueOnce({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { data }, error: null }) }) }) })
+  }
+  const say = text => room => ({ ...room, chat: [...room.chat, text] })
+  const listen = () => {
+    const dispatchEvent = vi.fn()
+    vi.stubGlobal('window', { dispatchEvent })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    return dispatchEvent
+  }
+
+  it('applies the change on top of what someone else saved first, without an alarm', async () => {
+    const alarm = listen()
+    reads({ _revision: 1, chat: [] }, { _revision: 2, chat: ['theirs'] })
+    rpc.mockResolvedValueOnce(clash).mockResolvedValueOnce({ data: 3, error: null })
+    await expect(updateRoom('ABC', say('mine'))).resolves.toEqual({ _revision: 3, chat: ['theirs', 'mine'] })
+    expect(rpc.mock.calls.map(([, body]) => body.p_expected_revision)).toEqual([1, 2])
+    expect(alarm).not.toHaveBeenCalled()
+  })
+
+  it('stops without saving when the change no longer applies', async () => {
+    const alarm = listen()
+    reads({ _revision: 1, chat: [] }, { _revision: 2, chat: [], over: true })
+    rpc.mockResolvedValueOnce(clash)
+    await expect(updateRoom('ABC', room => room.over ? null : say('mine')(room))).resolves.toBeNull()
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(alarm).not.toHaveBeenCalled()
+  })
+
+  it('never sends again when the save may have gone through', async () => {
+    const alarm = listen()
+    const lost = new TypeError('Failed to fetch')
+    reads({ _revision: 1, chat: [] })
+    rpc.mockResolvedValueOnce({ data: null, error: lost })
+    await expect(updateRoom('ABC', say('mine'))).rejects.toBe(lost)
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(alarm).toHaveBeenCalledTimes(1)
+  })
+
+  it('raises one alarm when it gives up', async () => {
+    const alarm = listen()
+    reads(...Array.from({ length: 8 }, (_, i) => ({ _revision: i, chat: [] })))
+    rpc.mockResolvedValue(clash)
+    await expect(updateRoom('ABC', say('mine'))).rejects.toBe(clash.error)
+    expect(rpc).toHaveBeenCalledTimes(8)
+    expect(alarm).toHaveBeenCalledTimes(1)
   })
 })
 

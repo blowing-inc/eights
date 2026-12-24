@@ -11,7 +11,7 @@ import {
   slotMatchesPrevWinner, areAllPrevWinnersPlaced, getUnplacedWinners,
   buildCombatantFromDraft, prepareDraftLock, findConflictingDraftSlots, isDraftComplete,
   getReadyPlayerCount, canForceStart,
-  canUndoLastRound, canEditCombatant,
+  canUndoLastRound, canEditCombatant, changeOpenRound,
   extractPreviousWinners,
   normalizeRoomSettings,
   resolveTone,
@@ -962,6 +962,30 @@ describe('canForceStart', () => {
 
   it('returns false when nobody is ready', () => {
     expect(canForceStart(true, 0, 3)).toBe(false)
+  })
+})
+
+// --- changeOpenRound ----------------------------------------------------------
+
+describe('changeOpenRound', () => {
+  const open = { phase: 'voting', currentRound: 2, rounds: [{ id: 'r1', winner: { id: 'c1' } }, { id: 'r2', winner: null, chat: ['hi'] }] }
+  const mark = round => ({ ...round, marked: true })
+
+  it('changes only the round on the table and leaves the given room alone', () => {
+    const before = structuredClone(open)
+    expect(changeOpenRound(open, 'r2', mark)).toEqual({ ...open, rounds: [open.rounds[0], { ...open.rounds[1], marked: true }] })
+    expect(open).toEqual(before)
+  })
+
+  it.each([
+    ['the table moved on to another round', open, 'r1'],
+    ['the round has a winner', { ...open, rounds: [open.rounds[0], { id: 'r2', winner: { id: 'c1' } }] }, 'r2'],
+    ['the round was drawn', { ...open, rounds: [open.rounds[0], { id: 'r2', draw: { combatantIds: [] } }] }, 'r2'],
+    ['the game left the vote', { ...open, phase: 'ended' }, 'r2'],
+    ['the round was undone', { ...open, currentRound: 0, rounds: [] }, 'r2'],
+    ['the room is missing', null, 'r2'],
+  ])('returns null when %s', (_, room, id) => {
+    expect(changeOpenRound(room, id, mark)).toBeNull()
   })
 })
 

@@ -12,9 +12,9 @@ import ArenaPanel from '../components/ArenaPanel.jsx'
 import { ChatCard, RoundEvents, RoundHeading, RoundLayout } from '../components/RoundLayout.jsx'
 import OwnCombatants from '../components/OwnCombatants.jsx'
 import { useArenaReaction, useCombatantGroups } from '../hooks/useRoundTable.js'
-import { sget, sset, pickRound, saveRoomVariant, subscribeToRoom, checkCombatantNameExists, getCombatant, trackRoomPresence } from '../supabase.js'
+import { sget, sset, updateRoom, pickRound, saveRoomVariant, subscribeToRoom, checkCombatantNameExists, getCombatant, trackRoomPresence } from '../supabase.js'
 import ContextStrip from '../components/ContextStrip.jsx'
-import { uid, canEditCombatant, simulateGameToEnd, applyWinner, applyDraw, applyMerge, toggleReaction, normalizeRoomSettings, buildEvolutionRound, resolveAllAdvanceSelection, totalRoundsFor } from '../gameLogic.js'
+import { uid, canEditCombatant, simulateGameToEnd, applyWinner, applyDraw, applyMerge, toggleReaction, isRoundOpen, changeOpenRound, normalizeRoomSettings, buildEvolutionRound, resolveAllAdvanceSelection, totalRoundsFor } from '../gameLogic.js'
 import { civilWars, sprungTrap, votingStatus } from '../matchup.js'
 
 export default function VoteScreen({ room, review, showSheet, playerId, setRoom, isAssistant, onResult, onViewPlayer, onHome, isGuest, onLogin, onDraw, manageRef }) {
@@ -76,8 +76,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
   async function loadMatchup() {
     const fresh = await sget('room:' + room.id)
-    const current = fresh?.rounds[fresh.currentRound - 1]
-    if (!current || current.id !== round.id || current.winner || current.draw || !['voting', 'vote'].includes(fresh.phase)) {
+    if (!isRoundOpen(fresh, round.id)) {
       setPickError('Could not confirm this matchup is still open. Reload before trying again.')
       return null
     }
@@ -85,14 +84,15 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
   }
 
   async function castReaction(combatantId, emoji) {
-    const r = await loadMatchup()
-    if (!r) return
-    const rd = { ...r.rounds[r.currentRound - 1] }
-    rd.playerReactions = toggleReaction(rd.playerReactions, playerId, combatantId, emoji)
-    const rounds = [...r.rounds]; rounds[r.currentRound - 1] = rd
-    const updated = { ...r, rounds }
-    await sset('room:' + r.id, updated)
-    setRoom(updated)
+    try {
+      const updated = await updateRoom(room.id, r => changeOpenRound(r, round.id, rd => ({
+        ...rd, playerReactions: toggleReaction(rd.playerReactions, playerId, combatantId, emoji),
+      })))
+      if (updated) setRoom(updated)
+      else setPickError('This matchup is closed, so your reaction was not saved.')
+    } catch {
+      setPickError('Your reaction was not saved. Check your connection and try again.')
+    }
   }
 
   async function castPick(combatantId) {
@@ -390,16 +390,11 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
   }
 
   async function sendChat(text) {
-    const r = await loadMatchup()
-    if (!r) return
-    const rd = { ...r.rounds[r.currentRound - 1] }
-    const sender = r.players.find(p => p.id === playerId)
-    rd.chat = [...(rd.chat || []), { playerId, playerName: sender?.name || '?', text, ts: Date.now() }]
-    const rounds = [...r.rounds]; rounds[r.currentRound - 1] = rd
-    const updated = { ...r, rounds }
-    await sset('room:' + r.id, updated)
-    setRoom(updated)
-    return true
+    const sender = room.players.find(p => p.id === playerId)
+    const message = { playerId, playerName: sender?.name || '?', text, ts: Date.now() }
+    const updated = await updateRoom(room.id, r => changeOpenRound(r, round.id, rd => ({ ...rd, chat: [...(rd.chat || []), message] })))
+    if (updated) setRoom(updated)
+    return Boolean(updated)
   }
 
   // ── Derived values ────────────────────────────────────────────────────────

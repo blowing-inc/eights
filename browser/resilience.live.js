@@ -6,6 +6,7 @@ const pulse = '**/rest/v1/rpc/eights_room_heartbeat'
 const claim = page => button(page, 'Assist absent host')
 const notice = page => page.getByText(/temporarily acting for/)
 const transfer = page => button(page, 'Transfer game host')
+const alarm = page => page.getByText(/Could not confirm the save/)
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -217,6 +218,7 @@ test('a helper starts the lobby and concurrent draft locks recover without exclu
   await expect(helper.getByText(/Draft restored/)).toBeVisible()
   await expect(notice(helper)).toBeVisible()
   // Send two locks against the same revision, independent of network timing.
+  // One is refused, and that player's page saves again on top of the other's without asking.
   const release = Promise.withResolvers()
   const lock = page => button(page, /Lock in my 3/)
   const responses = players.map(page => page.waitForResponse(save))
@@ -236,14 +238,8 @@ test('a helper starts the lobby and concurrent draft locks recover without exclu
   }
   const results = await Promise.all(responses)
   expect(results.filter(r => r.ok())).toHaveLength(1)
-  const retry = players[results.findIndex(r => !r.ok())]
-  await expect(retry.getByText(/Could not confirm your roster lock/)).toBeVisible()
-  await button(retry, 'Dismiss').click()
-  const retried = retry.waitForResponse(save)
-  await lock(retry).click()
-  const result = await retried
-  expect(result.ok(), await result.text()).toBe(true)
   for (const page of players) await expect(text(page, 'Draft submitted!')).toBeVisible()
+  for (const page of players) await expect(alarm(page)).toHaveCount(0)
   await expect(button(helper, /Start with 2/)).toHaveCount(0)
   const room = await read()
   expect(room.phase).toBe('draft')
@@ -252,6 +248,61 @@ test('a helper starts the lobby and concurrent draft locks recover without exclu
     const { name, id } = table.actor(page)
     expect(room.combatants[id].map(c => c.name)).toEqual([1, 2, 3].map(i => name + ' Bird ' + i))
   }
+})
+
+test('everyone joins, drafts, locks, chats and reacts at the same moment', async ({ table }) => {
+  const host = await table.seat({ username: 'Odette' })
+  const guests = await Promise.all(['Bram', 'Cass', 'Dov'].map(guestName => table.seat({ guestName, phone: true })))
+  const pages = [host, ...guests]
+  const { enter, read } = await seed(table, 'RUSH', [host], 'lobby', { settings: { rosterSize: 3 } })
+  // Holds everyone's save until all of them are on the way, so all but one are refused.
+  async function together(group, act) {
+    const release = Promise.withResolvers()
+    const replies = group.map(page => page.waitForResponse(save))
+    try {
+      await Promise.all(group.map(async page => {
+        await page.route(save, async route => {
+          await release.promise
+          await route.continue()
+        }, { times: 1 })
+        const sent = page.waitForRequest(save)
+        await act(page)
+        await sent
+      }))
+    } finally {
+      release.resolve()
+    }
+    expect((await Promise.all(replies)).filter(reply => reply.ok())).toHaveLength(1)
+  }
+  const id = page => table.actor(page).id
+  const names = page => ['Newt', 'Lynx', 'Crow'].map(animal => table.actor(page).name + ' ' + animal)
+
+  await together(guests, enter)
+  await expect.poll(async () => (await read()).players.map(p => p.id).sort()).toEqual(pages.map(id).sort())
+  await button(host, /Start game/).click()
+
+  await together(pages, async page => {
+    for (const [i, name] of names(page).entries()) await page.getByPlaceholder('Combatant ' + (i + 1)).fill(name)
+  })
+  for (const page of pages) await expect(page.getByText(/Draft saved/)).toBeVisible()
+  const { drafts } = await read()
+  for (const page of pages) expect(drafts[id(page)].names).toEqual(names(page))
+
+  await together(pages, page => button(page, /Lock in my 3/).click())
+  await button(host, /Begin Round 1/).click()
+  const { combatants } = await read()
+  for (const page of pages) expect(combatants[id(page)].map(c => c.name)).toEqual(names(page))
+
+  await together(pages, async page => {
+    await page.getByLabel('Round message', { exact: true }).fill('Vote for ' + names(page)[0])
+    await button(page, 'Send message').click()
+  })
+  await expect.poll(async () => (await read()).rounds[0].chat.map(m => m.text).sort())
+    .toEqual(pages.map(page => 'Vote for ' + names(page)[0]).sort())
+
+  await together(pages, page => button(page, /love for Odette Newt/).click())
+  await expect.poll(async () => Object.keys((await read()).rounds[0].playerReactions).sort()).toEqual(pages.map(id).sort())
+  for (const page of pages) await expect(alarm(page)).toHaveCount(0)
 })
 
 test('a failed chat send keeps the message and keyboard voting survives checking a record', async ({ table }) => {

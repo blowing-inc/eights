@@ -85,11 +85,36 @@ export async function sset(key, val, { quietOnCodes } = {}) {
     if (error) throw error
     val._revision = revision
   } catch (error) {
-    console.error('sset error', error)
+    if (!quietOnCodes?.includes(error?.code)) console.error('sset error', error)
     if (typeof window !== 'undefined' && !quietOnCodes?.includes(error?.code)) {
       window.dispatchEvent(new Event('eights:room-save-failed'))
     }
     throw error
+  }
+}
+
+const ROOM_CHANGED = '40001'
+const SAVE_ATTEMPTS = 8
+
+// Saves one person's change to a room that others are changing too. When someone else saved
+// first, this reads the room again and applies the change to what is there now.
+// `change` gets the latest room and returns the next one, or null when it no longer applies.
+// Resolves to the saved room, or null if nothing was saved. Rejects when the room could not be
+// read or saved. Only use it for changes that still make sense on top of anyone else's.
+export async function updateRoom(id, change, { quietOnCodes = [] } = {}) {
+  for (let attempt = 1; ; attempt++) {
+    const room = await sget('room:' + id, { throwOnError: true })
+    const next = room && await change(room)
+    if (!next) return null
+    const isLast = attempt === SAVE_ATTEMPTS
+    try {
+      await sset('room:' + id, next, { quietOnCodes: isLast ? quietOnCodes : [...quietOnCodes, ROOM_CHANGED] })
+      return next
+    } catch (error) {
+      if (isLast || error?.code !== ROOM_CHANGED) throw error
+    }
+    // Random waits keep the same people from meeting again.
+    await new Promise(resolve => setTimeout(resolve, Math.random() * 150 * attempt))
   }
 }
 
