@@ -18,7 +18,7 @@ export default defineConfig({
   testMatch: perf ? '**/*.perf.js' : stack ? storage ? '**/*.storage.js' : '**/*.live.js' : visual || a11y ? '**/*.visual.js' : '**/*.pw.js',
   // The portrait editor alone is a third of the browser suite, so its tests spread over the workers too.
   fullyParallel: !stack && !perf,
-  workers: a11y ? 2 : visual ? 3 : stack ? 2 : Math.min(4, availableParallelism()),
+  workers: stack || perf ? 2 : Math.min(4, availableParallelism()),
   timeout: stack ? 210_000 : 30_000,
   snapshotPathTemplate: '{testDir}/baselines/{projectName}/{arg}{ext}',
   updateSnapshots: 'none',
