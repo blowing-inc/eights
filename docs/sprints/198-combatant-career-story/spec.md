@@ -12,7 +12,7 @@ Spec for [#198](https://github.com/blowing-inc/eights/issues/198). The issue hol
 **What counts**
 - Results come from `roundResultFor`. A null result, such as being left out of a merge, neither extends nor ends a run.
 - Skip dev games and unpublished brackets, exactly as `computeCombatantRivalries` does. Share that rule instead of copying it.
-- A run belongs to one form, like the totals on the page. **For the owner to confirm.**
+- A run belongs to one form, like the totals on the page. The owner chose this.
 
 **Order**
 - Rounds in one game stay in round order. Correcting an early bracket round gives it a new resolve time, which must not move it after the rounds that followed.

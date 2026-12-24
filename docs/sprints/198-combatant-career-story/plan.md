@@ -2,7 +2,7 @@
 
 **Level 2** in `docs/testing.md`: new behavior on one page, from data already read. No schema, dependency or saved data.
 
-**Base:** `main`. The open UI pass, PR 192, also changes `GlobalCombatantDetail.jsx`. This branch changes only its import, its one record read and one line of markup, so whichever merges second has a small conflict.
+**Base:** `181-merger-reveal`, PR 194, the top of the open stack. The owner asked for stacked PRs. The work below it is reviewed in its own PRs.
 
 ## 1. Work out the story
 
