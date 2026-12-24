@@ -16,6 +16,8 @@
 - **The Home ticker follows the setting.** Otherwise Off would leave the app's only loop running, and a chosen Full would disagree with it. The owner can drop this at the PR.
 - **Review and history cards animate when tapped.** The rule against replaying old rounds is about results, and a tap is new.
 
+- **Rebuilt on the #195 card (2026-12-23).** The closed picture and bio are now the open ones, so they grow in place. The first version faded in a second copy. Text scales evenly and only while moving.
+
 ## Questions for the owner
 
 None block this stage. Placement and the feel of the card are reviewed in the PR.
