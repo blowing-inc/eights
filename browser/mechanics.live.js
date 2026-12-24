@@ -94,9 +94,10 @@ test('partial draw, undo, all advance and a three-parent merge survive publicati
 })
 
 async function delegateMerge(host, owner) {
-  await draw(host, null, /All advance/)
+  await button(host, /Declare draw/).click()
+  await button(host, /All advance/).click()
   await button(host, /^Merge/).click()
-  await button(host, new RegExp('^(✓ )?' + owner)).click()
+  await button(host, new RegExp('^(✓ )?' + owner + ' [(]')).click()
   await button(host, /Next/).click()
   await button(host, 'Let ' + owner + ' write it').click()
 }
@@ -104,7 +105,8 @@ async function delegateMerge(host, owner) {
 async function transferTo(host, name) {
   await button(host, 'Transfer game host').click()
   await host.getByLabel('New game host').selectOption({ label: name })
-  await button(host, 'Transfer').click()
+  host.once('dialog', dialog => dialog.accept())
+  await host.getByRole('button', { name: 'Transfer', exact: true }).click()
 }
 
 test('a player asked to name a merge can write it, or skip it, after becoming the host', async ({ table }) => {

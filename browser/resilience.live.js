@@ -254,7 +254,12 @@ test('everyone joins, drafts, locks, chats and reacts at the same moment', async
   const host = await table.seat({ username: 'Odette' })
   const guests = await Promise.all(['Bram', 'Cass', 'Dov'].map(guestName => table.seat({ guestName, phone: true })))
   const pages = [host, ...guests]
-  const { enter, read } = await seed(table, 'RUSH', [host], 'lobby', { settings: { rosterSize: 3 } })
+  // An idle Realtime server says a channel is ready about two seconds before it sends changes.
+  // This test is about saves, so it starts once the changes are flowing.
+  const live = guests[0].waitForEvent('websocket', socket => socket.url().includes('/realtime/')).then(socket =>
+    socket.waitForEvent('framereceived', frame => String(frame.payload).includes('Subscribed to PostgreSQL')))
+  const { read } = await seed(table, 'RUSH', [host, guests[0]], 'lobby')
+  await live
   // Holds everyone's save until all of them are on the way, so all but one are refused.
   async function together(group, act) {
     const release = Promise.withResolvers()
@@ -277,9 +282,15 @@ test('everyone joins, drafts, locks, chats and reacts at the same moment', async
   const id = page => table.actor(page).id
   const names = page => ['Newt', 'Lynx', 'Crow'].map(animal => table.actor(page).name + ' ' + animal)
 
-  await together(guests, enter)
+  await together(guests.slice(1), async page => {
+    await page.goto('/?join=RUSH')
+    await page.getByPlaceholder('Enter your name').fill(table.actor(page).name)
+    await button(page, 'Join room').click()
+  })
   await expect.poll(async () => (await read()).players.map(p => p.id).sort()).toEqual(pages.map(id).sort())
   await button(host, /Start game/).click()
+  // The host's own start must land before the next saves are held.
+  for (const page of pages) await expect(page.getByPlaceholder('Combatant 1')).toBeVisible()
 
   await together(pages, async page => {
     for (const [i, name] of names(page).entries()) await page.getByPlaceholder('Combatant ' + (i + 1)).fill(name)
@@ -290,6 +301,7 @@ test('everyone joins, drafts, locks, chats and reacts at the same moment', async
 
   await together(pages, page => button(page, /Lock in my 3/).click())
   await button(host, /Begin Round 1/).click()
+  for (const page of pages) await expect(pick(page, 'Odette Newt')).toBeVisible()
   const { combatants } = await read()
   for (const page of pages) expect(combatants[id(page)].map(c => c.name)).toEqual(names(page))
 
