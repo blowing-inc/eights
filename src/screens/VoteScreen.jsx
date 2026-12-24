@@ -11,6 +11,7 @@ import MatchupGrid from '../components/MatchupGrid.jsx'
 import ArenaPanel from '../components/ArenaPanel.jsx'
 import { ChatCard, RoundEvents, RoundHeading, RoundLayout } from '../components/RoundLayout.jsx'
 import OwnCombatants from '../components/OwnCombatants.jsx'
+import { useOneAtATime } from '../hooks/useOneAtATime.js'
 import { useArenaReaction, useCombatantGroups } from '../hooks/useRoundTable.js'
 import { sget, sset, updateRoom, pickRound, saveRoomVariant, subscribeToRoom, checkCombatantNameExists, getCombatant, trackRoomPresence } from '../supabase.js'
 import ContextStrip from '../components/ContextStrip.jsx'
@@ -107,7 +108,13 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     } finally { setPicking(false) }
   }
 
-  async function confirmWinner(combatantId) {
+  const oneAtATime = useOneAtATime()
+  const confirmWinner = combatantId => oneAtATime(() => saveWinner(combatantId))
+  const confirmDraw = (combatantIds, drawOutcome) => oneAtATime(() => saveDraw(combatantIds, drawOutcome))
+  const pushEvolutionToOwner = (winnerId, ownerId) => oneAtATime(() => requestEvolution(winnerId, ownerId))
+  const pushMergeToOwner = (fromIds, primaryOwnerId) => oneAtATime(() => requestMerge(fromIds, primaryOwnerId))
+
+  async function saveWinner(combatantId) {
     const r = await loadMatchup()
     if (!r) return
 
@@ -132,7 +139,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
   // Push evolution authorship to the combatant's owner.
   // Writes evolutionPending to the round so the owner's subscription fires.
-  async function pushEvolutionToOwner(winnerId, ownerId) {
+  async function requestEvolution(winnerId, ownerId) {
     const r = await loadMatchup()
     if (!r) return
     const rdIdx = r.currentRound - 1
@@ -147,7 +154,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
   // Resolves the round as a draw with the given combatant subset and outcome.
   // combatantIds — which combatants drew (all combatant ids for a full draw).
   // drawOutcome  — 'no_advance' (draws stat) or 'all_advance' (wins stat).
-  async function confirmDraw(combatantIds, drawOutcome) {
+  async function saveDraw(combatantIds, drawOutcome) {
     const r = await loadMatchup()
     if (!r) return
     const rdIdx = r.currentRound - 1
@@ -190,7 +197,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
   }
 
   // Pushes merge naming to the primary owner by writing mergePending to the round.
-  async function pushMergeToOwner(fromIds, primaryOwnerId) {
+  async function requestMerge(fromIds, primaryOwnerId) {
     const r = await loadMatchup()
     if (!r) return
     const rdIdx = r.currentRound - 1

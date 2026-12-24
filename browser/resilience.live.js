@@ -305,6 +305,27 @@ test('everyone joins, drafts, locks, chats and reacts at the same moment', async
   for (const page of pages) await expect(alarm(page)).toHaveCount(0)
 })
 
+test('a double tap on Confirm, Reveal or Undo counts once', async ({ table }) => {
+  const host = await table.seat({ username: 'Tapio' })
+  const { read } = await seed(table, 'TAPS', [host, await table.seat({ guestName: 'Suvi' })], 'voting')
+  let saves = 0
+  host.on('request', request => { if (request.url().endsWith('/eights_save_room_authorized')) saves++ })
+  await pick(host, 'Tapio Owl').click()
+  await button(host, /Confirm .* as winner/).dblclick()
+  await expect(button(host, /Round 2/)).toBeVisible()
+  expect((await read()).combatants[table.actor(host).id][0]).toMatchObject({ wins: 1 })
+  await button(host, /Undo last round/).click()
+  await button(host, 'Yes, undo it').dblclick()
+  await button(host, /Begin Round 1/).dblclick()
+  await pick(host, 'Tapio Owl').click()
+  await button(host, /Confirm .* as winner/).click()
+  await button(host, /Round 2/).dblclick()
+  await expect(pick(host, 'Tapio Fox')).toBeVisible()
+  expect((await read()).rounds).toHaveLength(2)
+  expect(saves).toBe(5)
+  await expect(alarm(host)).toHaveCount(0)
+})
+
 test('a failed chat send keeps the message and keyboard voting survives checking a record', async ({ table }) => {
   const host = await table.seat({ username: 'Hollis' })
   const guest = await table.seat({ guestName: 'Ashby', phone: true })
