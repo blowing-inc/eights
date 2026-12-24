@@ -283,6 +283,51 @@ button.matchup-change:hover { border-color: currentColor; }
 .matchup-card[data-moving] :is(.matchup-details, .matchup-art[data-appears]) { opacity: clamp(0, 2 * var(--open) - 0.4, 1); }
 .matchup-card[data-moving] .icon-chevron { transform: rotate(calc(var(--open) * 180deg)); }
 
+/* A round that has ended. Whoever won or tied stands in front, and the rest sink back
+   behind them, still readable and still able to open. */
+.matchup[data-depth=front] .matchup-card::before { box-shadow: var(--shadow-front); }
+.matchup[data-depth=front]:has(> :only-child) .matchup-name { font-size: var(--text-xl); }
+.matchup[data-depth=back] { width: 94%; margin-inline: auto; }
+.matchup[data-depth=back] .matchup-name { font-size: var(--text-md); font-weight: 600; color: var(--color-text-secondary); }
+.matchup[data-depth=back] .matchup-card::before { background: var(--surface-back); border-color: var(--color-border-tertiary); transition: background .2s; }
+.matchup[data-depth=back] .matchup-card[data-open=true]::before { background: var(--surface-card); }
+.matchup[data-depth=back] .matchup-card[data-open=true] .matchup-name { color: var(--color-text-primary); }
+
+/* Cards move from their top edge. resultReveal.js runs transform and ends at --place. */
+.matchup-card[data-front] { z-index: 1; }
+
+/* One winner in front, the rest turned back at its sides. Every card shares one place
+   and moves from it by --turn and --past, which MatchupGrid sets. */
+.coverflow { --front: 70%; --spread: 40%; --step: 9%; display: grid; gap: var(--space-3); min-width: 0; }
+.matchup[data-coverflow] { --columns: 1; margin: calc(-1 * var(--space-3)) 0 0; padding: var(--space-3) 0 var(--space-5, 20px); overflow-x: clip; perspective: 900px; touch-action: pan-y pinch-zoom; }
+.matchup[data-coverflow] .matchup-card {
+  /* Each is as tall as its own story, so a short winner is not stretched by its neighbors. */
+  grid-area: 1 / 1;
+  align-self: start;
+  width: var(--front);
+  justify-self: center;
+  margin-bottom: 0;
+  transform-origin: 50% 0;
+  --place: translate3d(calc(var(--turn) * var(--spread) + var(--past) * var(--step)), 0, calc(max(var(--turn), -1 * var(--turn)) * -110px + max(var(--past), -1 * var(--past)) * -60px)) rotateY(calc(var(--turn) * -38deg)) scale(1);
+  transform: var(--place);
+}
+.matchup[data-motion=full]:not([data-dragging]) .matchup-card { transition: transform .5s cubic-bezier(.25, 0, .1, 1); }
+.matchup[data-motion=full] :is(.matchup-card::before, .matchup-name) { transition: background-color .5s, color .5s; }
+.matchup[data-dragging] { cursor: grabbing; user-select: none; }
+.matchup[data-coverflow] .matchup-card[data-open=false] { grid-template-rows: auto auto; }
+.matchup[data-coverflow] .matchup-card::before { box-shadow: var(--shadow-front); }
+.matchup-card[data-aside]:not([data-result])::before { background: var(--surface-back); }
+.matchup-card[data-aside] .matchup-name { color: var(--color-text-secondary); }
+/* A card at the side is one target: it comes forward. */
+.matchup-card[data-aside] { cursor: pointer; }
+.matchup-card[data-aside] > *, .matchup-card[data-aside] .matchup-foot * { pointer-events: none; }
+.matchup-card[data-aside] .matchup-expand { pointer-events: auto; }
+.coverflow-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.coverflow-names button { min-height: 36px; padding: 4px 12px; font-size: var(--text-sm); color: var(--color-text-secondary); overflow-wrap: anywhere; background: none; border: 1px solid transparent; border-radius: 99px; cursor: pointer; }
+.coverflow-names button:hover { border-color: var(--color-border-secondary); }
+.coverflow-names button[aria-pressed=true] { color: var(--color-text-primary); font-weight: 600; background: var(--surface-card); border-color: var(--color-border-secondary); }
+@media (min-width: 768px) { .coverflow { --front: 42%; --spread: 78%; --step: 12%; } }
+
 /* Arena and context */
 .arena-panel { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); background: var(--surface-card); border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
 .arena-panel-text { flex: 1 1 100%; min-width: 0; max-width: 72ch; font-size: var(--text-md); line-height: 1.5; color: var(--color-text-secondary); }

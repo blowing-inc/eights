@@ -4,6 +4,8 @@ import { cardOpen, reducedFade } from '../motionPresets.js'
 import { useMotionSetting } from './useMotionSetting.js'
 
 let animate = null
+// Motion once it has downloaded, for effects that start outside a component.
+export const loadedAnimate = () => animate
 const request = onDemand(() => import('../motionEngine.js').then(engine => { animate = engine.animate }))
 
 // Downloads Motion once something on screen could use it. Returns 'full' or
@@ -25,17 +27,26 @@ export function useReadyMotion() {
 const PART_STYLES = ['--x', '--y', '--scale', '--cut']
 const partsOf = card => [...card.querySelectorAll('[data-moves]')]
 
+function drawn(element, card) {
+  const box = element.getBoundingClientRect(), from = card.getBoundingClientRect()
+  return { x: box.left - from.left, y: box.top - from.top, width: box.width, height: box.height }
+}
+// A card turned in depth is drawn smaller than it is laid out. These are whole pixels.
+function laidOut(element, card) {
+  let x = 0, y = 0
+  for (let el = element; el && el !== card; el = el.offsetParent) { x += el.offsetLeft; y += el.offsetTop }
+  return { x, y, width: element.offsetWidth, height: element.offsetHeight }
+}
+
 // The styles in Round.css read where a moving card and its parts stand closed and open.
 // The card is laid out open, so its closed layout is read by switching to it for a moment.
 // Nothing is painted in between.
 function measure(card) {
   const parts = partsOf(card)
+  const place = card.closest('[data-coverflow]') ? laidOut : drawn
   const read = () => {
-    const { left, top } = card.getBoundingClientRect()
-    return { height: card.querySelector('.matchup-foot').getBoundingClientRect().bottom - top, parts: parts.map(part => {
-      const box = part.getBoundingClientRect()
-      return { x: box.left - left, y: box.top - top, width: box.width, height: box.height, font: parseFloat(getComputedStyle(part).fontSize) }
-    }) }
+    const foot = place(card.querySelector('.matchup-foot'), card)
+    return { height: foot.y + foot.height, parts: parts.map(part => ({ ...place(part, card), font: parseFloat(getComputedStyle(part).fontSize) })) }
   }
   const wasMoving = card.hasAttribute('data-moving')
   card.removeAttribute('data-moving')

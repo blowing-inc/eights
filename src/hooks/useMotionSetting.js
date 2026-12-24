@@ -50,6 +50,8 @@ const store = createMotionStore()
 const withoutBrowser = resolveMotion(null, false)
 
 export const chooseMotion = store.choose
+export const currentMotion = () => store.read().level
+export const onMotionChange = store.subscribe
 export const useMotionSetting = () => useSyncExternalStore(store.subscribe, store.read, () => withoutBrowser)
 
 // Marks the page while Motion is off, so index.css can drop every small transition too.

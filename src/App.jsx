@@ -3,6 +3,10 @@ import { Suspense, lazy, useCallback, useRef, useState, useEffect, useEffectEven
 import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, useScrollRestore } from './navigation.js'
 import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { isBracket } from './bracketStory.js'
+import { isCatchUp } from './catchUp.js'
+import { isUndecided, newResult } from './resultEvents.js'
+import { revealResult } from './resultReveal.js'
+import { roundOutcome } from './narrative.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
 // Screens
@@ -169,8 +173,12 @@ function Destination({ entry, load, back, children }) {
 }
 
 export default function App({ initialActor, identity }) {
+  // The newest room, readable between renders. Leaving a game forgets it, so returning
+  // to one is a first look and never a new result.
+  const latestRoom = useRef(null)
   const { entry, open, replace, home, back, leave, finishForm, sheet, showSheet } = useNavigation(start, next => {
     setAssistance(null)
+    latestRoom.current = null
     updateRoom(null)
     if (next.page === 'home' || next.page === 'lobbies') refreshLobbies()
   })
@@ -244,12 +252,20 @@ export default function App({ initialActor, identity }) {
     if (step && lastStep.current) window.scrollTo(0, 0)
     lastStep.current = step
   }, [step])
+  // Outlives every screen, so a screen reader hears a result as the screens change under it.
+  const [announcement, setAnnouncement] = useState('')
   // RoomAuthority depends on this callback. A new identity on every render
   // would restart its timer after each successful heartbeat.
   const setRoom = useCallback(value => {
-    updateRoom(current => {
-      const next = typeof value === 'function' ? value(current) : value
-      return current && next && current.id === next.id && current._revision > next._revision ? current : next
+    const current = latestRoom.current
+    const next = typeof value === 'function' ? value(current) : value
+    if (current && next && current.id === next.id && current._revision > next._revision) return
+    latestRoom.current = next
+    const result = newResult(current, next)
+    revealResult(isCatchUp(next) ? null : result, () => {
+      updateRoom(next)
+      if (result) setAnnouncement(roundOutcome(result.round).title)
+      else if (isUndecided(next)) setAnnouncement('') // so the same winner after an undo is said again
     })
   }, [])
   const isAssistant = !!room && room.host !== playerId && assistance?.roomId === room.id && assistance.hostId === room.host && assistance.actingHostId === playerId
@@ -555,7 +571,7 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'vote')
     content = <VoteScreen manageRef={setManageSlot} onDraw={draw} review={review} showSheet={showSheet} room={room} playerId={playerId} setRoom={setRoom} isAssistant={isAssistant} onResult={() => nav('round')} onViewPlayer={id => open('profile', id)} onHome={goHome} isGuest={isGuest} onLogin={goAuth} />
 
-  return <PageHeader account={userPill}>{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'bracket', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} manageSlot={manageSlot} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={updateAssistance} />}<Suspense fallback={<p className="page-status" role="status">Loading...</p>}>{content}</Suspense>{inRoom && renderSheet(room)}
+  return <PageHeader account={userPill}>{inRoom && <p className="sr-only" role="status">{announcement}</p>}{identityError && <div role="alert" style={{ padding: 12 }}><span>{identityError}</span> {retryRoom && <button onClick={() => linkSeat(retryRoom)}>Retry guest link</button>} <button onClick={() => setIdentityError('')}>Dismiss</button></div>}{room && ['lobby', 'draft', 'round', 'vote', 'bracket', 'spectate'].includes(screen) && <RoomAuthority key={room.id + playerId} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} manageSlot={manageSlot} onNavigate={setScreen} onLeave={goHome} onAuthorityChange={updateAssistance} />}<Suspense fallback={<p className="page-status" role="status">Loading...</p>}>{content}</Suspense>{inRoom && renderSheet(room)}
     <PortraitQueue playerId={playerId} room={room} />
     {sheet?.kind === 'draw' && <PortraitEditor key={sheet.id + sheet.depth} combatantId={sheet.id} name={sheet.combatant?.name} playerId={playerId} onClose={back} />}
     {sheet?.kind === 'hold' && !canHold && <CloseSheet onClose={back} />}</PageHeader>

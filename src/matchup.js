@@ -10,6 +10,31 @@ export function matchupColumns(count) {
   return { phone: 2, wide: count <= 4 ? 2 : 3 }
 }
 
+// Who stands in front once a round has ended. Everyone else sinks back behind them.
+// Nobody does while it is live, or when every combatant came out the same.
+export function matchupDepth(combatants, round) {
+  const front = round ? combatants.filter(c => combatantResult(round, c.id)) : []
+  if (!front.length || front.length === combatants.length) return [{ combatants }]
+  return [{ depth: 'front', combatants: front }, { depth: 'back', combatants: combatants.filter(c => !front.includes(c)) }]
+}
+
+// The order cards stand in when one winner takes the front: the winner in the middle,
+// everyone else in round order at its sides.
+export function coverflowOrder(combatants, frontId) {
+  const others = combatants.filter(c => c.id !== frontId)
+  const half = Math.floor(others.length / 2)
+  return [...others.slice(0, half), combatants.find(c => c.id === frontId), ...others.slice(half)]
+}
+
+// Where a card stands, from how many places it is from the front. Fractions are a drag.
+//   turn   -1 to 1, how far it has turned away to the left or right
+//   past   places beyond that first turned one, also signed
+//   layer  stacking order, highest in front
+export function coverflowPlace(offset) {
+  const turn = Math.max(-1, Math.min(1, offset))
+  return { turn, past: offset - turn, layer: 50 - Math.round(Math.abs(offset) * 2) }
+}
+
 // One collapsed-card treatment for the whole matchup, so cards stay comparable.
 // images holds one entry per combatant, empty where nothing is submitted.
 export function portraitTreatment(images) {

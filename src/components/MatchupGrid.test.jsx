@@ -48,7 +48,12 @@ describe('MatchupGrid render paths', () => {
     const html = render({ ...props, onRecord: () => {} })
     expect(html.match(/data-result="win"/g)).toHaveLength(1)
     for (const text of ['🏆 Winner', '<button type="button" class="matchup-change"', 'Evolved into', '❤️ 1', 'View stats for Moss']) expect(html).toContain(text)
-    for (const text of ['React to', 'Vote for', 'Your pick', 'View stats for Nova']) expect(html).not.toContain(text)
+    for (const text of ['React to', 'Vote for', 'Your pick']) expect(html).not.toContain(text)
+    // The winner is in front. The other card is turned away and out of reach until it comes forward.
+    expect(html.match(/aria-expanded="true"/g)).toHaveLength(1)
+    expect(html).toMatch(/data-aside="true"[^>]*>(?:(?!<li).)*Nova/s)
+    expect(html).toContain('aria-label="Bring Nova to the front"')
+    expect(html).toContain('aria-label="Bring to the front"')
     // Without a record to open, the new form is still named.
     expect(render(props)).toContain('<p class="matchup-change">Evolved into <strong>Fern</strong></p>')
   })
@@ -61,11 +66,18 @@ describe('MatchupGrid render paths', () => {
   it('labels an old image and offers the switch only inside the open card', () => {
     const image = { src: '/then.png', label: 'Then', otherSrc: '/now.png' }
     images = { c0: image, c1: image }
-    const html = render({ round: { combatants, winner: combatants[0] }, openIds: ['c0'] })
+    const html = render({ round: { combatants, winner: combatants[0] }, isListed: true, openIds: ['c0'] })
     // Moss's card is open, where the stylesheet hides the small label. It stays in place for a card that closes.
     expect(html.match(/ Then<\/span>/g)).toHaveLength(2)
     expect(html.match(/ Then ⇄<\/span>|Then ⇄/g)).toHaveLength(1)
     expect(html.match(/Show Moss as they look now/g)).toHaveLength(1)
     expect(html).not.toContain('Show Nova')
+  })
+  it('keeps two rows for a tie with a loser, and one when nobody lost or a whole round is listed', () => {
+    const three = [...combatants, { ...combatants[0], id: 'c2', name: 'Sock' }]
+    const depths = (round, props) => [...render({ combatants: three, round: { combatants: three, ...round }, ...props }).matchAll(/data-depth="(\w+)"/g)].map(m => m[1])
+    expect(depths({ draw: { combatantIds: ['c0', 'c2'] } })).toEqual(['front', 'back'])
+    expect(depths({ draw: true })).toEqual([])
+    expect(depths({ winner: three[0] }, { isListed: true })).toEqual(['front', 'back'])
   })
 })

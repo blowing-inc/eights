@@ -26,7 +26,7 @@ export function Champions({ view, showSheet }) {
   const final = view.rounds.at(-1)
   const owner = c => c.ownerName || forms.get(c.id)?.ownerName || (final.merge?.toId === c.id ? final.merge.primaryOwnerName : final.evolution?.toId === c.id ? final.evolution.ownerName : null)
   return <section className="bk-champions" aria-label={isShared ? 'Co-champions' : 'Champion'}>
-    <ul data-shared={isShared}>{champions.map(c => <li key={c.id}>
+    <ul data-shared={isShared}>{champions.map(c => <li key={c.id} data-combatant={c.id} data-front>
       <div className="bk-champion-art"><LivePortrait combatantId={c.id} name={c.name} size="100%" /></div>
       <div>
         <p className="round-eyebrow">🏆 {isShared ? 'Co-champion' : 'Champion'}</p>

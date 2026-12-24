@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { arena, artwork, card, cards, createTable, disclosure, expand, expansion, indicator, laundromat, longText, portrait, sidebar, vote } from './matchup-fixtures.js'
+import { arena, artwork, bringForward, card, cards, createTable, disclosure, expand, expansion, laundromat, longText, portrait, sidebar, vote } from './matchup-fixtures.js'
 import { buildResolved, chat, decisions, evolvedArena, goHome, marks, mergeOf, openChronicle, outcome, outcomes, pager, review } from './results-fixtures.js'
 import { layoutIssues } from './visual-checks.js'
 
@@ -20,11 +20,13 @@ for (const [i, [kind, { title, story, marks: expected }]] of Object.entries(outc
   test(`${kind}: the table and the record tell the same story`, async ({ page }) => {
     const table = createTable(buildResolved(kind))
     await table.seat(page, actor)
+    // Whoever won or tied is read first, then the rest in round order.
+    const names = ['Moss', 'Nova', 'Wet Sock'], inOrder = list => [...list.filter((_, i) => expected[i]), ...list.filter((_, i) => !expected[i])]
     const tells = async () => {
       await expect(outcome(page)).toContainText(title)
       await expect(outcome(page)).toContainText(story)
-      await expect(cards(page).getByRole('heading')).toHaveText(['Moss', 'Nova', 'Wet Sock'])
-      expect(await marks(page)).toEqual(expected)
+      await expect(cards(page).getByRole('heading')).toHaveText(inOrder(names))
+      expect(await marks(page)).toEqual(inOrder(expected))
       await expect(card(page, 'Moss')).toContainText('❤️ 1')
       await expect(card(page, 'Nova')).toContainText('😂 1')
       await expect(card(page, 'Moss')).toContainText('Picked by Robin, Morgan')
@@ -35,7 +37,7 @@ for (const [i, [kind, { title, story, marks: expected }]] of Object.entries(outc
       await expect(page.getByPlaceholder('Add a message…')).toHaveCount(0)
     }
     await tells()
-    expect(await expansion(page)).toEqual(expected.map(Boolean)) // whoever won or tied starts open
+    expect(await expansion(page)).toEqual(inOrder(expected).map(Boolean)) // whoever won or tied starts open
 
     const form = { evolution: ['Old Growth', 'Has outlived the argument.'], merge: ['The Damp Garden', 'Nobody planted it.'] }[kind]
     if (form) {
@@ -63,7 +65,10 @@ for (const [role, actor] of [['player', 'p1'], ['host', 'p0'], ['assisting host'
       round: { picks: { p0: 'f0', p2: 'f1' } } }), { actingHost: role === 'assisting host' ? 'p1' : null })
     await table.seat(page, actor)
     await expect(outcome(page)).toContainText('Moss wins')
-    for (const closed of ['Nova', 'Wet Sock']) await disclosure(card(page, closed)).click()
+    for (const closed of ['Nova', 'Wet Sock']) {
+      await bringForward(page, closed)
+      await expect(disclosure(card(page, closed))).toHaveAttribute('aria-expanded', 'true')
+    }
     // Attributes count too. A label or title would give a name away.
     const leaked = async scope => (await scope.evaluateAll(all => all.map(el => el.outerHTML).join())).match(/Robin|Morgan|Sage/g)
     expect(await leaked(page.locator('.matchup, .round-outcome'))).toBeNull()
@@ -76,7 +81,8 @@ for (const [role, actor] of [['player', 'p1'], ['host', 'p0'], ['assisting host'
 
     await button(page, 'Review').click()
     await expect(cards(review(page))).toHaveCount(3)
-    for (const reviewed of await cards(review(page)).all()) await disclosure(reviewed).click()
+    await disclosure(cards(review(page)).first()).click() // they open together
+    for (const name of ['Nova', 'Wet Sock']) await bringForward(review(page), name)
     expect(await leaked(review(page).locator('.matchup'))).toBeNull()
   })
 }
@@ -196,10 +202,7 @@ for (const place of ['at the table', 'in The Chronicles']) test(`portraits switc
 
   const nova = card(page, 'Nova')
   table.submitPortrait(late)
-  if (place === 'at the table') {
-    await expect(indicator(nova)).toBeVisible()
-    await disclosure(nova).click()
-  }
+  if (place === 'at the table') await bringForward(page, 'Nova')
   await expect(nova.getByText('Now', { exact: true }).first()).toBeVisible()
   await expect(button(nova, /^(Then|Now)\./)).toHaveCount(0)
 
@@ -209,10 +212,11 @@ for (const place of ['at the table', 'in The Chronicles']) test(`portraits switc
   await expect(cards(page).locator('.portrait')).toHaveCount(3)
   for (const toggle of await disclosure(cards(page)).all()) if (await toggle.getAttribute('aria-expanded') === 'true') await toggle.click()
   await expect(artwork(thumbs)).toHaveCount(3)
-  const sizes = await thumbs.evaluateAll(all => all.map(el => el.getBoundingClientRect()).map(r => Math.round(r.width) + 'x' + Math.round(r.height)))
+  const sizes = await thumbs.evaluateAll(all => all.map(el => el.offsetWidth + 'x' + el.offsetHeight))
   expect(new Set(sizes).size).toBe(1)
+  if (place === 'at the table') await bringForward(page, 'Moss')
   await expand(moss)
-  await expect(thumbs).toHaveCount(2)
+  await expect(thumbs).toHaveCount(place === 'at the table' ? 0 : 2) // cards around a winner open together
   table.removePortrait('f0-5')
   await expect(shown).toHaveAttribute('src', /f0-20/)
   await expect(button(moss, /^(Then|Now)\./)).toHaveCount(0)
@@ -341,8 +345,10 @@ for (const [count, kind, actor] of [[2, 'evolution', 'p1'], [3, 'merge', 's'], [
       for (const width of phone ? [320, 390] : [768, 1280, 1440, 1920]) {
         await page.setViewportSize({ width, height: 900 })
         const where = `${state} at ${width}px`
-        const lefts = await cards(page).evaluateAll(all => all.map(el => Math.round(el.getBoundingClientRect().left)))
-        expect.soft(new Set(lefts).size, 'columns, ' + where).toBe(columns(count, width))
+        // The columns are those of the front row. A single winner has its own arrangement.
+        const front = page.locator('.matchup:not([data-depth=back], [data-coverflow]) > li'), across = await front.count()
+        const lefts = await front.evaluateAll(all => all.map(el => Math.round(el.getBoundingClientRect().left)))
+        expect.soft(new Set(lefts).size, 'columns, ' + where).toBe(across && Math.min(across, columns(across, width)))
         const [main, side] = await Promise.all(['.round-main', '.round-sidebar'].map(name => page.locator(name).first().boundingBox()))
         expect.soft(side.x >= main.x + main.width, 'sidebar beside the round, ' + where).toBe(width >= 1100)
         expect.soft(await page.evaluate(layoutIssues), where).toEqual([])

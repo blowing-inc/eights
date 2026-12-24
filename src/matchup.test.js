@@ -1,11 +1,37 @@
 import { describe, expect, it } from 'vitest'
-import { civilWars, combatantResult, matchupColumns, portraitTreatment, sprungTrap, tiedCombatants, votingStatus } from './matchup.js'
+import { civilWars, combatantResult, coverflowOrder, coverflowPlace, matchupColumns, matchupDepth, portraitTreatment, sprungTrap, tiedCombatants, votingStatus } from './matchup.js'
 
 describe('matchupColumns', () => {
   it.each([
     [1, 1, 1], [2, 2, 2], [3, 1, 3], [4, 2, 2], [5, 2, 3], [6, 2, 3], [7, 2, 3], [12, 2, 3],
   ])('%i combatants use %i phone columns and %i wide columns', (count, phone, wide) => {
     expect(matchupColumns(count)).toEqual({ phone, wide })
+  })
+})
+
+describe('where a resolved round puts its cards', () => {
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(id => ({ id }))
+  const all = [a, b, c, d]
+  it('keeps a live round, or one nobody lost, on one level', () => {
+    expect(matchupDepth(all, null)).toEqual([{ combatants: all }])
+    expect(matchupDepth(all, { combatants: all })).toEqual([{ combatants: all }])
+    expect(matchupDepth(all, { combatants: all, draw: true })).toEqual([{ combatants: all }])
+  })
+  it('brings whoever won or tied forward, in round order', () => {
+    expect(matchupDepth(all, { combatants: all, winner: c })).toEqual([{ depth: 'front', combatants: [c] }, { depth: 'back', combatants: [a, b, d] }])
+    expect(matchupDepth(all, { combatants: all, draw: { combatantIds: ['b', 'd'] } })[0].combatants).toEqual([b, d])
+  })
+  it('stands the winner in the middle', () => {
+    expect(coverflowOrder(all, 'a')).toEqual([b, a, c, d])
+    expect(coverflowOrder([a, b], 'b')).toEqual([b, a])
+    expect(coverflowOrder([a, b, c], 'c')).toEqual([a, c, b])
+  })
+  it('turns a card fully away one place from the front and then only stacks it', () => {
+    expect(coverflowPlace(0)).toMatchObject({ turn: 0, past: 0 })
+    expect(coverflowPlace(-0.5)).toMatchObject({ turn: -0.5, past: 0 })
+    expect(coverflowPlace(3)).toMatchObject({ turn: 1, past: 2 })
+    expect(coverflowPlace(0).layer).toBeGreaterThan(coverflowPlace(1).layer)
+    expect(coverflowPlace(-1).layer).toBeGreaterThan(coverflowPlace(2).layer)
   })
 })
 

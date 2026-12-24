@@ -322,12 +322,13 @@ test('revealed matchups and battle review', async ({ page }) => {
   await review.getByRole('button', { name: /Round 1/ }).click()
   await expect(review.getByText('No gravity.', { exact: false })).toBeVisible()
   await expect(review.getByText('Unrevealed')).toHaveCount(0)
-  for (const c of fighters) {
-    const toggle = review.getByRole('button', { name: 'More about ' + c.name, exact: true })
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await toggle.click()
+  // The winner stands in front, closed. Opening it opens them all, and each comes forward by name.
+  const toggle = c => review.getByRole('button', { name: 'More about ' + c.name, exact: true })
+  await expect(toggle(fighters[1])).toHaveAttribute('aria-expanded', 'false')
+  await toggle(fighters[1]).click()
+  for (const c of [fighters[0], fighters[2], fighters[1]]) {
+    await review.getByRole('group', { name: 'Bring to the front' }).getByRole('button', { name: c.name, exact: true }).click()
     await expect(button(review, 'View stats for ' + c.name)).toBeVisible()
-    if (c !== fighters[1]) await toggle.click()
   }
   await review.locator('.review-list').evaluate(list => { list.scrollTop = 0 })
   await inspect(page, 'Round', 'review')
