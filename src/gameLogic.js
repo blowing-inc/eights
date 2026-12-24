@@ -985,7 +985,8 @@ export function computeSeriesStandings(rooms) {
   const standings = {}  // { [playerId]: { playerName, wins, losses, draws, games } }
 
   for (const room of (rooms || [])) {
-    if (room.devMode) continue
+    // A canceled draft was never played, including the one left behind when a series ends.
+    if (room.devMode || room.cancelledAt) continue
     // Register every real player who participated
     for (const p of (room.players || []).filter(p => !p.isBot)) {
       if (!standings[p.id]) standings[p.id] = { playerName: p.name, wins: 0, losses: 0, draws: 0, games: 0 }

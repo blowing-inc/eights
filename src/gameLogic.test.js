@@ -1306,6 +1306,12 @@ describe('computeSeriesStandings', () => {
     expect(computeSeriesStandings(null)).toEqual([])
   })
 
+  it('does not count a canceled draft as a game', () => {
+    const rounds = [{ winner: { id: 'c1', ownerId: 'p1' }, combatants: [{ id: 'c1', ownerId: 'p1' }, { id: 'c2', ownerId: 'p2' }] }]
+    const rows = computeSeriesStandings([makeRoom([p1, p2], rounds), makeRoom([p1, p2], [], { phase: 'ended', cancelledAt: 1 })])
+    expect(rows.map(row => row.games)).toEqual([1, 1])
+  })
+
   it('counts wins and losses across a single room', () => {
     const rounds = [
       { winner: { id: 'c1', ownerId: 'p1' }, combatants: [{ id: 'c1', ownerId: 'p1' }, { id: 'c2', ownerId: 'p2' }] },
