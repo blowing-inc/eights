@@ -2749,10 +2749,11 @@ describe('computeCombatantStory', () => {
 
   it('counts shared wins and merges, and passes over a round that left it out', () => {
     const advance = { drawOutcome: 'all_advance' }
-    const { best } = story(game('X', drawn(1, 1, ['a', 'b'], advance), drawn(2, 2, ['b', 'c'], { ...advance, merge: { fromIds: ['b', 'c'] } }),
+    const { debut, best } = story(game('X', drawn(1, 1, ['a', 'b'], advance), drawn(2, 2, ['b', 'c'], { ...advance, merge: { fromIds: ['b', 'c'] } }),
       drawn(3, 3, ['a', 'c'], { ...advance, merge: { fromIds: ['a', 'c'] } })))
     expect(best).toMatchObject({ length: 2, end: null })
     expect([best.first, best.last].map(where)).toEqual(['X1', 'X3'])
+    expect([debut, best.last].map(m => m.winners)).toEqual([['B'], ['C']])
   })
 
   it('keeps the earlier of two equal runs and shows the later one while it lasts', () => {

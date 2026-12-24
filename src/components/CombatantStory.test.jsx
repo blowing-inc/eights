@@ -18,6 +18,13 @@ describe('CombatantStory', () => {
     expect(html).toContain('MOON round 1')
     expect(html).not.toContain('run')
   })
+  it('does not claim a victory over a combatant that merged or advanced with it', () => {
+    const debut = round => render({ debut: moment(1, { opponents: ['Moss', 'Kevin'], winners: ['Moss'], round: { number: 1, ...round } }), best: null, current: null })
+    expect(debut({ merge: { toName: 'The Damp Garden' } })).toContain('Merged with Moss into The Damp Garden')
+    expect(debut({ merge: {} })).toContain('Merged with Moss<')
+    expect(debut({ drawOutcome: 'all_advance' })).toContain('Shared a win with Moss')
+    expect(debut({})).not.toContain('and won')
+  })
   it('says how the best run ended', () => {
     expect(ending({ result: 'loss', winners: ['Gravy Boat Captain'] })).toContain('Beaten by Gravy Boat Captain')
     expect(ending({ result: 'loss', winners: ['Moss', 'Kevin'] })).toContain('Beaten by Moss and Kevin')

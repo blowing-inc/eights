@@ -5,7 +5,13 @@ import './Career.css'
 const day = at => at ? new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''
 const RESULTS = { win: 'won', loss: 'lost', draw: 'drew' }
 
-function debutLine({ opponents, result }) {
+function debutLine({ opponents, result, winners, round }) {
+  // Merging and advancing together both count as wins, but nobody beat anybody.
+  if (result === 'win' && winners.length) {
+    const others = joinNames(winners)
+    if (!round.merge) return 'Shared a win with ' + others
+    return 'Merged with ' + others + (round.merge.toName ? ' into ' + round.merge.toName : '')
+  }
   return (opponents.length ? 'Fought ' + joinNames(opponents) : 'Fought alone') + ', and ' + RESULTS[result]
 }
 

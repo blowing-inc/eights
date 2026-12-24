@@ -38,7 +38,7 @@ Spec for [#198](https://github.com/blowing-inc/eights/issues/198). The issue hol
 - Long names wrap. Nothing animates.
 - Nothing shows while the record loads. No spinner for a section that may never appear.
 
-Sample copy: "Fought Kevin and Moss, and lost". "Won 5 in a row". "Beaten by Gravy Boat Captain".
+Sample copy: "Fought Kevin and Moss, and lost". A debut that ended in a merge says "Merged with Moss into The Damp Garden", and a shared win says "Shared a win with Moss". "Won 5 in a row". "Beaten by Gravy Boat Captain".
 
 ## States
 
