@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bracket, fighter } from './bracketFixture.js'
-import { formatRoomAsText, publicRecord } from './export.js'
+import { formatCombatantHistory, formatRoomAsText, formatSeriesAsText, publicRecord } from './export.js'
 
 describe('a bracket as a file', () => {
   it('drops what only this viewer may know', () => {
@@ -25,5 +25,59 @@ describe('a bracket as text', () => {
     const text = formatRoomAsText(room)
     expect(text).toContain('Earlier version, since corrected:')
     expect(text).not.toContain('AWARDS')
+  })
+})
+
+describe('Classic draws and mergers as text', () => {
+  const player = (id, name) => ({ id, name })
+  const card = (id, name, ownerId, ownerName, record) => ({ id, name, bio: '', ownerId, ownerName, wins: 0, losses: 0, draws: 0, ...record })
+  const toast = card('toast', 'Toast', 'ana', 'Ana', { draws: 1 }), kraken = card('kraken', 'Kraken', 'bo', 'Bo', { draws: 1 })
+  const moth = card('moth', 'Moth', 'ana', 'Ana', { wins: 1 }), lamp = card('lamp', 'Lamp', 'bo', 'Bo', { wins: 1 })
+  const drawn = { id: 'r1', number: 1, combatants: [toast, kraken], winner: null, draw: { combatantIds: ['toast', 'kraken'] }, drawOutcome: 'no_advance' }
+  // The co-owner's combatant comes first, so the primary parent must be looked up.
+  const merged = { id: 'r2', number: 2, combatants: [lamp, moth], winner: null, draw: { combatantIds: ['lamp', 'moth'] }, drawOutcome: 'all_advance',
+    merge: { fromIds: ['lamp', 'moth'], fromNames: ['Lamp', 'Moth'], toId: 'mothlamp', toName: 'Mothlamp', toBio: 'Finally warm', mergeNote: 'It was love', primaryOwnerId: 'ana', primaryOwnerName: 'Ana' } }
+  const game = (code, seriesIndex, rounds, combatants = {}) => ({ id: code, code, seriesId: 'S', seriesIndex, createdAt: 1, phase: 'ended',
+    settings: {}, players: [player('ana', 'Ana'), player('bo', 'Bo')], combatants, currentRound: rounds.length, rounds })
+  const first = game('ONE', 1, [drawn, merged], { ana: [toast, moth], bo: [kraken, lamp] })
+
+  it('keeps how each round ended and what the table wrote', () => {
+    const text = formatRoomAsText(first)
+    expect(text).not.toContain('No result recorded')
+    expect(text).toMatch(/=== RESULTS ===\n {2}Round 1: Toast and Kraken draw\n {2}Round 2: Lamp and Moth merge into Mothlamp\n/)
+    expect(text).toMatch(/ROUND 1[\s\S]*Toast and Kraken draw\. No one advances\.[\s\S]*ROUND 2[\s\S]*became Mothlamp\.\n {4}"It was love"\n {4}"Finally warm"/)
+    expect(text).toContain('Toast — 0W 0L 1D (by Ana)')
+    expect(text).toContain('Moth — 1W 0L (by Ana)')
+    expect(text).toContain('Merged into: Mothlamp (round 2)')
+  })
+
+  it('still says when a round has no result', () => {
+    const text = formatRoomAsText(game('ONE', 1, [{ ...drawn, draw: undefined, drawOutcome: undefined }]))
+    expect(text).toContain('No result recorded')
+    expect(text).not.toContain('=== RESULTS ===')
+  })
+
+  it('reads the oldest draws, which name no combatants', () => {
+    expect(formatRoomAsText(game('ONE', 1, [{ ...drawn, draw: true }]))).toContain('Round 1: Toast and Kraken draw')
+  })
+
+  it('counts them in a series and tells a merged form once, through its later evolution', () => {
+    const evolved = { id: 'r3', number: 1, combatants: [card('mothlamp', 'Mothlamp', 'ana', 'Ana'), kraken], winner: card('mothlamp', 'Mothlamp', 'ana', 'Ana'),
+      evolution: { fromId: 'mothlamp', fromName: 'Mothlamp', toId: 'sun', toName: 'The Sun' } }
+    const text = formatSeriesAsText([first, game('TWO', 2, [evolved])])
+    expect(text).not.toContain('No rounds completed')
+    expect(text).toContain('Round 1: 🤝 Toast and Kraken draw')
+    expect(text).toContain('Round 2: ⚡ Lamp and Moth merge into Mothlamp')
+    expect(text).toMatch(/Moth {2}\(by Ana\)\n.*Gen 0: Moth\n.*Lamp and Moth merged in Game 1 R2 →\n.*Gen 1: Mothlamp\n.*Beat Kraken in Game 2 R1 →\n.*Gen 2: The Sun/)
+    expect(text.match(/Gen \d: /g)).toHaveLength(3)
+  })
+
+  it('says who merged into a form, and counts its draws', () => {
+    const form = { id: 'mothlamp', name: 'Mothlamp', owner_name: 'Ana', wins: 1, losses: 0, draws: 2,
+      lineage: { generation: 1, bornFrom: { type: 'merge', parentNames: ['Lamp', 'Moth'], opponentName: null, gameCode: 'ONE', roundNumber: 2 } } }
+    const text = formatCombatantHistory(form, [{ id: 'moth', name: 'Moth' }, form])
+    expect(text).toContain('⚡ Lamp and Moth merged in ONE R2 →')
+    expect(text).not.toContain('Beat opponent')
+    expect(text).toContain('1W 0L 2D  ·  3 rounds')
   })
 })

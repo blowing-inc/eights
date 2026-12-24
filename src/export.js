@@ -21,6 +21,17 @@ export function publicRecord(view) {
   return Object.fromEntries(Object.entries(view).filter(([key]) => !isPrivate(key)))
 }
 
+const isDecided = round => Boolean(round.winner || round.draw || round.merge)
+
+/** A record as its owner reads it. Draws appear only when there are some. */
+const tally = c => `${c.wins || 0}W ${c.losses || 0}L${c.draws ? ` ${c.draws}D` : ''}`
+
+/** The event that made a form: who it beat, or who merged into it. */
+function origin(bornFrom, place) {
+  const cause = bornFrom.type === 'merge' ? `${(bornFrom.parentNames || []).join(' and ')} merged` : `Beat ${bornFrom.opponentName || 'opponent'}`
+  return `⚡ ${cause} in ${place} R${bornFrom.roundNumber} →`
+}
+
 // ─── Combatant export ─────────────────────────────────────────────────────────
 
 /**
@@ -46,7 +57,7 @@ export function formatCombatantHistory(combatant, lineageTree = [], ownChainTree
       const gen = node.lineage?.generation ?? 0
       const bf  = node.lineage?.bornFrom
       if (bf) {
-        lines.push(`  ⚡ Beat ${bf.opponentName || 'opponent'} in ${bf.gameCode} R${bf.roundNumber} →`)
+        lines.push('  ' + origin(bf, bf.gameCode))
       }
       const marker = node.id === combatant.id ? ' ◀ this form' : ''
       lines.push(`  Gen ${gen}: ${node.name}${marker}`)
@@ -68,7 +79,7 @@ export function formatCombatantHistory(combatant, lineageTree = [], ownChainTree
       const gen = node.lineage?.generation ?? 0
       const bf  = node.lineage?.bornFrom
       if (bf) {
-        lines.push(`  ⚡ Beat ${bf.opponentName || 'opponent'} in ${bf.gameCode} R${bf.roundNumber} →`)
+        lines.push('  ' + origin(bf, bf.gameCode))
       }
       const marker = node.id === combatant.id ? ' ◀ this form' : ''
       lines.push(`  Gen ${gen}: ${node.name}${marker}`)
@@ -77,9 +88,9 @@ export function formatCombatantHistory(combatant, lineageTree = [], ownChainTree
     lines.push('')
   }
 
-  const total = (combatant.wins || 0) + (combatant.losses || 0)
+  const total = (combatant.wins || 0) + (combatant.losses || 0) + (combatant.draws || 0)
   lines.push('=== RECORD ===')
-  lines.push(`  ${combatant.wins || 0}W  ${combatant.losses || 0}L  ·  ${total} round${total !== 1 ? 's' : ''}`)
+  lines.push(`  ${tally(combatant)}  ·  ${total} round${total !== 1 ? 's' : ''}`)
 
   const heart = combatant.reactions_heart || 0
   const angry = combatant.reactions_angry || 0
@@ -97,7 +108,7 @@ export function formatRoomAsText(room) {
   if (isBracket(room)) return formatBracketAsText(room)
   const players         = (room.players || []).filter(p => !p.isBot)
   const allRounds       = room.rounds || []
-  const completedRounds = allRounds.filter(r => r.winner)
+  const completedRounds = allRounds.filter(isDecided)
   const date = new Date(room.createdAt).toLocaleDateString(undefined, {
     weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
   })
@@ -129,6 +140,7 @@ export function formatRoomAsText(room) {
   if (completedRounds.length > 0) {
     lines.push('=== RESULTS ===')
     completedRounds.forEach(r => {
+      if (!r.winner) { lines.push(`  Round ${r.number}: ${roundOutcome(r).title}`); return }
       const ownerName = players.find(p => p.id === r.winner.ownerId)?.name || r.winner.ownerName || '?'
       const evoPart   = r.evolution ? ` → evolved to ${r.evolution.toName}` : ''
       lines.push(`  Round ${r.number}: ${r.winner.name} (by ${ownerName})${evoPart}`)
@@ -145,7 +157,12 @@ export function formatRoomAsText(room) {
       if (c.bio) lines.push(`    "${c.bio}"`)
     })
     lines.push('')
-    lines.push(r.winner ? `  Winner: ${r.winner.name}` : '  No result recorded')
+    if (r.winner) lines.push(`  Winner: ${r.winner.name}`)
+    else {
+      const { title, story, quotes } = roundOutcome(r, true)
+      lines.push('  ' + title + (story ? '. ' + story : ''))
+      quotes.forEach(quote => lines.push(`    "${quote}"`))
+    }
     lines.push('')
 
     const picks     = r.picks || {}
@@ -205,7 +222,7 @@ export function formatRoomAsText(room) {
     allCombatants.sort((a, b) => b.wins - a.wins).forEach(c => {
       const owner = players.find(p => p.id === c.ownerId)
       const gen   = c.lineage?.generation ? ` [gen ${c.lineage.generation}]` : ''
-      lines.push(`  ${c.name}${gen} — ${c.wins}W ${c.losses}L (by ${owner?.name || c.ownerName || '?'})`)
+      lines.push(`  ${c.name}${gen} — ${tally(c)} (by ${owner?.name || c.ownerName || '?'})`)
       if (c.bio) lines.push(`    "${c.bio}"`)
       if (c.trapTarget) {
         const triggered = c.trapTriggered ? ' (triggered)' : ' (not triggered)'
@@ -219,6 +236,8 @@ export function formatRoomAsText(room) {
         lines.push(`    ⚡ Evolved to: ${evo.toName}${fightPart} (round ${evoRound?.number ?? '?'})`)
         if (evo.toBio) lines.push(`       New bio: "${evo.toBio}"`)
       }
+      const mergeRound = allRounds.find(r => r.merge?.fromIds?.includes(c.id))
+      if (mergeRound) lines.push(`    ⚡ Merged into: ${mergeRound.merge.toName} (round ${mergeRound.number})`)
     })
     lines.push('')
   }
@@ -322,7 +341,7 @@ export function formatSeriesAsText(rooms) {
   rooms.forEach((room, i) => {
     const gameNum   = room.seriesIndex || i + 1
     const players   = (room.players || []).filter(p => !p.isBot)
-    const completed = (room.rounds || []).filter(r => r.winner)
+    const completed = (room.rounds || []).filter(isDecided)
     const evoRounds = (room.rounds || []).filter(r => r.evolution)
     const date = new Date(room.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 
@@ -330,9 +349,10 @@ export function formatSeriesAsText(rooms) {
     lines.push(`GAME ${gameNum} — ROOM ${room.code} — ${date}`)
     lines.push(`${'─'.repeat(60)}`)
 
-    // Winners per round
+    // What each round came to
     if (completed.length) {
       completed.forEach(r => {
+        if (!r.winner) { lines.push(`  Round ${r.number}: ${r.merge ? '⚡' : '🤝'} ${roundOutcome(r).title}`); return }
         const ownerName = players.find(p => p.id === r.winner.ownerId)?.name || r.winner.ownerName || '?'
         const evoPart   = r.evolution ? ` → evolved to ${r.evolution.toName}` : ''
         lines.push(`  Round ${r.number}: 🏆 ${r.winner.name} (${ownerName})${evoPart}`)
@@ -357,15 +377,19 @@ export function formatSeriesAsText(rooms) {
   })
 
   // ── Combatant lineage across the series ───────────────────────────────────
-  // Find all lineage roots: combatants that evolved but were never themselves
-  // the product of an evolution (i.e. fromId not in any toId set).
-  const allEvolutions = rooms.flatMap(r =>
-    (r.rounds || []).filter(rd => rd.evolution).map(rd => rd.evolution)
-  )
+  // Find all lineage roots: combatants that changed but were never themselves
+  // the product of a change (i.e. not in any toId set). A merged form belongs to
+  // its primary owner's combatant, so it is told once.
+  const changes = rooms.flatMap(r => (r.rounds || []).flatMap(({ evolution, merge, combatants }) => {
+    if (evolution) return [{ fromId: evolution.fromId, toId: evolution.toId }]
+    if (!merge?.fromIds?.length) return []
+    const primary = (combatants || []).find(c => merge.fromIds.includes(c.id) && c.ownerId === merge.primaryOwnerId)
+    return [{ fromId: primary?.id ?? merge.fromIds[0], toId: merge.toId }]
+  }))
 
-  if (allEvolutions.length) {
-    const toIds   = new Set(allEvolutions.map(e => e.toId))
-    const rootIds = [...new Set(allEvolutions.map(e => e.fromId).filter(id => !toIds.has(id)))]
+  if (changes.length) {
+    const toIds   = new Set(changes.map(e => e.toId))
+    const rootIds = [...new Set(changes.map(e => e.fromId).filter(id => !toIds.has(id)))]
 
     lines.push(`${'─'.repeat(60)}`)
     lines.push('COMBATANT LINEAGE')
@@ -399,7 +423,7 @@ export function formatSeriesAsText(rooms) {
               const room = rooms.find(r => r.code === bf.gameCode)
               return room ? `Game ${room.seriesIndex || '?'}` : bf.gameCode
             })()
-            lines.push(`${indent.slice(2)}    ⚡ Beat ${bf.opponentName || 'opponent'} in ${gameLabel} R${bf.roundNumber} →`)
+            lines.push(`${indent.slice(2)}    ${origin(bf, gameLabel)}`)
           }
           lines.push(`${indent}Gen ${node.generation}: ${node.name}`)
         }
