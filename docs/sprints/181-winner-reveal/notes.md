@@ -4,6 +4,7 @@
 
 - **Owner:** sleek and reactive rather than gamified, with the coverflow as the example. This replaces the comic impact in the plan. The owner asked for the whole issue to be built as one sprint, so stage 3 follows without waiting. Each stage still has its own draft PR to review.
 - **Losers turn back instead of only dimming.** The issue asks for readable cards that can still be opened. On a phone a card at the side is partly covered, so every name is a button below the cards and brings its card forward whole.
+- **Refitted to the #195 card (2026-12-23).** A card at the side is one target: a tap anywhere on it, or its button, brings it forward. Its owner, portrait switch and details cannot be reached until then. Each card around a winner is as tall as its own story, so their bars are not level. Bars stay level in every ordinary row, including the tied and losing rows.
 - **Results no longer keep round order.** Whoever won or tied is first, for sighted players and screen readers alike. Voting still uses round order.
 - **`SpectateScreen` reads the shared room.** It kept a second copy, which could show a result a render before the rest of the app.
 
