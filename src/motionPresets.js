@@ -2,6 +2,9 @@
 // takes the same time everywhere.
 export const cardOpen = { duration: 0.28, ease: [0.2, 0, 0, 1] }
 export const reducedFade = { duration: 0.15, ease: 'easeOut' }
+// A page, a list, a seat or a round changing around the player.
+export const pageArrives = { duration: 0.25, ease: [0.2, 0, 0, 1] }
+export const placeChanges = { duration: 0.35, ease: [0.2, 0, 0, 1] }
 // A result, 900 ms in all however many combatants there are. The winner lifts, then
 // everyone travels to their place. The others hold still until the lift has been seen.
 const travel = [0.3, 0, 0.1, 1]

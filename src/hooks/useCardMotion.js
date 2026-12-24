@@ -24,6 +24,17 @@ export function useReadyMotion() {
   return isWanted && isReady ? level : undefined
 }
 
+const SETTLE_MS = 1000
+// Fetches Motion once the first page has had the connection to itself.
+export function useWarmMotion() {
+  const { level } = useMotionSetting()
+  useEffect(() => {
+    if (level === 'off') return
+    const timer = setTimeout(() => request().catch(() => {}), SETTLE_MS)
+    return () => clearTimeout(timer)
+  }, [level])
+}
+
 const PART_STYLES = ['--x', '--y', '--scale', '--cut']
 const partsOf = card => [...card.querySelectorAll('[data-moves]')]
 

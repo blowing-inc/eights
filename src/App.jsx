@@ -4,8 +4,9 @@ import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, useScrollResto
 import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { isBracket } from './bracketStory.js'
 import { isCatchUp } from './catchUp.js'
-import { isUndecided, newResult } from './resultEvents.js'
-import { revealResult } from './resultReveal.js'
+import { useWarmMotion } from './hooks/useCardMotion.js'
+import { isUndecided, tableChange } from './resultEvents.js'
+import { moveTable } from './pageMotion.js'
 import { roundOutcome } from './narrative.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
@@ -183,6 +184,7 @@ export default function App({ initialActor, identity }) {
     if (next.page === 'home' || next.page === 'lobbies') refreshLobbies()
   })
   useScrollRestore(entry)
+  useWarmMotion()
   const [requestedScreen, setScreen] = useState('lobby')
 
   const [guestId, setGuestId] = useState(initialActor.id)
@@ -261,8 +263,9 @@ export default function App({ initialActor, identity }) {
     const next = typeof value === 'function' ? value(current) : value
     if (current && next && current.id === next.id && current._revision > next._revision) return
     latestRoom.current = next
-    const result = newResult(current, next)
-    revealResult(isCatchUp(next) ? null : result, () => {
+    const change = tableChange(current, next)
+    const result = change?.result
+    moveTable(isCatchUp(next) ? null : change, () => {
       updateRoom(next)
       if (result) setAnnouncement(roundOutcome(result.round).title)
       else if (isUndecided(next)) setAnnouncement('') // so the same winner after an undo is said again

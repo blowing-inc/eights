@@ -11,12 +11,15 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 
 export const canMove = () => loadedAnimate() && !document.hidden && performance.now() - shownSince >= WAKE_MS && !document.querySelector('dialog[open]')
 
-// Everything still moving, so all of it can be put to rest together.
-const moving = new Set()
+// Everything still moving, as the way to end each move and the element it moves.
+const moving = new Map()
 let stopWatching = null
 // Ends every move where it was going. A new Motion setting does this, and so does
 // touching a card, which would otherwise wait for the reveal to let go of it.
-export function endMoves() { for (const clear of [...moving]) clear() }
+// A selector ends only the moves of what it matches.
+export function endMoves(selector) {
+  for (const [clear, element] of [...moving]) if (!selector || element.matches(selector)) clear()
+}
 
 // Motion leaves its last frame behind as an inline style. The stylesheet already says
 // where everything rests, so nothing may stay.
@@ -28,8 +31,8 @@ export function play(element, keyframes, options) {
     movement.cancel()
     for (const name of Object.keys(keyframes)) element.style.removeProperty(name)
   }
-  moving.add(clear)
-  stopWatching ??= onMotionChange(endMoves)
+  moving.set(clear, element)
+  stopWatching ??= onMotionChange(() => endMoves())
   movement.finished.then(clear, clear)
 }
 

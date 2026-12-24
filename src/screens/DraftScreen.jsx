@@ -473,12 +473,12 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
           {room.players.map(p => {
             const done = p.isBot || (room.combatants[p.id] || []).length === rosterSize
             return (
-              <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+              <div key={p.id} data-seat={p.id} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--surface-card)', borderRadius: confirmKick === p.id ? 'var(--border-radius-md) var(--border-radius-md) 0 0' : 'var(--border-radius-md)' }}>
                   <AvatarWithHover player={p} onViewProfile={null} />
                   <span style={{ color: 'var(--color-text-primary)', fontSize: 14 }}>{p.name}</span>
                   {p.isBot && <Pill>bot</Pill>}
-                  {confirmKick !== p.id && <span style={{ marginLeft: 'auto', fontSize: 'var(--text-sm)', color: done ? 'var(--color-text-success)' : 'var(--color-text-secondary)' }}>{done ? 'Locked in ✓' : 'Still drafting'}</span>}
+                  {confirmKick !== p.id && <span data-seat-mark={p.id} style={{ marginLeft: 'auto', fontSize: 'var(--text-sm)', color: done ? 'var(--color-text-success)' : 'var(--color-text-secondary)' }}>{done ? 'Locked in ✓' : 'Still drafting'}</span>}
                   {isHost && !p.isBot && p.id !== playerId && confirmKick !== p.id && (
                     <button
                       onClick={() => setConfirmKick(p.id)}

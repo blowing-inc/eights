@@ -465,7 +465,7 @@ test.describe('on Full, around a moving card', () => {
       await leave(page, table)
       // The held cards would wait for ever, so this also shows that nothing waits for them.
       await arrive(page)
-      if (name === 'a result') await atRest(page) // the result has its own movement, in result-reveal.pw.js
+      if (name !== 'Home') await atRest(page) // both have their own movement, in result-reveal.pw.js and page-motion.pw.js
       await expect(page.locator('[data-moving], .matchup-card:not([data-aside]) [inert]')).toHaveCount(0)
       expect(await page.evaluate(() => document.getAnimations().filter(a => a.effect.target?.closest('.matchup')).length)).toBe(0)
       if (name !== 'a result') expect(await starts(page)).toBe(played)
