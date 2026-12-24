@@ -166,6 +166,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   const [inviteResults, setInviteResults] = useState([])
   const [inviteSearching, setInviteSearching] = useState(false)
   const [inviteSending, setInviteSending] = useState(null) // inviteeId being sent
+  const [inviteFailure, setInviteFailure] = useState(null) // 'send' | 'cancel' | null
   const inviteInputRef = useRef(null)
 
   const isHost = room.host === playerId
@@ -268,6 +269,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   async function sendInvite(user) {
     setInviteSending(user.id)
     const id = await createRoomInvitation(room.id, user.id, user.username, playerId)
+    setInviteFailure(id ? null : 'send')
     if (id) {
       setPendingInvitees(prev => [...prev, { id, invitee_id: user.id, invitee_name: user.username }])
       setInviteResults(prev => prev.filter(u => u.id !== user.id))
@@ -277,13 +279,15 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   }
 
   async function cancelInvite(invitationId) {
-    await deleteRoomInvitation(invitationId)
-    setPendingInvitees(prev => prev.filter(p => p.id !== invitationId))
+    const isCanceled = await deleteRoomInvitation(invitationId)
+    setInviteFailure(isCanceled ? null : 'cancel')
+    if (isCanceled) setPendingInvitees(prev => prev.filter(p => p.id !== invitationId))
     setCancelInviteId(null)
   }
 
   function closeInvitePanel() {
     setInviteOpen(false)
+    setInviteFailure(null)
     setInviteQuery('')
     setInviteResults([])
   }
@@ -357,6 +361,8 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
             )}
           </div>
         ))}
+
+        {isHost && inviteFailure && <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--color-text-danger)' }}>Could not {inviteFailure} the invitation. Try again.</p>}
 
         {/* Invite panel (host only) */}
         {isHost && !inviteOpen && (

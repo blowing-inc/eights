@@ -427,7 +427,9 @@ export default function App({ initialActor, identity }) {
   }
 
   async function handleDeclineInvitation(invitation) {
-    await updateRoomInvitationStatus(invitation.id, 'declined')
+    setIdentityError('')
+    if (!await updateRoomInvitationStatus(invitation.id, 'declined'))
+      setIdentityError('Could not decline the invitation. Check your connection and try again.')
     await refreshLobbies()
   }
 
