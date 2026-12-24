@@ -56,17 +56,21 @@ test('Help keeps the current topic visible when navigating and resizing', async 
   await expect(current).toBeInViewport({ ratio: 1 })
 })
 
-test('the caret row toggles details and a second tap withdraws only my pick', async ({ page }) => {
+test('the bar never votes, the card does, and a second tap withdraws only my pick', async ({ page }) => {
   const table = createTable(buildRoom({ round: { picks: { p1: 'f1' } } }))
   await table.seat(page, 'p0')
   const moss = card(page, 'Moss')
-  for (const target of ['.icon-chevron', '.matchup-marks']) {
-    const { x, y, width, height } = await moss.locator(target).boundingBox()
-    await page.mouse.click(x + width / 2, y + height / 2)
-    await expect(disclosure(moss)).toHaveAttribute('aria-expanded', String(target === '.icon-chevron'))
-  }
+  await disclosure(moss).click()
+  await expect(disclosure(moss)).toHaveAttribute('aria-expanded', 'true')
+  await reaction(moss, '❤').click()
+  const bar = await moss.locator('.matchup-bar').boundingBox(), expander = await disclosure(moss).boundingBox()
+  await page.mouse.click(expander.x - 3, bar.y + bar.height / 2)
+  await expect(reaction(moss, '❤')).toHaveAttribute('aria-pressed', 'true')
   expect(table.picks).toEqual([])
-  await vote(moss).click()
+  // Anywhere above the bar, including the bio.
+  const bio = await moss.locator('.matchup-bio').boundingBox()
+  await page.mouse.click(bio.x + bio.width / 2, bio.y + bio.height / 2)
+  await expect(moss).toContainText('Your pick')
   await expect(vote(moss)).toHaveAttribute('aria-pressed', 'true')
   await expect(button(page, /Confirm Moss as winner/)).toBeVisible()
   await vote(moss).click()
@@ -117,7 +121,8 @@ test.describe('on Full', () => {
     await vote(moss).click()
     await expect(vote(moss)).toHaveAttribute('aria-pressed', 'true')
     await disclosure(moss).click()
-    await expect(page.getByText('Grows on the north side')).toBeHidden()
+    await expect(moss).toHaveAttribute('data-open', 'false')
+    await expect(moss.locator('.matchup-details')).toBeHidden()
     expect(table.round().picks).toEqual({ p1: 'f0' })
     await expect(grid).not.toHaveAttribute('data-motion')
     expect(errors).toEqual([])
@@ -140,19 +145,95 @@ test('a record that fails to download explains itself over the table', async ({ 
   await table.seat(page, 'p1')
   const moss = card(page, 'Moss')
   await disclosure(moss).click()
-  await button(moss, 'View record for Moss').click()
+  await button(moss, 'View stats for Moss').click()
   const notice = page.getByRole('dialog', { name: 'Could not load' })
   await expect(notice.getByRole('alert')).toContainText('Could not load this part of Eights')
   await button(notice, 'Close').click()
   await expect(notice).toHaveCount(0)
   await expect(moss).toBeVisible()
-  await button(moss, 'View record for Moss').click()
+  await button(moss, 'View stats for Moss').click()
   await expect(notice).toBeVisible()
   blocked = false
   await button(notice, 'Try again').click()
-  await expect(page.getByRole('dialog', { name: 'Combatant record' })).toBeVisible()
-  await button(page, 'Close record').click()
+  await expect(page.getByRole('dialog', { name: 'Combatant stats' })).toBeVisible()
+  await button(page, 'Close stats').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('a closed card previews the bio, and opening it shows the rest', async ({ page, isMobile }) => {
+  const table = createTable(buildRoom({ long: true, count: 2 }))
+  await table.seat(page, 'p0')
+  const first = cards(page).first(), bio = first.locator('.matchup-bio')
+  const lines = () => bio.evaluate(el => ({ shown: Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)), cut: el.scrollHeight > el.clientHeight + 2 }))
+  expect(await lines()).toEqual({ shown: 1, cut: true })
+  for (const id of ['f0', 'f1']) table.submitPortrait(portrait(id))
+  await expect(cards(page).locator('.matchup-art')).toHaveCount(2)
+  expect(await lines()).toEqual({ shown: isMobile ? 1 : 2, cut: true })
+  await expand(first)
+  await expect(bio).toHaveCount(1)
+  expect((await lines()).cut).toBe(false)
+})
+
+test('the maker and the picks stay in view, and a vote moves nothing', async ({ page }) => {
+  const long = 'TheInfiniteStorytellerOfTheNorth', room = buildRoom({ round: { picks: {} } })
+  room.players[1].name = long
+  const table = createTable(room)
+  await table.seat(page, 'p0')
+  const moss = card(page, 'Moss')
+  const avatar = c => c.getByRole('button', { name: /Stats for/ })
+  // The name shows whole or not at all.
+  const shown = c => c.locator('.matchup-owner-name').evaluate(el => {
+    const name = el.firstElementChild.getBoundingClientRect(), view = el.getBoundingClientRect()
+    return name.width > 0 && name.top < view.bottom - 1 ? name.right <= view.right + 1 ? 'whole' : 'cut' : 'hidden'
+  })
+  for (const width of [320, 375, 390, 768, 1328]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const c of await cards(page).all()) {
+      await expect(avatar(c)).toBeVisible()
+      expect(await shown(c), 'at ' + width).not.toBe('cut')
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 800 })
+  expect(await shown(moss)).toBe('whole')
+  expect(await shown(cards(page).nth(1))).toBe('hidden')
+
+  const bars = () => Promise.all([0, 1, 2].map(i => box(cards(page).nth(i).locator('.matchup-bar'))))
+  const before = await bars()
+  await vote(moss).click()
+  await expect(moss.locator('.matchup-pickers')).toHaveText('Picked by Robin')
+  expect(await bars()).toEqual(before)
+  await expand(moss)
+  const picks = await box(moss.locator('.matchup-pickers')), bar = await box(moss.locator('.matchup-bar'))
+  expect(bar.y - picks.y - picks.height).toBeLessThan(12)
+  // That line is part of the card, so it votes.
+  await page.mouse.click(picks.x + 20, picks.y + 12 - await page.evaluate(() => scrollY))
+  await expect(vote(moss)).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('a mini profile opens in front of everything on and around its card', async ({ page }) => {
+  await createTable(buildRoom()).seat(page, 'p0')
+  for (const c of await cards(page).all()) await expand(c)
+  for (const c of await cards(page).all()) {
+    const avatar = c.getByRole('button', { name: /Stats for/ })
+    await avatar.click()
+    const popup = avatar.locator('xpath=following-sibling::div')
+    await expect(popup).toBeVisible()
+    await popup.evaluate(el => el.scrollIntoView({ block: 'center' }))
+    const edges = await box(popup)
+    expect(edges.x).toBeGreaterThanOrEqual(0)
+    expect(edges.x + edges.width).toBeLessThanOrEqual(page.viewportSize().width)
+    // Nothing shows through at any point of it.
+    expect(await popup.evaluate(el => {
+      const r = el.getBoundingClientRect(), covering = new Set()
+      for (let x = r.left + 4; x < r.right - 4; x += 8) for (let y = r.top + 4; y < r.bottom - 4; y += 8) {
+        const top = document.elementFromPoint(x, y)
+        if (!el.contains(top)) covering.add(top?.className || top?.tagName || 'off screen')
+      }
+      return [...covering]
+    })).toEqual([])
+    await page.keyboard.press('Escape')
+    await expect(popup).toHaveCount(0)
+  }
 })
 
 test('a player compares cards, votes and reacts independently', async ({ page }) => {
@@ -161,7 +242,6 @@ test('a player compares cards, votes and reacts independently', async ({ page })
   const moss = card(page, 'Moss'), nova = card(page, 'Nova')
   await expect(cards(page)).toHaveCount(3)
   expect(await expansion(page)).toEqual([false, false, false])
-  await expect(page.getByText('Grows on the north side')).toBeHidden()
 
   await expand(moss)
   await expand(nova)
@@ -185,17 +265,40 @@ test('a player compares cards, votes and reacts independently', async ({ page })
   expect(table.round().playerReactions).toEqual({ p1: { f0: 'heart' } })
   expect(table.round().picks).toEqual({ p1: 'f2' })
   expect(await expansion(page)).toEqual([true, true, false])
-  await button(moss, 'View record for Moss').click()
-  await expect(page.getByRole('dialog', { name: 'Combatant record' })).toBeVisible()
-  await button(page, 'Close record').click()
+  await button(moss, 'View stats for Moss').click()
+  await expect(page.getByRole('dialog', { name: 'Combatant stats' })).toBeVisible()
+  await button(page, 'Close stats').click()
   expect(await expansion(page)).toEqual([true, true, false])
   await disclosure(moss).click()
   expect(await expansion(page)).toEqual([false, true, false])
-  // The body opens the card too, away from the name.
-  const { width } = await box(moss)
-  await moss.click({ position: { x: Math.round(width / 2), y: 4 } })
+  await disclosure(moss).click()
   expect(await expansion(page)).toEqual([true, true, false])
   expect(table.picks).toHaveLength(2)
+})
+
+test('opening an illustrated card shows one picture and leaves its neighbor in place', async ({ page }) => {
+  await createTable(buildRoom({ count: 4 }), { portraits: [0, 1, 2, 3].map(i => portrait('f' + i)) }).seat(page, 'p1')
+  await expect(artwork(cards(page))).toHaveCount(4)
+  const place = async () => [await box(card(page, 'Nova').getByRole('heading')), await box(card(page, 'Nova').locator('.matchup-bar'))]
+  const closed = await place()
+  await expand(card(page, 'Moss'))
+  await expect(card(page, 'Moss').locator('.portrait')).toHaveCount(1)
+  expect(await place()).toEqual(closed)
+  expect((await box(card(page, 'Moss').locator('.portrait'))).width).toBeGreaterThan(100)
+})
+
+test('the header stays in reach, names the room code and never drags the sidebar', async ({ page, isMobile }) => {
+  await createTable(buildRoom({ count: 8, round: { arena: laundromat } })).seat(page, 'p1')
+  const header = page.getByRole('banner').filter({ has: button(page, /Home/) })
+  await expect(header).toContainText(/Room code\s*MOON/)
+  await page.setViewportSize({ ...page.viewportSize(), height: 600 }) // enough to scroll at either width
+  const place = locator => locator.evaluate(el => el.getBoundingClientRect().top)
+  const before = await place(sidebar(page))
+  await page.evaluate(() => window.scrollTo(0, 60))
+  expect(await page.evaluate(() => scrollY)).toBe(60)
+  expect(await place(header)).toBe(0)
+  await expect(button(header, /Robin|Morgan/)).toBeInViewport({ ratio: 1 })
+  if (!isMobile) expect(await place(sidebar(page))).toBe(before)
 })
 
 test('a spectator reads and reacts without voting or host controls', async ({ page, browser }, info) => {
@@ -282,7 +385,8 @@ test('keyboard controls stay separate and focus survives an update', async ({ pa
   expect(table.picks).toEqual([])
 
   // Every control in a card is reachable in document order.
-  for (let i = 0; i < 12 && !await vote(moss).evaluate(el => el === document.activeElement); i++) await page.keyboard.press('Tab')
+  await page.locator('body').click({ position: { x: 1, y: 1 } })
+  for (let i = 0; i < 20 && !await vote(moss).evaluate(el => el === document.activeElement); i++) await page.keyboard.press('Tab')
   await expect(vote(moss)).toBeFocused()
   table.update(round => { round.playerReactions = { p2: { f0: 'heart' } } })
   await expect(moss).toContainText('❤')
@@ -479,16 +583,17 @@ for (const count of [2, 3, 4, 6, 8]) {
         // Reading order stays the round's order.
         expect.soft(boxes.every((b, i) => !i || b.y > boxes[i - 1].y || b.x > boxes[i - 1].x), 'order, ' + where).toBe(true)
         if (count !== 3) {
-          const targets = await Promise.all((await vote(cards(page)).all()).map(box))
+          // Closed neighbors line up. An open card's bar follows its own details.
+          const bars = await Promise.all((await cards(page).locator('.matchup-bar').all()).map(box)), isOpen = await expansion(page)
           boxes.forEach((b, i) => {
-            const peer = boxes.findIndex(other => other.y === b.y)
-            expect.soft(Math.abs(targets[i].y - targets[peer].y), 'Vote alignment, ' + where).toBeLessThanOrEqual(1)
+            const peer = boxes.findIndex((other, j) => other.y === b.y && !isOpen[j])
+            if (!isOpen[i]) expect.soft(Math.abs(bars[i].y - bars[peer].y), 'bar alignment, ' + where).toBeLessThanOrEqual(1)
           })
         }
         // A long name may break anywhere. An ordinary word has to stay whole.
         const split = await cards(page).getByRole('heading').evaluateAll(all => all.filter(el => /^\w{1,10}$/.test(el.innerText.trim())).filter(el => {
           const range = document.createRange()
-          range.selectNodeContents(el.querySelector('button') || el)
+          range.selectNodeContents(el.querySelector('[data-moves]'))
           return new Set([...range.getClientRects()].map(line => Math.round(line.top))).size > 1
         }).map(el => el.innerText))
         expect.soft(split, 'split names, ' + where).toEqual([])

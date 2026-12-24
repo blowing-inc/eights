@@ -63,10 +63,11 @@
 .round-event[data-tone=danger] .round-eyebrow { color: var(--color-text-danger); }
 .round-event strong { font-weight: 700; }
 
-/* Matchup. Each card spans three shared rows (name, Vote, details), which keeps
-   the Vote buttons of neighbors level. The gap is a margin, since a row gap would
-   also separate the rows inside a card. */
-.matchup { list-style: none; display: grid; column-gap: var(--matchup-gap); grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); margin-bottom: calc(-1 * var(--matchup-gap)); }
+/* Matchup. Closed cards share rows (name, bar), which keeps the bars of neighbors level.
+   An open card is a box of its own across all three. Only the third row can grow past its
+   own content, so an open card never stretches a closed neighbor. The gap is a margin,
+   since a row gap would also separate the rows inside a card. */
+.matchup { list-style: none; display: grid; column-gap: var(--matchup-gap); grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-auto-rows: minmax(min-content, 0px) minmax(min-content, 0px) auto; margin-bottom: calc(-1 * var(--matchup-gap)); }
 .matchup[data-phone="1"] { --columns: 1; }
 .matchup[data-phone="2"] { --columns: 2; }
 .matchup-card {
@@ -79,7 +80,7 @@
   margin-bottom: var(--matchup-gap);
   min-width: 0;
 }
-/* The visible card. A closed one ends at its Vote button when a neighbor is open. */
+.matchup-card[data-open=true] { grid-template-rows: auto auto; align-self: start; }
 .matchup-card::before {
   content: "";
   z-index: -1;
@@ -88,21 +89,21 @@
   border: 1px solid var(--color-border-secondary);
   border-radius: var(--border-radius-lg);
 }
-.matchup-card[data-open=true]::before { grid-row-end: 4; }
 .matchup-card[data-result=win]::before { background: var(--surface-won); border-color: var(--color-text-success); }
 .matchup-card[data-result=draw]::before { border-color: var(--color-text-secondary); }
 .matchup-card[data-picked=true]::before { background: var(--surface-picked); border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
 .matchup-card:has(.matchup-owner [aria-expanded=true]) { z-index: 2; }
+/* On the edge of the card, so a pick never moves anything. */
+.matchup-pick { position: absolute; top: -9px; right: 10px; z-index: 3; padding: 2px 9px; font-size: var(--text-xs); font-weight: 600; line-height: 1.4; color: var(--color-on-accent); background: var(--color-accent); border-radius: 99px; pointer-events: none; }
 
-.matchup-head { grid-area: 1 / 1; position: relative; min-width: 0; padding: var(--space-3) var(--space-3) var(--space-2); container-type: inline-size; }
-.matchup-head-row { display: flex; gap: var(--space-3); height: 100%; }
-/* The marks line sits at the bottom, level with the neighbor's. */
-.matchup-title { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.matchup-head { grid-area: 1 / 1; position: relative; display: flex; flex-direction: column; min-width: 0; padding: var(--space-3) var(--space-3) var(--space-1); container-type: inline-size; cursor: pointer; }
+.matchup-head-row { flex: 1; display: flex; gap: var(--space-3); }
+.matchup-title { flex: 1; min-width: 0; }
 .matchup-title h3 { font-size: inherit; line-height: 1; }
-.matchup-toggle {
-  display: flex;
-  align-items: flex-start;
+.matchup-name {
+  display: block;
   width: 100%;
+  min-height: 36px;
   padding: 2px 0;
   font-size: var(--text-name);
   font-weight: 700;
@@ -113,54 +114,65 @@
   color: var(--color-text-primary);
   background: none;
   border: 0;
-  cursor: pointer;
 }
-/* Keep the single header button's hit area above the positioned marks and caret. */
-.matchup-toggle::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: var(--border-radius-lg); }
-.matchup-toggle:focus-visible { outline: none !important; }
-.matchup-toggle:focus-visible::after { outline: 3px solid var(--color-text-primary); outline-offset: 2px; }
-.matchup-card:has(.matchup-toggle:hover)::before { border-color: var(--color-border-primary); }
-.matchup-card[data-picked=true]:has(.matchup-toggle:hover)::before { border-color: var(--color-accent); }
-.matchup-marks { position: relative; padding-right: 26px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: 22px; margin-top: 2px; font-size: var(--text-sm); line-height: 22px; color: var(--color-text-secondary); }
+.matchup-vote { display: flex; align-items: flex-start; cursor: pointer; }
+.matchup-vote > span { flex: 1; min-width: 0; }
+.matchup-vote:disabled { opacity: 1; }
+/* The one Vote button reaches over everything above the bar. */
+.matchup-vote::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: var(--border-radius-lg); }
+.matchup-vote:focus-visible { outline: none !important; }
+.matchup-vote:focus-visible::after { outline: 3px solid var(--color-text-primary); outline-offset: -3px; }
+.matchup-head :is(.matchup-tools button, button.portrait-time) { z-index: 2; }
+/* Not the accent, which marks a pick. Touch screens would leave it on after a tap. */
+@media (hover: hover) {
+  .matchup-card:not([data-picked=true]):has(.matchup-vote:hover:not(:disabled))::before { border-color: var(--color-text-tertiary); }
+}
+.matchup-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-height: 22px; font-size: var(--text-sm); line-height: 22px; color: var(--color-text-secondary); }
 .matchup-marks > span { white-space: nowrap; }
-.matchup-drawn { position: relative; display: inline-flex; }
+.matchup-drawn { display: inline-flex; }
+.matchup-drawn .lucide { width: 14px; height: 14px; }
 .matchup-when { display: inline-flex; align-items: center; gap: 4px; }
-.matchup-title .matchup-toggle { min-height: 36px; }
 .matchup-marks .lucide { width: 16px; height: 16px; }
-.icon-chevron { position: absolute; top: 3px; right: 0; color: var(--color-text-tertiary); }
-[data-open=true] .icon-chevron { transform: rotate(180deg); }
-.matchup-thumb { flex: none; align-self: flex-start; width: var(--matchup-thumb); aspect-ratio: 1; }
-/* A narrow card has no room beside the picture for a long word in a name. */
-@container (max-width: 190px) {
-  .matchup-head-row { flex-direction: column; gap: var(--space-2); }
-}
 .matchup-result { color: var(--color-text-success); white-space: nowrap; }
 [data-result=draw] .matchup-result { color: var(--color-text-primary); }
 
-.matchup-card:not(:has(.matchup-vote, .matchup-change)) .matchup-head { padding-bottom: var(--space-3); }
-
-.matchup-vote {
-  grid-area: 2 / 1;
-  align-self: end;
-  margin: 0 var(--space-3) var(--space-3);
-  min-height: var(--control-height);
-  padding: 0 var(--space-3);
-  font-size: var(--text-md);
-  font-weight: 600;
-  color: var(--color-text-primary);
-  background: var(--surface-control);
-  border: 1px solid var(--color-border-primary);
-  border-radius: var(--border-radius-md);
-  cursor: pointer;
+/* One picture, small on a closed card and large on an open one. */
+.matchup-art { flex: none; align-self: flex-start; width: var(--matchup-thumb); aspect-ratio: 1; }
+[data-open=true] .matchup-art { width: 42%; max-width: 280px; }
+@container (max-width: 299px) {
+  [data-open=true] .matchup-head-row { flex-direction: column; }
+  [data-open=true] .matchup-art { width: 100%; }
+  [data-open=true] .matchup-title { align-self: stretch; }
 }
-.matchup-vote:hover { border-color: currentColor; }
-.matchup-vote[aria-pressed=true] { color: var(--color-on-accent); background: var(--color-accent); border-color: var(--color-accent); }
+/* A narrow card has no room beside the picture for a long word in a name. */
+@container (max-width: 190px) {
+  .matchup-head-row { flex-direction: column; gap: var(--space-2); }
+  .matchup-title { align-self: stretch; }
+}
 
-/* What a winner or a merged parent became. It sits where Vote was. */
+.matchup-foot { grid-area: 2 / 1; align-self: end; min-width: 0; }
+/* Who picked it, right above the bar. Closed cards keep to one line; open ones show everyone. */
+.matchup-pickers { padding-top: var(--space-1); min-height: 24px; font-size: var(--text-sm); line-height: 20px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+[data-open=false] .matchup-pickers { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.matchup-bar { margin: 0 var(--space-1); border-top: 1px solid var(--color-border-tertiary); container-type: inline-size; }
+.matchup-bar-row { position: relative; display: flex; gap: var(--space-2); align-items: center; justify-content: space-between; min-height: 48px; padding: 0 var(--space-1); }
+.matchup-tallies { display: flex; flex-wrap: wrap; gap: 0 10px; padding-left: var(--space-1); font-size: var(--text-sm); color: var(--color-text-secondary); }
+/* The maker's initial, and the name when all of it fits. */
+.matchup-owner { flex: 1 0 36px; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--color-text-secondary); }
+.matchup-owner-name { flex: 0 1 auto; min-width: 0; display: flex; flex-wrap: wrap; height: 20px; line-height: 20px; overflow: hidden; white-space: nowrap; }
+/* Fills the only visible line, so a name too long to sit beside it wraps out of sight. */
+.matchup-owner-name::before { content: ""; width: 1px; height: 20px; }
+/* The mini profile lines up with the card, not the initial, to stay on the screen. */
+.matchup-owner > div { position: static !important; }
+.matchup-owner > div > div { top: calc(100% + 4px) !important; }
+.matchup-expand { flex: none; display: flex; align-items: center; justify-content: center; gap: 2px; width: 40px; min-height: 40px; padding: 0; color: var(--color-text-secondary); background: none; border: 0; border-radius: var(--border-radius-md); cursor: pointer; }
+.matchup-expand:hover { color: var(--color-text-primary); background: var(--surface-control); }
+[data-open=true] .icon-chevron { transform: rotate(180deg); }
+
+/* What a winner or a merged parent became. */
 .matchup-change {
-  grid-area: 2 / 1 / 3 / -1;
-  align-self: end;
   display: flex;
+  width: calc(100% - 2 * var(--space-3));
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -181,14 +193,16 @@
 button.matchup-change { cursor: pointer; }
 button.matchup-change:hover { border-color: currentColor; }
 
-.matchup-details { grid-area: 3 / 1 / 4 / -1; position: relative; min-width: 0; margin: 0 var(--space-3) var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border-tertiary); container-type: inline-size; }
+/* The rest of an open card grows below the name. */
+.matchup-details { display: flex; flex-direction: column; gap: 10px; margin-top: var(--space-1); font-size: var(--text-sm); color: var(--color-text-secondary); cursor: auto; }
 .matchup-details[hidden] { display: none; }
-.matchup-details-row { display: grid; gap: var(--space-3); }
-.matchup-art { width: 100%; max-width: 280px; aspect-ratio: 1; }
-.matchup-story { min-width: 0; display: flex; flex-direction: column; gap: 10px; font-size: var(--text-sm); color: var(--color-text-secondary); }
 .matchup-bio { font-size: var(--text-md); line-height: 1.45; white-space: pre-line; color: var(--color-text-primary); }
+[data-open=true] .matchup-bio { cursor: auto; }
+/* Also how useCardMotion reads the closed card while the open one is laid out. */
+[data-open=false] :is(.matchup-details, .matchup-art[data-appears]), [data-open=true] :is(.matchup-when, .matchup-marks:not(:has(.matchup-result))) { display: none; }
+[data-open=false] .matchup-bio { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; font-size: var(--text-sm); line-height: 20px; white-space: normal; color: var(--color-text-secondary); }
+.matchup-bio + .matchup-details { margin-top: 10px; }
 .matchup-quiet { color: var(--color-text-tertiary); }
-.matchup-owner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; overflow-wrap: anywhere; }
 .matchup-tags { display: flex; flex-wrap: wrap; gap: 5px; }
 .matchup-tags span { padding: 2px 8px; font-size: var(--text-xs); border-radius: 99px; border: 1px solid var(--color-border-tertiary); background: var(--color-background-tertiary); }
 .matchup-tags [data-tone=warning] { color: var(--color-text-warning); background: var(--color-background-warning); border-color: var(--color-border-warning); }
@@ -212,6 +226,7 @@ button.matchup-change:hover { border-color: currentColor; }
 .matchup-reactions button span { font-size: var(--text-sm); }
 :is(.matchup-reactions, .arena-panel-reactions) button[aria-pressed=true] { background: var(--surface-picked); border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
 .matchup-tools button {
+  position: relative;
   min-height: var(--control-compact);
   padding: 0 10px;
   font-size: var(--text-sm);
@@ -222,44 +237,61 @@ button.matchup-change:hover { border-color: currentColor; }
   cursor: pointer;
 }
 .matchup-tools button:hover { color: var(--color-text-primary); border-color: var(--color-border-primary); }
-@container (min-width: 400px) {
-  .matchup-details-row:has(.matchup-art) { grid-template-columns: minmax(140px, 2fr) 3fr; gap: var(--space-4); }
+/* Four small targets fill the bar of a card half a phone wide. */
+@container (max-width: 230px) {
+  .matchup-bar-row { padding: 0; gap: 0; }
+  .matchup-owner { flex: 1 0 32px; justify-content: center; }
+  .matchup-owner:not(:has(> div)) { display: none; }
+  .matchup-owner-name { display: none; }
+  .matchup-reactions { flex: 3; flex-wrap: nowrap; gap: 0; }
+  .matchup-reactions button { flex: 1; flex-direction: column; gap: 0; min-width: 31.5px; min-height: 44px; padding: 0; line-height: 1.15; background: none; border-color: transparent; border-radius: var(--border-radius-md); }
+  .matchup-reactions button span { font-size: 11px; }
+  .matchup-expand { flex: 1; width: auto; min-width: 31.5px; min-height: 44px; }
+}
+/* Half a phone wide. A circle within the same tall target as its neighbors. */
+@container (max-width: 180px) {
+  .matchup-owner > div > :first-child { width: 32px !important; border-width: 2px 0 !important; border-color: transparent !important; border-radius: 16px / 18px !important; background-clip: padding-box !important; }
+}
+/* No room for five targets in a row, so the maker gets a line, name and all. */
+@container (max-width: 157px) {
+  .matchup-bar-row { flex-wrap: wrap; }
+  .matchup-owner { order: -1; flex: 1 0 100%; justify-content: flex-start; padding: var(--space-1) var(--space-2) 0; }
+  .matchup-owner:not(:has(> div)) { display: flex; }
+  .matchup-owner-name { display: flex; }
 }
 
-/* A moving card. useCardMotion runs --open from 0 to 1, measures --closed and
-   --natural, and removes all of it at rest. Details are uncovered at their final
-   width. Their edges move to the row inside, since a box cannot be shorter than its
-   own padding. Without @property the card snaps to the same result. */
+/* A moving card. useCardMotion runs --open from 0 to 1 and removes all of this at rest.
+   The card is laid out open throughout, at a height between the two, with its bar on the
+   bottom edge. Each [data-moves] part is drawn from where the closed card had it: --x and
+   --y away, --scale of its size and with --cut hidden from its end. Every scale is even,
+   so nothing stretches. Without @property the card snaps to the same result. */
 @property --open { syntax: "<number>"; inherits: true; initial-value: 0; }
-.matchup-card[data-moving]::before {
-  position: absolute;
-  inset: 0 0 auto;
-  grid-area: 1 / 1 / 4 / -1;
-  /* At least around its own details, and as tall as the row beside a taller card. */
-  height: calc(var(--closed) + var(--open) * max(100% - var(--closed), var(--natural)));
+.matchup-card[data-moving] {
+  --left: calc(1 - var(--open));
+  height: calc(var(--closed) + var(--open) * (var(--natural) - var(--closed)));
+  grid-template-rows: minmax(0, 1fr) auto;
 }
-.matchup-card[data-moving] .matchup-details {
-  align-self: start;
-  height: calc(var(--open) * var(--natural));
-  margin-bottom: 0;
-  padding-top: 0;
-  border-top: 0;
-  overflow: clip;
-  clip-path: inset(0 0 2px); /* art must not cover the surface's bottom edge */
-  opacity: clamp(0, 2 * var(--open) - 0.4, 1);
+.matchup-card[data-moving] .matchup-head { min-height: 0; }
+.matchup-card[data-moving] .matchup-head-row { min-height: 0; overflow: clip; }
+.matchup-card[data-moving] .matchup-pickers { flex: none; }
+.matchup-card[data-moving] [data-moves] {
+  transform: translate(calc(var(--left) * var(--x)), calc(var(--left) * var(--y))) scale(calc(1 - var(--left) * (1 - var(--scale))));
+  transform-origin: 0 0;
 }
-.matchup-card[data-moving] .matchup-details-row { padding-block: var(--space-3); border-top: 1px solid var(--color-border-tertiary); }
+.matchup-card[data-moving] .matchup-bio { clip-path: inset(0 0 calc(var(--left) * var(--cut))); }
+/* This text and picture have no place on the closed card, so they appear once there is room. */
+.matchup-card[data-moving] :is(.matchup-details, .matchup-art[data-appears]) { opacity: clamp(0, 2 * var(--open) - 0.4, 1); }
 .matchup-card[data-moving] .icon-chevron { transform: rotate(calc(var(--open) * 180deg)); }
 
 /* A round that has ended. Whoever won or tied stands in front, and the rest sink back
    behind them, still readable and still able to open. */
 .matchup:is([data-depth=front], [data-depth=merged]) .matchup-card::before { box-shadow: var(--shadow-front); }
-.matchup[data-depth=merged] .matchup-toggle, .matchup[data-depth=front]:has(> :only-child) .matchup-toggle { font-size: var(--text-xl); }
+.matchup[data-depth=merged] .matchup-name, .matchup[data-depth=front]:has(> :only-child) .matchup-name { font-size: var(--text-xl); }
 .matchup[data-depth=back] { width: 94%; margin-inline: auto; }
-.matchup[data-depth=back] .matchup-toggle { font-size: var(--text-md); font-weight: 600; color: var(--color-text-secondary); }
+.matchup[data-depth=back] .matchup-name { font-size: var(--text-md); font-weight: 600; color: var(--color-text-secondary); }
 .matchup[data-depth=back] .matchup-card::before { background: var(--surface-back); border-color: var(--color-border-tertiary); transition: background .2s; }
 .matchup[data-depth=back] .matchup-card[data-open=true]::before { background: var(--surface-card); }
-.matchup[data-depth=back] .matchup-card[data-open=true] .matchup-toggle { color: var(--color-text-primary); }
+.matchup[data-depth=back] .matchup-card[data-open=true] .matchup-name { color: var(--color-text-primary); }
 
 /* Cards move from their top edge. resultReveal.js runs transform and ends at --place. */
 .matchup-card[data-front] { z-index: 1; }
@@ -271,7 +303,6 @@ button.matchup-change:hover { border-color: currentColor; }
 .matchup[data-coverflow] .matchup-card {
   /* Each is as tall as its own story, so a short winner is not stretched by its neighbors. */
   grid-area: 1 / 1;
-  grid-template-rows: repeat(3, auto);
   align-self: start;
   width: var(--front);
   justify-self: center;
@@ -281,13 +312,16 @@ button.matchup-change:hover { border-color: currentColor; }
   transform: var(--place);
 }
 .matchup[data-motion=full]:not([data-dragging]) .matchup-card { transition: transform .5s cubic-bezier(.25, 0, .1, 1); }
-.matchup[data-motion=full] :is(.matchup-card::before, .matchup-toggle) { transition: background-color .5s, color .5s; }
+.matchup[data-motion=full] :is(.matchup-card::before, .matchup-name) { transition: background-color .5s, color .5s; }
 .matchup[data-dragging] { cursor: grabbing; user-select: none; }
-.matchup[data-coverflow] .matchup-card::before { grid-row-end: 4; box-shadow: var(--shadow-front); }
+.matchup[data-coverflow] .matchup-card[data-open=false] { grid-template-rows: auto auto; }
+.matchup[data-coverflow] .matchup-card::before { box-shadow: var(--shadow-front); }
 .matchup-card[data-aside]:not([data-result])::before { background: var(--surface-back); }
-.matchup-card[data-aside] .matchup-toggle { color: var(--color-text-secondary); }
+.matchup-card[data-aside] .matchup-name { color: var(--color-text-secondary); }
 /* A card at the side is one target: it comes forward. */
-.matchup-card[data-aside] .matchup-head { position: static; container-type: normal; }
+.matchup-card[data-aside] { cursor: pointer; }
+.matchup-card[data-aside] > *, .matchup-card[data-aside] .matchup-foot * { pointer-events: none; }
+.matchup-card[data-aside] .matchup-expand { pointer-events: auto; }
 .coverflow-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .coverflow-names button { min-height: 36px; padding: 4px 12px; font-size: var(--text-sm); color: var(--color-text-secondary); overflow-wrap: anywhere; background: none; border: 1px solid transparent; border-radius: 99px; cursor: pointer; }
 .coverflow-names button:hover { border-color: var(--color-border-secondary); }
@@ -389,28 +423,34 @@ button.matchup-change:hover { border-color: currentColor; }
   .matchup[data-wide="1"] { --columns: 1; }
   .matchup[data-wide="2"] { --columns: 2; }
   .matchup[data-wide="3"] { --columns: 3; }
-  .matchup-head { padding: var(--space-4) var(--space-4) var(--space-2); }
-  .matchup-vote, .matchup-change { margin: 0 var(--space-4) var(--space-4); }
-  .matchup-details { margin: 0 var(--space-4) var(--space-4); padding-top: var(--space-4); }
-  .matchup-card[data-moving] .matchup-details-row { padding-block: var(--space-4); }
+  .matchup-head { padding: var(--space-4) var(--space-4) var(--space-1); }
+  .matchup[data-wide="3"] .matchup-card:nth-child(3n) .matchup-owner > div > div { left: auto !important; right: 0; }
+  .matchup-head-row { gap: var(--space-4); }
+  /* As many lines as fit beside the picture under a one-line name. */
+  .matchup[data-portraits=all] [data-open=false] .matchup-bio { -webkit-line-clamp: 2; }
+  .matchup-change { width: calc(100% - 2 * var(--space-4)); margin: 0 var(--space-4) var(--space-4); }
+  .matchup-bar { margin: 0 var(--space-2); }
 }
 /* Three or more columns on a tablet, or beside the sidebar. At the larger name size
    a picture would leave no room for a long word, so it goes above the name. */
 @media (min-width: 768px) {
+  @container (max-width: 399px) {
+    [data-open=true] .matchup-head-row { flex-direction: column; }
+    [data-open=true] .matchup-art { width: 100%; }
+    [data-open=true] .matchup-title { align-self: stretch; }
+  }
   @container (max-width: 270px) {
     .matchup-head-row { flex-direction: column; gap: var(--space-2); }
+    .matchup-title { align-self: stretch; }
   }
 }
 @media (min-width: 1100px) {
   .round-layout { max-width: var(--round-width); grid-template-columns: minmax(0, 1fr) var(--round-sidebar); align-items: start; }
-  .round-sidebar { position: sticky; top: var(--space-5); }
+  /* Where it already stands, so it never moves before it sticks. */
+  .round-sidebar { position: sticky; top: calc(var(--header-height) + var(--space-5)); }
   .round-sidebar .round-chat-log { max-height: min(420px, 45vh); }
 }
-/* Three combatants on a phone are compact rows with Vote at the side. */
 @media (max-width: 767px) {
-  .matchup[data-phone="1"] .matchup-card { grid-template-columns: minmax(0, 1fr) auto; }
-  .matchup[data-phone="1"] .matchup-head { padding-bottom: var(--space-3); }
-  .matchup[data-phone="1"] .matchup-vote { grid-area: 1 / 2; align-self: center; min-width: 108px; margin: 0 var(--space-3) 0 0; }
   /* The right-hand card's owner popover opens toward the middle of the screen. */
   .matchup[data-phone="2"] .matchup-card:nth-child(even) .matchup-owner > div > div { left: auto !important; right: 0; }
 }

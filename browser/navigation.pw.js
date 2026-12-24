@@ -226,7 +226,7 @@ test('Chronicles retain the source game across fighter edits and shared summarie
   await page.route('**/rpc/eights_save_room_authorized', route => route.fulfill({ status: 403, json: {} }))
   await button(page, /The Chronicles/).click()
   await button(page, /MOON/).click()
-  const opener = button(page, /View record for Snow Goose/)
+  const opener = button(page, /View stats for Snow Goose/)
   const cast = Promise.withResolvers()
   await page.route('**/rest/v1/combatants?**', async route => {
     await cast.promise
@@ -235,7 +235,7 @@ test('Chronicles retain the source game across fighter edits and shared summarie
     ] })
   })
   await opener.click()
-  const sheet = page.getByRole('dialog', { name: 'Combatant record' })
+  const sheet = page.getByRole('dialog', { name: 'Combatant stats' })
   try {
     await expect(sheet.getByText('Wins', { exact: true })).toBeVisible()
     await expect(sheet.getByText(/Checking the Cast/)).toBeVisible()
@@ -254,7 +254,7 @@ test('Chronicles retain the source game across fighter edits and shared summarie
   await expect.poll(() => page.evaluate(() => history.state.eights.sheet?.id)).toBe('bird')
   await expect(sheet.getByLabel('Bio')).toHaveValue('Never published')
   page.once('dialog', dialog => dialog.accept())
-  await sheet.getByRole('button', { name: 'Close record' }).click()
+  await sheet.getByRole('button', { name: 'Close stats' }).click()
   await expect(sheet).toHaveCount(0)
   await button(page, /^Snow Goose/).click()
   await expect(heading(page, 'Snow Goose')).toBeVisible()
@@ -304,8 +304,8 @@ test('the record sheet confirms a published edit once and saves a stashed one di
   })
   await button(page, /The Chronicles/).click()
   await button(page, /MOON/).click()
-  await button(page, /View record for Snow Goose/).click()
-  const sheet = page.getByRole('dialog', { name: 'Combatant record' })
+  await button(page, /View stats for Snow Goose/).click()
+  const sheet = page.getByRole('dialog', { name: 'Combatant stats' })
   const warning = sheet.getByText(/edits become part of the permanent record/)
   await button(sheet, 'Edit').click()
   await sheet.getByLabel('Bio').fill('Never landed.')
@@ -584,7 +584,7 @@ test('Chronicles and downloads hide future draft slots until the reveal', async 
   game.currentRound = 2
   game.rounds.push({ id: 'two', number: 2, combatants: [owl], picks: {} })
   await page.reload()
-  await expect(button(page, 'View record for Hidden Owl')).toBeVisible()
+  await expect(button(page, 'View stats for Hidden Owl')).toBeVisible()
 })
 
 test('a slow lobby list distinguishes failed reads, retry and empty results', async ({ page }) => {

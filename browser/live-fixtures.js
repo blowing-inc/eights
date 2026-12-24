@@ -14,8 +14,9 @@ const card = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 // Voting and opening a card are separate controls on a live matchup.
 export const pick = (page, name) => page.getByRole('button', { name: new RegExp('^(Vote for|Your pick:) ' + card(name) + '$') })
 export async function openCard(page, name) {
-  const toggle = page.locator('.matchup').getByRole('button', { name, exact: true })
-  if (await toggle.getAttribute('aria-expanded') === null) await toggle.click() // at the side, so it comes forward first
+  const side = page.locator('.matchup').getByRole('button', { name: 'Bring ' + name + ' to the front', exact: true })
+  if (await side.count()) await side.press('Enter')
+  const toggle = page.locator('.matchup').getByRole('button', { name: 'More about ' + name, exact: true })
   if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
 }
 // Other games can publish enough fighters to push a form off the first page.

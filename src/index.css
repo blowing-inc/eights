@@ -56,6 +56,7 @@
 
   --control-height: 44px;
   --control-compact: 36px;
+  --header-height: 60px;
 
   /* Cards sit above the page, controls above cards. Accent marks a selection. */
   --surface-card: #ffffff;
@@ -151,7 +152,18 @@ button:disabled {
   align-items: center;
   gap: 8px;
   padding: 8px 1rem;
+  /* The way back and the account stay in reach. Above the page, below a dialog. */
+  position: sticky;
+  top: 0;
+  z-index: 950;
+  background: var(--color-background-tertiary);
 }
+/* Anything scrolled or focused into view stops below the header. */
+html { scroll-padding-top: var(--header-height); }
+.page-header:has(.page-room-code) { grid-template-columns: auto auto minmax(0, 1fr); }
+.page-room-code { grid-area: 1 / 2; margin: 0 0 0 4px; line-height: 1.2; white-space: nowrap; }
+.page-room-code span { display: block; font-size: var(--text-xs); color: var(--color-text-secondary); }
+.page-room-code strong { font-size: var(--text-md); font-weight: 700; letter-spacing: 0.12em; color: var(--color-text-primary); user-select: all; }
 .page-actions { display: contents; }
 .page-back, .account-menu > button {
   min-height: 44px;
@@ -250,6 +262,7 @@ html[data-still] .pin-key:active { transform: none; }
 @media (max-width: 720px) {
   .page-header { grid-template-columns: auto minmax(0, 1fr); }
   .ticker-window { grid-area: 2 / 1 / 3 / -1; }
+  html:has(.ticker-window) { scroll-padding-top: 104px; }
   .page-header:has(.ticker-window) ~ .home-screen { min-height: calc(100dvh - 104px) !important; }
 }
 .room-authority { width: fit-content; max-width: min(calc(100% - 2rem), var(--round-width)); margin: 12px auto 0; }

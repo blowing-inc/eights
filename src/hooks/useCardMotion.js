@@ -24,22 +24,63 @@ export function useReadyMotion() {
   return isWanted && isReady ? level : undefined
 }
 
-// The styles in Round.css read three values from a moving card: how open it is,
-// its height without details, and the height of its details.
-function measure(card, details) {
-  // A card turned in depth is drawn smaller than it is laid out.
-  if (card.closest('[data-coverflow]')) {
-    card.style.setProperty('--closed', details.offsetTop + 'px')
-    card.style.setProperty('--natural', details.firstElementChild.offsetHeight + 'px')
-    return
+const PART_STYLES = ['--x', '--y', '--scale', '--cut']
+const partsOf = card => [...card.querySelectorAll('[data-moves]')]
+
+function drawn(element, card) {
+  const box = element.getBoundingClientRect(), from = card.getBoundingClientRect()
+  return { x: box.left - from.left, y: box.top - from.top, width: box.width, height: box.height }
+}
+// A card turned in depth is drawn smaller than it is laid out. These are whole pixels.
+function laidOut(element, card) {
+  let x = 0, y = 0
+  for (let el = element; el && el !== card; el = el.offsetParent) { x += el.offsetLeft; y += el.offsetTop }
+  return { x, y, width: element.offsetWidth, height: element.offsetHeight }
+}
+
+// The styles in Round.css read where a moving card and its parts stand closed and open.
+// The card is laid out open, so its closed layout is read by switching to it for a moment.
+// Nothing is painted in between.
+function measure(card) {
+  const parts = partsOf(card)
+  const place = card.closest('[data-coverflow]') ? laidOut : drawn
+  const read = () => {
+    const foot = place(card.querySelector('.matchup-foot'), card)
+    return { height: foot.y + foot.height, parts: parts.map(part => ({ ...place(part, card), font: parseFloat(getComputedStyle(part).fontSize) })) }
   }
-  card.style.setProperty('--closed', details.getBoundingClientRect().top - card.getBoundingClientRect().top + 'px')
-  card.style.setProperty('--natural', details.firstElementChild.getBoundingClientRect().height + 'px')
+  const wasMoving = card.hasAttribute('data-moving')
+  card.removeAttribute('data-moving')
+  const open = read()
+  card.dataset.open = false
+  const closed = read()
+  card.dataset.open = true
+  if (wasMoving) card.dataset.moving = ''
+  card.style.setProperty('--closed', closed.height + 'px')
+  card.style.setProperty('--natural', open.height + 'px')
+  // A name that wraps onto more lines beside a large picture pushes what is under it down.
+  const name = parts.findIndex(part => part.closest('h3'))
+  const pushed = Math.max(0, open.parts[name].height - closed.parts[name].height)
+  parts.forEach((part, i) => {
+    const from = closed.parts[i], to = open.parts[i]
+    const isPicture = part.classList.contains('matchup-art')
+    let [x, y, scale, cut] = [0, 0, 1, 0]
+    // A picture the closed card does not show grows from its corner, into the room the text leaves it.
+    if (isPicture && !from.width) scale = 0
+    else if (from.width && to.width) {
+      scale = isPicture ? from.width / to.width : from.font / to.font
+      x = from.x - to.x
+      y = from.y - to.y + (i > name ? pushed : 0)
+      cut = Math.max(0, to.height - from.height / scale)
+    }
+    const values = [x + 'px', y + 'px', scale, cut + 'px']
+    PART_STYLES.forEach((style, n) => part.style.setProperty(style, values[n]))
+  })
 }
 
 function clear(card, details) {
   delete card.dataset.moving
   for (const name of ['--open', '--closed', '--natural']) card.style.removeProperty(name)
+  for (const part of partsOf(card)) for (const name of PART_STYLES) part.style.removeProperty(name)
   details.style.removeProperty('opacity')
 }
 
@@ -79,7 +120,7 @@ export function useCardMotion(open, level) {
     const card = cardRef.current, details = detailsRef.current
     const isMoving = movement.current && card.hasAttribute('data-moving')
     if (open === shownOpen.current) {
-      if (isMoving) measure(card, details) // a late portrait or a new vote can change the height
+      if (isMoving) measure(card) // a late portrait or a new vote can change the height
       else if (!movement.current && !isClosing) clear(card, details)
       return
     }
@@ -91,11 +132,11 @@ export function useCardMotion(open, level) {
     let animation
     if (level === 'reduced') animation = animate(details, { opacity: [0, 1] }, reducedFade)
     else {
+      measure(card)
       if (!card.hasAttribute('data-moving')) {
         card.style.setProperty('--open', open ? 0 : 1)
         card.dataset.moving = ''
       }
-      measure(card, details)
       // One keyframe, so a second tap turns back from wherever the card is.
       animation = animate(card, { '--open': open ? 1 : 0 }, cardOpen)
     }
@@ -109,7 +150,7 @@ export function useCardMotion(open, level) {
     const onCardResize = new ResizeObserver(() => {
       if (card.offsetWidth === cardWidth) return
       cardWidth = card.offsetWidth
-      requestAnimationFrame(() => { if (movement.current?.card === card && card.hasAttribute('data-moving')) measure(card, details) })
+      requestAnimationFrame(() => { if (movement.current?.card === card && card.hasAttribute('data-moving')) measure(card) })
     })
     onCardResize.observe(card)
     const stopWatching = () => {

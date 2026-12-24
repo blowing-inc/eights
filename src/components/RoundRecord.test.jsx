@@ -18,6 +18,7 @@ describe('RoundResult render paths', () => {
     const html = render()
     for (const text of ['Moss wins', 'Moss beat Nova.', 'Moss hoots.']) expect(html).toContain(text)
     expect(html.match(/aria-expanded="true"/g)).toHaveLength(1) // Nova stands behind, turned away
+    expect(html).toMatch(/data-open="true"[^>]*data-result="win"/)
     expect(html).not.toContain('arena-panel')
   })
   it.each(['result', 'none', 'all'])('says who a merger made, once, with %s open', open => {
