@@ -10,6 +10,7 @@ Seasons, Classic arenas, portrait drawing and temporary host assistance, which t
 | 2 | Standings count canceled rooms as games. Ending a series cancels the draft for its next game, so every series ended that way shows one game too many, on the season page and in The Chronicles. | `computeSeriesStandings` |
 | 3 | The tone disappears from the second game of a series onwards. | `prepareNextGame` |
 | 4 | A PIN digit typed the moment the keypad appears is lost. | `PinKeypad` |
+| 5 | Canceling a Brackets lobby shows "Something went wrong" to everyone in it. The ended screen looks for a bracket that a lobby never had. | `BracketsScreen` |
 
 ## Acceptance checks
 
@@ -17,6 +18,7 @@ Seasons, Classic arenas, portrait drawing and temporary host assistance, which t
 2. Standings count only games that were not canceled.
 3. Every game in a series keeps the tone of the game before it.
 4. A digit typed as soon as the keypad is on the page is kept.
+5. Canceling a Brackets lobby takes the host and the players home.
 
 ## What held up
 
