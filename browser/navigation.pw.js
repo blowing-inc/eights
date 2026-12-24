@@ -831,6 +831,23 @@ test('an old link to an ended game offers the summary and eligible continuation'
   await expect(button(page, 'Join the next game')).toBeVisible()
 })
 
+test('the PIN keypad takes a digit typed the moment it appears', async ({ page }) => {
+  await page.locator('.account-menu > button').click()
+  await page.locator('.account-menu').getByRole('button', { name: /Log in/ }).click()
+  await page.getByLabel('Username').fill('Finch')
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('.pin-key')) return
+      observer.disconnect()
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '1' }))
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+  })
+  await button(page, /Continue/).click()
+  await expect(heading(page, 'Enter your PIN')).toBeVisible()
+  await expect(page.getByText('1 of 5 digits entered')).toBeAttached()
+})
+
 test.describe('the Motion setting', () => {
   test.use({ storageState: motion() })
 
