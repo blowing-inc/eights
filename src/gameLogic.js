@@ -1213,11 +1213,13 @@ function careerRounds(rooms, combatantId) {
     let next = Infinity
     const played = []
     for (const round of [...(room.rounds || [])].reverse()) {
-      if (!round?.combatants?.some(c => c.id === combatantId)) continue
+      if (!round?.winner && !round?.draw && !round?.merge) continue
+      // A bracket round repaired after a correction takes a new time. It still came before the rounds that followed.
+      // Prefer the server's time. resolvedAt comes from a player's device.
+      next = Math.min(next, round.serverResolvedAt ?? round.resolvedAt ?? round.createdAt ?? room.createdAt ?? 0)
+      if (!round.combatants?.some(c => c.id === combatantId)) continue
       const result = roundResultFor(round, combatantId)
       if (!result) continue
-      // Correcting an early bracket round gives it a new resolve time. It still came before the rounds that followed.
-      next = Math.min(next, round.resolvedAt ?? round.createdAt ?? room.createdAt ?? 0)
       played.unshift({ room, round, result, at: next })
     }
     career.push(...played)

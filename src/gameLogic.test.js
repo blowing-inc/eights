@@ -2771,7 +2771,18 @@ describe('computeCombatantStory', () => {
     expect(story(game('X', ...rounds.slice(0, 2), fight(3))).best.length).toBe(2)
   })
 
-  it('keeps a corrected round before the rounds that followed it', () => {
+  it('trusts the server over a device with the wrong time', () => {
+    const lost = { ...fight(1, 99, 'b'), serverResolvedAt: 2 }
+    expect(story(game('X', fight(1, 1, 'a')), game('Y', lost), game('Z', fight(1, 3, 'a'))).best).toBeNull()
+  })
+
+  it('keeps a repaired last round before later rounds it was not in', () => {
+    const others = { number: 2, resolvedAt: 20, combatants: [f('b'), f('c')], winner: f('b') }
+    const cup = { ...game('CUP', fight(1, 90, 'b'), others), mode: 'brackets', phase: 'ended', endedReason: 'published' }
+    expect(story(cup, game('X', fight(1, 10, 'a'), fight(2, 50, 'a'))).best).toBeNull()
+  })
+
+  it('keeps a repaired round before the rounds that followed it', () => {
     const cup = { ...game('CUP', fight(1, 90, 'a'), fight(2, 20, 'a'), fight(3, 30, 'b')), mode: 'brackets', phase: 'ended', endedReason: 'published' }
     const { debut, best } = story(cup, game('X', fight(1, 40, 'a')))
     expect(debut).toMatchObject({ at: 20 })

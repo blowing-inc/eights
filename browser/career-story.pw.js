@@ -80,7 +80,12 @@ test('each moment opens its round and Back returns to the same place', async ({ 
   await expect(story(page)).toBeVisible()
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(before)
   await row(page, /^Best run/).click()
-  await expect(page.getByRole('dialog')).toContainText(hero.name)
+  // Only the first round of the run was against this opponent.
+  await expect(page.getByRole('dialog')).toContainText(combatant(1).name)
+  await page.getByRole('dialog').getByRole('button', { name: /Close/ }).first().click()
+  await page.getByRole('button', { name: /^Back/ }).first().click()
+  await expect(story(page)).toBeVisible()
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(before)
 })
 
 test('a failed read claims nothing', async ({ page }) => {

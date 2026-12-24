@@ -15,9 +15,9 @@ Spec for [#198](https://github.com/blowing-inc/eights/issues/198). The issue hol
 - A run belongs to one form, like the totals on the page. The owner chose this.
 
 **Order**
-- Rounds in one game stay in round order. Correcting an early bracket round gives it a new resolve time, which must not move it after the rounds that followed.
+- Rounds in one game stay in round order. A bracket round repaired after a correction gets a new resolve time, which must not move it after the rounds that followed.
 - Across games, order by when rounds were resolved, so two games played side by side interleave. A round with no resolve time uses its start time, then the game's.
-- Classic times come from a player's device. A wrong clock can misplace a game, as it already does elsewhere.
+- Use the server's time. Older rounds without one use the time from the player's device.
 
 **How a run ended**
 | Round | Line |
@@ -58,7 +58,7 @@ Hosts, spectators, guests and accounts all see the same page. The quick record s
 4. In a round of three or more, a loss names the winner and not another loser. Joint winners are all named.
 5. Two runs of equal length show the earlier one.
 6. Undoing the last win shortens the run on the next visit.
-7. A corrected early bracket round keeps its place before later rounds.
+7. A repaired bracket round keeps its place before later rounds.
 8. Unpublished brackets and dev games change nothing.
 9. Each row opens its own round, in Classic and in Brackets. Back returns to the combatant at the same scroll position.
 10. A guest sees the same story as an account.
