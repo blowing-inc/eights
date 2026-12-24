@@ -68,7 +68,7 @@ export default function SpectateScreen({ room, review, showSheet, playerId, setR
           {realPlayers.map(p => (
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-md)' }}>
               <span style={{ fontSize: 15, color: 'var(--color-text-primary)' }}>{p.name}</span>
-              {p.id === room.host && <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--color-text-tertiary)', background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-tertiary)', padding: '2px 6px', borderRadius: 99 }}>host</span>}
+              {p.id === room.host && <span className="keep-whole" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--color-text-tertiary)', background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-tertiary)', padding: '2px 6px', borderRadius: 99 }}>host</span>}
             </div>
           ))}
         </div>

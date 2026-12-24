@@ -116,7 +116,7 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
                       <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)', letterSpacing: '0.04em' }}>{g.code}</span>
                       {g.headline && <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Brackets</span>}
-                      {g.seriesId && <span style={{ fontSize: 11, padding: '1px 5px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '1px solid var(--color-border-info)', borderRadius: 99 }}>Series</span>}
+                      {g.seriesId && <span className="keep-whole" style={{ fontSize: 11, padding: '1px 5px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '1px solid var(--color-border-info)', borderRadius: 99 }}>Series</span>}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>{dateStr} · {opponents}</div>
                     {g.headline && <div style={{ fontSize: 13, color: 'var(--color-text-primary)', marginTop: 2 }}>{g.headline}</div>}

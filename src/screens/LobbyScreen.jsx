@@ -314,7 +314,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--surface-card)', borderRadius: confirmKick === p.id ? 'var(--border-radius-md) var(--border-radius-md) 0 0' : 'var(--border-radius-md)' }}>
               <AvatarWithHover player={p} onViewProfile={!p.isBot ? onViewPlayer : null} />
               <span style={{ color: 'var(--color-text-primary)', fontSize: 15 }}>{p.name}</span>
-              {p.id === room.host && <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--color-text-tertiary)', background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-tertiary)', padding: '2px 6px', borderRadius: 99 }}>host</span>}
+              {p.id === room.host && <span className="keep-whole" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--color-text-tertiary)', background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-tertiary)', padding: '2px 6px', borderRadius: 99 }}>host</span>}
               {isHost && p.id !== room.host && p.id !== confirmKick && (
                 <button
                   onClick={() => setConfirmKick(p.id)}

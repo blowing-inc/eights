@@ -159,7 +159,7 @@ function RoomRow({ room, onSelect, playerId }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--color-text-primary)', letterSpacing: 1 }}>{room.code}</span>
-          {isHost && <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-tertiary)', color: 'var(--color-text-tertiary)', borderRadius: 99, border: '1px solid var(--color-border-tertiary)' }}>host</span>}
+          {isHost && <span className="keep-whole" style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-tertiary)', color: 'var(--color-text-tertiary)', borderRadius: 99, border: '1px solid var(--color-border-tertiary)' }}>host</span>}
         </div>
         <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>{dateStr}</span>
       </div>
@@ -243,7 +243,7 @@ function SeriesRow({ item, onSelect, playerId }) {
       <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-info)', borderRadius: expanded ? 'var(--border-radius-lg) var(--border-radius-lg) 0 0' : 'var(--border-radius-lg)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', borderRadius: 99, border: '1px solid var(--color-border-info)', fontWeight: 500 }}>Series</span>
+            <span className="keep-whole" style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', borderRadius: 99, border: '1px solid var(--color-border-info)', fontWeight: 500 }}>Series</span>
             <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--color-text-primary)' }}>{rooms.length} games</span>
           </div>
           <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>

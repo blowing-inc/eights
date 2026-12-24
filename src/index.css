@@ -123,6 +123,8 @@ body {
   background: var(--color-background-tertiary);
   color: var(--color-text-primary);
   min-height: 100dvh;
+  /* Players write the names. One long word breaks instead of widening the page. */
+  overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
   /* Prevent elastic overscroll bounce bleeding into content areas */
   overscroll-behavior: none;
@@ -140,6 +142,12 @@ button:disabled {
   cursor: not-allowed !important;
   opacity: 0.55;
 }
+
+/* A short label of ours beside a name. The name gives way, not the label. */
+.keep-whole { flex: none; white-space: nowrap; }
+
+/* In a table the names are the first column. Numbers and headings stay whole. */
+:is(th, td):not(:first-child) { overflow-wrap: normal; }
 
 .pin-key:active {
   transform: scale(.95);
@@ -425,7 +433,7 @@ span.tag-chip > button { display: grid; place-items: center; width: 36px; height
 .connection-strip.stacked { gap: 4px 16px; }
 .connection-strip.stacked > * { min-height: 26px; }
 @media (pointer: coarse) { .connection-strip.stacked > button { min-height: 36px; } }
-.connection-picked { font-size: 12px; color: var(--color-text-success); }
+.connection-picked { flex: none; white-space: nowrap; font-size: 12px; color: var(--color-text-success); }
 @media (min-width: 1100px) {
   .connection-strip.stacked { flex-direction: column; align-items: stretch; }
   .connection-strip.stacked .connection-picked { margin-left: auto; }
