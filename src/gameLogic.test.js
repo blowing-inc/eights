@@ -21,6 +21,7 @@ import {
   prepareNextGame,
   computeSeriesStandings,
   countSeasonSeries,
+  playlistArena,
   seasonGames,
   applyDraw,
   applyMerge,
@@ -1273,6 +1274,38 @@ describe('simulateGameToEnd', () => {
       const ids = r.combatants.map(c => c.id)
       expect(ids).toContain(r.winner.id)
     })
+  })
+})
+
+// --- playlistArena -----------------------------------------------------------
+
+describe('playlistArena', () => {
+  const arena = id => ({ id, name: id })
+  const playlist = [arena('lake'), arena('barn'), arena('roof')]
+  const round = (number, id, into) => ({ number, arena: arena(id), ...(into && { arenaEvolution: { variantId: into, snapshot: arena(into) } }) })
+  const at = (rounds, number, arenas = playlist) => playlistArena(arenas, rounds, number)?.id
+
+  it('plays the playlist in order and starts again at the end', () => {
+    expect([1, 2, 3, 4].map(number => at([], number))).toEqual(['lake', 'barn', 'roof', 'lake'])
+    expect(playlistArena([], [], 1)).toBeNull()
+  })
+
+  it('gives an evolved arena only its own slot', () => {
+    const rounds = [round(1, 'lake', 'ice')]
+    expect([2, 3, 4, 5].map(number => at(rounds, number))).toEqual(['barn', 'roof', 'ice', 'barn'])
+  })
+
+  it('keeps every form in its slot, including one that evolved again', () => {
+    const rounds = [round(1, 'lake', 'ice'), round(2, 'barn', 'ash'), round(3, 'roof'), round(4, 'ice', 'steam')]
+    expect([5, 6, 7].map(number => at(rounds, number))).toEqual(['ash', 'roof', 'steam'])
+  })
+
+  it('leaves the same arena in another slot alone', () => {
+    expect(at([round(1, 'lake', 'ice')], 2, [arena('lake'), arena('lake')])).toBe('lake')
+  })
+
+  it('ignores a form whose arena is no longer in the slot', () => {
+    expect(at([round(1, 'lake', 'ice')], 3, [arena('barn'), arena('roof')])).toBe('barn')
   })
 })
 

@@ -372,9 +372,10 @@ Arena Lineage / Evolution
   action available to the host before advancing to the next round, alongside
   combatant evolution and draw/merge.
 
-  The evolved form replaces the arena for all subsequent rounds in the game or
-  playlist slot going forward. Previous rounds keep their snapshot of the form
-  that was active when they were played — forward only, never retroactive.
+  The evolved form replaces the arena for all subsequent rounds in the game. In a
+  playlist it takes only its own slot, so the other arenas still play. Previous
+  rounds keep their snapshot of the form that was active when they were played —
+  forward only, never retroactive.
 
   The original arena and all variants remain independently selectable in The
   Archive at any point. No heritage enforcement — unlike combatants, an evolved

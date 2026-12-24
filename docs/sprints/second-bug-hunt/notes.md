@@ -1,8 +1,8 @@
 # Notes
 
-## Question for the owner
+## Decision
 
-- **Playlist arenas.** After an arena evolves, `startRound` uses the evolved form for every later round, so the rest of the playlist never appears. The [backlog](../../backlog.md) says it takes only its own slot, and the [user guide](../../user-guide.md) says all future rounds use it. Not changed here.
+- **Playlist arenas.** An evolved arena takes only its own slot, as the owner chose on 2026-12-24. Before, it replaced every later arena in the game. The other delivery modes still use the new form for the rest of the game.
 
 ## Found and left alone
 

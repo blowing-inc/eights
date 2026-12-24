@@ -96,6 +96,19 @@ export function buildArenaSnapshot(arena) {
   }
 }
 
+/**
+ * The arena a playlist delivers for a round. An evolved arena takes over only its own
+ * slot, so the rest of the playlist still plays and the new form waits for its next turn.
+ */
+export function playlistArena(arenas, rounds, roundNumber) {
+  if (!arenas?.length) return null
+  const slot = number => (number - 1) % arenas.length
+  return (rounds || [])
+    .filter(round => round.arenaEvolution && round.number < roundNumber && slot(round.number) === slot(roundNumber))
+    // Matching the arena keeps an edited playlist from giving a slot another arena's new form.
+    .reduce((arena, round) => round.arena?.id === arena.id ? round.arenaEvolution.snapshot : arena, arenas[slot(roundNumber)])
+}
+
 // ─── Dev helpers ─────────────────────────────────────────────────────────────
 
 // Instant dummy roster for dev mode draft screen
