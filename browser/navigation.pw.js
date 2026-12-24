@@ -688,7 +688,7 @@ test('an original changed elsewhere is not overwritten from the Workshop or its 
   expect(saves).toEqual([2, 'eq.2'])
 })
 
-test('a season participant can open the season and see ballots without owner controls', { tag: '@once' }, async ({ page }) => {
+test('a season participant can open the season and see ballots without owner controls', async ({ page }) => {
   const season = {
     id: 'S1', name: 'Spring Season', owner_id: 'p1', owner_name: 'Owner',
     status: 'ended', series_count: 1, series_played: 1, created_at: '2026-01-01T00:00:00Z',
