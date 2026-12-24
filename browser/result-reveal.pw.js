@@ -238,6 +238,8 @@ test.describe('on Full', () => {
     await expect(button(page, /^Vote for/)).toHaveCount(3)
     await table.live(page)
     await expect(page.locator('.matchup')).toHaveAttribute('data-motion', 'full')
+    await settled(page) // the new round comes up by itself, in page-motion.pw.js
+    await forget(page)
     land(table, 'winner', 6)
     await settled(page)
     expect(await moved(page)).toHaveLength(3)
@@ -375,9 +377,10 @@ test.describe('on Full', () => {
     await table.update({ ...buildBracket({ decided: 5, live: true, as: 'p1' }), _revision: 50 }) // an undo opens the same round
     await expect(page.locator('.matchup-vote')).toHaveCount(2)
     await expect(said).toHaveText('')
-    await forget(page)
     await table.update(buildBracket({ decided: 14, live: true, as: 'p1' }))
     await expect(page.getByRole('heading', { name: /15 of 15/ })).toBeVisible()
+    await settled(page)
+    await forget(page)
     await table.update(buildBracket({ decided: 15, as: 'p1', phase: 'review', championship: { champions: [], runnerUp: null, awards: [] } }))
     await expect(page.getByRole('region', { name: 'Champion', exact: true })).toBeVisible()
     await settled(page)

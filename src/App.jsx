@@ -1,11 +1,12 @@
 import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
 import { Suspense, lazy, useCallback, useRef, useState, useEffect, useEffectEvent } from 'react'
-import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, useScrollRestore } from './navigation.js'
+import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, usePageArrival, useScrollRestore } from './navigation.js'
 import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { isBracket } from './bracketStory.js'
 import { isCatchUp } from './catchUp.js'
-import { isUndecided, newResult } from './resultEvents.js'
-import { revealResult } from './resultReveal.js'
+import { useWarmMotion } from './hooks/useCardMotion.js'
+import { isUndecided, tableChange } from './resultEvents.js'
+import { moveTable } from './pageMotion.js'
 import { roundOutcome } from './narrative.js'
 import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
@@ -152,7 +153,7 @@ function RestoreRoom({ entry, playerId, onReady, onHome }) {
   useEffect(() => {
     if (canOpen) ready(game, seat)
   }, [game, seat, canOpen])
-  if (game === undefined || canOpen) return <p>Reopening game...</p>
+  if (game === undefined || canOpen) return <p className="page-status" role="status">Reopening game...</p>
   return <div role="alert">This seat is unavailable or the game has ended.
     <button onClick={() => window.location.reload()}>Try again</button>
     <button onClick={onHome}>Home</button>
@@ -176,13 +177,15 @@ export default function App({ initialActor, identity }) {
   // The newest room, readable between renders. Leaving a game forgets it, so returning
   // to one is a first look and never a new result.
   const latestRoom = useRef(null)
-  const { entry, open, replace, home, back, leave, finishForm, sheet, showSheet } = useNavigation(start, next => {
+  const { entry, arrival, open, replace, home, back, leave, finishForm, sheet, showSheet } = useNavigation(start, next => {
     setAssistance(null)
     latestRoom.current = null
     updateRoom(null)
     if (next.page === 'home' || next.page === 'lobbies') refreshLobbies()
   })
   useScrollRestore(entry)
+  usePageArrival(entry, arrival)
+  useWarmMotion()
   const [requestedScreen, setScreen] = useState('lobby')
 
   const [guestId, setGuestId] = useState(initialActor.id)
@@ -261,8 +264,9 @@ export default function App({ initialActor, identity }) {
     const next = typeof value === 'function' ? value(current) : value
     if (current && next && current.id === next.id && current._revision > next._revision) return
     latestRoom.current = next
-    const result = newResult(current, next)
-    revealResult(isCatchUp(next) ? null : result, () => {
+    const change = tableChange(current, next)
+    const result = change?.result
+    moveTable(isCatchUp(next) ? null : change, () => {
       updateRoom(next)
       if (result) setAnnouncement(roundOutcome(result.round).title)
       else if (isUndecided(next)) setAnnouncement('') // so the same winner after an undo is said again

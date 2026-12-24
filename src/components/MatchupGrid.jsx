@@ -6,7 +6,8 @@ import { ArrowUpRight, ChevronDown, Image as PictureIcon } from 'lucide-react'
 import { getEphemeralBadges, tallyReactions } from '../gameLogic.js'
 import { useCardMotion, useReadyMotion } from '../hooks/useCardMotion.js'
 import { combatantResult, coverflowOrder, coverflowPlace, matchupColumns, matchupDepth, mergedCombatant, portraitTreatment } from '../matchup.js'
-import { endReveal, isResultRevealing } from '../resultReveal.js'
+import { endMoves } from '../moves.js'
+import { isResultRevealing } from '../resultReveal.js'
 import { usePortraits } from '../portraitStore.js'
 
 const REACTIONS = [['heart', '❤️', 'love'], ['angry', '😡', 'anger'], ['cry', '😂', 'laughter']]
@@ -130,7 +131,7 @@ function Coverflow({ combatants, frontId, startsOpen, motion, treatment, childre
   const [drag, setDrag] = useState(null)
   const swipe = useRef(null)
   const focusId = order.some(c => c.id === chosenId) ? chosenId : frontId // a correction can replace a combatant
-  const bringForward = id => { endReveal(); setChosenId(id) }
+  const bringForward = id => { endMoves(); setChosenId(id) }
   const focus = order.findIndex(c => c.id === focusId)
   const position = Math.max(-0.4, Math.min(order.length - 0.6, focus - (drag || 0)))
 
@@ -142,7 +143,7 @@ function Coverflow({ combatants, frontId, startsOpen, motion, treatment, childre
       if (Math.abs(across) < SWIPE_START || Math.abs(across) < Math.abs(event.clientY - start.y)) return
       event.currentTarget.setPointerCapture(event.pointerId)
       start.moved = true
-      endReveal()
+      endMoves()
     }
     setDrag(across / SWIPE_CARD)
   }
@@ -171,7 +172,7 @@ function Coverflow({ combatants, frontId, startsOpen, motion, treatment, childre
         ...(Math.abs(order.indexOf(c) - focus) > 1 && { motion: undefined }),
         isFront: c.id === frontId,
         open: isOpen,
-        onToggle: () => c.id === focusId ? (endReveal(), setIsOpen(!isOpen)) : bringForward(c.id),
+        onToggle: () => c.id === focusId ? (endMoves(), setIsOpen(!isOpen)) : bringForward(c.id),
       }))}
     </ul>
     <div className="coverflow-names" role="group" aria-label="Bring to the front">
@@ -204,7 +205,7 @@ export default function MatchupGrid({ combatants, players, playerId, anonymous, 
   const rows = matchupDepth(combatants, round)
   const renderCard = (c, own) => <MatchupCard key={c.id} combatant={c} image={c.id === merged?.id ? mergedImage && { ...mergedImage, label: undefined } : images[combatants.indexOf(c)]} treatment={treatment}
       open={openIds.includes(c.id)} result={round && combatantResult(round, c.id)} onShowForm={onRecord}
-      onToggle={() => { endReveal(); setOpenIds(ids => ids.includes(c.id) ? ids.filter(id => id !== c.id) : [...ids, c.id]) }}
+      onToggle={() => { endMoves(); setOpenIds(ids => ids.includes(c.id) ? ids.filter(id => id !== c.id) : [...ids, c.id]) }}
       owner={players.find(p => p.id === c.ownerId)} anonymous={anonymous}
       pickers={voting.pickers[c.id]} votesHidden={voting.hidden} isResolved={Boolean(round)}
       picked={myPick === c.id} voteDisabled={lockedId === c.id} onVote={onVote && (() => onVote(c.id))}
