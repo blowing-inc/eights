@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import PortraitRemoval from './PortraitRemoval.jsx'
+import TagMerge from '../../components/TagMerge.jsx'
 import { ConfirmPanel } from '../../components/ConfirmPrompt.jsx'
-import { btn, inp } from '../../styles.js'
+import { btn, inp, sectionTitle } from '../../styles.js'
 import { adminSearchAllCombatants, adminDeleteCombatant, adminUpdateCombatant, adminMergeTagsGlobal } from '../../supabase.js'
 
 export default function CombatantsTab() {
@@ -46,12 +47,13 @@ export default function CombatantsTab() {
   return (
     <>
       {msg && <Notice msg={msg} />}
-      <TagMerge />
-      <hr style={{ border: 'none', borderTop: '0.5px solid var(--color-border-tertiary)', margin: '1.5rem 0' }} />
-      <div style={{ display: 'flex', gap: 8, marginBottom: '1rem' }}>
+      <TagMerge merge={adminMergeTagsGlobal} />
+      <hr style={{ border: 'none', borderTop: '1px solid var(--color-border-tertiary)', margin: '1.5rem 0' }} />
+      <h3 style={{ ...sectionTitle, margin: '0 0 8px' }}>Find a combatant</h3>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 8, maxWidth: 500 }}>
         <input
           style={{ ...inp(), margin: 0, flex: 1 }}
-          placeholder="Search combatants (name)…"
+          placeholder="Search by name…"
           value={query}
           onChange={e => setQuery(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && search()}
@@ -61,45 +63,44 @@ export default function CombatantsTab() {
           {loading ? '…' : 'Search'}
         </button>
       </div>
-      <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '-4px 0 12px' }}>
+      <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)', margin: '0 0 16px' }}>
         Includes unpublished combatants. Leave blank to see the 50 most recently updated.
       </p>
 
-      {results === null && !loading && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Run a search to see results.</p>}
       {results !== null && results.length === 0 && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>No combatants found.</p>}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="card-grid">
         {(results || []).map(c => {
           const isEditing = editingId === c.id
           const isConfirm = confirmDel === c.id
 
           return (
-            <div key={c.id} style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
+            <div key={c.id} style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
               <div style={{ padding: '10px 14px' }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{c.name}</div>
                     {c.bio && <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2 }}>{c.bio}</div>}
-                    <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', marginTop: 3, display: 'flex', gap: 10 }}>
+                    <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)', marginTop: 3, display: 'flex', gap: 10 }}>
                       <span>by {c.owner_name || '—'}</span>
                       <span>{c.wins}W / {c.losses}L</span>
-                      {c.status !== 'published' && <span style={{ color: 'var(--color-text-warning)' }}>stashed</span>}
+                      {c.status !== 'published' && <span style={{ color: 'var(--color-text-warning)' }}>Stashed</span>}
                     </div>
                     <PortraitRemoval combatant={c} />
                   </div>
                   {!isEditing && !isConfirm && (
                     <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                       <button onClick={() => { startEdit(c); setConfirmDel(null) }}
-                        style={{ ...btn('ghost'), padding: '3px 9px', fontSize: 12, width: 'auto' }}>Edit</button>
+                        style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, width: 'auto' }}>Edit</button>
                       <button onClick={() => { setConfirmDel(c.id); setEditingId(null); setMsg('') }}
-                        style={{ ...btn('ghost'), padding: '3px 9px', fontSize: 12, width: 'auto', color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
+                        style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, width: 'auto', color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)' }}>Delete</button>
                     </div>
                   )}
                 </div>
               </div>
 
               {isEditing && (
-                <div style={{ padding: '0 14px 12px', borderTop: '0.5px solid var(--color-border-tertiary)' }}>
+                <div style={{ padding: '0 14px 12px', borderTop: '1px solid var(--color-border-tertiary)' }}>
                   <input style={{ ...inp(), margin: '10px 0 8px' }} value={editName} onChange={e => setEditName(e.target.value)} placeholder="Name" />
                   <textarea style={{ ...inp(), margin: 0, resize: 'vertical', height: 60, width: '100%' }} value={editBio} onChange={e => setEditBio(e.target.value)} placeholder="Bio (optional)" />
                   <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
@@ -133,68 +134,8 @@ export default function CombatantsTab() {
 
 function Notice({ msg }) {
   return (
-    <div style={{ padding: '8px 12px', background: 'var(--color-background-success)', border: '0.5px solid var(--color-border-success)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem', fontSize: 13, color: 'var(--color-text-success)' }}>
+    <div style={{ padding: '8px 12px', background: 'var(--color-background-success)', border: '1px solid var(--color-border-success)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem', fontSize: 13, color: 'var(--color-text-success)' }}>
       {msg}
-    </div>
-  )
-}
-
-function TagMerge() {
-  const [oldTag,  setOldTag]  = useState('')
-  const [newTag,  setNewTag]  = useState('')
-  const [merging, setMerging] = useState(false)
-  const [result,  setResult]  = useState(null) // { count } | { error }
-
-  async function doMerge() {
-    const from = oldTag.trim().toLowerCase()
-    const into = newTag.trim().toLowerCase()
-    if (!from || !into || from === into) return
-    setMerging(true); setResult(null)
-    try {
-      const count = await adminMergeTagsGlobal(from, into)
-      setResult({ count })
-      if (count > 0) { setOldTag(''); setNewTag('') }
-    } catch (error) { setResult({ error: error.message || 'Tag merge failed.' }) }
-    finally { setMerging(false) }
-  }
-
-  return (
-    <div>
-      <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 8px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-        Merge Tags
-      </h3>
-      <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 10px' }}>
-        Replaces a tag with another across all combatants, arenas, and groups.
-      </p>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-        <input
-          style={{ ...inp(), margin: 0, flex: 1, minWidth: 210 }}
-          placeholder="Old tag (e.g. spoooky)"
-          value={oldTag}
-          onChange={e => setOldTag(e.target.value)}
-        />
-        <span style={{ fontSize: 14, color: 'var(--color-text-tertiary)', paddingTop: 10 }}>→</span>
-        <input
-          style={{ ...inp(), margin: 0, flex: 1, minWidth: 210 }}
-          placeholder="New tag (e.g. spooky)"
-          value={newTag}
-          onChange={e => setNewTag(e.target.value)}
-        />
-        <button
-          onClick={doMerge}
-          disabled={merging || !oldTag.trim() || !newTag.trim() || oldTag.trim() === newTag.trim()}
-          style={{ ...btn('primary'), width: 'auto', padding: '0 16px', fontSize: 13, flex: 'none' }}
-        >
-          {merging ? '…' : 'Merge'}
-        </button>
-      </div>
-      {result && (
-        <p style={{ fontSize: 12, margin: '6px 0 0', color: result.count > 0 ? 'var(--color-text-success)' : 'var(--color-text-tertiary)' }}>
-          {result.count > 0
-            ? `Done — updated ${result.count} combatant${result.count === 1 ? '' : 's'}.`
-            : 'No combatants found with that tag.'}
-        </p>
-      )}
     </div>
   )
 }

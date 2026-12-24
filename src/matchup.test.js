@@ -1,11 +1,60 @@
 import { describe, expect, it } from 'vitest'
-import { civilWars, combatantResult, matchupColumns, portraitTreatment, sprungTrap, tiedCombatants, votingStatus } from './matchup.js'
+import { civilWars, combatantResult, coverflowOrder, coverflowPlace, matchupColumns, matchupDepth, mergedCombatant, portraitTreatment, sprungTrap, tiedCombatants, votingStatus } from './matchup.js'
 
 describe('matchupColumns', () => {
   it.each([
     [1, 1, 1], [2, 2, 2], [3, 1, 3], [4, 2, 2], [5, 2, 3], [6, 2, 3], [7, 2, 3], [12, 2, 3],
   ])('%i combatants use %i phone columns and %i wide columns', (count, phone, wide) => {
     expect(matchupColumns(count)).toEqual({ phone, wide })
+  })
+})
+
+describe('where a resolved round puts its cards', () => {
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(id => ({ id }))
+  const all = [a, b, c, d]
+  it('keeps a live round, or one nobody lost, on one level', () => {
+    expect(matchupDepth(all, null)).toEqual([{ combatants: all }])
+    expect(matchupDepth(all, { combatants: all })).toEqual([{ combatants: all }])
+    expect(matchupDepth(all, { combatants: all, draw: true })).toEqual([{ combatants: all }])
+  })
+  it('brings whoever won or tied forward, in round order', () => {
+    expect(matchupDepth(all, { combatants: all, winner: c })).toEqual([{ depth: 'front', combatants: [c] }, { depth: 'back', combatants: [a, b, d] }])
+    expect(matchupDepth(all, { combatants: all, draw: { combatantIds: ['b', 'd'] } })[0].combatants).toEqual([b, d])
+  })
+  it('puts who a merger made first, then its parents, then anyone left out', () => {
+    const merge = { fromIds: ['a', 'c'], toId: 'm', toName: 'Wildfire', toBio: 'Oops.', primaryOwnerId: 'p1', primaryOwnerName: 'Robin', coOwnerNames: ['Sage'] }
+    const made = { id: 'm', name: 'Wildfire', bio: 'Oops.', ownerId: 'p1', ownerName: 'Robin', coOwnerNames: ['Sage'] }
+    const tied = { combatants: all, draw: { combatantIds: ['a', 'c'] }, merge }
+    expect(mergedCombatant(tied)).toEqual(made)
+    expect(matchupDepth(all, tied)).toEqual([{ depth: 'merged', combatants: [made] }, { depth: 'parents', combatants: [a, c] }, { depth: 'back', combatants: [b, d] }])
+    expect(matchupDepth([a, c], { ...tied, combatants: [a, c] }).map(row => row.depth)).toEqual(['merged', 'parents'])
+    expect(combatantResult(tied, 'm')).toEqual({ tone: 'win', label: '⚡ New form' })
+    expect(mergedCombatant({ ...tied, merge: { ...merge, coOwnerNames: undefined } }).coOwnerNames).toEqual([])
+  })
+  it('names each co-owner of a merger once, and keeps two players who share a name', () => {
+    const owners = (coOwnerIds, coOwnerNames) => mergedCombatant({ merge: { toId: 'm', primaryOwnerId: 'p1', coOwnerIds, coOwnerNames } }).coOwnerNames
+    expect(owners(['p1'], ['Ana'])).toEqual([])
+    expect(owners(['p2', 'p1', 'p2', 'p3'], ['Sage', 'Ana', 'Sage', 'Sage'])).toEqual(['Sage', 'Sage'])
+    expect(owners(undefined, ['Sage'])).toEqual(['Sage'])
+  })
+  it('has no merged card without a merger, or in an early record that never named one', () => {
+    expect(mergedCombatant(null)).toBeNull()
+    expect(mergedCombatant({ mergePending: { fromIds: ['a'] } })).toBeNull()
+    const early = { combatants: all, draw: { combatantIds: ['a', 'c'] }, merge: { toName: 'Wildfire' } }
+    expect(mergedCombatant(early)).toBeNull()
+    expect(matchupDepth(all, early).map(row => row.depth)).toEqual(['front', 'back'])
+  })
+  it('stands the winner in the middle', () => {
+    expect(coverflowOrder(all, 'a')).toEqual([b, a, c, d])
+    expect(coverflowOrder([a, b], 'b')).toEqual([b, a])
+    expect(coverflowOrder([a, b, c], 'c')).toEqual([a, c, b])
+  })
+  it('turns a card fully away one place from the front and then only stacks it', () => {
+    expect(coverflowPlace(0)).toMatchObject({ turn: 0, past: 0 })
+    expect(coverflowPlace(-0.5)).toMatchObject({ turn: -0.5, past: 0 })
+    expect(coverflowPlace(3)).toMatchObject({ turn: 1, past: 2 })
+    expect(coverflowPlace(0).layer).toBeGreaterThan(coverflowPlace(1).layer)
+    expect(coverflowPlace(-1).layer).toBeGreaterThan(coverflowPlace(2).layer)
   })
 })
 

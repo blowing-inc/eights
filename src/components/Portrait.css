@@ -32,7 +32,7 @@ button.portrait-time { min-width: 48px; min-height: 40px; padding: 0; cursor: po
 .combatant-card-name { font-weight: 500; color: var(--color-text-primary); }
 .combatant-card-bio { font-size: 13px; color: var(--color-text-secondary); margin: 3px 0 0; }
 
-.own-combatants { margin: 1.5rem 0; padding: 4px 14px; border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
+.own-combatants { margin: 1.5rem 0; padding: 4px 14px; border: 1px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
 .own-combatants summary { cursor: pointer; padding: 10px 0; font-size: 14px; color: var(--color-text-secondary); }
 .own-combatants .combatant-card { padding: 10px 0; }
 

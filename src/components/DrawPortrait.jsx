@@ -1,3 +1,4 @@
+import { Pencil } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import LivePortrait from './LivePortrait.jsx'
 import Portrait from './Portrait.jsx'
@@ -25,7 +26,7 @@ export default function DrawPortrait({ held, combatantId, name, label, note, siz
       : <LivePortrait key={combatantId} {...portrait} combatantId={combatantId} />}
     <div className="draw-portrait-text">
       {children}
-      {onDraw && <button type="button" aria-label={label} onClick={onDraw} style={button}>✏️ Draw portrait</button>}
+      {onDraw && <button type="button" aria-label={label} onClick={onDraw} style={button}><Pencil /> Draw portrait</button>}
       {held && <button type="button" aria-label={label && 'Remove drawing' + label.replace('Draw portrait', '')} style={button}
         onClick={() => { if (window.confirm('Discard this drawing?')) onRemove() }}>Remove drawing</button>}
       {held && note && <p role="status">{note}</p>}

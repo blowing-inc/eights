@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { inspect, layoutIssues } from './visual-checks.js'
+import { motion } from './motion.js'
 
 const button = (page, name) => page.getByRole('button', { name })
 const longName = 'The Last Cartographer of the Unreasonably Distant Moon 🌙'
@@ -279,8 +280,9 @@ test('transformed cards preserve opponents and open the new form', async ({ page
     merge: { fromIds: ['f0', 'f2'], toId: 'star', toName: 'The Navigator of the Northern Star' } }
   await open(page, { room: { ...game, phase: 'battle', currentRound: 2, rounds: [first, second] } })
   const merged = page.locator('.matchup-card[data-result=win]')
-  await expect(merged).toHaveCount(2)
-  await expect(merged.first()).toContainText(fighters[0].name)
+  await expect(merged).toHaveCount(3)
+  await expect(merged.first()).toContainText('The Navigator of the Northern Star')
+  await expect(merged.nth(1)).toContainText(fighters[0].name)
   await expect(merged.last()).toContainText(fighters[2].name)
   await expect(button(page, /Merged into The Navigator/)).toHaveCount(2)
   await inspect(page, 'Round', 'merged-forms')
@@ -321,12 +323,13 @@ test('revealed matchups and battle review', async ({ page }) => {
   await review.getByRole('button', { name: /Round 1/ }).click()
   await expect(review.getByText('No gravity.', { exact: false })).toBeVisible()
   await expect(review.getByText('Unrevealed')).toHaveCount(0)
-  for (const c of fighters) {
-    const toggle = review.getByRole('button', { name: 'More about ' + c.name, exact: true })
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await toggle.click()
+  // The winner stands in front, closed. Opening it opens them all, and each comes forward by name.
+  const toggle = c => review.getByRole('button', { name: 'More about ' + c.name, exact: true })
+  await expect(toggle(fighters[1])).toHaveAttribute('aria-expanded', 'false')
+  await toggle(fighters[1]).click()
+  for (const c of [fighters[0], fighters[2], fighters[1]]) {
+    await review.getByRole('group', { name: 'Bring to the front' }).getByRole('button', { name: c.name, exact: true }).click()
     await expect(button(review, 'View stats for ' + c.name)).toBeVisible()
-    if (c !== fighters[1]) await toggle.click()
   }
   await review.locator('.review-list').evaluate(list => { list.scrollTop = 0 })
   await inspect(page, 'Round', 'review')
@@ -376,4 +379,21 @@ test('join feedback during a slow read, failure and retry', async ({ page }) => 
   await retry.click()
   await expect(page.getByText(/No open lobbies/)).toBeVisible()
   await inspect(page, 'Entry', 'lobbies-empty')
+})
+
+test.describe('with no motion choice', () => {
+  test.use({ storageState: motion() })
+  test('account menu', async ({ page }) => {
+    await open(page, { actor: 'guest' })
+    // The menu covers what is behind it, so open it over a page with no controls there.
+    await button(page, /The Archive/).click()
+    await page.getByText(longName, { exact: true }).click()
+    await page.route('**/rest/v1/combatants?**', route => route.fulfill({ json: [] }))
+    await page.reload()
+    await expect(page.getByText('This entry is unavailable.')).toBeVisible()
+    await page.locator('.account-menu > button').click()
+    await expect(page.getByRole('radio', { name: 'Full' })).toBeChecked()
+    await expect(page.getByText('Following your device')).toBeVisible()
+    await inspect(page, 'Entry', 'account-menu')
+  })
 })
