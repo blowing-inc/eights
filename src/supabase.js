@@ -777,7 +777,24 @@ export async function updateRoomInvitationStatus(invitationId, status) {
   } catch (e) { console.error('updateRoomInvitationStatus exception', e); return false }
 }
 
-// Pending invitations for a room — for the host's lobby view.
+// One invitation's status, or null when the host has canceled it. Rejects when it could not be read.
+export async function getInvitationStatus(invitationId) {
+  const { data, error } = await supabase.from('room_invitations').select('status').eq('id', invitationId).maybeSingle()
+  if (error) throw error
+  return data?.status ?? null
+}
+
+// A player who sits down has answered every invitation to that room, whichever way they came in.
+// Left open, the invitation would come back if they were removed.
+export async function settleRoomInvitations(roomId, playerId) {
+  try {
+    const { error } = await supabase.from('room_invitations').update({ status: 'accepted' })
+      .eq('room_id', roomId).eq('invitee_id', playerId).eq('status', 'pending')
+    if (error) console.error('settleRoomInvitations error', error)
+  } catch (e) { console.error('settleRoomInvitations exception', e) }
+}
+
+// Pending invitations for a room — for the host's lobby view. Null when they could not be read.
 export async function getRoomInvitations(roomId) {
   try {
     const { data, error } = await supabase
@@ -786,9 +803,9 @@ export async function getRoomInvitations(roomId) {
       .eq('room_id', roomId)
       .eq('status', 'pending')
       .order('invited_at', { ascending: true })
-    if (error) { console.error('getRoomInvitations error', error); return [] }
+    if (error) { console.error('getRoomInvitations error', error); return null }
     return data || []
-  } catch (e) { console.error('getRoomInvitations exception', e); return [] }
+  } catch (e) { console.error('getRoomInvitations exception', e); return null }
 }
 
 // Pending invitations for a player — drives the "Invited" entries in My Open Lobbies.

@@ -1,7 +1,8 @@
 import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
 import { Suspense, lazy, useCallback, useRef, useState, useEffect, useEffectEvent } from 'react'
 import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, useScrollRestore } from './navigation.js'
-import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
+import { acceptInvitation } from './invitations.js'
+import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, settleRoomInvitations, updateSeason } from './supabase.js'
 import { isBracket } from './bracketStory.js'
 import { isCatchUp } from './catchUp.js'
 import { isUndecided, newResult } from './resultEvents.js'
@@ -298,6 +299,7 @@ export default function App({ initialActor, identity }) {
       const linked = isBracket(stored) ? await sget('room:' + stored.id, { throwOnError: true }) : stored
       // Before the game is shown, which would settle or discard the account's drawings for it.
       await heldPortraits.transfer(guestId, accountId, linked)
+      settleRoomInvitations(linked.id, accountId)
       setRetryRoom(null)
       setIdentityError('')
       setRoom(linked)
@@ -414,24 +416,20 @@ export default function App({ initialActor, identity }) {
     enterGame(latest)
   }
 
-  async function handleAcceptInvitation(roomEntry, invitation) {
-    const r = await sget('room:' + roomEntry.id)
-    if (!r || r.phase !== 'lobby') {
-      // Room ended or game already started — decline the stale invite and refresh
-      await updateRoomInvitationStatus(invitation.id, 'declined')
+  async function handleAcceptInvitation(invitation) {
+    setIdentityError('')
+    try {
+      enterGame(await acceptInvitation(invitation, { id: playerId, name: effectiveName }))
+    } catch (error) {
+      setIdentityError(error.message)
       await refreshLobbies()
-      return
     }
-    const count = (r.players || []).length
-    const newPlayer = { id: playerId, name: effectiveName, color: playerColor(count), ready: false, isGuest: false }
-    const updated = { ...r, players: [...(r.players || []), newPlayer] }
-    await sset('room:' + r.id, updated)
-    await updateRoomInvitationStatus(invitation.id, 'accepted')
-    enterGame(updated)
   }
 
   async function handleDeclineInvitation(invitation) {
-    await updateRoomInvitationStatus(invitation.id, 'declined')
+    setIdentityError('')
+    if (!await updateRoomInvitationStatus(invitation.id, 'declined'))
+      setIdentityError('Could not decline the invitation. Check your connection and try again.')
     await refreshLobbies()
   }
 
@@ -554,7 +552,7 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'create')
     content = createRoom()
   else if (screen === 'join')
-    content = <JoinRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} initialCode={entry.id || ''} spectateMode={!!entry.watching} onJoined={r => enterGame(r)} onSpectated={r => enterGame(r, true)} onViewSummary={r => open('summary', r.id, r)} onBack={back} onLogin={goAuth} openLobbies={openLobbies} onLobbies={() => open('lobbies')} />
+    content = <JoinRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} initialCode={entry.id || ''} spectateMode={!!entry.watching} onJoined={r => { if (!isGuest) settleRoomInvitations(r.id, playerId); enterGame(r) }} onSpectated={r => enterGame(r, true)} onViewSummary={r => open('summary', r.id, r)} onBack={back} onLogin={goAuth} openLobbies={openLobbies} onLobbies={() => open('lobbies')} />
   else if (inRoom && isBracket(room))
     content = <BracketsScreen key={room.id} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} isGuest={isGuest}
       holding={holding} sheet={sheet} showSheet={showSheet} onCloseSheet={back} manageRef={setManageSlot} onDraw={draw} onLogin={goAuth} onHome={goHome} onBack={leave}
