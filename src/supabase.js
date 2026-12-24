@@ -3,6 +3,7 @@ import { activeSeat, LIVE_PHASES } from './roomNavigation.js'
 import { classicPlayerCareer, computeCombatantRivalries, isNameTaken } from './gameLogic.js'
 import { createClient } from '@supabase/supabase-js'
 import { markCatchUp } from './catchUp.js'
+import { listen } from './listen.js'
 import { createSessionFetch } from './sessionFetch.js'
 import { readRoomPages } from './roomPages.js'
 
@@ -309,15 +310,14 @@ export function subscribeToRoom(room, onUpdate, onConfirm) {
     revision = next._revision
     onUpdate(next)
   }
-  const channel = supabase
+  const channel = listen(supabase
     .channel('room-' + roomId)
     .on(
       'postgres_changes',
       { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${roomId}` },
       payload => deliver(payload.new?.data)
-    )
-    .subscribe(async status => {
-      if (!active || status !== 'SUBSCRIBED') return
+    ), async () => {
+      if (!active) return
       const read = await sget('room:' + roomId)
       if (active && read?._revision === revision) onConfirm?.(read)
       else { markCatchUp(read); deliver(read) }
@@ -1897,15 +1897,18 @@ export async function submitBallot(awardId, phase, nomineeId, close = false) {
 // Subscribe to updates on an award row (ballot_state changes, resolution).
 // Returns an unsubscribe function for useEffect cleanup.
 export function subscribeToAward(awardId, onUpdate) {
-  const channel = supabase
+  let active = true
+  const channel = listen(supabase
     .channel('award-' + awardId)
     .on(
       'postgres_changes',
       { event: 'UPDATE', schema: 'public', table: 'awards', filter: `id=eq.${awardId}` },
       payload => { if (payload.new) onUpdate(payload.new) }
-    )
-    .subscribe(status => { if (status === 'SUBSCRIBED') onUpdate() })
-  return () => supabase.removeChannel(channel)
+    ), () => { if (active) onUpdate() })
+  return () => {
+    active = false
+    supabase.removeChannel(channel)
+  }
 }
 
 // Fetch all awards for a given scope (game / series / season / league).
