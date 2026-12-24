@@ -478,7 +478,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                   <AvatarWithHover player={p} onViewProfile={null} />
                   <span style={{ color: 'var(--color-text-primary)', fontSize: 14 }}>{p.name}</span>
                   {p.isBot && <Pill>bot</Pill>}
-                  {confirmKick !== p.id && <span style={{ marginLeft: 'auto', fontSize: 'var(--text-sm)', color: done ? 'var(--color-text-success)' : 'var(--color-text-secondary)' }}>{done ? 'Locked in ✓' : 'Still drafting'}</span>}
+                  {confirmKick !== p.id && <span className="keep-whole" style={{ marginLeft: 'auto', fontSize: 'var(--text-sm)', color: done ? 'var(--color-text-success)' : 'var(--color-text-secondary)' }}>{done ? 'Locked in ✓' : 'Still drafting'}</span>}
                   {isHost && !p.isBot && p.id !== playerId && confirmKick !== p.id && (
                     <button
                       onClick={() => setConfirmKick(p.id)}
