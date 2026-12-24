@@ -185,7 +185,7 @@ One presentation serves all of them. They differ in what is open and what is pri
 - Whoever won or tied comes to the front and the rest sink back. A single winner stands before the others, which turn away at its sides like a coverflow. A tap, a swipe or a name below the cards brings any of them forward. The Chronicles keeps every card facing forward.
 - **The reveal** moves the cards from where they stood in the vote to those places, in 900 ms. The page is complete and announced from the first frame, so any control works at once and touching a card ends the movement. Reduced fades for 150 ms and Off is immediate. All three end on the same screen.
 - It plays only for a result this device saw arrive live on a visible page. Reload, reconnect, Review, history and a corrected result settle without it. `src/resultEvents.js` and `src/catchUp.js` decide.
-- The result sits beside the name. A new form is named and linked there, with its story above the matchup.
+- The result sits under the name. A new form is named and linked just above the bottom bar, with its story above the matchup.
 - **Then / Now** stays inside the open card. A small label marks an old image on a closed one.
 - On a tablet, three columns put the thumbnail above the name. Long names keep the full width of the card.
 
