@@ -8,7 +8,7 @@ import SpectatorList from '../components/SpectatorList.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import TagInput from '../components/TagInput.jsx'
 import { btn, inp, sectionTitle } from '../styles.js'
-import { sset, leaveLobby, subscribeToRoom, trackRoomPresence, searchUsers, createRoomInvitation, deleteRoomInvitation, getRoomInvitations, getSeason } from '../supabase.js'
+import { sset, updateRoom, leaveLobby, subscribeToRoom, trackRoomPresence, searchUsers, createRoomInvitation, deleteRoomInvitation, getRoomInvitations, getSeason } from '../supabase.js'
 import { normalizeRoomSettings, resolveTone, kickPlayerFromRoom } from '../gameLogic.js'
 
 function ToneSection({ isHost, toneEnabled, toneTags, tonePremise, seasonTone, onToggle, onTagsChange, onPremiseChange }) {
@@ -231,8 +231,9 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
       : null
     const gameWithTone = { settings: { ...room.settings, tone: gameTone } }
     const resolved = resolveTone(gameWithTone, season)
-    const updated = { ...room, phase: 'draft', tone: resolved }
-    await sset('room:' + room.id, updated)
+    // Someone may be joining as the host starts. They get a seat in the draft too.
+    const updated = await updateRoom(room.id, r => r.phase === 'lobby' ? { ...r, phase: 'draft', tone: resolved } : null)
+    if (!updated) return
     setRoom(updated); onStart()
   }
 

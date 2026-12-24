@@ -331,13 +331,13 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
 
   async function forceStart() {
     setForceStarting(true)
-    const r = await sget('room:' + room.id)
-    if (!r) { setForceStarting(false); return }
-    const updated = { ...r, phase: 'battle' }
+    let updated
     try {
-      await sset('room:' + r.id, updated)
+      // Drafts are still saving while the host starts without them.
+      updated = await updateRoom(room.id, r => r.phase === 'draft' ? { ...r, phase: 'battle' } : null)
     } catch { return }
     finally { setForceStarting(false) }
+    if (!updated) return
     setRoom(updated); onDone()
   }
 
