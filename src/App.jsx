@@ -1,7 +1,7 @@
 import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
 import { Suspense, lazy, useCallback, useRef, useState, useEffect, useEffectEvent } from 'react'
 import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, useScrollRestore } from './navigation.js'
-import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
+import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, settleRoomInvitations, updateSeason } from './supabase.js'
 import { isBracket } from './bracketStory.js'
 import { isCatchUp } from './catchUp.js'
 import { isUndecided, newResult } from './resultEvents.js'
@@ -298,6 +298,7 @@ export default function App({ initialActor, identity }) {
       const linked = isBracket(stored) ? await sget('room:' + stored.id, { throwOnError: true }) : stored
       // Before the game is shown, which would settle or discard the account's drawings for it.
       await heldPortraits.transfer(guestId, accountId, linked)
+      settleRoomInvitations(linked.id, accountId)
       setRetryRoom(null)
       setIdentityError('')
       setRoom(linked)
@@ -426,7 +427,7 @@ export default function App({ initialActor, identity }) {
     const newPlayer = { id: playerId, name: effectiveName, color: playerColor(count), ready: false, isGuest: false }
     const updated = { ...r, players: [...(r.players || []), newPlayer] }
     await sset('room:' + r.id, updated)
-    await updateRoomInvitationStatus(invitation.id, 'accepted')
+    await settleRoomInvitations(r.id, playerId)
     enterGame(updated)
   }
 
@@ -554,7 +555,7 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'create')
     content = createRoom()
   else if (screen === 'join')
-    content = <JoinRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} initialCode={entry.id || ''} spectateMode={!!entry.watching} onJoined={r => enterGame(r)} onSpectated={r => enterGame(r, true)} onViewSummary={r => open('summary', r.id, r)} onBack={back} onLogin={goAuth} openLobbies={openLobbies} onLobbies={() => open('lobbies')} />
+    content = <JoinRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} initialCode={entry.id || ''} spectateMode={!!entry.watching} onJoined={r => { if (!isGuest) settleRoomInvitations(r.id, playerId); enterGame(r) }} onSpectated={r => enterGame(r, true)} onViewSummary={r => open('summary', r.id, r)} onBack={back} onLogin={goAuth} openLobbies={openLobbies} onLobbies={() => open('lobbies')} />
   else if (inRoom && isBracket(room))
     content = <BracketsScreen key={room.id} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} isGuest={isGuest}
       holding={holding} sheet={sheet} showSheet={showSheet} onCloseSheet={back} manageRef={setManageSlot} onDraw={draw} onLogin={goAuth} onHome={goHome} onBack={leave}

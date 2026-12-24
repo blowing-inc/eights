@@ -777,6 +777,16 @@ export async function updateRoomInvitationStatus(invitationId, status) {
   } catch (e) { console.error('updateRoomInvitationStatus exception', e); return false }
 }
 
+// A player who sits down has answered every invitation to that room, whichever way they came in.
+// Left open, the invitation would come back if they were removed.
+export async function settleRoomInvitations(roomId, playerId) {
+  try {
+    const { error } = await supabase.from('room_invitations').update({ status: 'accepted' })
+      .eq('room_id', roomId).eq('invitee_id', playerId).eq('status', 'pending')
+    if (error) console.error('settleRoomInvitations error', error)
+  } catch (e) { console.error('settleRoomInvitations exception', e) }
+}
+
 // Pending invitations for a room — for the host's lobby view. Null when they could not be read.
 export async function getRoomInvitations(roomId) {
   try {
