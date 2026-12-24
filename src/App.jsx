@@ -1,6 +1,6 @@
 import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
 import { Suspense, lazy, useCallback, useRef, useState, useEffect, useEffectEvent } from 'react'
-import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, useScrollRestore } from './navigation.js'
+import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, usePageArrival, useScrollRestore } from './navigation.js'
 import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { isBracket } from './bracketStory.js'
 import { isCatchUp } from './catchUp.js'
@@ -177,13 +177,14 @@ export default function App({ initialActor, identity }) {
   // The newest room, readable between renders. Leaving a game forgets it, so returning
   // to one is a first look and never a new result.
   const latestRoom = useRef(null)
-  const { entry, open, replace, home, back, leave, finishForm, sheet, showSheet } = useNavigation(start, next => {
+  const { entry, arrival, open, replace, home, back, leave, finishForm, sheet, showSheet } = useNavigation(start, next => {
     setAssistance(null)
     latestRoom.current = null
     updateRoom(null)
     if (next.page === 'home' || next.page === 'lobbies') refreshLobbies()
   })
   useScrollRestore(entry)
+  usePageArrival(entry, arrival)
   useWarmMotion()
   const [requestedScreen, setScreen] = useState('lobby')
 

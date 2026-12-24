@@ -59,7 +59,7 @@ export function createTable(room, { portraits = [], actingHost = null, season = 
       send('combatant_portraits', row)
     },
     // Later updates would be missed by a page whose channels are still joining.
-    live: page => expect.poll(() => ['rooms', 'combatant_portraits'].every(name =>
+    live: (page, tables = ['rooms', 'combatant_portraits']) => expect.poll(() => tables.every(name =>
       channels.some(c => c.page === page && c.changes.some(change => change.table === name)))).toBe(true),
     // Cuts one page off. Its live messages are lost, and it reads the room again when it reconnects.
     drop: page => Promise.all(channels.splice(0, Infinity, ...channels.filter(c => c.page !== page)).map(c => c.socket.close())),
@@ -76,7 +76,7 @@ export function createTable(room, { portraits = [], actingHost = null, season = 
     }
   }
 
-  async function seat(page, actor) {
+  async function seat(page, actor, landmark = 'Round ' + table.room.currentRound) {
     const { id, name } = [...table.room.players, ...table.room.spectators].find(p => p.id === actor)
     await page.routeWebSocket('**/realtime/**', socket => socket.onMessage(message => {
       const data = JSON.parse(message), isArray = Array.isArray(data)
@@ -128,7 +128,7 @@ export function createTable(room, { portraits = [], actingHost = null, season = 
     const watching = table.room.spectators.some(s => s.id === actor)
     await page.goto((watching ? '/?spectate=' : '/?join=') + table.room.id)
     await page.getByRole('button', { name: 'Join room' }).click()
-    await expect(page.getByText('Round ' + table.room.currentRound, { exact: false }).first()).toBeVisible()
+    await expect(page.getByText(landmark, { exact: false }).first()).toBeVisible()
   }
   return table
 }
