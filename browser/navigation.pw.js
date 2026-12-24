@@ -78,6 +78,7 @@ test('header keeps navigation and account in opposite corners', async ({ page })
 
 test('account and room switches support keyboard navigation', async ({ page }) => {
   await button(page, 'Create a room').click()
+  await expect(page.locator('#host-name')).toBeFocused() // the page takes the focus as it arrives, which would close the menu
   const account = page.locator('.account-menu > button')
   await account.press('Enter')
   await page.keyboard.press('Tab')
