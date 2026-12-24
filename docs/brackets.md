@@ -121,7 +121,7 @@ Champion and Runner-up are the only automatic distinctions.
 - **Career** shows overall statistics and separate Classic and Brackets breakdowns. Include brackets entered, round wins, finals reached, championships, best finish and each appearance's actual stage. Count each form only as far as it went.
 - **Part of the champion's lineage** links ancestors to the winning path without granting them titles. If Steve wins and evolves into Steve with an Eye Patch, only Steve with an Eye Patch is champion. If two quarterfinalists merge, their records stop at the quarterfinal even if the merged form wins the final. Distinguish original creators from later contributors on their profiles without turning their participation into a competition.
 
-**Next Game** starts a fresh standalone bracket. No automatic carryover, rematch roster, series, season or league. Old favorites are always available through the usual pickers. The Users Lounge is a separate idea for collecting one-of-one cards based on existing creations.
+**Next Game** starts a fresh standalone bracket. No automatic carryover, rematch roster, series, season or league. Old favorites are always available through the usual pickers. The [Users Lounge](users-lounge.md) is a separate idea for collecting one-of-one cards based on existing creations.
 
 ## Decisions
 

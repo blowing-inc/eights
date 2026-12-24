@@ -635,13 +635,4 @@ Completed on the `mvp-precheck` branch: updated `docs/user-guide.md`, `src/compo
 
 ### 1.6.x — Users Lounge (Vision)
 
-A separate concept for collecting one-of-one cards based on existing combatants and playing with those decks. Classic and [Brackets](brackets.md) share the original creations directly. The Lounge still needs a dedicated design before implementation.
-
-**User decks:**
-- Combatants released periodically as collectible trading cards, exclusive to the Users Lounge
-- Cards are 1 of 1 — open question: how does uniqueness work when a combatant appears in multiple games? Must be resolved before building
-- Draft, trade, and wagering mechanics each need their own design pass
-
-**Minigames:**
-- Narrative games (history not kept by default): Airplane, Football, others TBD
-- "8s with your deck" — select 8 cards from your deck and run a game. Could be recorded as a minigame stat
+A separate concept for collecting one-of-one cards based on existing combatants and playing with those decks. Classic and [Brackets](brackets.md) share the original creations directly. [The proposed design](users-lounge.md) covers cards, drops, trades, wagers and minigames. It waits for the owner's approval, and nothing is built before that. [Issue 35](https://github.com/blowing-inc/eights/issues/35) tracks it.
