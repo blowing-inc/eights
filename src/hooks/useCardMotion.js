@@ -25,7 +25,7 @@ export function useReadyMotion() {
 }
 
 const SETTLE_MS = 1000
-// Fetches Motion once the first page has had the connection to itself.
+// Fetches Motion a moment after the first page is up, so that the first change can move.
 export function useWarmMotion() {
   const { level } = useMotionSetting()
   useEffect(() => {

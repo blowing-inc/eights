@@ -8,6 +8,7 @@ import { btn, inp, tab, sectionTitle } from '../styles.js'
 import { getUserProfile, getPlayerRoomStats, getPlayerCombatants, getPlayerRooms, setFavoriteCombatant, getAwardsForPlayer } from '../supabase.js'
 import { AWARD_TYPE_LABELS } from '../awards.js'
 import { moveList } from '../pageMotion.js'
+import { useListTop } from '../hooks/useListTop.js'
 
 const PROFILE_SORTS = [
   { key: 'wins',   label: 'Wins',   asc: false },
@@ -30,6 +31,8 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
   const [savingFav, setSavingFav] = useState(null)
   const [games,     setGames]     = useState([])
   const [awards,    setAwards]    = useState([])
+  const [shownPage, setShownPage] = useState(page)
+  const list = useListTop(shownPage)
   const searchTimer = useRef(null)
   const latest = useRef(0)
 
@@ -41,17 +44,18 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
   }, [profileId])
 
   function loadCombatants(q, s, p) {
+    clearTimeout(searchTimer.current) // this read has the latest words already
     setCombLoading(true)
     const request = ++latest.current
     const def = PROFILE_SORTS.find(x => x.key === s)
     getPlayerCombatants({ ownerId: profileId, query: q, sort: s, ascending: def?.asc ?? false, page: p, pageSize: 20 })
       .then(({ items, total }) => {
         // A slow reply to an older search must not replace a newer one.
-        if (request === latest.current) moveList(() => { setCombatants(items); setCombTotal(total); setCombLoading(false); setLoading(false) })
+        if (request === latest.current) moveList(() => { setCombatants(items); setShownPage(p); setCombTotal(total); setCombLoading(false); setLoading(false) })
       })
   }
 
-  useEffect(() => { loadCombatants(query, sort, page) }, [profileId, sort, page]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { loadCombatants(query, sort, page); return () => clearTimeout(searchTimer.current) }, [profileId, sort, page]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleQuery(v) {
     setQuery(v); setPage(0)
@@ -149,7 +153,7 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
 
       {(loading || combLoading) && !combatants.length && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
       {!combLoading && combatants.length === 0 && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>No published combatants yet.</p>}
-      <div className="card-grid" aria-busy={combLoading}>
+      <div ref={list} className="card-grid" aria-busy={combLoading}>
       {combatants.map(c => {
         const isFav = profile?.favorite_combatant_id === c.id
         return (

@@ -153,7 +153,7 @@ function RestoreRoom({ entry, playerId, onReady, onHome }) {
   useEffect(() => {
     if (canOpen) ready(game, seat)
   }, [game, seat, canOpen])
-  if (game === undefined || canOpen) return <p>Reopening game...</p>
+  if (game === undefined || canOpen) return <p className="page-status" role="status">Reopening game...</p>
   return <div role="alert">This seat is unavailable or the game has ended.
     <button onClick={() => window.location.reload()}>Try again</button>
     <button onClick={onHome}>Home</button>

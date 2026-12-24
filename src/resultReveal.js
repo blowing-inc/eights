@@ -6,7 +6,7 @@
 import { flushSync } from 'react-dom'
 import { currentMotion } from './hooks/useMotionSetting.js'
 import { mergeAppears, mergeArrives, mergeAside, mergeParent, reducedFade, resultArrives, resultFront, resultSettle } from './motionPresets.js'
-import { canMove, drawAt, middle, play, restOf } from './moves.js'
+import { canMove, drawAt, endMoves, middle, play, restOf } from './moves.js'
 
 let isRevealing = false
 // True only while the page first shows a result everyone was watching for.
@@ -61,6 +61,7 @@ export function revealResult(result, update) {
   const level = result ? currentMotion() : 'off'
   if (level === 'off' || !canMove()) return update()
   const places = new Map(cards().map(card => [card.dataset.combatant, card.getBoundingClientRect()]))
+  endMoves()
   isRevealing = level === 'full'
   try { flushSync(update) } finally { isRevealing = false }
   const arrivals = document.querySelectorAll('[data-arrives]')

@@ -13,7 +13,7 @@ Follows the three stages of [issue 181](https://github.com/blowing-inc/eights/is
 | **Someone joins or leaves before play** | The other seats make room or close up. The new seat fades in. |
 | **Someone locks in a draft** | Their mark fades in. |
 | **The table moves to another round or phase** | The new matchup's cards rise into place together. |
-| **A result is undone** | The cards travel back to where they stood for the vote. |
+| **A result is undone** | In Brackets the same round reopens, so the cards travel back to where they stood for the vote. In Classic the round is gone and the screen shows what came before, settled. |
 
 Reduced replaces every row with a short fade. Off changes nothing on screen but the state.
 
@@ -21,7 +21,7 @@ Reduced replaces every row with a short fade. Off changes nothing on screen but 
 
 - The page changes first and is complete at once. Motion then draws it from where things were. No tap, save or update waits.
 - Page moves take 250 ms, and lists, seats and rounds 350 ms, however many things move. Only what is on screen moves.
-- The header, the room code and the host's controls stay still.
+- The header, the room code and the line that says who hosts stay still. A page that arrives brings its own buttons along.
 - A result still plays the winner or merger reveal, and nothing else.
 - Only a change seen live moves the table. A reload, a reconnect, a waking phone, Review and history appear settled.
 - Chat, picks, reactions and edits never move the page.
@@ -49,7 +49,7 @@ Sheets and dialogs, the admin pages, the bracket tree, vote totals, sound, arena
 4. The tapped portrait lands on the record. With no portrait, a slow record or a missing one, the page opens normally.
 5. Sorting The Cast moves the entries on both lists and never shows an older reply.
 6. A join, a leave and a lock-in move the seats once for everyone at the table.
-7. A next round, a phase change and an undo each move once. A result plays only its reveal.
+7. A next round, a phase change and an undo in Brackets each move once. An undo in Classic moves nothing. A result plays only its reveal.
 8. A reconnect and a woken phone show the current table without movement.
 9. Two quick changes end on the newest state with no style left behind.
 10. A tap during any move works.

@@ -44,7 +44,7 @@ const ready = page => page.waitForFunction(() => performance.getEntriesByType('r
 
 // The Cast, served from a list this test can reorder, hold back or answer late.
 async function serveCast(page, { portraits = [] } = {}) {
-  const cast = { asked: [], gate: null, order: ['Moss', 'Nova', 'Sock'] }
+  const cast = { asked: [], gate: null, order: ['Moss', 'Nova', 'Sock'], total: 3 }
   await watch(page)
   await page.routeWebSocket('**/realtime/**', () => {})
   await page.route('**/storage/v1/object/public/portraits/*', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" width="512" height="512"><path fill="#63c8f2" d="M0 0h8v8H0z"/></svg>' }))
@@ -57,9 +57,9 @@ async function serveCast(page, { portraits = [] } = {}) {
     if (endpoint !== 'combatants') return route.fulfill({ json: [], headers: { 'content-range': '*/0' } })
     const order = url.searchParams.get('order') || ''
     const names = order.startsWith('losses') ? [...cast.order].reverse() : order.startsWith('name') ? ['Fog', ...cast.order.slice(0, 2)] : cast.order
-    cast.asked.push(order)
+    cast.asked.push(url.search)
     await cast.gate?.(order)
-    return route.fulfill({ json: names.map(name => ({ id: name.toLowerCase(), name, owner_id: 'p', owner_name: 'Finch', bio: 'Quiet.', wins: 2, losses: 1, tags: [] })), headers: { 'content-range': '0-2/3' } })
+    return route.fulfill({ json: names.map(name => ({ id: name.toLowerCase(), name, owner_id: 'p', owner_name: 'Finch', bio: 'Quiet.', wins: 2, losses: 1, tags: [] })), headers: { 'content-range': '0-2/' + cast.total } })
   })
   return cast
 }
@@ -90,7 +90,7 @@ async function sitBefore(page, phase, room = {}) {
 test.describe('on Full', () => {
   test.use({ storageState: motion('full') })
 
-  test('pages come in from opposite sides, and a reload or a refused leave does not move', async ({ page }) => {
+  test('pages come in from opposite sides, and a reload does not move', async ({ page }) => {
     await serveCast(page)
     await page.goto('/')
     await ready(page)
@@ -151,6 +151,10 @@ test.describe('on Full', () => {
     expect(await moved(page)).not.toContain('page travel')
     const at = await page.locator('[data-carry] .portrait').boundingBox()
     for (const side of ['x', 'y', 'width', 'height']) expect(Math.abs(at[side] - from[side])).toBeLessThan(1)
+    const art = page.locator('[data-carry] .portrait')
+    await expect(art).toHaveAttribute('data-filled', 'true')
+    // Seen from the first frame, whatever fades in around it.
+    expect(await art.evaluate(el => { let seen = 1; for (; el; el = el.parentElement) seen *= getComputedStyle(el).opacity; return seen })).toBe(1)
     await hold(page, false)
     await settled(page)
     await page.goBack()
@@ -160,6 +164,55 @@ test.describe('on Full', () => {
     await page.locator('[data-entry=nova]').click()
     await expect.poll(() => moved(page)).toContain('page travel')
     expect(await moved(page)).not.toContain('portrait travel')
+  })
+
+  test('a record that is slow to download comes in as a page', async ({ page }) => {
+    await serveCast(page, { portraits: [{ ...portrait('f0'), combatant_id: 'moss' }] })
+    const screen = Promise.withResolvers()
+    await page.route('**/src/screens/GlobalCombatantDetail.jsx*', async route => { await screen.promise; await route.continue() })
+    await page.goto('/')
+    await ready(page)
+    await button(page, /The Archive/).click()
+    await expect(page.locator('[data-entry=moss] .portrait[data-filled=true]')).toBeVisible()
+    await settled(page)
+    await forget(page)
+    await page.locator('[data-entry=moss]').click()
+    await expect(page.locator('.page-status')).toBeVisible()
+    await page.waitForTimeout(450)
+    screen.resolve()
+    await expect.poll(() => moved(page)).toContain('page travel')
+    expect(await moved(page)).not.toContain('portrait travel')
+  })
+
+  test('Back returns to the same place and focus, and a refused leave does not move', async ({ page }) => {
+    const cast = await serveCast(page)
+    cast.order = Array.from({ length: 24 }, (_, i) => 'Moss ' + i)
+    await page.goto('/')
+    await ready(page)
+    await button(page, /The Archive/).click()
+    const last = page.locator('.cast-card').last()
+    await last.scrollIntoViewIfNeeded()
+    await settled(page)
+    const scroll = await page.evaluate(() => scrollY)
+    expect(scroll).toBeGreaterThan(100)
+    const key = await last.getAttribute('data-focus-key')
+    await last.click()
+    await expect(page.locator('.cast-card')).toHaveCount(0)
+    await settled(page)
+    await page.goBack()
+    await expect(page.locator('[data-focus-key="' + key + '"]')).toBeFocused()
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(scroll)
+    await settled(page)
+    await button(page, /^Back$/).click()
+    await button(page, 'Create a room').click()
+    await page.locator('#host-name').fill('Finch')
+    await settled(page)
+    await forget(page)
+    const asked = page.waitForEvent('dialog').then(dialog => dialog.dismiss())
+    await button(page, /^Back$/).click()
+    await asked
+    await expect(page.locator('#host-name')).toHaveValue('Finch')
+    expect(await moved(page)).toEqual([])
   })
 
   test('a sorted list keeps its entries until the new order arrives, then slides them', async ({ page }) => {
@@ -199,9 +252,45 @@ test.describe('on Full', () => {
     await expect.poll(() => entries(page)).toEqual(['fog', 'moss', 'nova'])
     const late = page.waitForResponse(r => r.url().includes('order=losses'))
     slow.resolve()
-    await late
-    await settled(page)
+    await (await late).finished()
+    await page.waitForTimeout(100)
     expect(await entries(page)).toEqual(['fog', 'moss', 'nova'])
+  })
+
+  test('the next page of a list starts at its top, and an entry can be opened while it moves', async ({ page }) => {
+    const cast = await serveCast(page)
+    cast.order = Array.from({ length: 24 }, (_, i) => 'Moss ' + i)
+    cast.total = 60
+    await page.goto('/')
+    await ready(page)
+    await button(page, /The Archive/).click()
+    await expect(page.locator('.cast-card')).toHaveCount(24)
+    cast.order = cast.order.map(name => name + ' again')
+    await button(page, 'Next').click()
+    await expect(page.locator('.cast-card').first()).toContainText('Moss 0 again')
+    await expect(page.locator('.cast-card').first()).toBeInViewport()
+    await settled(page)
+    await hold(page, true)
+    await button(page, 'Losses').click()
+    await expect(page.locator('.cast-card').first()).toContainText('Moss 23 again')
+    await page.locator('.cast-card', { hasText: 'Moss 0 again' }).click() // still drawn at its old place
+    await expect(page.getByRole('heading', { name: 'Moss 0 again' }).first()).toBeVisible()
+  })
+
+  test('a search still waiting to be sent does not undo a newer sort', async ({ page }) => {
+    await serveCast(page)
+    const asked = []
+    await page.route('**/rest/v1/**users**', route => {
+      asked.push(new URL(route.request().url()).searchParams.get('order'))
+      return route.fulfill({ json: [{ id: 'p', username: 'Finch' }], headers: { 'content-range': '0-0/1' } })
+    })
+    await page.goto('/')
+    await button(page, /Players/).click()
+    await expect(page.locator('[data-entry=p]')).toBeVisible()
+    await page.getByPlaceholder('Search by username…').fill('fin')
+    await button(page, 'Newest').click()
+    await page.waitForTimeout(500)
+    expect(asked.at(-1)).toContain('created_at')
   })
 
   test('seats make room as someone joins, and close up as someone leaves', async ({ page }) => {
@@ -258,7 +347,7 @@ test.describe('on Full', () => {
     expect(await moved(page)).toEqual([])
   })
 
-  test('an undo takes the cards back, and two quick changes end on the newest', async ({ page }) => {
+  test('a reopened round takes its cards back, and two quick changes end on the newest', async ({ page }) => {
     const table = await sit(page)
     const win = at => (round, room) => { Object.assign(round, outcomes.winner.result(round.combatants), { resolvedAt: at }); room.phase = 'battle' }
     const undo = (round, room) => { delete round.winner; delete round.resolvedAt; room.phase = 'voting' }
@@ -281,6 +370,39 @@ test.describe('on Full', () => {
     await hold(page, false)
     await settled(page)
     expect(await places()).toEqual(start)
+  })
+
+  test('an undo in Classic shows the round before it, settled', async ({ page }) => {
+    const table = await sit(page)
+    const first = structuredClone(table.round())
+    table.update((round, room) => {
+      Object.assign(first, outcomes.winner.result(first.combatants), { resolvedAt: 4 })
+      room.rounds = [first, { ...round, id: 'r2', number: 2, combatants: round.combatants.map(c => ({ ...c, id: 'n' + c.id })) }]
+      room.currentRound = 2
+    })
+    await expect(cards(page).first()).toHaveAttribute('data-combatant', /^n/)
+    await settled(page)
+    table.update((round, room) => { Object.assign(round, outcomes.winner.result(round.combatants), { resolvedAt: 5 }); room.phase = 'battle' })
+    await expect(outcome(page)).toContainText('Moss wins')
+    await settled(page)
+    await forget(page)
+    table.update((_, room) => { room.rounds.pop(); room.currentRound = 1 })
+    await expect(cards(page).first()).toHaveAttribute('data-combatant', /^f/)
+    expect(await moved(page)).toEqual([])
+  })
+
+  test('a round that began while the phone slept is simply there', async ({ page }) => {
+    const table = await sit(page)
+    await page.evaluate(() => {
+      let hidden = true
+      Object.defineProperty(document, 'hidden', { get: () => hidden })
+      document.dispatchEvent(new Event('visibilitychange'))
+      hidden = false
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    table.update((round, room) => { room.rounds.push({ ...round, id: 'r2', number: 2 }); room.currentRound = 2 })
+    await expect(page.getByRole('heading', { name: /Round 2/ })).toBeVisible()
+    expect(await moved(page)).toEqual([])
   })
 
   test('a round that began while away is simply there', async ({ page }) => {
@@ -325,6 +447,14 @@ test.describe('on Full', () => {
     await expect(page.locator('.matchup-vote')).toHaveCount(2)
     expect((await moved(page)).filter(m => m.endsWith('travel'))).toHaveLength(2)
     await settled(page)
+    await table.update(buildBracket({ decided: 1, as: 'p1' }))
+    await expect(outcome(page)).toContainText('wins')
+    await settled(page)
+    await forget(page)
+    await table.update({ ...buildBracket({ decided: 0, live: true, as: 'p1' }), _revision: 50 }) // an undo opens the same round
+    await expect(page.locator('.matchup-vote')).toHaveCount(2)
+    expect(await moved(page)).toEqual((await cards(page).evaluateAll(all => all.map(el => 'card ' + el.dataset.combatant + ' travel'))).sort())
+    await settled(page)
   })
 })
 
@@ -342,5 +472,23 @@ for (const level of ['reduced', 'off']) test.describe('on ' + level, () => {
     await settled(page)
     const seen = await page.evaluate(() => window.moved.map(m => m.how + ' ' + m.time))
     expect(new Set(seen)).toEqual(new Set(level === 'off' ? [] : ['fade 150']))
+  })
+  test('a new round does too, and ends on the same screen as Full', async ({ page, browser }) => {
+    const ends = async page => {
+      await watch(page)
+      const table = createTable(buildRoom({ count: 3 }))
+      await table.seat(page, 'p1')
+      await table.live(page)
+      if (level === 'reduced') await ready(page)
+      table.update((round, room) => { room.rounds.push({ ...round, id: 'r2', number: 2 }); room.currentRound = 2 })
+      await expect(page.getByRole('heading', { name: /Round 2/ })).toBeVisible()
+      await settled(page)
+      return cards(page).evaluateAll(all => all.map(el => { const { x, y, width, height } = el.getBoundingClientRect(); return [el.dataset.combatant, x, y, width, height].join(' ') }))
+    }
+    const here = await ends(page)
+    expect(new Set(await page.evaluate(() => window.moved.map(m => m.how)))).toEqual(new Set(level === 'off' ? [] : ['fade']))
+    const full = await browser.newContext({ ...test.info().project.use, storageState: motion('full') })
+    expect(await ends(await full.newPage())).toEqual(here)
+    await full.close()
   })
 })

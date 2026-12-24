@@ -12,6 +12,7 @@ import { revealResult } from './resultReveal.js'
 
 const RISE = 18 // pixels a new matchup comes up by
 const SLIDE = 24 // pixels a page comes in from the side
+const CARRY_MS = 400 // a page that takes longer than this has lost the portrait that was tapped
 
 const all = selector => [...document.querySelectorAll(selector)]
 const isInView = box => box.height > 0 && box.bottom > 0 && box.top < window.innerHeight
@@ -29,8 +30,8 @@ function change(update, look, move, ends) {
   move(before, level)
 }
 
-// The page below the header. Messages and what is still loading stay put.
-const content = () => all('.page-header ~ :not([role=status], [role=alert], dialog, .portrait-queue)').filter(el => el.getBoundingClientRect().height)
+// The page below the header. Messages, who is hosting and what is still loading stay put.
+const content = () => all('.page-header ~ :not([role=status], [role=alert], dialog, .portrait-queue, .room-authority)').filter(el => el.getBoundingClientRect().height)
 
 // Slides what was already on screen to its new place and fades in the rest.
 const placesOf = (selector, key) => new Map(all(selector).map(el => [el.dataset[key], el.getBoundingClientRect()]))
@@ -77,11 +78,12 @@ const moveStep = (update, { isNewRound }) => change(update, placesOfCards, (plac
   else rise(content(), level)
 })
 
-// An undo takes the cards back to where they stood for the vote.
+// An undo in Brackets opens the same round again, so its cards go back to where they stood
+// for the vote. In Classic it removes the round and shows what came before, already settled.
 const moveBack = update => change(update, placesOfCards, (places, level) => {
   const cards = all('[data-combatant]')
-  const isBack = card => places.has(card.dataset.combatant)
-  if (level === 'reduced' || !cards.some(isBack)) return rise(cards.length ? cards : content(), level)
+  if (!cards.some(card => places.has(card.dataset.combatant))) return
+  if (level === 'reduced') return rise(cards, level)
   for (const card of cards) {
     const from = places.get(card.dataset.combatant)
     if (!from) { fadeIn(card, placeChanges); continue }
@@ -97,19 +99,24 @@ export function portraitPlace(id) {
   return box && isInView(box) ? box : null
 }
 
+// Everything beside `target` on the way up to `element`, but nothing that holds it.
+const beside = (element, target) => element === target ? [] : element.contains(target) ? [...element.children].flatMap(child => beside(child, target)) : [element]
+
 // Brings in the page that has just replaced another, once it has downloaded. Returns
 // the cleanup for a page that is left before then.
 export function enterPage({ from, portrait }) {
   endMoves()
+  const asked = performance.now()
   const isLoading = () => document.querySelector('.page-status')
   const arrive = () => {
     const level = currentMotion()
     if (level === 'off' || !canMove()) return
-    const target = level === 'full' && portrait && document.querySelector('[data-carry] .portrait')
+    const isPrompt = performance.now() - asked < CARRY_MS
+    const target = level === 'full' && portrait && isPrompt && document.querySelector('[data-carry] .portrait')
     const to = target && target.getBoundingClientRect()
-    for (const element of content()) {
+    // A portrait on its way is seen all along, and the page around it holds still.
+    for (const element of target ? content().flatMap(part => beside(part, target)) : content()) {
       fadeIn(element, level === 'reduced' ? reducedFade : pageArrives)
-      // A portrait on its way has a course of its own, so the page under it holds still.
       if (level === 'full' && !target) play(element, { transform: [`translate3d(${from === 'left' ? -SLIDE : SLIDE}px, 0px, 0px)`, 'translate3d(0px, 0px, 0px)'] }, pageArrives)
     }
     if (target) play(target, { transform: [`translate3d(${middle(portrait) - middle(to)}px, ${portrait.top + portrait.height / 2 - to.top - to.height / 2}px, 0px) scale(${portrait.width / to.width})`, 'translate3d(0px, 0px, 0px) scale(1)'] }, placeChanges)

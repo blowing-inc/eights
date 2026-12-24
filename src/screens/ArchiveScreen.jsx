@@ -7,6 +7,7 @@ import TagChips from '../components/TagChips.jsx'
 import { btn, tab, inp, sectionTitle } from '../styles.js'
 import LivePortrait from '../components/LivePortrait.jsx'
 import { moveList } from '../pageMotion.js'
+import { useListTop } from '../hooks/useListTop.js'
 import { listCombatants, searchCast, listPublishedGroups, listPublishedArenas, listAllDistinctTags, superHostSetEntityTags, listHofCombatants } from '../supabase.js'
 import TagInput from '../components/TagInput.jsx'
 
@@ -62,6 +63,7 @@ function CastCard({ combatant: c, rank, onView, onFilterTag, children }) {
 function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage }) {
   const [items, setItems]     = useState([])
   const [shownPage, setShownPage] = useState(page) // the page these items came from
+  const list = useListTop(shownPage)
   const [total, setTotal]     = useState(0)
   const [sort, setSort]       = useBrowseState('sort', 'wins')
   const [loading, setLoading] = useState(true)
@@ -114,7 +116,7 @@ function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage
       )}
 
       {/* The last list stays until the new one is here, so entries can move to their new places. */}
-      <div className="card-grid" aria-busy={loading}>
+      <div ref={list} className="card-grid" aria-busy={loading}>
       {items.map((c, idx) => (
         <CastCard key={c.id} combatant={c} rank={shownPage * PAGE_SIZE + idx + 1} onView={onViewCombatant} onFilterTag={onFilterTag} />
       ))}
