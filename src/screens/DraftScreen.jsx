@@ -16,7 +16,7 @@ import { draftSlot, heldPortraits, useHeldPortraits } from '../heldPortraits.js'
 import OwnCombatants from '../components/OwnCombatants.jsx'
 import CombatantStatsPill from '../components/CombatantStatsPill.jsx'
 import { btn, inp, sectionTitle } from '../styles.js'
-import { sget, sset, trackRoomPresence, removeDraftPlayer, upsertGlobalCombatant, subscribeToRoom, getHeritageChain, getCombatantsByIds, getPlayerStashedCombatants, createWorkshopCombatant, openRoomBallot } from '../supabase.js'
+import { sget, sset, updateRoom, trackRoomPresence, removeDraftPlayer, upsertGlobalCombatant, subscribeToRoom, getHeritageChain, getCombatantsByIds, getPlayerStashedCombatants, createWorkshopCombatant, openRoomBallot } from '../supabase.js'
 import VotingPanel from '../components/VotingPanel.jsx'
 import {
   uid, ownerLabel, slotMatchesPrevWinner, areAllPrevWinnersPlaced,
@@ -113,15 +113,16 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
     let active = true
     saveTimer.current = setTimeout(async () => {
       setSaveStatus('saving')
-      const r = await sget('room:' + room.id)
-      if (!active) return
-      if (!r || r.phase !== 'draft' || r.combatants?.[playerId]?.length) { setSaveStatus('failed'); return }
-      const updated = { ...r, drafts: { ...(r.drafts || {}), [playerId]: { names, bios, globalIds, traps, stashSourceIds } } }
+      const draft = { names, bios, globalIds, traps, stashSourceIds }
       try {
-        await sset('room:' + r.id, updated)
+        const updated = await updateRoom(room.id, r => {
+          if (!active || r.phase !== 'draft' || r.combatants?.[playerId]?.length) return null
+          return { ...r, drafts: { ...(r.drafts || {}), [playerId]: draft } }
+        })
         if (!active) return
+        if (!updated) { setSaveStatus('failed'); return }
         setRoom(updated)
-        setSavedFields(updated.drafts[playerId])
+        setSavedFields(draft)
         setSaveStatus('saved')
       } catch { if (active) setSaveStatus('failed') }
     }, 2000)
@@ -286,25 +287,27 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
     setConflictSlots([])
     setSubmitting(true)
     try {
-      // A retry can beat the Realtime update for another player's lock.
-      // Rebase only an explicit retry, keeping the same per-slot IDs.
-      const base = lockFailed ? await sget('room:' + room.id) : room
-      if (!base || base.phase !== 'draft' || base.combatants[playerId]?.length ||
-          !base.players.some(p => p.id === playerId)) {
-        setLockFailed(true)
+      let conflicts = []
+      let recorded = false
+      // Everyone can lock at once, so each attempt checks the rosters locked so far.
+      const updated = await updateRoom(room.id, async r => {
+        if (r.phase !== 'draft' || r.combatants[playerId]?.length || !r.players.some(p => p.id === playerId)) return null
+        conflicts = findConflictingDraftSlots(myList, r.combatants, playerId, { prevWinners: r.prevWinners, players: r.players })
+        if (conflicts.length > 0) return null
+        if (!recorded) {
+          // A name match alone must never overwrite an existing Cast entry.
+          await Promise.all(myList.filter((_, i) => !typedChampions[i]).map(c => upsertGlobalCombatant({ id: c.id, name: c.name, bio: c.bio, ownerId: playerId, ownerName })))
+          recorded = true
+        }
+        const { [playerId]: _removed, ...drafts } = (r.drafts || {})
+        const combatants = { ...r.combatants, [playerId]: myList }
+        return { ...r, combatants, drafts, phase: isDraftComplete(r.players, combatants, rosterSize) ? 'battle' : r.phase }
+      }, { quietOnCodes: ['23505'] })
+      if (!updated) {
+        if (conflicts.length > 0) setConflictSlots(conflicts)
+        else setLockFailed(true)
         return
       }
-      const conflicts = findConflictingDraftSlots(myList, base.combatants, playerId, { prevWinners: base.prevWinners, players: base.players })
-      if (conflicts.length > 0) {
-        setConflictSlots(conflicts)
-        return
-      }
-      // A name match alone must never overwrite an existing Cast entry.
-      await Promise.all(myList.filter((_, i) => !typedChampions[i]).map(c => upsertGlobalCombatant({ id: c.id, name: c.name, bio: c.bio, ownerId: playerId, ownerName })))
-      const { [playerId]: _removed, ...remainingDrafts } = (base.drafts || {})
-      const updated = { ...base, combatants: { ...base.combatants, [playerId]: myList }, drafts: remainingDrafts }
-      if (isDraftComplete(base.players, updated.combatants, rosterSize)) updated.phase = 'battle'
-      await sset('room:' + room.id, updated, { quietOnCodes: ['23505'] })
       setRoom(updated)
       setSubmitted(true)
       if (updated.phase === 'battle') onDone()
@@ -328,13 +331,13 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
 
   async function forceStart() {
     setForceStarting(true)
-    const r = await sget('room:' + room.id)
-    if (!r) { setForceStarting(false); return }
-    const updated = { ...r, phase: 'battle' }
+    let updated
     try {
-      await sset('room:' + r.id, updated)
+      // Drafts are still saving while the host starts without them.
+      updated = await updateRoom(room.id, r => r.phase === 'draft' ? { ...r, phase: 'battle' } : null)
     } catch { return }
     finally { setForceStarting(false) }
+    if (!updated) return
     setRoom(updated); onDone()
   }
 

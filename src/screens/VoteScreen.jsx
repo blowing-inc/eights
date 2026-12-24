@@ -11,10 +11,11 @@ import MatchupGrid from '../components/MatchupGrid.jsx'
 import ArenaPanel from '../components/ArenaPanel.jsx'
 import { ChatCard, RoundEvents, RoundHeading, RoundLayout } from '../components/RoundLayout.jsx'
 import OwnCombatants from '../components/OwnCombatants.jsx'
+import { useOneAtATime } from '../hooks/useOneAtATime.js'
 import { useArenaReaction, useCombatantGroups } from '../hooks/useRoundTable.js'
-import { sget, sset, pickRound, saveRoomVariant, subscribeToRoom, checkCombatantNameExists, getCombatant, trackRoomPresence } from '../supabase.js'
+import { sget, sset, updateRoom, pickRound, saveRoomVariant, subscribeToRoom, checkCombatantNameExists, getCombatant, trackRoomPresence } from '../supabase.js'
 import ContextStrip from '../components/ContextStrip.jsx'
-import { uid, canEditCombatant, simulateGameToEnd, applyWinner, applyDraw, applyMerge, toggleReaction, normalizeRoomSettings, buildEvolutionRound, resolveAllAdvanceSelection, totalRoundsFor } from '../gameLogic.js'
+import { uid, canEditCombatant, simulateGameToEnd, applyWinner, applyDraw, applyMerge, toggleReaction, isRoundOpen, changeOpenRound, normalizeRoomSettings, buildEvolutionRound, resolveAllAdvanceSelection, totalRoundsFor } from '../gameLogic.js'
 import { civilWars, sprungTrap, votingStatus } from '../matchup.js'
 
 export default function VoteScreen({ room, review, showSheet, playerId, setRoom, isAssistant, onResult, onViewPlayer, onHome, isGuest, onLogin, onDraw, manageRef }) {
@@ -73,11 +74,15 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
   const [picking, setPicking] = useState(false)
   const [pickError, setPickError] = useState('')
+  useEffect(() => {
+    const clear = () => setPickError('')
+    window.addEventListener('online', clear)
+    return () => window.removeEventListener('online', clear)
+  }, [])
 
   async function loadMatchup() {
     const fresh = await sget('room:' + room.id)
-    const current = fresh?.rounds[fresh.currentRound - 1]
-    if (!current || current.id !== round.id || current.winner || current.draw || !['voting', 'vote'].includes(fresh.phase)) {
+    if (!isRoundOpen(fresh, round.id)) {
       setPickError('Could not confirm this matchup is still open. Reload before trying again.')
       return null
     }
@@ -85,14 +90,15 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
   }
 
   async function castReaction(combatantId, emoji) {
-    const r = await loadMatchup()
-    if (!r) return
-    const rd = { ...r.rounds[r.currentRound - 1] }
-    rd.playerReactions = toggleReaction(rd.playerReactions, playerId, combatantId, emoji)
-    const rounds = [...r.rounds]; rounds[r.currentRound - 1] = rd
-    const updated = { ...r, rounds }
-    await sset('room:' + r.id, updated)
-    setRoom(updated)
+    try {
+      const updated = await updateRoom(room.id, r => changeOpenRound(r, round.id, rd => ({
+        ...rd, playerReactions: toggleReaction(rd.playerReactions, playerId, combatantId, emoji),
+      })))
+      if (updated) setRoom(updated)
+      else setPickError('This matchup is closed, so your reaction was not saved.')
+    } catch {
+      setPickError('Your reaction was not saved. Check your connection and try again.')
+    }
   }
 
   async function castPick(combatantId) {
@@ -103,11 +109,18 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       const updated = await pickRound(room.id, round.id, myPick === combatantId ? null : combatantId)
       setRoom(current => current?._revision > updated._revision ? current : updated)
     } catch (error) {
-      setPickError(error.message || 'Could not confirm your pick. Please retry.')
+      // Only an answer from the server has a code. Without one, the vote may still have arrived.
+      setPickError(error.code ? error.message : 'Could not confirm your vote. Check your connection, then vote again if it is not showing.')
     } finally { setPicking(false) }
   }
 
-  async function confirmWinner(combatantId) {
+  const oneAtATime = useOneAtATime()
+  const confirmWinner = combatantId => oneAtATime(() => saveWinner(combatantId))
+  const confirmDraw = (combatantIds, drawOutcome) => oneAtATime(() => saveDraw(combatantIds, drawOutcome))
+  const pushEvolutionToOwner = (winnerId, ownerId) => oneAtATime(() => requestEvolution(winnerId, ownerId))
+  const pushMergeToOwner = (fromIds, primaryOwnerId) => oneAtATime(() => requestMerge(fromIds, primaryOwnerId))
+
+  async function saveWinner(combatantId) {
     const r = await loadMatchup()
     if (!r) return
 
@@ -116,7 +129,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     const winner = rd.combatants.find(c => c.id === combatantId)
     if (!winner) return
 
-    const updatedRound = { ...rd, winner, resolvedAt: Date.now(), picks: { ...(rd.picks || {}), [playerId]: combatantId } }
+    const updatedRound = { ...rd, winner, resolvedAt: Date.now() }
     // Clear any pending evolution state that may have been set
     delete updatedRound.evolutionPending
     const rounds = [...r.rounds]; rounds[rdIdx] = updatedRound
@@ -132,7 +145,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
   // Push evolution authorship to the combatant's owner.
   // Writes evolutionPending to the round so the owner's subscription fires.
-  async function pushEvolutionToOwner(winnerId, ownerId) {
+  async function requestEvolution(winnerId, ownerId) {
     const r = await loadMatchup()
     if (!r) return
     const rdIdx = r.currentRound - 1
@@ -147,7 +160,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
   // Resolves the round as a draw with the given combatant subset and outcome.
   // combatantIds — which combatants drew (all combatant ids for a full draw).
   // drawOutcome  — 'no_advance' (draws stat) or 'all_advance' (wins stat).
-  async function confirmDraw(combatantIds, drawOutcome) {
+  async function saveDraw(combatantIds, drawOutcome) {
     const r = await loadMatchup()
     if (!r) return
     const rdIdx = r.currentRound - 1
@@ -190,7 +203,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
   }
 
   // Pushes merge naming to the primary owner by writing mergePending to the round.
-  async function pushMergeToOwner(fromIds, primaryOwnerId) {
+  async function requestMerge(fromIds, primaryOwnerId) {
     const r = await loadMatchup()
     if (!r) return
     const rdIdx = r.currentRound - 1
@@ -212,7 +225,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     setMergeSubmitting(true)
     setMergeError(null)
     try {
-    const nameTaken = await checkCombatantNameExists(newName)
+    const nameTaken = await checkCombatantNameExists(newName, room)
     if (nameTaken) {
       setMergeError(`"${newName}" already exists — the merged combatant must have a new name.`)
       return
@@ -303,7 +316,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     setEvolveSubmitting(true)
     setEvolveError(null)
     try {
-    const nameTaken = await checkCombatantNameExists(newName)
+    const nameTaken = await checkCombatantNameExists(newName, room)
     if (nameTaken) {
       setEvolveError(`"${newName}" already exists — evolution must be a new entry.`)
       return
@@ -369,7 +382,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     // Evolution record is fully self-contained so downstream consumers (App.jsx
     // handleHostNextGame, DraftScreen substitutions) don't need to dig into
     // room.combatants to find variant data.
-    const finalRound = buildEvolutionRound(rd, winnerId, newId, newName, variantBio, authorId, playerId)
+    const finalRound = buildEvolutionRound(rd, winnerId, newId, newName, variantBio, authorId)
 
     const rounds = [...r.rounds]; rounds[rdIdx] = finalRound
 
@@ -390,16 +403,11 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
   }
 
   async function sendChat(text) {
-    const r = await loadMatchup()
-    if (!r) return
-    const rd = { ...r.rounds[r.currentRound - 1] }
-    const sender = r.players.find(p => p.id === playerId)
-    rd.chat = [...(rd.chat || []), { playerId, playerName: sender?.name || '?', text, ts: Date.now() }]
-    const rounds = [...r.rounds]; rounds[r.currentRound - 1] = rd
-    const updated = { ...r, rounds }
-    await sset('room:' + r.id, updated)
-    setRoom(updated)
-    return true
+    const sender = room.players.find(p => p.id === playerId)
+    const message = { playerId, playerName: sender?.name || '?', text, ts: Date.now() }
+    const updated = await updateRoom(room.id, r => changeOpenRound(r, round.id, rd => ({ ...rd, chat: [...(rd.chat || []), message] })))
+    if (updated) setRoom(updated)
+    return Boolean(updated)
   }
 
   // ── Derived values ────────────────────────────────────────────────────────
@@ -457,7 +465,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
 
       {!isHost && hostOnline === false && <div className="round-notice">Host is out of the room</div>}
       {/* The form itself is below the arena, so point to it from the top. */}
-      {(ownerPromptWinner || (mergeOwnerPrompt && !isHost)) && (
+      {(ownerPromptWinner || mergeOwnerPrompt) && (
         <div className="round-notice" data-tone="info">
           <span>⚡ {ownerPromptWinner ? <>The host asked how this win changed <strong>{ownerPromptWinner.name}</strong>.</> : 'The host asked you to name the merged combatant.'}</span>
           <button type="button" className="round-button" onClick={() => {
@@ -586,7 +594,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
           {' '}<button aria-label="Dismiss voting tip" onClick={() => setVoteNudgeDone(true)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-tertiary)', fontSize: 12, cursor: 'pointer' }}><X /></button>
         </p>
       )}
-      {isHost && !myPick && !evolvingCombatant && !evolutionPending && (
+      {isHost && !myPick && !evolvingCombatant && !evolutionPending && !mergePending && (
         <p style={{ textAlign: 'center', color: 'var(--color-text-tertiary)', fontSize: 13 }}>Tap a combatant to vote, then confirm the winner here.</p>
       )}
 
@@ -794,7 +802,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
       )}
 
       {/* ── Merge delegation: owner prompted to name the merge ────────────── */}
-      {mergeOwnerPrompt && !isHost && (() => {
+      {mergeOwnerPrompt && (() => {
         const parents = round.combatants.filter(c => mergeOwnerPrompt.fromIds.includes(c.id))
         return (
           <div className="round-delegated" style={{ background: 'var(--surface-card)', border: '1.5px solid var(--color-border-info)', borderRadius: 'var(--border-radius-lg)', overflow: 'hidden' }}>

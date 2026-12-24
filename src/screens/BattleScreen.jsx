@@ -10,6 +10,7 @@ import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { ChatCard, RoundHeading, RoundLayout } from '../components/RoundLayout.jsx'
 import { btn } from '../styles.js'
 import OwnCombatants from '../components/OwnCombatants.jsx'
+import { useOneAtATime } from '../hooks/useOneAtATime.js'
 import { overrideReveal, sget, sset, saveArenaVariant, subscribeToRoom, trackRoomPresence, getRandomArenaFromPool, getHeritageChain, getArena, getPlaylistForDelivery, openRoomBallot } from '../supabase.js'
 import ContextStrip from '../components/ContextStrip.jsx'
 import { totalRoundsFor, uid, canUndoLastRound, undoRound, normalizeRoomSettings } from '../gameLogic.js'
@@ -67,7 +68,10 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
   const totalRounds = totalRoundsFor(room)
   const canUndo = canUndoLastRound(isHost, room.currentRound, round)
 
-  async function startRound(override = false) {
+  const oneAtATime = useOneAtATime()
+  const startRound = override => oneAtATime(() => saveNewRound(override))
+
+  async function saveNewRound(override = false) {
     const roundNum = room.currentRound + 1
     const matchup = room.players.map(p => (room.combatants[p.id] || [])[roundNum - 1]).filter(Boolean)
 
@@ -315,7 +319,7 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
               onCancel={() => { setArenaEvolveFlow(null); setArenaEvolveError(null) }} />
           : <button type="button" className="round-button" onClick={() => { setArenaEvolveFlow({ stage: 'form' }); setArenaEvolveError(null) }}>🏟️ Evolve arena</button>)}
 
-        {confirmUndo && isHost && <ConfirmPanel label="Undo last round" question={`Undo Round ${room.currentRound}?`} yes="Yes, undo it" onConfirm={undoLastRound} onCancel={() => setConfirmUndo(false)}>
+        {confirmUndo && isHost && <ConfirmPanel label="Undo last round" question={`Undo Round ${room.currentRound}?`} yes="Yes, undo it" onConfirm={() => oneAtATime(undoLastRound)} onCancel={() => setConfirmUndo(false)}>
           <p>This will reverse {round.draw ? 'the draw' : `${round.winner?.name}'s win`} and remove that round from the record.
             {room.mvpVote && ' This also removes the MVP ballot, votes and any MVP credit for this game.'}</p>
         </ConfirmPanel>}

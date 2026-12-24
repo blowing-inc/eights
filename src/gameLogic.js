@@ -324,6 +324,19 @@ export function canForceStart(isHost, readyCount, totalRealPlayers) {
 
 // ─── Round logic ──────────────────────────────────────────────────────────────
 
+/** Whether the room is still voting on this round. False once it has a result or the table has moved on. */
+export function isRoundOpen(room, roundId) {
+  const round = room?.rounds?.[room.currentRound - 1]
+  return Boolean(round) && round.id === roundId && !round.winner && !round.draw && ['voting', 'vote'].includes(room.phase)
+}
+
+/** Returns the room with `change` applied to this round, or null if the round is no longer open. */
+export function changeOpenRound(room, roundId, change) {
+  if (!isRoundOpen(room, roundId)) return null
+  const idx = room.currentRound - 1
+  return { ...room, rounds: room.rounds.map((round, i) => i === idx ? change(round) : round) }
+}
+
 /**
  * Whether the host can undo the last round.
  * Requires: is host, at least one round has been played, and that round is resolved (winner or draw).
@@ -666,16 +679,15 @@ export function applyMerge(room, round) {
  *   newName        — name of the evolved form
  *   variantBio     — bio for the evolved form (may be empty string)
  *   authorId       — id of the player who wrote the evolution
- *   pickerPlayerId — id of the player whose pick to record (typically the host)
  *
- * Returns a new round object with winner, evolution, resolvedAt, and picks set.
- * evolutionPending is removed from the returned object.
+ * Returns a new round object with winner, evolution and resolvedAt set.
+ * evolutionPending is removed from the returned object. Everyone's pick stays as they cast it.
  *
  * Throws if required fields are missing or if winnerId is not found in round.combatants.
  * bornFrom is the lineage link that powers buildChainEvolutionStory — the caller
  * must supply it via the globalWinner Supabase fetch; it is not derived here.
  */
-export function buildEvolutionRound(round, winnerId, newId, newName, variantBio, authorId, pickerPlayerId) {
+export function buildEvolutionRound(round, winnerId, newId, newName, variantBio, authorId) {
   if (!winnerId) throw new Error('buildEvolutionRound: winnerId is required')
   if (!newId)    throw new Error('buildEvolutionRound: newId is required')
   if (!newName?.trim()) throw new Error('buildEvolutionRound: newName is required')
@@ -699,11 +711,22 @@ export function buildEvolutionRound(round, winnerId, newId, newName, variantBio,
     winner,
     evolution,
     resolvedAt: Date.now(),
-    picks: { ...(round.picks || {}), [pickerPlayerId]: winnerId },
   }
   delete finalRound.evolutionPending
 
   return finalRound
+}
+
+/**
+ * Whether a new form may not use this name, given the combatants found under it.
+ * Undoing a round keeps the form it created as an unpublished record. That record does not
+ * hold its name in the same game, or a host who undoes a slip could never write it again.
+ */
+export function isNameTaken(name, holders, room) {
+  const wanted = name.trim().toLowerCase()
+  const formsInPlay = new Set((room.rounds || []).flatMap(rd => [rd.evolution?.toId, rd.merge?.toId]))
+  const isUndone = c => c.status === 'stashed' && c.lineage?.bornFrom?.gameCode === room.code && !formsInPlay.has(c.id)
+  return holders.some(c => c.name.trim().toLowerCase() === wanted && !isUndone(c))
 }
 
 // ─── Reaction tallying ────────────────────────────────────────────────────────

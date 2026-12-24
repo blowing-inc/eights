@@ -626,7 +626,6 @@ export async function playStory(story, api, { now = () => Date.now(), adminToken
         outcome.variant.name,
         variantBio,
         author.id,
-        hostId,
       )
       const rounds = [...room.rounds]
       rounds[rdIdx] = finalRound

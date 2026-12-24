@@ -5,6 +5,9 @@ import VoteScreen from './VoteScreen.jsx'
 vi.mock('../supabase.js', () => ({
   sget: vi.fn(),
   sset: vi.fn(),
+  updateRoom: vi.fn(),
+  pickRound: vi.fn(),
+  saveRoomVariant: vi.fn(),
   incrementCombatantStats: vi.fn(),
   subscribeToRoom: vi.fn(() => () => {}),
   createVariantCombatant: vi.fn(),
@@ -99,6 +102,17 @@ describe('VoteScreen room setting gates', () => {
   it('hides Declare draw when allowDraws is disabled', () => {
     const html = renderVoteScreen(makeRoom({ allowDraws: false }))
     expect(html).not.toContain('Declare draw')
+  })
+
+  it('lets a player asked to name a merge write it after becoming the host', () => {
+    const room = makeRoom()
+    room.rounds[0].mergePending = { fromIds: ['c1', 'c2'], primaryOwnerId: 'p1', requestedFrom: 'p1' }
+    for (const host of ['p1', 'p2']) {
+      const html = renderVoteScreen({ ...room, host })
+      expect(html).toContain('Go to the form')
+      expect(html).toContain('WritingForm')
+      expect(html).not.toContain('Skip merge')
+    }
   })
 
   it('hides who picked during a blind vote and shows it otherwise', () => {

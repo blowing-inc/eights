@@ -647,15 +647,19 @@ try {
   const partialResult = { ...partialGame, phase: 'battle', combatants: applyDraw(partialGame, partialRound), rounds: [partialRound] }
   const pendingRound = { ...round, evolutionPending: { winnerId: helperFighter.id, requestedFrom: 'helper' } }
   const pendingGame = { ...game, rounds: [pendingRound] }
-  const evolvedRound = buildEvolutionRound(pendingRound, helperFighter.id, 'new-variant', 'Evolved', 'Bio', 'helper', 'helper')
+  const evolvedRound = buildEvolutionRound(pendingRound, helperFighter.id, 'new-variant', 'Evolved', 'Bio', 'helper')
   const evolvedGame = { ...pendingGame, phase: 'battle', combatants: applyWinner(pendingGame, evolvedRound, helperFighter.id), rounds: [evolvedRound] }
-  const atomicRound = buildEvolutionRound(pendingRound, helperFighter.id, 'atomic-variant', 'Evolved', 'Bio', 'helper', 'helper')
+  const atomicRound = buildEvolutionRound(pendingRound, helperFighter.id, 'atomic-variant', 'Evolved', 'Bio', 'helper')
   const atomicRoom = { ...pendingGame, id: 'atomic-game', code: 'atomic-game' }
   const atomicResult = { ...atomicRoom, phase: 'battle', combatants: applyWinner(atomicRoom, atomicRound, helperFighter.id), rounds: [atomicRound] }
   const atomicVariantData = { id: 'atomic-variant', name: 'Evolved', bio: 'Bio', ownerId: 'helper', ownerName: 'Helper', lineage: { parentId: helperFighter.id, bornFrom: { gameCode: 'atomic-game' } } }
   const forgedEvolution = { ...evolvedGame, rounds: [{ ...evolvedRound, evolution: { ...evolvedRound.evolution, ownerId: 'host' } }] }
   const declineWinnerRound = { ...round, winner: helperFighter, resolvedAt: 123, picks: { helper: helperFighter.id } }
   const declinedEvolution = { ...pendingGame, phase: 'battle', combatants: applyWinner(pendingGame, declineWinnerRound, helperFighter.id), rounds: [declineWinnerRound] }
+  // The writer voted against their own fighter, which must survive writing or declining.
+  const otherVote = { helper: hostFighter.id }
+  const withPicks = (room, picks) => ({ ...room, rounds: [{ ...room.rounds[0], picks }] })
+  const pendingOtherVote = withPicks(pendingGame, otherVote)
   const pendingMergeRound = { ...round, mergePending: { fromIds: [hostFighter.id, helperFighter.id], primaryOwnerId: 'helper', requestedFrom: 'helper' } }
   const pendingMerge = { ...game, rounds: [pendingMergeRound] }
   const declineMergeRound = { ...round, draw: { combatantIds: [hostFighter.id, helperFighter.id] }, drawOutcome: 'all_advance', resolvedAt: 123 }
@@ -689,6 +693,10 @@ try {
     IF eights_private.delegated_evolution_allowed(${literal(pendingGame)}, ${literal(evolvedGame)}, 'host') THEN RAISE EXCEPTION 'Unrequested actor completed evolution'; END IF;
     IF eights_private.delegated_evolution_allowed(${literal(pendingGame)}, ${literal(forgedEvolution)}, 'helper') THEN RAISE EXCEPTION 'Forged evolution ownership accepted'; END IF;
     IF eights_private.delegated_decline_allowed(${literal(pendingGame)}, ${literal(declinedEvolution)}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Declining delegated evolution rejected'; END IF;
+    IF eights_private.delegated_decline_allowed(${literal(pendingOtherVote)}, ${literal(withPicks(declinedEvolution, otherVote))}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Declining with a vote for another fighter rejected'; END IF;
+    IF eights_private.delegated_decline_allowed(${literal(pendingGame)}, ${literal(withPicks(declinedEvolution, {}))}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Declining without a vote rejected'; END IF;
+    IF eights_private.delegated_decline_allowed(${literal(pendingGame)}, ${literal(withPicks(declinedEvolution, otherVote))}, 'helper') THEN RAISE EXCEPTION 'A result changed the vote to another fighter'; END IF;
+    IF eights_private.delegated_evolution_allowed(${literal(pendingOtherVote)}, ${literal(withPicks(evolvedGame, otherVote))}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Evolving with a vote for another fighter rejected'; END IF;
     IF eights_private.delegated_decline_allowed(${literal(pendingMerge)}, ${literal(declinedMerge)}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Declining delegated merge rejected'; END IF;
     IF eights_private.delegated_decline_allowed(${literal(pendingMerge)}, ${literal(declinedMerge)}, 'host') THEN RAISE EXCEPTION 'Unrequested actor declined merge'; END IF;
     IF eights_private.delegated_merge_allowed(${literal(pendingMerge)}, ${literal(completedMerge)}, 'helper') IS NOT TRUE THEN RAISE EXCEPTION 'Actual delegated merge rejected'; END IF;

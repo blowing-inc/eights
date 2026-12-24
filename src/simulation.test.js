@@ -59,7 +59,7 @@ function decide(room, number, random, replay) {
   const winner = combatants[random(combatants.length)]
   if (!allowDraws || random(2)) {
     if (allowEvolutions && random(2)) {
-      const evolved = buildEvolutionRound(round, winner.id, id + 'e', 'Form ' + id, '', winner.ownerId, room.host)
+      const evolved = buildEvolutionRound(round, winner.id, id + 'e', 'Form ' + id, '', winner.ownerId)
       return { ...evolved, resolvedAt: number }
     }
     return { ...round, winner }

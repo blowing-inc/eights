@@ -13,9 +13,10 @@ async function undo(host) {
   await button(host, 'Yes, undo it').click()
 }
 
-async function evolve(host, name, variant) {
+async function evolve(host, name, variant, { forOwner } = {}) {
   await pick(host, name).click()
   await button(host, /Evolve/).click()
+  if (forOwner) await button(host, "I'll write it").click()
   await host.getByPlaceholder(name).fill(variant)
   await button(host, /Confirm evolution/).click()
 }
@@ -90,6 +91,88 @@ test('partial draw, undo, all advance and a three-parent merge survive publicati
   await button(host, /The Archive/).click()
   await button(host, 'All forms').click()
   await findCastForm(host, merge.toName)
+})
+
+async function delegateMerge(host, owner) {
+  await button(host, /Declare draw/).click()
+  await button(host, /All advance/).click()
+  await button(host, /^Merge/).click()
+  await button(host, new RegExp('^(✓ )?' + owner + ' [(]')).click()
+  await button(host, /Next/).click()
+  await button(host, 'Let ' + owner + ' write it').click()
+}
+
+async function transferTo(host, name) {
+  await button(host, 'Transfer game host').click()
+  await host.getByLabel('New game host').selectOption({ label: name })
+  host.once('dialog', dialog => dialog.accept())
+  await host.getByRole('button', { name: 'Transfer', exact: true }).click()
+}
+
+test('a player asked to name a merge can write it, or skip it, after becoming the host', async ({ table }) => {
+  const seats = [await table.seat({ username: 'Lars' }), await table.seat({ username: 'Mina', phone: true })]
+  const { read } = await seed(table, 'BATN', seats, 'voting')
+  const [lars, mina] = seats
+  await delegateMerge(lars, 'Mina')
+  await expect(button(mina, /Confirm merge/)).toBeVisible()
+  await transferTo(lars, 'Mina')
+  await expect(button(mina, 'Transfer game host')).toBeVisible({ timeout: 15_000 })
+  await mina.getByPlaceholder('What are they called now?').fill('Owl Squared')
+  await capture(mina, 'New host writes the merge')
+  await button(mina, /Confirm merge/).click()
+  await button(mina, /Round 2/).click()
+  expect((await read()).rounds[0].merge).toMatchObject({ toName: 'Owl Squared', authorId: table.actor(mina).id })
+
+  await expect(button(lars, 'Vote for Lars Fox')).toBeVisible()
+  await delegateMerge(mina, 'Lars')
+  await expect(button(lars, /Confirm merge/)).toBeVisible()
+  await transferTo(mina, 'Lars')
+  await expect(button(lars, 'Transfer game host')).toBeVisible({ timeout: 15_000 })
+  await button(lars, /Decline/).click()
+  await expect(button(lars, /Round 3/)).toBeVisible()
+  const skipped = (await read()).rounds[1]
+  expect(skipped).toMatchObject({ drawOutcome: 'all_advance' })
+  expect(skipped.merge).toBeUndefined()
+})
+
+test('declining or writing an evolution leaves the votes as cast, and an undone name can be used again', async ({ table }) => {
+  const [host, owner] = [await table.seat({ username: 'Nell' }), await table.seat({ guestName: 'Otto', phone: true })]
+  const { read } = await seed(table, 'CAST', [host, owner], 'voting')
+  const votes = { [table.actor(host).id]: 'CAST' + table.actor(owner).id + '0', [table.actor(owner).id]: 'CAST' + table.actor(host).id + '0' }
+  async function ask() {
+    await pick(host, 'Otto Owl').click()
+    await pick(owner, 'Nell Owl').click()
+    await expect.poll(async () => (await read()).rounds[0].picks).toEqual(votes)
+    await button(host, /Evolve/).click()
+    await button(host, /Let Otto write/).click()
+  }
+  await ask()
+  await button(owner, 'Decline evolution').click()
+  await expect(button(host, /Round 2/)).toBeVisible()
+  const declined = (await read()).rounds[0]
+  expect(declined.winner.name).toBe('Otto Owl')
+  expect(declined.picks).toEqual(votes)
+  await undo(host)
+  await button(host, /Begin Round 1/).click()
+  await ask()
+  await owner.getByPlaceholder('Otto Owl').fill('Owl at Law')
+  await button(owner, /Confirm evolution/).click()
+  await expect(button(host, /Round 2/)).toBeVisible()
+  const evolved = (await read()).rounds[0]
+  expect(evolved.evolution.toName).toBe('Owl at Law')
+  expect(evolved.picks).toEqual(votes)
+  await undo(host)
+  await button(host, /Begin Round 1/).click()
+  await evolve(host, 'Otto Owl', 'Owl at Law', { forOwner: true })
+  await expect(button(host, /Round 2/)).toBeVisible()
+  const again = (await read()).rounds[0].evolution
+  expect(again.toName).toBe('Owl at Law')
+  expect(again.toId).not.toBe(evolved.evolution.toId)
+  // The undone form is kept, and a name this game still uses stays taken.
+  expect((await fighter(evolved.evolution.toId)).status).toBe('stashed')
+  await button(host, /Round 2/).click()
+  await evolve(host, 'Nell Fox', 'owl at law')
+  await expect(host.getByText(/already exists/)).toBeVisible()
 })
 
 async function roster(page, names, { champion, trap } = {}) {
