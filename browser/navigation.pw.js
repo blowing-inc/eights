@@ -139,7 +139,7 @@ test('Archive preserves results across detail, reload, Back and Forward', async 
   await expect(heading(page, 'Sparrow 39')).toBeVisible()
   const restored = page.waitForRequest(r => {
     const params = new URL(r.url()).searchParams
-    return params.get('offset') === '20' && params.get('order') === 'losses.desc' && !params.has('lineage')
+    return params.get('offset') === '20' && params.get('order') === 'losses.desc,id.asc' && !params.has('lineage')
   })
   await page.goBack()
   await restored

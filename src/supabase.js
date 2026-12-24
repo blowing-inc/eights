@@ -17,6 +17,11 @@ function fetchAllRoomRows(columns = 'id, data', applyFilter = q => q) {
   })
 }
 
+// Many combatants share a win count, and the database may order equals differently for each
+// page. The id settles it, so no page repeats a row that another page then leaves out.
+const inPages = (sorted, page, pageSize) =>
+  sorted.order('id').range(page * pageSize, (page + 1) * pageSize - 1)
+
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
@@ -378,12 +383,10 @@ export async function listUsers() {
 // Paginated/searchable players directory (no pins)
 export async function searchUsers({ query = '', sort = 'username', ascending = true, page = 0, pageSize = 20 } = {}) {
   try {
-    const from = page * pageSize
-    const to   = from + pageSize - 1
     let q = supabase.from('users')
       .select('id, username, favorite_combatant_name, created_at', { count: 'exact' })
     if (query.trim()) q = q.ilike('username', containing(query.trim()))
-    const { data, error, count } = await q.order(sort, { ascending }).range(from, to)
+    const { data, error, count } = await inPages(q.order(sort, { ascending }), page, pageSize)
     if (error) { console.error('searchUsers error', error); return { items: [], total: 0 } }
     return { items: data || [], total: count || 0 }
   } catch (e) { console.error('searchUsers exception', e); return { items: [], total: 0 } }
@@ -492,13 +495,11 @@ export async function listHofCombatants() {
 // Paginated combatants by owner, published only
 export async function getPlayerCombatants({ ownerId, query = '', sort = 'wins', ascending = false, page = 0, pageSize = 20 } = {}) {
   try {
-    const from = page * pageSize
-    const to   = from + pageSize - 1
     let q = supabase.from('combatants')
       .select('id, name, bio, wins, losses, reactions_heart, reactions_angry, reactions_cry', { count: 'exact' })
       .eq('owner_id', ownerId).eq('status', 'published')
     if (query.trim()) q = q.ilike('name', containing(query.trim()))
-    const { data, error, count } = await q.order(sort, { ascending }).range(from, to)
+    const { data, error, count } = await inPages(q.order(sort, { ascending }), page, pageSize)
     if (error) { console.error('getPlayerCombatants error', error); return { items: [], total: 0 } }
     return { items: data || [], total: count || 0 }
   } catch (e) { console.error('getPlayerCombatants exception', e); return { items: [], total: 0 } }
@@ -945,12 +946,10 @@ export async function adminExportData() {
 // tag: when set, filters to combatants whose tags array contains this exact tag.
 export async function listCombatants({ sort = 'wins', ascending = false, page = 0, pageSize = 20, baseOnly = false, tag = null } = {}) {
   try {
-    const from = page * pageSize
-    const to   = from + pageSize - 1
     let q = supabase.from('combatants').select('*', { count: 'exact' }).eq('status', 'published')
     if (baseOnly) q = q.is('lineage', null)
     if (tag)      q = q.contains('tags', [tag])
-    const { data, error, count } = await q.order(sort, { ascending }).range(from, to)
+    const { data, error, count } = await inPages(q.order(sort, { ascending }), page, pageSize)
     if (error) { console.error('listCombatants error', error); return { items: [], total: 0 } }
     return { items: data || [], total: count || 0 }
   } catch (e) { console.error('listCombatants exception', e); return { items: [], total: 0 } }
@@ -961,14 +960,12 @@ export async function listCombatants({ sort = 'wins', ascending = false, page = 
 // tag: when set, additionally filters to combatants carrying this tag.
 export async function searchCast(query, { sort = 'wins', ascending = false, page = 0, pageSize = 20, baseOnly = false, tag = null } = {}) {
   try {
-    const from = page * pageSize
-    const to   = from + pageSize - 1
     let q = supabase.from('combatants').select('*', { count: 'exact' })
       .eq('status', 'published')
       .or(anyContaining(['name', 'bio', 'owner_name'], query))
     if (baseOnly) q = q.is('lineage', null)
     if (tag)      q = q.contains('tags', [tag])
-    const { data, error, count } = await q.order(sort, { ascending }).range(from, to)
+    const { data, error, count } = await inPages(q.order(sort, { ascending }), page, pageSize)
     if (error) { console.error('searchCast error', error); return { items: [], total: 0 } }
     return { items: data || [], total: count || 0 }
   } catch (e) { console.error('searchCast exception', e); return { items: [], total: 0 } }
@@ -1668,8 +1665,7 @@ export async function listPublishedArenas({ query = '', tag = null, pool = null,
     q = q
       .order('last_played_at', { ascending: false, nullsFirst: false })
       .order('created_at',     { ascending: false })
-      .range(page * pageSize, page * pageSize + pageSize - 1)
-    const { data, count, error } = await q
+    const { data, count, error } = await inPages(q, page, pageSize)
     if (error) { console.error('listPublishedArenas error', error); return { items: [], total: 0 } }
     let items = data || []
     // weighted-liked is computed: filter out arenas with dislikes > likes × ARENA_DISLIKE_RATIO
