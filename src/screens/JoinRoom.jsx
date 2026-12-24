@@ -6,6 +6,7 @@ import { btn, inp, lbl, sectionTitle, tab } from '../styles.js'
 import { sget, sset, getPublicLobbies } from '../supabase.js'
 import { playerColor } from '../gameLogic.js'
 import { isBracket } from '../bracketStory.js'
+import { moveList } from '../pageMotion.js'
 
 const SORTS = [
   { key: 'familiar', label: 'Familiar' },
@@ -249,7 +250,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
               {SORTS.map(({ key, label }) => (
                 <button
                   key={key}
-                  onClick={() => setSort(key)}
+                  onClick={() => moveList(() => setSort(key))}
                   aria-pressed={sort === key}
                   style={{ ...tab(sort === key), padding: '6px 10px' }}
                 >
@@ -274,6 +275,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
             {sortedLobbies.map((lobby, i) => (
               <button
                 key={lobby.code}
+                data-entry={lobby.code}
                 aria-pressed={code === lobby.code}
                 onClick={() => pickLobby(lobby.code)}
                 style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', background: code === lobby.code ? 'var(--surface-picked)' : 'var(--surface-card)', boxShadow: code === lobby.code ? 'inset 0 0 0 2px var(--color-accent)' : 'none', outlineOffset: -3, border: 'none', borderTop: i === 0 ? 'none' : '1px solid var(--color-border-tertiary)', cursor: 'pointer' }}

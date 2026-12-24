@@ -6,6 +6,7 @@ import SectionTabs from '../components/SectionTabs.jsx'
 import TagChips from '../components/TagChips.jsx'
 import { btn, tab, inp, sectionTitle } from '../styles.js'
 import LivePortrait from '../components/LivePortrait.jsx'
+import { moveList } from '../pageMotion.js'
 import { listCombatants, searchCast, listPublishedGroups, listPublishedArenas, listAllDistinctTags, superHostSetEntityTags, listHofCombatants } from '../supabase.js'
 import TagInput from '../components/TagInput.jsx'
 
@@ -25,7 +26,7 @@ function CastCard({ combatant: c, rank, onView, onFilterTag, children }) {
   const born = c.lineage?.bornFrom
   const reactions = [['❤️', c.reactions_heart], ['😡', c.reactions_angry], ['😂', c.reactions_cry]].filter(([, count]) => count > 0)
   return (
-    <button className="cast-card" data-focus-key={c.id} onClick={() => onView(c)}>
+    <button className="cast-card" data-focus-key={c.id} data-entry={c.id} onClick={() => onView(c)}>
       <LivePortrait combatantId={c.id} name={c.name} size={64} />
       <span className="cast-card-text">
         <span className="cast-card-head">
@@ -60,6 +61,7 @@ function CastCard({ combatant: c, rank, onView, onFilterTag, children }) {
 
 function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage }) {
   const [items, setItems]     = useState([])
+  const [shownPage, setShownPage] = useState(page) // the page these items came from
   const [total, setTotal]     = useState(0)
   const [sort, setSort]       = useBrowseState('sort', 'wins')
   const [loading, setLoading] = useState(true)
@@ -71,7 +73,9 @@ function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage
     const sortDef = CAST_SORTS.find(s => s.key === sort)
     const opts = { sort, ascending: sortDef?.asc ?? false, page, pageSize: PAGE_SIZE, baseOnly: view === 'characters', tag: activeTag }
     const fn = query.trim() ? searchCast(query.trim(), opts) : listCombatants(opts)
-    fn.then(({ items, total }) => { setItems(items); setTotal(total); setLoading(false) })
+    let active = true
+    fn.then(({ items, total }) => { if (active) moveList(() => { setItems(items); setShownPage(page); setTotal(total); setLoading(false) }) })
+    return () => { active = false }
   }, [sort, page, query, view, activeTag])
 
   function changeSort(key) { if (sort !== key) { setSort(key); setPage(0) } }
@@ -98,7 +102,7 @@ function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage
       </div>
       </div>
 
-      {loading && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
+      {loading && !items.length && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
       {!loading && items.length === 0 && (
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>
           {activeTag
@@ -109,9 +113,10 @@ function CastTab({ query, activeTag, onFilterTag, onViewCombatant, page, setPage
         </p>
       )}
 
-      <div className="card-grid">
-      {!loading && items.map((c, idx) => (
-        <CastCard key={c.id} combatant={c} rank={page * PAGE_SIZE + idx + 1} onView={onViewCombatant} onFilterTag={onFilterTag} />
+      {/* The last list stays until the new one is here, so entries can move to their new places. */}
+      <div className="card-grid" aria-busy={loading}>
+      {items.map((c, idx) => (
+        <CastCard key={c.id} combatant={c} rank={shownPage * PAGE_SIZE + idx + 1} onView={onViewCombatant} onFilterTag={onFilterTag} />
       ))}
       </div>
 

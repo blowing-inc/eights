@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
 import { btn, inp, tab } from '../styles.js'
 import { searchUsers } from '../supabase.js'
+import { moveList } from '../pageMotion.js'
 
 const PLAYERS_PAGE_SIZE = 20
 const PLAYERS_SORTS = [
@@ -19,12 +20,17 @@ export default function PlayersScreen({ playerId, onBack, onViewPlayer }) {
   const [total,   setTotal]   = useState(0)
   const [loading, setLoading] = useState(true)
   const searchTimer = useRef(null)
+  const latest = useRef(0)
 
   function load(q, s, p) {
     setLoading(true)
+    const request = ++latest.current
     const def = PLAYERS_SORTS.find(x => x.key === s)
     searchUsers({ query: q, sort: s, ascending: def?.asc ?? true, page: p, pageSize: PLAYERS_PAGE_SIZE })
-      .then(({ items, total }) => { setItems(items); setTotal(total); setLoading(false) })
+      .then(({ items, total }) => {
+        // A slow reply to an older search must not replace a newer one.
+        if (request === latest.current) moveList(() => { setItems(items); setTotal(total); setLoading(false) })
+      })
   }
 
   useEffect(() => { load(query, sort, page) }, [sort, page]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -46,11 +52,11 @@ export default function PlayersScreen({ playerId, onBack, onViewPlayer }) {
         ))}
       </div>
 
-      {loading && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
+      {loading && !items.length && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
       {!loading && items.length === 0 && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>No players found.</p>}
-      <div className="card-grid">
-      {!loading && items.map(u => (
-        <button key={u.id} onClick={() => onViewPlayer(u.id)}
+      <div className="card-grid" aria-busy={loading}>
+      {items.map(u => (
+        <button key={u.id} data-entry={u.id} onClick={() => onViewPlayer(u.id)}
           style={{ textAlign: 'left', padding: '12px 14px', background: u.id === playerId ? 'var(--color-background-info)' : 'var(--surface-card)', border: u.id === playerId ? '1px solid var(--color-border-info)' : '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', cursor: 'pointer' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>
