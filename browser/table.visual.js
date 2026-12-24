@@ -280,8 +280,9 @@ test('transformed cards preserve opponents and open the new form', async ({ page
     merge: { fromIds: ['f0', 'f2'], toId: 'star', toName: 'The Navigator of the Northern Star' } }
   await open(page, { room: { ...game, phase: 'battle', currentRound: 2, rounds: [first, second] } })
   const merged = page.locator('.matchup-card[data-result=win]')
-  await expect(merged).toHaveCount(2)
-  await expect(merged.first()).toContainText(fighters[0].name)
+  await expect(merged).toHaveCount(3)
+  await expect(merged.first()).toContainText('The Navigator of the Northern Star')
+  await expect(merged.nth(1)).toContainText(fighters[0].name)
   await expect(merged.last()).toContainText(fighters[2].name)
   await expect(button(page, /Merged into The Navigator/)).toHaveCount(2)
   await inspect(page, 'Round', 'merged-forms')

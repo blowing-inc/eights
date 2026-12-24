@@ -5,7 +5,7 @@ import Portrait from './Portrait.jsx'
 import { ArrowUpRight, ChevronDown, Image as PictureIcon } from 'lucide-react'
 import { getEphemeralBadges, tallyReactions } from '../gameLogic.js'
 import { useCardMotion, useReadyMotion } from '../hooks/useCardMotion.js'
-import { combatantResult, coverflowOrder, coverflowPlace, matchupColumns, matchupDepth, portraitTreatment } from '../matchup.js'
+import { combatantResult, coverflowOrder, coverflowPlace, matchupColumns, matchupDepth, mergedCombatant, portraitTreatment } from '../matchup.js'
 import { endReveal, isResultRevealing } from '../resultReveal.js'
 import { usePortraits } from '../portraitStore.js'
 
@@ -35,7 +35,9 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
   const isBuried = Boolean(place?.past)
   const badges = getEphemeralBadges(c)
   const form = result?.change
-  const by = !anonymous && (owner?.name || c.ownerName)
+  const shared = c.coOwnerNames?.length > 0
+  const maker = owner?.name || c.ownerName
+  const by = !anonymous && maker && [maker, shared && c.coOwnerNames.join(', ')].filter(Boolean).join(' with ')
   const hasProfile = owner && !owner.isBot
   const picks = votesHidden ? '' : pickers?.join(', ')
   const became = form?.toName && <>{'fromIds' in form ? 'Merged into' : 'Evolved into'} <strong>{form.toName}</strong></>
@@ -64,8 +66,8 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
           {/* Only a card that opens with a tap stops one here, so its text can be selected. */}
           <div ref={detailsRef} className="matchup-details" id={detailsId} hidden={!isShown} inert={isClosing || isAside} onClick={event => event.stopPropagation()}>{isShown && <>
             {!c.bio && <p className="matchup-quiet">No bio yet.</p>}
-            {/* The bar drops a name that does not fit. Without a profile to tap, this is where to read it. */}
-            {by && !hasProfile && <p>by {by} {owner?.isBot && <Pill>bot</Pill>}</p>}
+            {/* The bar drops a name that does not fit. Without a profile that says it all, this is where to read it. */}
+            {by && (!hasProfile || shared) && <p>by {by} {owner?.isBot && <Pill>bot</Pill>}</p>}
             {(badges.length > 0 || groups?.length > 0) && <div className="matchup-tags">
               {badges.map(b => <span key={b.type} data-tone={BADGES[b.type].tone}>{BADGES[b.type].label}{b.count > 3 && ' ×' + b.count}</span>)}
               {groups?.map(g => <span key={g.id} data-tone="neutral">{g.name}</span>)}
@@ -179,7 +181,7 @@ function Coverflow({ combatants, frontId, startsOpen, motion, treatment, childre
 }
 
 // The combatants of one round, in round order. Once it has ended, whoever won or tied
-// comes to the front and the rest sink back. Key it by round, so open cards
+// comes to the front and the rest sink back. A merger puts the new form first. Key it by round, so open cards
 // survive every update to that round and close when the next one begins.
 //   voting     from votingStatus
 //   round      the resolved round, to show how each one ended and looked then
@@ -191,30 +193,34 @@ function Coverflow({ combatants, frontId, startsOpen, motion, treatment, childre
 //   canEdit    (combatant) => bool, omitted for spectators
 export default function MatchupGrid({ combatants, players, playerId, anonymous, reactions, voting, myPick, lockedId, round, isListed = false,
   openIds: startOpen = [], groups = {}, onVote, onReact, onRecord, onEdit, canEdit, onDraw, onViewPlayer }) {
-  const [openIds, setOpenIds] = useOpensOnArrival(startOpen, [])
   const images = usePortraits(combatants.map(c => c.id), round)
   const treatment = portraitTreatment(images)
+  // The new form is drawn after its round, so it has no picture from then to compare with.
+  const merged = mergedCombatant(round)
+  // A new form arrives whole. Opening on the way would push its parents around as they move.
+  const [openIds, setOpenIds] = useOpensOnArrival(startOpen, merged ? startOpen : [])
+  const [mergedImage] = usePortraits(merged ? [merged.id] : [])
   const motion = useReadyMotion()
   const rows = matchupDepth(combatants, round)
-  const renderCard = (c, own) => <MatchupCard key={c.id} combatant={c} image={images[combatants.indexOf(c)]} treatment={treatment}
+  const renderCard = (c, own) => <MatchupCard key={c.id} combatant={c} image={c.id === merged?.id ? mergedImage && { ...mergedImage, label: undefined } : images[combatants.indexOf(c)]} treatment={treatment}
       open={openIds.includes(c.id)} result={round && combatantResult(round, c.id)} onShowForm={onRecord}
       onToggle={() => { endReveal(); setOpenIds(ids => ids.includes(c.id) ? ids.filter(id => id !== c.id) : [...ids, c.id]) }}
       owner={players.find(p => p.id === c.ownerId)} anonymous={anonymous}
       pickers={voting.pickers[c.id]} votesHidden={voting.hidden} isResolved={Boolean(round)}
       picked={myPick === c.id} voteDisabled={lockedId === c.id} onVote={onVote && (() => onVote(c.id))}
       reactions={reactions} playerId={playerId} onReact={onReact && (emoji => onReact(c.id, emoji))}
-      onRecord={onRecord && (() => onRecord(c))} onEdit={canEdit?.(c) ? () => onEdit(c) : undefined}
+      onRecord={onRecord && (() => onRecord(c.id === merged?.id ? { id: c.id } : c))} onEdit={canEdit?.(c) ? () => onEdit(c) : undefined}
       onDraw={onDraw && playerId && c.ownerId === playerId ? () => onDraw(c) : undefined}
       groups={groups[c.id]} onViewPlayer={onViewPlayer} motion={motion} {...own} />
   const [front] = rows
-  if (!isListed && front.depth && front.combatants.length === 1) {
+  if (!isListed && front.depth === 'front' && front.combatants.length === 1) {
     const frontId = front.combatants[0].id
     return <Coverflow combatants={combatants} frontId={frontId} startsOpen={startOpen.includes(frontId)} motion={motion} treatment={treatment}>{renderCard}</Coverflow>
   }
   return rows.map(({ depth, combatants: row }) => {
     const { phone, wide } = matchupColumns(row.length)
-    return <ul key={depth || 'level'} className="matchup" data-depth={depth} data-portraits={treatment} data-phone={phone} data-wide={wide} data-motion={motion}>
-      {row.map(c => renderCard(c, { isFront: depth !== 'back' }))}
+    return <ul key={depth || 'level'} className="matchup" data-depth={depth} data-portraits={depth === 'merged' ? 'none' : treatment} data-phone={phone} data-wide={wide} data-motion={motion}>
+      {row.map(c => renderCard(c, { isFront: depth !== 'back' && depth !== 'parents', treatment: depth === 'merged' ? 'some' : treatment }))}
     </ul>
   })
 }

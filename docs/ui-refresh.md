@@ -166,7 +166,7 @@ Keep round decisions such as confirming a winner below the arena and supplementa
 Carry the same card design and responsive structure into resolved rounds.
 
 - Clearly identify the winner or tied combatants and the outcome of a draw.
-- Present evolution and merge stories alongside the original combatants. Preserve links to the resulting forms.
+- Present evolution and merge stories alongside the original combatants. A merger gives its new form a card of its own above the parents, with its name, bio, owners and latest portrait. Preserve links to the resulting forms.
 - Keep the arena and any resulting arena evolution visible.
 - Surface reactions and round chat.
 - Make next-round actions prominent and administrative corrections secondary.
@@ -178,12 +178,13 @@ One presentation serves all of them. They differ in what is open and what is pri
 
 | Surface | Cards open at first | Owners and picks |
 |---|---|---|
-| Live result, for players, hosts and spectators | Whoever won or tied | Room settings still apply |
-| Game review, during a game | None | Room settings still apply |
+| Live result, for players, hosts and spectators | Whoever won or tied, or the new form a merger made | Room settings still apply |
+| Game review, during a game | None, except the new form a merger made | Room settings still apply |
 | The Chronicles and the game summary | All | Shown once a round is resolved |
 
 - Whoever won or tied comes to the front and the rest sink back. A single winner stands before the others, which turn away at its sides like a coverflow. A tap, a swipe or a name below the cards brings any of them forward. The Chronicles keeps every card facing forward.
 - **The reveal** moves the cards from where they stood in the vote to those places, in 900 ms. The page is complete and announced from the first frame, so any control works at once and touching a card ends the movement. Reduced fades for 150 ms and Off is immediate. All three end on the same screen.
+- For a merger the parents meet at one point and the new form comes up from it, in 1200 ms for any number of parents. This replaces the draw's own movement. Asking for a name, a failed save, a skipped merger and a late portrait never play it.
 - It plays only for a result this device saw arrive live on a visible page. Reload, reconnect, Review, history and a corrected result settle without it. `src/resultEvents.js` and `src/catchUp.js` decide.
 - The result sits under the name. A new form is named and linked just above the bottom bar, with its story above the matchup.
 - **Then / Now** stays inside the open card. A small label marks an old image on a closed one.

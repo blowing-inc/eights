@@ -50,7 +50,7 @@ Until you choose, Eights follows your device's reduced-motion setting. **Reset**
 
 ### Reading a result
 
-When a combatant wins, their card stands in front and the others wait at its sides. Tap one, swipe, or choose a name below the cards to bring it forward. When several tie, they share the front.
+When a combatant wins, their card stands in front and the others wait at its sides. Tap one, swipe, or choose a name below the cards to bring it forward. When several tie, they share the front. After a merger, the new combatant is first with its parents below.
 
 ### Returning to a game
 
