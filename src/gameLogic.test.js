@@ -2096,12 +2096,12 @@ describe('buildEvolutionRound', () => {
   }
 
   it('returns a round with winner set to the winning combatant', () => {
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', 'Upgraded.', 'p1', 'p1')
+    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', 'Upgraded.', 'p1')
     expect(result.winner).toEqual(winner)
   })
 
   it('builds the evolution object with all required fields', () => {
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', 'Upgraded.', 'p1', 'p1')
+    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', 'Upgraded.', 'p1')
     expect(result.evolution).toEqual({
       fromId:    'c1',
       fromName:  'Titan',
@@ -2114,38 +2114,31 @@ describe('buildEvolutionRound', () => {
     })
   })
 
-  it('records the picker\'s vote in picks', () => {
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', 'Upgraded.', 'p1', 'p1')
-    expect(result.picks['p1']).toBe('c1')
-  })
-
-  it('preserves existing picks from other players', () => {
-    const round = makeRound({ picks: { p2: 'c2' } })
-    const result = buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
-    expect(result.picks['p2']).toBe('c2')
-    expect(result.picks['p1']).toBe('c1')
+  it('leaves every vote as it was cast, including the writer\'s vote against their own winner', () => {
+    const round = makeRound({ picks: { p1: 'c2', p2: 'c1' } })
+    expect(buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1').picks).toEqual({ p1: 'c2', p2: 'c1' })
   })
 
   it('sets resolvedAt to a recent timestamp', () => {
     const before = Date.now()
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
+    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1')
     expect(result.resolvedAt).toBeGreaterThanOrEqual(before)
     expect(result.resolvedAt).toBeLessThanOrEqual(Date.now())
   })
 
   it('removes evolutionPending from the returned round', () => {
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
+    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1')
     expect(result.evolutionPending).toBeUndefined()
   })
 
   it('defaults variantBio to empty string when falsy', () => {
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
+    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1')
     expect(result.evolution.toBio).toBe('')
   })
 
   it('preserves all other round fields', () => {
     const round = makeRound({ number: 3, playerReactions: { p1: { c1: 'heart' } } })
-    const result = buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
+    const result = buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1')
     expect(result.number).toBe(3)
     expect(result.playerReactions).toEqual({ p1: { c1: 'heart' } })
   })
@@ -2153,27 +2146,27 @@ describe('buildEvolutionRound', () => {
   it('does not mutate the input round', () => {
     const round    = makeRound()
     const original = JSON.parse(JSON.stringify(round))
-    buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
+    buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1')
     expect(round).toEqual(original)
   })
 
   it('throws when winnerId is not found in round.combatants', () => {
-    expect(() => buildEvolutionRound(makeRound(), 'c99', 'v1', 'Titan Prime', '', 'p1', 'p1'))
+    expect(() => buildEvolutionRound(makeRound(), 'c99', 'v1', 'Titan Prime', '', 'p1'))
       .toThrow('not found in round.combatants')
   })
 
   it('throws when winnerId is missing', () => {
-    expect(() => buildEvolutionRound(makeRound(), '', 'v1', 'Titan Prime', '', 'p1', 'p1'))
+    expect(() => buildEvolutionRound(makeRound(), '', 'v1', 'Titan Prime', '', 'p1'))
       .toThrow('winnerId is required')
   })
 
   it('throws when newId is missing', () => {
-    expect(() => buildEvolutionRound(makeRound(), 'c1', '', 'Titan Prime', '', 'p1', 'p1'))
+    expect(() => buildEvolutionRound(makeRound(), 'c1', '', 'Titan Prime', '', 'p1'))
       .toThrow('newId is required')
   })
 
   it('throws when newName is blank', () => {
-    expect(() => buildEvolutionRound(makeRound(), 'c1', 'v1', '   ', '', 'p1', 'p1'))
+    expect(() => buildEvolutionRound(makeRound(), 'c1', 'v1', '   ', '', 'p1'))
       .toThrow('newName is required')
   })
 })

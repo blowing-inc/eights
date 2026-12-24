@@ -132,6 +132,34 @@ test('a player asked to name a merge can write it, or skip it, after becoming th
   expect(skipped.merge).toBeUndefined()
 })
 
+test('declining or writing an evolution leaves the votes as cast', async ({ table }) => {
+  const [host, owner] = [await table.seat({ username: 'Nell' }), await table.seat({ guestName: 'Otto', phone: true })]
+  const { read } = await seed(table, 'CAST', [host, owner], 'voting')
+  const votes = { [table.actor(host).id]: 'CAST' + table.actor(owner).id + '0', [table.actor(owner).id]: 'CAST' + table.actor(host).id + '0' }
+  async function ask() {
+    await pick(host, 'Otto Owl').click()
+    await pick(owner, 'Nell Owl').click()
+    await expect.poll(async () => (await read()).rounds[0].picks).toEqual(votes)
+    await button(host, /Evolve/).click()
+    await button(host, /Let Otto write/).click()
+  }
+  await ask()
+  await button(owner, 'Decline evolution').click()
+  await expect(button(host, /Round 2/)).toBeVisible()
+  const declined = (await read()).rounds[0]
+  expect(declined.winner.name).toBe('Otto Owl')
+  expect(declined.picks).toEqual(votes)
+  await undo(host)
+  await button(host, /Begin Round 1/).click()
+  await ask()
+  await owner.getByPlaceholder('Otto Owl').fill('Owl at Law')
+  await button(owner, /Confirm evolution/).click()
+  await expect(button(host, /Round 2/)).toBeVisible()
+  const evolved = (await read()).rounds[0]
+  expect(evolved.evolution.toName).toBe('Owl at Law')
+  expect(evolved.picks).toEqual(votes)
+})
+
 async function roster(page, names, { champion, trap } = {}) {
   for (const [index, name] of names.entries()) {
     const field = page.getByPlaceholder('Combatant ' + (index + 1))

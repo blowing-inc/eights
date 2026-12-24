@@ -116,7 +116,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     const winner = rd.combatants.find(c => c.id === combatantId)
     if (!winner) return
 
-    const updatedRound = { ...rd, winner, resolvedAt: Date.now(), picks: { ...(rd.picks || {}), [playerId]: combatantId } }
+    const updatedRound = { ...rd, winner, resolvedAt: Date.now() }
     // Clear any pending evolution state that may have been set
     delete updatedRound.evolutionPending
     const rounds = [...r.rounds]; rounds[rdIdx] = updatedRound
@@ -369,7 +369,7 @@ export default function VoteScreen({ room, review, showSheet, playerId, setRoom,
     // Evolution record is fully self-contained so downstream consumers (App.jsx
     // handleHostNextGame, DraftScreen substitutions) don't need to dig into
     // room.combatants to find variant data.
-    const finalRound = buildEvolutionRound(rd, winnerId, newId, newName, variantBio, authorId, playerId)
+    const finalRound = buildEvolutionRound(rd, winnerId, newId, newName, variantBio, authorId)
 
     const rounds = [...r.rounds]; rounds[rdIdx] = finalRound
 

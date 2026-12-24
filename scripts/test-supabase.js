@@ -358,7 +358,7 @@ const delegatedRound = { id: `DEVOROUND${suffix}`, number: 1, combatants: [merge
   evolutionPending: { winnerId: guestFighterId, requestedFrom: guest.id } }
 const delegatedGame = { ...mergeGame, id: delegatedGameId, code: delegatedGameId, rounds: [delegatedRound] }
 assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: delegatedGameId, p_data: delegatedGame, p_expected_revision: null })).error)
-const evolvedRound = buildEvolutionRound(delegatedRound, guestFighterId, delegatedVariantId, 'Delegated evolution', 'New story', guest.id, guest.id)
+const evolvedRound = buildEvolutionRound(delegatedRound, guestFighterId, delegatedVariantId, 'Delegated evolution', 'New story', guest.id)
 const delegatedResult = { ...delegatedGame, phase: 'battle', combatants: applyWinner(delegatedGame, evolvedRound, guestFighterId), rounds: [evolvedRound] }
 const delegatedVariant = { id: delegatedVariantId, name: 'Delegated evolution', bio: 'New story', ownerId: guest.id, ownerName: 'Guest', lineage: { parentId: guestFighterId, bornFrom: { gameCode: delegatedGameId } } }
 const delegatedEvolution = await guestClient.rpc('eights_save_room_variant', { p_room_id: delegatedGameId, p_expected_revision: 0, p_data: delegatedResult, p_variant: delegatedVariant })
@@ -370,7 +370,7 @@ assert.ifError((await hostClient.rpc('eights_save_room_authorized', { p_id: race
 const raceVariantIds = [`RACEA${suffix}`, `RACEB${suffix}`]
 const winsBeforeRace = (await client.from('combatants').select('wins').eq('id', guestFighterId).single()).data.wins
 const raceResults = await Promise.all(raceVariantIds.map(id => {
-  const round = buildEvolutionRound(delegatedRound, guestFighterId, id, id, 'Race story', guest.id, guest.id)
+  const round = buildEvolutionRound(delegatedRound, guestFighterId, id, id, 'Race story', guest.id)
   const data = { ...raceGame, phase: 'battle', combatants: applyWinner(raceGame, round, guestFighterId), rounds: [round] }
   const variant = { id, name: id, bio: 'Race story', ownerId: guest.id, ownerName: 'Guest', lineage: { parentId: guestFighterId, bornFrom: { gameCode: raceGameId } } }
   return guestClient.rpc('eights_save_room_variant', { p_room_id: raceGameId, p_expected_revision: 0, p_data: data, p_variant: variant })

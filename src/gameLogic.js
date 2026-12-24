@@ -679,16 +679,15 @@ export function applyMerge(room, round) {
  *   newName        — name of the evolved form
  *   variantBio     — bio for the evolved form (may be empty string)
  *   authorId       — id of the player who wrote the evolution
- *   pickerPlayerId — id of the player whose pick to record (typically the host)
  *
- * Returns a new round object with winner, evolution, resolvedAt, and picks set.
- * evolutionPending is removed from the returned object.
+ * Returns a new round object with winner, evolution and resolvedAt set.
+ * evolutionPending is removed from the returned object. Everyone's pick stays as they cast it.
  *
  * Throws if required fields are missing or if winnerId is not found in round.combatants.
  * bornFrom is the lineage link that powers buildChainEvolutionStory — the caller
  * must supply it via the globalWinner Supabase fetch; it is not derived here.
  */
-export function buildEvolutionRound(round, winnerId, newId, newName, variantBio, authorId, pickerPlayerId) {
+export function buildEvolutionRound(round, winnerId, newId, newName, variantBio, authorId) {
   if (!winnerId) throw new Error('buildEvolutionRound: winnerId is required')
   if (!newId)    throw new Error('buildEvolutionRound: newId is required')
   if (!newName?.trim()) throw new Error('buildEvolutionRound: newName is required')
@@ -712,7 +711,6 @@ export function buildEvolutionRound(round, winnerId, newId, newName, variantBio,
     winner,
     evolution,
     resolvedAt: Date.now(),
-    picks: { ...(round.picks || {}), [pickerPlayerId]: winnerId },
   }
   delete finalRound.evolutionPending
 
