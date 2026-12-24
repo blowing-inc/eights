@@ -232,6 +232,8 @@ After the final, read the whole bracket back. Run any award votes you like, then
 
 ### Careers
 
+Open any combatant in The Cast for its **Story**: its debut, its longest run of wins and who ended it. Tap a line to see the round. Classic and published brackets both count.
+
 A combatant's page and a player's profile show overall, Classic and Brackets results side by side, with the stage reached in every bracket. Earlier forms of a champion are marked **Part of the champion's lineage**.
 
 ---

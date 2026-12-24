@@ -1,6 +1,6 @@
 import { bracketHeadline, isBracket } from './bracketStory.js'
 import { activeSeat, LIVE_PHASES } from './roomNavigation.js'
-import { classicPlayerCareer, computeCombatantRivalries } from './gameLogic.js'
+import { classicPlayerCareer, computeCombatantRivalries, computeCombatantStory } from './gameLogic.js'
 import { createClient } from '@supabase/supabase-js'
 import { markCatchUp } from './catchUp.js'
 import { createSessionFetch } from './sessionFetch.js'
@@ -511,13 +511,17 @@ export async function getPublishedBrackets() {
   } catch (error) { console.error('getPublishedBrackets error', error); return [] }
 }
 
-// Aggregate head-to-head records for a global combatant across all rooms.
-// Returns rows sorted by total matchups descending.
-export async function getCombatantRoundHistory(combatantId) {
+// A global combatant's head-to-head records (most matchups first) and its story, from one read of every room.
+// Returns null when the read fails, which is not the same as having no history.
+export async function getCombatantRecord(combatantId) {
   try {
-    const data = await fetchAllRoomRows('id, data')
-    return computeCombatantRivalries((data || []).map(row => row.data), combatantId)
-  } catch (e) { console.error('getCombatantRoundHistory exception', e); return [] }
+    const rooms = (await fetchAllRoomRows('id, data')).map(row => row.data)
+    return { rivalries: computeCombatantRivalries(rooms, combatantId), story: computeCombatantStory(rooms, combatantId) }
+  } catch (e) { console.error('getCombatantRecord exception', e); return null }
+}
+
+export async function getCombatantRoundHistory(combatantId) {
+  return (await getCombatantRecord(combatantId))?.rivalries ?? []
 }
 
 // Aggregate stats for a player from all rooms they participated in.

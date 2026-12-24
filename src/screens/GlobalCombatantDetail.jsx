@@ -5,21 +5,16 @@ import Screen from '../components/Screen.jsx'
 import TagChips from '../components/TagChips.jsx'
 import TagInput from '../components/TagInput.jsx'
 import { CombatantCareer } from '../components/Career.jsx'
+import CombatantStory from '../components/CombatantStory.jsx'
 import { BioHistory, Disclosure, EditButton, HeadToHead, RecordStats } from '../components/Detail.jsx'
 import { btn, inp, lbl, sectionTitle } from '../styles.js'
 import LivePortrait from '../components/LivePortrait.jsx'
-import { getCombatant, updateGlobalCombatant, getLineageTree, getCombatantRoundHistory, sget, superHostSetEntityTags, superHostInductHoF, superHostRemoveHoF, superHostEditHofNote, setCombatantGroups, getCombatantGroupIds, listPublishedGroups, getAwardsForCombatant } from '../supabase.js'
+import { getCombatant, updateGlobalCombatant, getLineageTree, getCombatantRecord, sget, superHostSetEntityTags, superHostInductHoF, superHostRemoveHoF, superHostEditHofNote, setCombatantGroups, getCombatantGroupIds, listPublishedGroups, getAwardsForCombatant } from '../supabase.js'
+import { joinNames } from '../gameLogic.js'
 import { computeSuperlatives, AWARD_TYPE_LABELS } from '../awards.js'
 import { buildStoryFromLineageTree } from '../lineage.js'
 import { downloadFile, formatCombatantHistory } from '../export.js'
 import GameSummaryScreen from './GameSummaryScreen.jsx'
-
-function joinNames(names) {
-  if (!names || names.length === 0) return 'unknown'
-  if (names.length === 1) return names[0]
-  if (names.length === 2) return `${names[0]} and ${names[1]}`
-  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`
-}
 
 // What made this form: who it beat, or who merged into it. rooms is null while games load.
 function BornFrom({ bornFrom, rooms, onViewRoom }) {
@@ -200,6 +195,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
   const [ownChainTree,  setOwnChainTree]  = useState([])  // raw tree data for own chain — needed for navigation
   const [h2hOpen,  setH2hOpen]  = useState(false)
   const [h2hRows,  setH2hRows]  = useState(null)   // null = not yet loaded
+  const [story,    setStory]    = useState(null)   // debut and runs. null while loading, after a failed read, or with no rounds
   const [roomOverlay, setRoomOverlay] = useState(null) // { room, initialRound, returnTo }
 
   // Super Host state
@@ -246,7 +242,10 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
       })
     }
     // Load h2h eagerly so superlatives can show on first render.
-    getCombatantRoundHistory(c.id).then(setH2hRows)
+    getCombatantRecord(c.id).then(record => {
+      setH2hRows(record?.rivalries ?? [])
+      setStory(record?.story ?? null)
+    })
     // Load awards from the awards table (excludes mvp_record which is shown separately)
     getAwardsForCombatant(c.id).then(awards => {
       setCombatantAwards(awards.filter(a => a.type !== 'mvp'))
@@ -481,6 +480,8 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
           onViewRoom={(room, initialRound) => setRoomOverlay({ room, initialRound, returnTo: window.scrollY })}
         />
       )}
+
+      <CombatantStory story={story} onViewRoom={(room, initialRound) => setRoomOverlay({ room, initialRound, returnTo: window.scrollY })} />
 
       <CombatantCareer combatant={c} onViewRoom={async id => {
         const room = await sget('room:' + id)
