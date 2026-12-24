@@ -16,9 +16,10 @@ const matrix = [
 export default defineConfig({
   testDir: './browser',
   testMatch: perf ? '**/*.perf.js' : stack ? storage ? '**/*.storage.js' : '**/*.live.js' : visual || a11y ? '**/*.visual.js' : '**/*.pw.js',
-  // The portrait editor alone is a third of the browser suite, so its tests spread over the workers too.
-  fullyParallel: !stack && !perf,
-  workers: stack || perf ? 2 : Math.min(4, availableParallelism()),
+  // The portrait editor alone is a third of the browser suite, and the live games mostly wait
+  // for absence timers, so the tests inside a file spread over the workers too.
+  fullyParallel: !perf,
+  workers: perf ? 2 : Math.min(4, availableParallelism()),
   timeout: stack ? 210_000 : 30_000,
   snapshotPathTemplate: '{testDir}/baselines/{projectName}/{arg}{ext}',
   updateSnapshots: 'none',
