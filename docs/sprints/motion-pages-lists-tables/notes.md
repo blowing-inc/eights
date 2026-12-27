@@ -1,6 +1,6 @@
 # Notes: motion for pages, lists and the table
 
-Built on 2026-12-24, on top of the merger reveal.
+Built on 2026-12-24, on top of the merger reveal. Main was merged in on 2026-12-27, after the Motion stack landed there.
 
 ## Decisions
 
@@ -13,6 +13,12 @@ Built on 2026-12-24, on top of the merger reveal.
 
 - Three tests in `result-reveal.pw.js` and `card-motion.pw.js` counted every card movement. A new round now has its own, so they let that finish first.
 - `navigation.pw.js` reloaded before the first visit had saved its session, and failed now and then before this work too. It now waits.
+
+## After merging main
+
+- Main made the reveal run on the compositor and let a card wait for the reveal to end. Both are kept. `restsOf` and `placeOf` moved to `moves.js`, so a rising round uses them too.
+- Nine screenshots in `table.visual.js` differ from their baselines on main itself, and the same nine differ here. They are left for a change of their own.
+- The swipe in "anyone who fought can be brought forward" failed about 1 run in 10 under load, on main and here.
 
 ## Not checked
 
