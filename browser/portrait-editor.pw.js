@@ -65,9 +65,20 @@ const reopen = async (page, psd = 'sent') => {
   await page.waitForFunction(() => window.heard.some(m => m.opened))
 }
 const layerRow = (page, name) => editor(page).locator('#layers .kl-layer').filter({ hasText: name })
+const layersSettled = page => editor(page).locator('#layers .kl-layer').evaluateAll(rows =>
+  Promise.allSettled(rows.flatMap(row => row.getAnimations().map(slide => slide.finished))))
+// A dropped row slides back into place. Until it settles it can cover its neighbors, where
+// it would take the next drag, and its position does not yet show the order.
+async function dragLayer(page, name, dy) {
+  const at = await layerRow(page, name).locator('.kl-layer__label').boundingBox()
+  await page.mouse.move(at.x + 20, at.y + 8); await page.mouse.down()
+  await page.mouse.move(at.x + 20, at.y + 8 + dy, { steps: 8 }); await page.mouse.up()
+  await layersSettled(page)
+}
 // Opens Layers if needed and lists it from the top down.
 async function layers(page) {
   if (await editor(page).locator('#layers').isHidden()) await tool(page, 'Layers').click()
+  await layersSettled(page)
   const rows = await editor(page).locator('#layers .kl-layer').evaluateAll(all => all
     .map(row => [row.getBoundingClientRect().top, row.querySelector('.kl-layer__label').textContent]).sort((a, b) => a[0] - b[0]))
   await tool(page, 'Layers').click()
@@ -725,17 +736,12 @@ test('the background layer cannot be drawn on, moved, merged or removed', async 
   await expect(panel.getByTitle(/Remove Layer/i)).toBeDisabled()
   await expect(panel.getByTitle(/Merge/i).first()).toBeDisabled()
 
-  const dragRow = async (name, dy) => {
-    const at = await row(name).locator('.kl-layer__label').boundingBox()
-    await page.mouse.move(at.x + 20, at.y + 8); await page.mouse.down()
-    await page.mouse.move(at.x + 20, at.y + 8 + dy, { steps: 8 }); await page.mouse.up()
-  }
-  await dragRow('Drawing', 60)
-  await dragRow('Background', -60)
+  await dragLayer(page, 'Drawing', 60)
+  await dragLayer(page, 'Background', -60)
   expect(await layers(page)).toEqual(['Drawing', 'Background · White'])
   await tool(page, 'Layers').click()
   await panel.getByTitle(/New Layer/i).first().click()
-  await dragRow('Layer 1', 90)
+  await dragLayer(page, 'Layer 1', 90)
   expect(await layers(page)).toEqual(['Drawing', 'Layer 1', 'Background · White'])
 
   // Removing the lowest drawing layer selects the next one, never the background.
@@ -916,13 +922,8 @@ test('the frame stays on top, out of the way of every tool', async ({ page }, in
   await row('Frame').locator('.kl-layer__label').dblclick()
   await expect(row('Drawing')).toHaveClass(/kl-layer--selected/)
   await expect(panel.getByTitle(/Remove Layer/i)).toBeDisabled()
-  const dragRow = async (name, dy) => {
-    const at = await row(name).locator('.kl-layer__label').boundingBox()
-    await page.mouse.move(at.x + 20, at.y + 8); await page.mouse.down()
-    await page.mouse.move(at.x + 20, at.y + 8 + dy, { steps: 8 }); await page.mouse.up()
-  }
-  await dragRow('Drawing', -60)
-  await dragRow('Frame', 60)
+  await dragLayer(page, 'Drawing', -60)
+  await dragLayer(page, 'Frame', 60)
   expect(await layers(page)).toEqual(['Frame · Comic circle', 'Drawing', 'Background · White'])
 
   // It uses one of the eight layers, so seven are left for the rest.

@@ -65,6 +65,7 @@
   --surface-won: #f0faf6;
   --surface-back: #f3f3f2;
   --shadow-front: 0 2px 4px rgb(0 0 0 / .05), 0 14px 32px -8px rgb(0 0 0 / .18);
+  --shadow-aside: 0 2px 8px rgb(0 0 0 / .10);
   --color-accent: #185FA5;
   --color-on-accent: #ffffff;
 
@@ -113,6 +114,7 @@
     --surface-won: #0c2620;
     --surface-back: #252523;
     --shadow-front: 0 2px 4px rgb(0 0 0 / .3), 0 14px 32px -8px rgb(0 0 0 / .6);
+    --shadow-aside: 0 2px 10px rgb(0 0 0 / .36);
     --color-accent: #85B7EB;
     --color-on-accent: #06182b;
   }
