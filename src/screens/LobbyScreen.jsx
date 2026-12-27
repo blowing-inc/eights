@@ -8,7 +8,8 @@ import SpectatorList from '../components/SpectatorList.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import TagInput from '../components/TagInput.jsx'
 import { btn, inp, sectionTitle } from '../styles.js'
-import { sset, leaveLobby, subscribeToRoom, trackRoomPresence, searchUsers, createRoomInvitation, deleteRoomInvitation, getRoomInvitations, getSeason } from '../supabase.js'
+import { sset, leaveLobby, subscribeToRoom, trackRoomPresence, searchUsers, createRoomInvitation, deleteRoomInvitation, getSeason } from '../supabase.js'
+import { usePendingInvitations } from '../hooks/usePendingInvitations.js'
 import { normalizeRoomSettings, resolveTone, kickPlayerFromRoom } from '../gameLogic.js'
 
 function ToneSection({ isHost, toneEnabled, toneTags, tonePremise, seasonTone, onToggle, onTagsChange, onPremiseChange }) {
@@ -157,8 +158,6 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   const [toneTags, setToneTags]       = useState(() => room.settings?.tone?.tags || [])
   const [tonePremise, setTonePremise] = useState(() => room.settings?.tone?.premise || '')
 
-  // Pending invitations (host-only view)
-  const [pendingInvitees, setPendingInvitees] = useState([])
   const [cancelInviteId, setCancelInviteId] = useState(null)
 
   // Invite panel state
@@ -167,9 +166,13 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   const [inviteResults, setInviteResults] = useState([])
   const [inviteSearching, setInviteSearching] = useState(false)
   const [inviteSending, setInviteSending] = useState(null) // inviteeId being sent
+  const [inviteFailure, setInviteFailure] = useState(null) // 'send' | 'cancel' | null
   const inviteInputRef = useRef(null)
 
   const isHost = room.host === playerId
+
+  // Pending invitations (host-only view)
+  const [pendingInvitees, setPendingInvitees] = usePendingInvitations(room.id, room.players, isHost)
 
   useEffect(() => {
     return subscribeToRoom(room, r => {
@@ -196,12 +199,6 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
     if (!room.seasonId) return
     getSeason(room.seasonId).then(setSeason)
   }, [room.seasonId])
-
-  // Load pending invitees for host; refresh when player count changes (catches accepts)
-  useEffect(() => {
-    if (!isHost) return
-    getRoomInvitations(room.id).then(setPendingInvitees)
-  }, [room.id, room.players?.length, isHost])
 
   // Debounced user search for the invite panel
   useEffect(() => {
@@ -272,6 +269,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   async function sendInvite(user) {
     setInviteSending(user.id)
     const id = await createRoomInvitation(room.id, user.id, user.username, playerId)
+    setInviteFailure(id ? null : 'send')
     if (id) {
       setPendingInvitees(prev => [...prev, { id, invitee_id: user.id, invitee_name: user.username }])
       setInviteResults(prev => prev.filter(u => u.id !== user.id))
@@ -281,13 +279,15 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   }
 
   async function cancelInvite(invitationId) {
-    await deleteRoomInvitation(invitationId)
-    setPendingInvitees(prev => prev.filter(p => p.id !== invitationId))
+    const isCanceled = await deleteRoomInvitation(invitationId)
+    setInviteFailure(isCanceled ? null : 'cancel')
+    if (isCanceled) setPendingInvitees(prev => prev.filter(p => p.id !== invitationId))
     setCancelInviteId(null)
   }
 
   function closeInvitePanel() {
     setInviteOpen(false)
+    setInviteFailure(null)
     setInviteQuery('')
     setInviteResults([])
   }
@@ -361,6 +361,8 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
             )}
           </div>
         ))}
+
+        {isHost && inviteFailure && <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--color-text-danger)' }}>Could not {inviteFailure} the invitation. Try again.</p>}
 
         {/* Invite panel (host only) */}
         {isHost && !inviteOpen && (
