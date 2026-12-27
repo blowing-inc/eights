@@ -73,7 +73,13 @@ The card adds a link and holder to the combatant's page in The Cast. That page s
 - Accepting swaps everything together or not at all.
 - The person offering can withdraw. The person receiving can decline. Offers don't expire.
 
-**Going back on a trade.** Either side can choose **Trade back**, which offers the reverse. Both must agree. For a mistake neither can settle, or a misused account, an admin can return the cards. Each of these is a new line in the card's history. Nothing is erased.
+**Going back on a trade.** Either side can choose **Trade back**. It offers to return whatever each side still holds from that trade, and both must agree.
+
+- A card that has since moved on, or is staked, withdrawn or released, is left out and named as such. The offer never includes a card its side cannot give.
+- When one side has nothing left to return, the action reads **Ask for it back**: a request for the cards the other side still holds from that trade, with nothing offered in exchange. The other player can agree or decline.
+- When neither side still holds anything from the trade, there is no button. The history shows where each card went.
+- If a card in a pending request moves before the answer, the request lapses and says why, like any offer.
+ For a mistake neither can settle, or a misused account, an admin can return the cards. Each of these is a new line in the card's history. Nothing is erased.
 
 ## Wagers
 
@@ -91,7 +97,7 @@ Cards are the only stake. Never money, points or anything outside the game.
 | The loser disputes the result | They choose **Contest** and say why. The other player can call it off or leave it standing. The table sorts out the rest. |
 | The loser never answers | The card stays put, marked as owed, and can't be traded or staked. Both can still agree to call it off. |
 | The host undoes or corrects the result before the handover | The wager follows the corrected result. |
-| The result is corrected after the handover | The card stays where it is. Both see the correction, with **Trade back** beside it. |
+| The result is corrected after the handover | The card stays where it is. Both see the correction. The loser can **Ask for it back** while the winner still holds it. |
 | The host has a card at stake | Allowed, and shown to the table. The host already decides every result, so the answer is to be open about it. |
 
 A friend who won't pay up is part of the story. The handover tap costs a little certainty and removes the need for referees, timers and automatic reversals.
@@ -130,15 +136,20 @@ Undoing a final round or reopening a championship means the game is no longer fi
 
 A pick always belongs to one player in one drop. Trading a card moves the card and never the pick. A pick comes back only when its card is released, so nobody can hold more than two cards from their own picks in one drop.
 
-If the released card had been traded, its last holder is left without it. They are told why, and both sides of each trade it passed through see the release with **Trade back** beside it, as after a corrected wager. The table settles the rest.
+If the released card had been traded, its last holder is left without it. They are told why. A released card has no holder, so nobody can offer it back. Each trade it passed through is handled separately, under the rules for [going back on a trade](#trading):
 
-For example, Alice picks Steve with an Eye Patch from a bracket's drop and trades him to Bob, who was not in that bracket. An admin reopens the championship.
+- Whoever received the released card in that trade can **Ask for it back**: the cards they gave for it that the other player still holds.
+- If those cards have moved on, or the released card was a gift, there is no button. Both players see the release in the history.
+
+In a chain from Alice to Bob to Carol, Carol can ask Bob and Bob can ask Alice. Neither depends on the other. The table settles the rest.
+
+For example, Alice picks Steve with an Eye Patch from a bracket's drop and trades him to Bob for the Moon. Bob was not in that bracket. An admin reopens the championship.
 
 | What happens next | Bob | Alice |
 | --- | --- | --- |
 | Nothing yet | Still holds the card, withdrawn | Has used that pick |
 | Republished with Steve with an Eye Patch still in it | Holds the card again, as before | Has used that pick, and no extra |
-| Republished after a replay in which he never evolved | No longer holds the card. Sees why, with **Trade back** on the trade. | Has that pick back in the bracket's drop |
+| Republished after a replay in which he never evolved | No longer holds the card and sees why. Can **Ask for it back** to request the Moon while Alice holds it. If she has traded the Moon on, he sees only the history. | Has that pick back in the bracket's drop. Can agree to return the Moon or decline. |
 
 ### Other changes
 
@@ -184,7 +195,7 @@ Each stage works by itself and gets its own sprint and PR.
 6. A guest can pick, then register, and still hold the card.
 7. Editing the combatant afterward leaves the picked version readable on the card.
 8. Undoing the final round pauses that game's drop and withdraws a card whose combatant appears in no other finished game. The card keeps its holder and history, and no pick is returned.
-9. Pick, trade, reopen, republish: Alice picks a card from a bracket's drop and trades it to Bob, who did not play. Reopening withdraws it in Bob's deck. Republishing with the combatant returns it to Bob, and Alice has no extra pick. Republishing without the combatant releases it, Bob no longer holds it and is told why, and Alice alone gets one pick back, in that bracket's drop only. Bob is never given a pick there.
+9. Pick, trade, reopen, republish, checked once trading exists in stage 2: Alice picks a card from a bracket's drop and trades it to Bob for one of his. Bob did not play. Reopening withdraws it in Bob's deck. Republishing with the combatant returns it to Bob, and Alice has no extra pick. Republishing without the combatant releases it, Bob no longer holds it and is told why, and Alice alone gets one pick back, in that bracket's drop only. Bob is never given a pick there. Bob is offered **Ask for it back** for the card he gave only while Alice holds it and it is free to move. Agreeing moves that one card to Bob. If she no longer holds it, or the trade was a gift, no action is offered and both see the history. At no point is either player shown an offer that cannot be accepted.
 10. Through every undo, reopening and republication, no player has more than two unreleased cards from their own picks in one drop.
 11. No player can create, move or change a card except through a pick, including by calling the API directly.
 12. Linking a guest, merging accounts and the admin export all include cards.
