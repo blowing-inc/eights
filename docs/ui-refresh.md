@@ -186,7 +186,7 @@ One presentation serves all of them. They differ in what is open and what is pri
 - **The reveal** moves the cards from where they stood in the vote to those places, in 900 ms. The page is complete and announced from the first frame, so any control works at once and touching a card ends the movement. Reduced fades for 150 ms and Off is immediate. All three end on the same screen.
 - For a merger the parents meet at one point and the new form comes up from it, in 1200 ms for any number of parents. This replaces the draw's own movement. Asking for a name, a failed save, a skipped merger and a late portrait never play it.
 - It plays only for a result this device saw arrive live on a visible page. Reload, reconnect, Review, history and a corrected result settle without it. `src/resultEvents.js` and `src/catchUp.js` decide.
-- The result sits beside the name. A new form is named and linked there, with its story above the matchup.
+- The result sits under the name. A new form is named and linked just above the bottom bar, with its story above the matchup.
 - **Then / Now** stays inside the open card. A small label marks an old image on a closed one.
 - On a tablet, three columns put the thumbnail above the name. Long names keep the full width of the card.
 
@@ -241,4 +241,4 @@ At the time of that check, the round styles had no motion. Cards have opened and
 
 The first pass is complete when typical three- and four-player rounds are easy to understand at a glance, player-created content remains the focal point and desktop gameplay makes productive use of the available space.
 
-Every other page got its own pass afterward. Before and after pictures are in [ui-pass](ui-pass), numbered in the order of the commits.
+Every other page got its own pass afterward. Before and after pictures are in [PR 192](https://github.com/blowing-inc/eights/pull/192), one for each change.
