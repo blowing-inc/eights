@@ -165,7 +165,7 @@ Blind voting shows only how many players have picked until all human players hav
 
 ### Arenas
 
-When a game uses arenas, each round snapshots its arena (name, description, and optional house rules) below the matchup. Editing an arena later does not rewrite past rounds. Players can like or dislike an arena after playing in it. If **Arena evolution** is enabled, the host can evolve the current arena after a round resolves; previous rounds keep the form that was played and future rounds use the new form.
+When a game uses arenas, each round snapshots its arena (name, description, and optional house rules) below the matchup. Editing an arena later does not rewrite past rounds. Players can like or dislike an arena after playing in it. If **Arena evolution** is enabled, the host can evolve the current arena after a round resolves; previous rounds keep the form that was played and future rounds use the new form. In a playlist, the new form takes only that arena's place, so the other arenas still get their turn.
 
 ### Draws and merges
 

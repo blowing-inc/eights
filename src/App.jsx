@@ -1,14 +1,14 @@
 import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
 import { Suspense, lazy, useCallback, useRef, useState, useEffect, useEffectEvent } from 'react'
-import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, usePageArrival, useScrollRestore } from './navigation.js'
-import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
+import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, useScrollRestore, usePageArrival } from './navigation.js'
+import { getSeason, getSeasonRooms, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
 import { isBracket } from './bracketStory.js'
 import { isCatchUp } from './catchUp.js'
 import { useWarmMotion } from './hooks/useCardMotion.js'
 import { currentResultKey, tableChange } from './resultEvents.js'
 import { moveTable } from './pageMotion.js'
 import { roundOutcome } from './narrative.js'
-import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
+import { makeBots, countSeasonSeries, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
 // Screens
 import HomeScreen from './screens/HomeScreen.jsx'
@@ -454,7 +454,9 @@ export default function App({ initialActor, identity }) {
   async function handleSeasonRoomCreated(r, pendingSeason) {
     if (pendingSeason) {
       try {
-        await updateSeason(pendingSeason.id, { series_played: pendingSeason.series_played + 1 })
+        // A failed read returns no rooms, not even the one just created.
+        const rooms = await getSeasonRooms(pendingSeason.id)
+        await updateSeason(pendingSeason.id, { series_played: rooms.length ? countSeasonSeries([...rooms, r]) : pendingSeason.series_played + 1 })
       } catch {
         setIdentityError('Room created, but the season count could not be updated. Check the season before starting another series.')
       }
