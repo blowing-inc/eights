@@ -119,8 +119,30 @@ Screens get their own design step in each stage, once these rules are settled.
 
 ## When records change
 
-- **A final round undone or a championship reopened.** If a carded combatant no longer appears in any finished game, its card is **withdrawn**: kept with its history, but not tradable, stakeable or playable. It returns to the same holder if the combatant appears in a finished game again. The holder also gets that pick back, and keeps both if the card returns.
-- **A combatant deleted by an admin.** The card is withdrawn and still shows what it stored when picked.
+### A game is undone or reopened
+
+Undoing a final round or reopening a championship means the game is no longer finished. Its drop pauses until it is.
+
+- **While it is unfinished,** nobody picks from that drop. A card whose combatant appears in no other finished game is **withdrawn**: kept with its holder and its history, but not tradable, stakeable or playable. Offers that include it lapse and wagers on it are called off. No pick is given back yet, because the card may return.
+- **When it finishes again,** the drop resumes with the same order and the same picks counted as used. A withdrawn card whose combatant is in the finished game again returns to whoever held it at withdrawal. The same happens whenever its combatant appears in any other finished game first.
+- **If the combatant did not come back,** for example because the replayed final made a different form, the card is **released**. It leaves its holder, keeps its history and has no holder until the combatant plays a finished game and someone picks it again. The pick that first took it goes back to **the player who made that pick, in that game's drop**. It never goes to a later holder, and never counts in another drop.
+- **A game that never finishes again** leaves its cards withdrawn and gives nothing back, because a game that ended early has no drop.
+
+A pick always belongs to one player in one drop. Trading a card moves the card and never the pick. A pick comes back only when its card is released, so nobody can hold more than two cards from their own picks in one drop.
+
+If the released card had been traded, its last holder is left without it. They are told why, and both sides of each trade it passed through see the release with **Trade back** beside it, as after a corrected wager. The table settles the rest.
+
+For example, Alice picks Steve with an Eye Patch from a bracket's drop and trades him to Bob, who was not in that bracket. An admin reopens the championship.
+
+| What happens next | Bob | Alice |
+| --- | --- | --- |
+| Nothing yet | Still holds the card, withdrawn | Has used that pick |
+| Republished with Steve with an Eye Patch still in it | Holds the card again, as before | Has used that pick, and no extra |
+| Republished after a replay in which he never evolved | No longer holds the card. Sees why, with **Trade back** on the trade. | Has that pick back in the bracket's drop |
+
+### Other changes
+
+- **A combatant deleted by an admin.** The card is released and still shows what it stored when picked. The pick goes back to the player who made it, in that drop.
 - **A guest registers or an admin combines two accounts.** Cards, picks, offers and wagers move to the kept account. Offers and wagers between the two are called off.
 
 ## Data
@@ -129,9 +151,9 @@ Four public tables and their writes. No change to how rooms or combatants are st
 
 | Table | Holds |
 | --- | --- |
-| `lounge_cards` | One row per card, with a unique `combatant_id`, the holder, status, and the name, bio, portrait and maker when picked |
-| `lounge_card_events` | Every pick, trade, stake, handover, withdrawal and admin return, with both names as they were. Rows are only added. |
-| `lounge_drops` | One row per game: the order, the picks used and skipped |
+| `lounge_cards` | One row per card, with a unique `combatant_id`, the holder (none once released), status, and the name, bio, portrait and maker when picked |
+| `lounge_card_events` | Every pick, trade, stake, handover, withdrawal, return, release and admin return, with both names as they were. Rows are only added. |
+| `lounge_drops` | One row per game: the order, whether it is paused, and each pick with who made it and which card it took |
 | `lounge_deals` | Offers and wagers, their cards, state and the result they settled on |
 
 - **The holder is stored as well as the events.** It could be read from the last event. Storing it gives trades one row to lock and makes decks quick to list. Only the function that adds an event may change it.
@@ -146,7 +168,7 @@ Four public tables and their writes. No change to how rooms or combatants are st
 
 Each stage works by itself and gets its own sprint and PR.
 
-1. **Collect.** Drops, decks, the card and its history, withdrawal, account moves and export.
+1. **Collect.** Drops, decks, the card and its history, withdrawal and release, account moves and export.
 2. **Trade.** Offers, gifts, trade back and admin returns.
 3. **Play.** 8s with your deck.
 4. **Wager.** After trading and Lounge games have been played with for a while.
@@ -155,17 +177,19 @@ Each stage works by itself and gets its own sprint and PR.
 ### Acceptance checks for stage 1
 
 1. Two players picking the same combatant at the same moment produce one card. The other player sees that it has gone and still has their pick.
-2. A combatant that has a card is never offered again, in any game or season. Its evolution is.
+2. A combatant whose card has a holder is never offered again, in any game or season. A released card is offered again as the same card, with its history. Its evolution is.
 3. A completed Classic game and a published bracket each open one drop. Early-ended, cancelled and dev games open none.
 4. Only human players from that game can pick, twice at most, in the drawn order. Reloading keeps the order.
 5. A skipped player can return later and pick from what is left.
 6. A guest can pick, then register, and still hold the card.
 7. Editing the combatant afterward leaves the picked version readable on the card.
-8. Undoing the final round withdraws a card whose combatant appears in no other finished game, keeps its history and returns the pick.
-9. No player can create, move or change a card except through a pick, including by calling the API directly.
-10. Linking a guest, merging accounts and the admin export all include cards.
-11. A stranger opening a card can tell what the combatant is, how it came to be and who has held it.
-12. The Lounge works on a phone and by keyboard, and every screen has a way back.
+8. Undoing the final round pauses that game's drop and withdraws a card whose combatant appears in no other finished game. The card keeps its holder and history, and no pick is returned.
+9. Pick, trade, reopen, republish: Alice picks a card from a bracket's drop and trades it to Bob, who did not play. Reopening withdraws it in Bob's deck. Republishing with the combatant returns it to Bob, and Alice has no extra pick. Republishing without the combatant releases it, Bob no longer holds it and is told why, and Alice alone gets one pick back, in that bracket's drop only. Bob is never given a pick there.
+10. Through every undo, reopening and republication, no player has more than two unreleased cards from their own picks in one drop.
+11. No player can create, move or change a card except through a pick, including by calling the API directly.
+12. Linking a guest, merging accounts and the admin export all include cards.
+13. A stranger opening a card can tell what the combatant is, how it came to be and who has held it.
+14. The Lounge works on a phone and by keyboard, and every screen has a way back.
 
 ## Choices for the owner
 
