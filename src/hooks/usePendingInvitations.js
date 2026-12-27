@@ -9,7 +9,8 @@ const ids = invitations => invitations.map(inv => inv.id).join()
 // Someone who has a seat is not being waited for, however they got it.
 export function usePendingInvitations(roomId, players, isHost) {
   const [invitations, setInvitations] = useState([])
-  const version = useRef(0) // an answer that was on its way before a newer change is out of date
+  // Counts the host's own sends and cancels. An answer that was on its way before one is out of date.
+  const changes = useRef(0)
   const pending = useMemo(() => invitations.filter(inv => !players.some(p => p.id === inv.invitee_id)), [invitations, players])
   const seats = players.length
   const isWaiting = pending.length > 0
@@ -17,18 +18,22 @@ export function usePendingInvitations(roomId, players, isHost) {
   useEffect(() => {
     if (!isHost) return
     let active = true
+    let timer
     async function check() {
-      const current = ++version.current
+      const seen = changes.current
       const latest = await getRoomInvitations(roomId)
-      if (active && latest && current === version.current) setInvitations(known => ids(known) === ids(latest) ? known : latest)
+      if (!active) return
+      if (latest && seen === changes.current) setInvitations(known => ids(known) === ids(latest) ? known : latest)
+      // The next check waits for this answer. On a timer of its own it would overtake a slow one,
+      // and every answer would count as out of date. A read that failed is tried again.
+      if (!latest || isWaiting) timer = setTimeout(check, RECHECK_MS)
     }
     check()
-    const timer = isWaiting && setInterval(check, RECHECK_MS)
-    return () => { active = false; clearInterval(timer) }
+    return () => { active = false; clearTimeout(timer) }
   }, [roomId, seats, isHost, isWaiting])
 
   function changeInvitations(change) {
-    version.current++
+    changes.current++
     setInvitations(change)
   }
   return [pending, changeInvitations]

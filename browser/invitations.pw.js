@@ -19,7 +19,14 @@ async function open(page, me, state) {
       const id = url.searchParams.get('id')
       json = (id ? !id.startsWith('gt.') : state.isSeated) ? [{ id: 'NEST', data: state.room }] : []
     }
-    if (endpoint === 'room_invitations') json = state.invitations
+    if (endpoint === 'room_invitations') {
+      const isLobbyRead = url.searchParams.has('room_id') // the home page reads the player's own invitations
+      if (isLobbyRead && state.isFailing) return route.fulfill({ status: 500, json: { message: 'Unavailable' } }).then(() => state.failures++)
+      // A slow answer is sent when the test releases it, with what was true when it was asked.
+      const answer = state.invitations
+      if (state.held) return state.held.push(() => route.fulfill({ json: answer }))
+      json = answer
+    }
     return route.fulfill({ json })
   })
   await page.goto('/')
@@ -42,6 +49,40 @@ test('the host sees only people who have not answered', async ({ page }) => {
   state.invitations = [] // Wren declines
   await page.clock.runFor(11_000)
   await expect(list.getByText('Wren', { exact: true })).toHaveCount(0)
+})
+
+async function openLobby(page, state) {
+  await page.clock.install()
+  await open(page, finch, state)
+  await button(page, /My open lobbies/).click()
+  await button(page, /^Rejoin/).click()
+  return page.locator('.lobby-players').getByText('Wren', { exact: true })
+}
+
+test('a decline still reaches the host when each answer takes longer than the wait between checks', async ({ page }) => {
+  const state = { isSeated: true, room: lobby([finch]), invitations: [invitation('wren', 'Wren')] }
+  const wren = await openLobby(page, state)
+  await expect(wren).toBeVisible()
+
+  state.invitations = [] // Wren declines
+  state.held = []
+  await page.clock.runFor(10_000)
+  await expect.poll(() => state.held.length).toBe(1)
+  await page.clock.runFor(11_000)
+  state.held[0]()
+  await expect(wren).toHaveCount(0)
+})
+
+test('the host sees who is invited after the first read fails', async ({ page }) => {
+  const state = { isSeated: true, isFailing: true, failures: 0, room: lobby([finch]), invitations: [invitation('wren', 'Wren')] }
+  const wren = await openLobby(page, state)
+  await expect.poll(() => state.failures).toBeGreaterThan(0)
+  await page.clock.runFor(1_000) // lets a second read that started with the first fail too
+  await expect(wren).toHaveCount(0)
+
+  state.isFailing = false
+  await page.clock.runFor(10_000)
+  await expect(wren).toBeVisible()
 })
 
 test('accepting an invitation the host has canceled says so and takes no seat', async ({ page }) => {
