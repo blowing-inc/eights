@@ -380,13 +380,11 @@ export function formatSeriesAsText(rooms) {
   // Find all lineage roots: combatants that changed but were never themselves
   // the product of a change (i.e. not in any toId set). A merged form belongs to
   // its primary owner's combatant, so it is told once.
-  const primaryParent = {} // merged form's id → the parent whose story carries on through it
   const changes = rooms.flatMap(r => (r.rounds || []).flatMap(({ evolution, merge, combatants }) => {
     if (evolution) return [{ fromId: evolution.fromId, toId: evolution.toId }]
     if (!merge?.fromIds?.length) return []
     const primary = (combatants || []).find(c => merge.fromIds.includes(c.id) && c.ownerId === merge.primaryOwnerId)
-    primaryParent[merge.toId] = primary?.id ?? merge.fromIds[0]
-    return [{ fromId: primaryParent[merge.toId], toId: merge.toId }]
+    return [{ fromId: primary?.id ?? merge.fromIds[0], toId: merge.toId }]
   }))
 
   if (changes.length) {
@@ -398,11 +396,12 @@ export function formatSeriesAsText(rooms) {
     lines.push(`${'─'.repeat(60)}`)
 
     rootIds.forEach(rootId => {
-      // The chain follows a merger from any parent. Another parent's story ends before it.
-      const chain = buildChainEvolutionStory(rooms, rootId)
-      const leaves = chain.findIndex((node, i) => node.combatantId in primaryParent &&
-        !chain.slice(0, i).some(earlier => earlier.combatantId === primaryParent[node.combatantId]))
-      const story = leaves === -1 ? chain : chain.slice(0, leaves)
+      // The chain follows a merger from any parent. A story keeps only its own forms, so a
+      // merger carried on by another parent is left out, along with all that came of it.
+      // The games are in order, so one pass finds every form.
+      const own = new Set([rootId])
+      for (const { fromId, toId } of changes) if (own.has(fromId)) own.add(toId)
+      const story = buildChainEvolutionStory(rooms, rootId).filter(node => own.has(node.combatantId))
       if (story.length < 2) return
 
       // Find the owner name from the roster of the first game
@@ -431,7 +430,7 @@ export function formatSeriesAsText(rooms) {
             })()
             lines.push(`${indent.slice(2)}    ${origin(bf, gameLabel)}`)
           }
-          lines.push(`${indent}Gen ${node.generation}: ${node.name}`)
+          lines.push(`${indent}Gen ${i}: ${node.name}`)
         }
       })
     })
