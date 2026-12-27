@@ -405,7 +405,7 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
 
       {/* ── Identity ─────────────────────────────────────────────────────── */}
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginBottom: '1rem', overflowWrap: 'anywhere' }}>
-        <LivePortrait combatantId={c.id} name={c.name} alt={'Portrait of ' + c.name} size={128} />
+        <div data-carry><LivePortrait combatantId={c.id} name={c.name} alt={'Portrait of ' + c.name} size={128} /></div>
         <div style={{ flex: '1 1 170px', minWidth: 0 }}>
           {c.hall_of_fame && (
             <span className="badge" data-tone="warning" title={c.inducted_by ? `Inducted by ${c.inducted_by}` : undefined} style={{ marginBottom: 6 }}>Hall of Fame</span>

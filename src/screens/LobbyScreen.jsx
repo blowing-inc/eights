@@ -310,7 +310,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {/* Joined players */}
         {room.players.map(p => (
-          <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+          <div key={p.id} data-seat={p.id} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--surface-card)', borderRadius: confirmKick === p.id ? 'var(--border-radius-md) var(--border-radius-md) 0 0' : 'var(--border-radius-md)' }}>
               <AvatarWithHover player={p} onViewProfile={!p.isBot ? onViewPlayer : null} />
               <span style={{ color: 'var(--color-text-primary)', fontSize: 15 }}>{p.name}</span>

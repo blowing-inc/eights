@@ -31,6 +31,8 @@ test.beforeEach(async ({ page }) => {
     return route.fulfill({ json, headers })
   })
   await page.goto('/')
+  // A test that reloads as someone signed in needs the first visit's session saved by then.
+  await page.waitForFunction(() => localStorage.getItem('eights_session_token'))
 })
 
 test('public lobbies distinguish hosting, an existing seat and a new join', async ({ page }) => {

@@ -1,3 +1,4 @@
+import { enterPage, portraitPlace } from './pageMotion.js'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 
 const pages = new Set(['home', 'workshop', 'workshop-login', 'workshop-form', 'archive', 'fighter', 'arena', 'players', 'profile',
@@ -51,6 +52,8 @@ export function useNavigation(start, onTravel) {
   const saved = useRef(false)
   const activeEntry = useRef(null)
   const goingHome = useRef(false)
+  // How the page about to appear should come in. A reload or a direct link has none.
+  const arrival = useRef(null)
   const [entry, setEntry] = useState(() => readEntry(window.history.state) || start)
   // Sheets add Back steps without remounting the room or leaving a ballot.
   const [sheet, setSheet] = useState(entry.sheet)
@@ -99,6 +102,8 @@ export function useNavigation(start, onTravel) {
       saved.current = false
       setSheet(next.sheet)
       travel(next)
+      // A swipe back on some phones has already moved the page by itself.
+      if (!event.hasUAVisualTransition) arrival.current = { from: next.index < entry.index ? 'left' : 'right' }
       setEntry(next)
     }
     window.addEventListener('popstate', pop)
@@ -121,6 +126,7 @@ export function useNavigation(start, onTravel) {
     const next = { page, id, filters, index: current.index + depth + 1 }
     storeEntry(next, true)
     setSheet(undefined)
+    arrival.current = { from: 'right', portrait: portraitPlace(id) }
     setEntry({ ...next, record })
     return true
   }
@@ -138,6 +144,7 @@ export function useNavigation(start, onTravel) {
     const next = { page, id, index: position() }
     setSheet(undefined)
     storeEntry(next)
+    arrival.current = { from: 'right' }
     setEntry(next)
     return true
   }
@@ -171,7 +178,7 @@ export function useNavigation(start, onTravel) {
     back()
   }
 
-  return { entry, open, replace, home, back, leave, finishForm, sheet, showSheet }
+  return { entry, arrival, open, replace, home, back, leave, finishForm, sheet, showSheet }
 }
 
 // Save only explicitly opted-in controls. A late effect from the departing
@@ -185,6 +192,16 @@ export function useBrowseState(key, initial) {
     storeEntry({ ...current, filters: { ...current.filters, [key]: value } })
   }, [key, source, value])
   return [value, setValue]
+}
+
+// Brings a page in once it is on screen and scrolled, so call it after useScrollRestore.
+// Admin tabs are entries too, and stay still.
+export function usePageArrival(entry, arrival) {
+  useLayoutEffect(() => {
+    const how = arrival.current
+    arrival.current = null
+    return how && entry.page !== 'admin' ? enterPage(how) : undefined
+  }, [entry, arrival])
 }
 
 // Results arrive after mount. Restore once the document can scroll to the
