@@ -108,7 +108,8 @@ The codebase should be readable by someone who didn't write it — including fut
   `ContextStrip` (context visibility paths), `CombatantCard` (portrait,
   placeholder and Then/Now paths), `MatchupGrid` (portrait treatment, voting
   and spectator paths), `ArenaPanel` (absent and partial arenas), `RoundResult` (outcomes, and what stays
-  private at the table), `RoomAuthority` (who can transfer the game host), `Career` (champion, lineage and no-bracket paths), and
+  private at the table), `RoomAuthority` (who can transfer the game host), `Career` (champion, lineage and no-bracket paths),
+  `CombatantStory` (how a run ended, and nothing to tell), and
   `Brackets` (`src/brackets/Brackets.test.jsx`: `BracketTree`, `Decision`,
   `Pending`, `Champions`, and `BracketHistory`). Add to this list when a new
   component qualifies — do not add tests simply because a component is complex.
@@ -233,6 +234,8 @@ git checkout -b <branch-name>
 ### Doing the work
 
 - Read the full issue body before writing any code.
+- For a UI change, read the `eights-ui` skill first, and `eights-motion` when anything moves. [The skills index](.claude/skills/README.md) lists the rest.
+- For an issue large enough to need a spec and a plan, run it as a [sprint](docs/sprints/README.md). Agents and workflows cost more, so use them only when the user asks for a sprint.
 - Classify the change and plan its checks with `docs/testing.md`. Run focused checks while iterating.
 - Cross-reference any linked design docs in `docs/` before making decisions.
 - All game logic goes in `gameLogic.js` as pure functions — no Supabase, no React, fully unit-testable.

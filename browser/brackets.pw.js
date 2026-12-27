@@ -24,6 +24,21 @@ test.describe('Getting ready', () => {
     await expect(page.getByRole('alert')).toContainText('Nobody has been dealt anything yet')
     await expect(page.getByRole('heading', { name: 'Room BRKT' })).toBeVisible()
   })
+
+  for (const as of ['p0', 'p1']) test('canceling the room takes ' + (as === 'p0' ? 'the host' : 'a player') + ' home', async ({ page }) => {
+    // A room canceled in the lobby never got the bracket that an ended game shows.
+    const table = await serveBracket(page, { ...lobby, stages: undefined, championship: undefined, you: { ...lobby.you, id: as, isHost: as === 'p0', canHost: as === 'p0' } })
+    // Nothing lies behind the room, so going home replaces it.
+    await page.evaluate(() => history.replaceState({ eights: { page: 'game', id: 'BRKT', index: 0 } }, ''))
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Room BRKT' })).toBeVisible()
+    if (as === 'p0') {
+      await button(page, 'Cancel room').click()
+      await button(page, 'Yes, cancel it').click()
+    } else await table.update(view => ({ ...view, phase: 'ended', cancelledAt: 1 }))
+    await expect(button(page, 'Create a room')).toBeVisible()
+    await expect(page.getByText('Something went wrong')).toHaveCount(0)
+  })
 })
 
 test.describe('The draft', () => {

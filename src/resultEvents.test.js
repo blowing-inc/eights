@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isUndecided, newResult, resultKey } from './resultEvents.js'
+import { currentResultKey, isUndecided, newResult, resultKey, tableChange } from './resultEvents.js'
 
 const a = { id: 'a' }, b = { id: 'b' }
 const deal = (extra = {}) => ({ id: 'r1', number: 1, combatants: [a, b], ...extra })
@@ -68,5 +68,90 @@ describe('newResult', () => {
     it('plays a round replayed after a correction', () => {
       expect(newResult(bracket({ status: 'live' }), bracket({ winner: b, status: 'resolved' })).kind).toBe('winner')
     })
+  })
+})
+
+describe('tableChange', () => {
+  const next = room(deal(), { currentRound: 2, rounds: [deal({ winner: a }), deal({ id: 'r2', number: 2 })] })
+  const lobby = room(null, { phase: 'lobby', currentRound: 0, players: [{ id: 'p' }] })
+  const draft = { ...lobby, phase: 'draft', combatants: {} }
+
+  it('has nothing to move on a first look, in another room, or for chat, picks and edits', () => {
+    expect(tableChange(null, won)).toBe(null)
+    expect(tableChange(won, null)).toBe(null)
+    expect(tableChange({ ...live, id: 'other' }, won)).toBe(null)
+    expect(tableChange(live, room(deal({ picks: { p: 'a' }, chat: ['ha'], combatants: [b, a] })))).toBe(null)
+    expect(tableChange(live, { ...live, phase: 'voting' })).toBe(null) // two names for one phase
+    expect(tableChange(live, { ...live, players: [{ id: 'late' }] })).toBe(null)
+  })
+  it('leaves a result to its reveal', () => {
+    expect(tableChange(live, { ...won, phase: 'battle' })).toEqual({ kind: 'result', result: newResult(live, won) })
+  })
+  it('steps for a new round or phase, also when a result was missed on the way', () => {
+    expect(tableChange(won, next)).toEqual({ kind: 'step', isNewRound: true })
+    expect(tableChange(live, next)).toEqual({ kind: 'step', isNewRound: true })
+    expect(tableChange(lobby, draft)).toEqual({ kind: 'step', isNewRound: false })
+    expect(tableChange({ ...won, phase: 'battle' }, { ...won, phase: 'ended' })).toEqual({ kind: 'step', isNewRound: false })
+  })
+  it('sees an undo, whether the round stays or goes', () => {
+    expect(tableChange(won, live)).toEqual({ kind: 'undo' })
+    expect(tableChange(won, room(null, { currentRound: 0, phase: 'battle' }))).toEqual({ kind: 'undo' })
+  })
+  it('does not move for a corrected winner', () => {
+    expect(tableChange(won, room(deal({ winner: b, resolvedAt: 5 })))).toBe(null)
+  })
+  it('sees seats fill, empty and lock in, before play only', () => {
+    expect(tableChange(lobby, { ...lobby, players: [{ id: 'p' }, { id: 'q' }] })).toEqual({ kind: 'seats' })
+    expect(tableChange(lobby, { ...lobby, players: [] })).toEqual({ kind: 'seats' })
+    expect(tableChange(draft, { ...draft, combatants: { p: [a] } })).toEqual({ kind: 'seats' })
+    expect(tableChange(draft, { ...draft, settings: { rosterSize: 3 } })).toBe(null)
+  })
+  it('follows Brackets through its own phases, progress and repairs', () => {
+    const bracket = (extra, round) => ({ ...room(round && deal(round)), mode: 'brackets', players: [{ id: 'p' }], ...extra })
+    const work = submitted => ({ phase: 'draft', draft: { players: [{ playerId: 'p', assigned: 2, submitted }] } })
+    expect(tableChange(bracket(work(0)), bracket(work(1)))).toEqual({ kind: 'seats' })
+    expect(tableChange(bracket(work(2)), bracket({ ...work(2), draft: { ...work(2).draft, submitted: 9 } }))).toBe(null)
+    expect(tableChange(bracket({ phase: 'opening' }), bracket({ phase: 'play' }))).toEqual({ kind: 'step', isNewRound: false })
+    const decided = { status: 'resolved', winner: a }
+    expect(tableChange(bracket({ phase: 'play' }, decided), bracket({ phase: 'play' }, { ...decided, status: 'affected' }))).toEqual({ kind: 'undo' })
+  })
+})
+
+describe('currentResultKey', () => {
+  it('returns null when nothing is decided on the table', () => {
+    expect(currentResultKey(null)).toBeNull()
+    expect(currentResultKey(live)).toBeNull()
+    expect(currentResultKey(room(null))).toBeNull()
+    expect(currentResultKey(room(deal({ winner: a, status: 'affected' }), { mode: 'brackets' }))).toBeNull()
+  })
+  it('stays stable across unrelated updates and changed resolvedAt', () => {
+    const key = currentResultKey(won)
+    expect(key).not.toBeNull()
+    expect(currentResultKey(room(deal({ winner: a, resolvedAt: 9, chat: ['hi'], playerReactions: { p: { a: 'heart' } } })))).toBe(key)
+  })
+  it('changes on undo, room change, replacement, draw shape, merge, evolution, or revote', () => {
+    const key = currentResultKey(won)
+    const round1 = deal({ winner: b, resolvedAt: 1 })
+    const round2 = deal({ id: 'r2', number: 2, winner: a, resolvedAt: 5 })
+    const twoRounds = { id: 'R', phase: 'battle', currentRound: 2, rounds: [round1, round2] }
+    const undoneToRound1 = { id: 'R', phase: 'battle', currentRound: 1, rounds: [round1] }
+    expect(currentResultKey(undoneToRound1)).not.toBe(currentResultKey(twoRounds))
+    expect(currentResultKey(room(deal({ winner: a }), { id: 'R2' }))).not.toBe(key)
+    expect(currentResultKey(room(deal({ winner: b })))).not.toBe(key)
+    expect(currentResultKey(room(deal({ winner: { id: 'a', name: 'Renamed' } })))).not.toBe(key)
+    const drawAll = currentResultKey(room(deal({ draw: true })))
+    const drawPartial = currentResultKey(room(deal({ draw: { combatantIds: ['a'] } })))
+    const drawAdvance = currentResultKey(room(deal({ draw: { combatantIds: ['a', 'b'] }, drawOutcome: 'all_advance' })))
+    expect(new Set([drawAll, drawPartial, drawAdvance]).size).toBe(3)
+    const merged = currentResultKey(room(deal({ draw: { combatantIds: ['a', 'b'] }, merge: { toId: 'm1', toName: 'Blend' } })))
+    const mergedRenamed = currentResultKey(room(deal({ draw: { combatantIds: ['a', 'b'] }, merge: { toId: 'm1', toName: 'Blend 2' } })))
+    expect(merged).not.toBe(mergedRenamed)
+    const evolved = currentResultKey(room(deal({ winner: a, evolution: { toId: 'e1', toName: 'Apex' } })))
+    const evolvedRenamed = currentResultKey(room(deal({ winner: a, evolution: { toId: 'e1', toName: 'Apex 2' } })))
+    expect(evolved).not.toBe(key)
+    expect(evolved).not.toBe(evolvedRenamed)
+    const vote1 = currentResultKey(room(deal({ winner: a, voteNumber: 1, status: 'resolved' }), { mode: 'brackets' }))
+    const vote2 = currentResultKey(room(deal({ winner: a, voteNumber: 2, status: 'resolved' }), { mode: 'brackets' }))
+    expect(vote1).not.toBe(vote2)
   })
 })
