@@ -45,8 +45,10 @@ test('three players and a spectator complete a game', async ({ table }) => {
   await button(host, /Begin Round 1/).click()
   await expect(text(viewer, 'Kestrel')).toBeVisible({ timeout: 12_000 })
   await openCard(viewer, 'Kestrel')
-  await button(viewer, /❤/).click()
-  await expect(host.locator('.matchup-marks').first()).toContainText('❤️ 1')
+  await button(viewer, /love for Kestrel/).click()
+  await expect(host.locator('.matchup-bar').first()).toContainText('❤️1')
+  // Every run has its own code.
+  await viewer.locator('.page-room-code strong').evaluate(el => { el.textContent = 'CODE' })
   await expect(viewer).toHaveScreenshot('spectator.png')
   await Promise.all(players.map((p, i) => pick(p, rosters[i][0]).click()))
   await expect.poll(async () => Object.keys((await room()).rounds[0].picks).length).toBe(3)

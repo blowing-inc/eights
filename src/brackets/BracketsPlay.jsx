@@ -111,7 +111,7 @@ export default function BracketsPlay({ view, act, playerId, presentIds, manageRe
 
     {isDone ? <RoundRecord key={round.id} view={view} round={round} showSheet={showSheet} /> : <>
       <RoundEvents wars={civilWars(round.combatants, groups)} />
-      {isToRepair ? <p className="round-hint">A correction changed what led here, so this round is open again. The old result is kept apart.</p> : isPlayer ? <p className="round-hint">Vote for the outcome you believe in, whoever made them.</p> : <p className="round-hint">Deliberation in progress. Open a combatant to react while you wait.</p>}
+      {isToRepair ? <p className="round-hint">A correction changed what led here, so this round is open again. The old result is kept apart.</p> : isPlayer ? <p className="round-hint">Tap a card to vote for the outcome you believe in, whoever made them.</p> : <p className="round-hint">Deliberation in progress. React along the bottom of a card while you wait.</p>}
       <MatchupGrid key={round.id + round.voteNumber} combatants={round.combatants} players={view.players} playerId={playerId} reactions={round.playerReactions}
         voting={voting} groups={groups} myPick={you.pick} onRecord={showSheet}
         canEdit={c => isPlayer && isLive && Boolean(you.bios?.[c.id])} onEdit={c => showSheet(c, 'bracket-bio', round.id)}

@@ -22,8 +22,8 @@ export function ChatCard({ round, onSend, open = true }) {
   </details>
 }
 
-// voting is omitted once the round is resolved.
-export function RoundHeading({ number, total, voting, spectators, onReview }) {
+// voting is omitted once the round is resolved. hint is for someone who can vote.
+export function RoundHeading({ number, total, voting, hint, spectators, onReview }) {
   return <header className="round-heading">
     <h2>Round {number}{total >= number && <span> of {total}</span>}</h2>
     <div className="round-heading-tools">
@@ -35,6 +35,7 @@ export function RoundHeading({ number, total, voting, spectators, onReview }) {
         {Array.from({ length: voting.total }, (_, i) => <i key={i} data-picked={i < voting.picked} />)}
       </span>
       <span role="status">{voting.picked} of {voting.total} picked</span>
+      {hint && <span>{hint}</span>}
       {voting.hidden && <span>Votes hidden until everyone picks</span>}
     </div>}
   </header>

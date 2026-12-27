@@ -71,7 +71,7 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 2 }}>by {owner?.name || c.ownerName}</div>
                     </button>
-                    <button aria-label={'View record for ' + c.name} onClick={() => showSheet(c)} title={c.name}
+                    <button aria-label={'View stats for ' + c.name} onClick={() => showSheet(c)} title={c.name}
                       style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderLeft: 'none', borderRadius: '0 var(--border-radius-md) var(--border-radius-md) 0', padding: '0 10px', fontSize: 13, cursor: 'pointer', color: 'var(--color-text-tertiary)' }}>📊</button>
                   </div>
                 )
@@ -100,7 +100,7 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
                       {roundEntry?.opponent && <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 3, paddingLeft: 60 }}>vs {roundEntry.opponent}</div>}
                       {c.bio && <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2, paddingLeft: 60 }}>{c.bio}</div>}
                     </button>
-                    <button aria-label={'View record for ' + c.name} onClick={() => showSheet(c)} title={c.name}
+                    <button aria-label={'View stats for ' + c.name} onClick={() => showSheet(c)} title={c.name}
                       style={{ background: bg, border, borderLeft: 'none', borderRadius: '0 var(--border-radius-md) var(--border-radius-md) 0', padding: '0 10px', fontSize: 13, cursor: 'pointer', color: 'var(--color-text-tertiary)' }}>📊</button>
                   </div>
                 )

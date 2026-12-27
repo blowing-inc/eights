@@ -26,6 +26,7 @@ export default function BracketsRoom({ view, act, api, playerId, isGuest, holdin
   useEffect(() => you.role ? trackRoomPresence(view.id, playerId, you.isHost ? 'host' : you.role, { onPresenceChange: setPresentIds }) : undefined,
     [view.id, playerId, you.role, you.isHost])
 
+  const editing = sheet?.over || sheet // drawing keeps its editor open below
   const replay = () => setIsReplaying(true)
   const openRound = round => showSheet({ id: round.id }, 'bracket-round')
   const correct = roundId => showSheet({ id: roundId }, 'bracket-correct')
@@ -44,7 +45,8 @@ export default function BracketsRoom({ view, act, api, playerId, isGuest, holdin
     {isReplaying && <OpeningReplay view={view} onClose={() => setIsReplaying(false)} />}
     {!isReplaying && sheet?.kind === 'bracket' && <BracketSheet view={view} onOpen={openRound} onReplay={replay} onClose={onCloseSheet} />}
     {sheet?.kind === 'bracket-round' && <RoundSheet key={sheet.id} view={view} roundId={sheet.id} showSheet={showSheet} onCorrect={canCorrect ? correct : undefined} onClose={onCloseSheet} />}
-    {sheet?.kind === 'bracket-bio' && <EditBio key={sheet.id} view={view} act={act} combatantId={sheet.id} roundId={sheet.roundId} onClose={onCloseSheet} />}
+    {editing?.kind === 'bracket-bio' && <EditBio key={editing.id} view={view} act={act} combatantId={editing.id} roundId={editing.roundId} isCovered={Boolean(sheet.over)}
+      playerId={playerId} onDraw={c => showSheet(c, 'draw', undefined, editing)} onClose={onCloseSheet} />}
     {sheet?.kind === 'bracket-correct' && canCorrect && <Corrections view={view} act={act} roundId={sheet.id} onClose={onCloseSheet} />}
   </>
 }

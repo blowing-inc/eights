@@ -211,7 +211,7 @@ test('two devices rewrite one combatant at once and neither loses words unseen',
   for (const page of [maker, phone]) {
     page.on('dialog', dialog => dialog.accept())
     await bracket.enter(page)
-    await page.getByRole('button', { name, exact: true }).click()
+    await page.getByRole('button', { name: 'More about ' + name, exact: true }).click()
     await button(page, 'Edit ' + name).click()
     await expect(editor(page)).toHaveValue(bio)
   }

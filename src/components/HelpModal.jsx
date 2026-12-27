@@ -44,7 +44,7 @@ A winner can evolve and carry on. A tie can become a merge, or the host picks a 
   },
   {
     title: 'Voting',
-    content: `Each round shows one combatant per player. Tap Vote to pick — tap anywhere else on the card to expand its full bio, drawing, reactions, and Record. Spectators can open cards and react too.
+    content: `Each round shows one combatant per player. Tap a card to vote for it, and tap it again to take your vote back. React along the bottom, and tap the arrow for the full bio, drawing, and Stats. Spectators can open cards and react too.
 
 Blind voting hides who picked whom until all human players lock in. Arenas sit below the matchup with their rules; if arena evolution is on, the host can evolve the arena forward after a round resolves.
 

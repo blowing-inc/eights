@@ -216,7 +216,7 @@ test.describe('A round', () => {
 
   test('live portrait drawing is offered to the owner', async ({ page }) => {
     await serveBracket(page, live({ as: 'p2' }))
-    await button(page, 'Steve').click()
+    await button(page, 'More about Steve').click()
     await button(page, 'Draw Steve').click()
     await expect(page.locator('iframe[title="Eights Portrait Editor"]')).toBeVisible()
   })
@@ -226,9 +226,9 @@ test.describe('A round', () => {
       view.rounds.find(r => r.id === 'r5').combatants.find(c => c.id === combatantId).bio = bio
       return view
     } })
-    await button(page, 'Greg').click()
+    await button(page, 'More about Greg').click()
     await expect(button(page, 'Edit Greg')).toHaveCount(0)
-    await button(page, 'Steve').click()
+    await button(page, 'More about Steve').click()
     await button(page, 'Edit Steve').click()
     const editor = page.getByRole('dialog', { name: 'Edit the bio of Steve' })
     await expect(editor.getByText(/updates your original/)).toBeVisible()
@@ -248,7 +248,7 @@ test.describe('A round', () => {
 
   test('a published original asks once, and cancelling keeps the words', async ({ page }) => {
     const table = await serveBracket(page, live({ as: 'p2', you: { bios: { c8: { reach: 'original', version: 3, isPublished: true, bio: 'Something newer.' } } } }))
-    await button(page, 'Steve').click()
+    await button(page, 'More about Steve').click()
     await button(page, 'Edit Steve').click()
     const editor = page.getByRole('dialog', { name: 'Edit the bio of Steve' })
     await expect(editor.getByText(/saving replaces it: “Something newer.”/)).toBeVisible()
@@ -269,7 +269,7 @@ test.describe('A round', () => {
       view.you.bios.c8 = { reach: 'original', version: 4, isPublished: false, bio: 'From the Workshop.' }
       return { refuse: 'stale', message: 'Your original changed while you were writing.', next: view }
     } })
-    await button(page, 'Steve').click()
+    await button(page, 'More about Steve').click()
     await button(page, 'Edit Steve').click()
     const editor = page.getByRole('dialog', { name: 'Edit the bio of Steve' })
     await editor.getByLabel('Bio').fill('Written blind')
@@ -285,7 +285,7 @@ test.describe('A round', () => {
 
   test('words written while the round ended stay on screen to copy', async ({ page }) => {
     const table = await serveBracket(page, live({ as: 'p2', you: { bios: { c8: { reach: 'original', version: 3, isPublished: false, bio: STEVE } } } }))
-    await button(page, 'Steve').click()
+    await button(page, 'More about Steve').click()
     await button(page, 'Edit Steve').click()
     const editor = page.getByRole('dialog', { name: 'Edit the bio of Steve' })
     await editor.getByLabel('Bio').fill('Almost made it')
@@ -382,7 +382,7 @@ test.describe('A round', () => {
       if (route.request().postDataJSON().p_action === 'react') await held
       await route.fallback()
     })
-    await page.locator('.matchup').getByRole('button', { name: /Show|details|Steve/ }).first().click()
+    await page.locator('.matchup').getByRole('button', { name: 'More about Steve' }).click()
     await page.getByRole('button', { name: /❤️|love|heart/i }).first().click()
     await button(page, 'Vote for Steve').click()
     await expect.poll(() => table.asked('pick').length).toBe(1)

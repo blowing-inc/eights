@@ -26,3 +26,8 @@ export function PageBack({ onClick, home }) {
     <ArrowLeft /> {home ? 'Home' : 'Back'}
   </button></PageAction>
 }
+
+// Labeled, because a code can spell a real word.
+export function PageRoomCode({ code }) {
+  return <PageAction><p className="page-room-code"><span>Room code</span> <strong>{code}</strong></p></PageAction>
+}

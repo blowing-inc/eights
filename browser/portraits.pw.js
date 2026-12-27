@@ -56,11 +56,11 @@ async function start(page, { images = [], url = '/?join=MOON', game = room, page
 }
 const frame = page => page.locator('iframe[title="Eights Portrait Editor"]')
 const isOpen = page => expect(page.locator('iframe[title="Eights Portrait Editor"]:not([inert])')).toBeVisible({ timeout: 15_000 })
-const openCard = page => page.getByRole('button', { name: 'Robin Owl', exact: true }).click()
+const openCard = page => page.getByRole('button', { name: 'More about Robin Owl', exact: true }).click()
 const loaded = page => page.locator('.matchup-card, .combatant-card').first().locator('img[data-loaded=true]')
 async function openEditor(page) {
   await openCard(page)
-  await button(page, 'View record for Robin Owl').click()
+  await button(page, 'View stats for Robin Owl').click()
   await button(page, /Draw portrait/).click()
   await isOpen(page)
 }
@@ -171,7 +171,7 @@ test('a see-through portrait hides the placeholder only once it is there', async
   const server = await start(page, { images: [portrait('a', 1)], prepare: () => {} })
   await page.route('**/portraits/a.png', async route => { await release.promise; await route.fulfill(round('#e0262b')) })
   await openCard(page)
-  const box = page.locator('.matchup-card').first().locator('.matchup-art .portrait')
+  const box = page.locator('.matchup-card').first().locator('.portrait')
   await expect(box.locator('.portrait-empty')).toBeVisible()
   const size = await box.boundingBox()
   release.resolve()
@@ -197,7 +197,7 @@ test('a see-through portrait hides the placeholder only once it is there', async
 test('a failed read recovers while Realtime stays connected, and live updates continue', async ({ page }) => {
   const server = await start(page, { images: [portrait('a', 1)], prepare: server => { server.failing = true } })
   await openCard(page)
-  await expect(page.getByText('Hoots.')).toBeVisible()
+  await expect(page.locator('[data-open=true]').getByText('Hoots.')).toBeVisible() // closed cards preview theirs
   await expect(page.locator('.portrait')).toHaveCount(0)
   await expect.poll(() => server.joined.length).toBe(1)
   // The connection's own read fails too. Only a retry can ask after that.

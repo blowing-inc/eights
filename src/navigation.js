@@ -56,11 +56,13 @@ export function useNavigation(start, onTravel) {
   const [sheet, setSheet] = useState(entry.sheet)
   const depth = sheet?.depth || 0
 
-  function showSheet(combatant, kind = 'record', roundId) {
+  // `over` is the editor sheet that stays open below this one, with its unsaved text.
+  function showSheet(combatant, kind = 'record', roundId, over) {
     const current = readEntry(window.history.state)
-    if (!stillHere() || (depth && !confirmLeave('sheet'))) return
+    if (!stillHere() || (depth && !over && !confirmLeave('sheet'))) return
     const next = { id: combatant?.id, depth: depth + 1, kind, roundId,
-      review: kind === 'review' || sheet?.review }
+      review: kind === 'review' || sheet?.review,
+      ...(over && { over: { id: over.id, kind: over.kind, roundId: over.roundId } }) }
     storeEntry({ ...current, sheet: next }, true)
     setSheet({ ...next, combatant })
   }
@@ -81,7 +83,12 @@ export function useNavigation(start, onTravel) {
       const distance = entry.index + depth - next.index - (next.sheet?.depth || 0)
       if (!distance) return
       if (next.index === entry.index) {
-        if (depth && !confirmLeave('sheet')) window.history.go(distance)
+        const leavesCovered = Boolean(sheet?.over) && (
+          next.sheet?.kind !== sheet.over.kind ||
+          next.sheet?.id !== sheet.over.id ||
+          next.sheet?.roundId !== sheet.over.roundId
+        )
+        if (depth && (!confirmLeave('sheet') || (leavesCovered && !confirmLeave('covered')))) window.history.go(distance)
         else setSheet(next.sheet)
         return
       }
@@ -99,7 +106,7 @@ export function useNavigation(start, onTravel) {
       window.history.scrollRestoration = previous
       window.removeEventListener('popstate', pop)
     }
-  }, [entry, depth])
+  }, [entry, depth, sheet])
 
   // A slow rejoin can finish after Back or a second click.
   function stillHere() {

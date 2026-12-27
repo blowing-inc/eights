@@ -21,7 +21,7 @@ const tool = (page, name) => editor(page).getByRole('button', ['Background', 'Fr
 const isOpen = page => expect(page.locator('iframe[title="Eights Portrait Editor"]:not([inert])')).toBeVisible({ timeout: 30_000 })
 async function openEditor(page, name) {
   await openCard(page, name)
-  await button(page, 'View record for ' + name).click()
+  await button(page, 'View stats for ' + name).click()
   await button(page, '✏️ Draw portrait').click()
 }
 // Real touch events, as a finger would send them.
@@ -110,7 +110,7 @@ test('a portrait drawn during a vote reaches everyone without disturbing it', as
     await expect(portraitOf(page, name)).toBeVisible()
   }
   await done(artist)
-  await button(artist, 'Close record').click()
+  await button(artist, 'Close stats').click()
   await capture(voter, 'Voting with a portrait')
 
   // The card image is a lossless 512 PNG without a light halo inside the outline.

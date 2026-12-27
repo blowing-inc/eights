@@ -34,7 +34,7 @@ If you played under several guest identities, an admin can link them to one regi
 
 ### Keyboard and browser controls
 
-You can type your PIN or use the keypad. Backspace removes a digit. During a matchup, each combatant has a **Vote** button. Focus it and press Enter or Space to pick them. Their name opens and closes the card without voting. Opening their record keeps your pick. Escape or Back steps out of the record.
+You can type your PIN or use the keypad. Backspace removes a digit. During a matchup, each combatant's name is their Vote button. Focus it and press Enter or Space to pick them, and again to take it back. The arrow in the corner opens and closes the card without voting. Opening their stats keeps your pick. Escape or Back steps out of them.
 
 In round chat, press Enter or use the send arrow. If a message is unconfirmed, check the chat for a copy before retrying. Unsent text stays in the open round until you leave or the round changes.
 
@@ -112,7 +112,7 @@ Choose **Draw portrait** while you create or edit a combatant in the Workshop, o
 - If you sign into an account from a guest seat, the drawings for that game come with it.
 - If the combatant is saved but its portrait is not, a message offers **Try again**. The drawing is kept until it is saved or you discard it, even after a reload.
 
-You can also draw saved combatants. Choose **Draw** in the Workshop, on the combatant's page, in its Record or under **Draw your combatants** once your draft is locked.
+You can also draw saved combatants. Choose **Draw** in the Workshop, on the combatant's page, in its **Stats** or under **Draw your combatants** once your draft is locked.
 
 Pen, Eraser, Fill and Pick work with a mouse, finger or stylus. Pinch or use **View** to zoom. **Layers** is there if you want it. It stays open beside the canvas while you draw, until you choose **Close** or **Layers** again. Every tool works on the highlighted layer. Tap another to switch, or drag its dots to reorder. Fill looks only at the layer you have selected, so to color inside an outline, select the layer the outline is on.
 
@@ -143,9 +143,9 @@ When the table is ready, the host or acting Super Host chooses **Reveal Round**.
 
 If a writer disconnects, the hold expires 30 seconds after their last check-in. Only the game host can confirm **Reveal anyway**. After an override the writer can copy unfinished text before closing the editor. Refreshing discards unconfirmed text.
 
-Each round shows one combatant per player. Choose **Vote** on your favorite. Tap anywhere else on a card to open it for the full drawing, bio, reactions and **Record**. Open as many as you like to compare them. They stay open as votes and reactions come in, and close when the next round starts. Spectators can open cards and react too.
+Each round shows one combatant per player. Tap a card to vote for it, and tap it again to take your vote back. Reactions are along the bottom, with who made the combatant beside them. Tap their initial for a mini profile. Whoever picked it is named just above. The arrow in the corner opens the card for the full drawing, bio and **Stats**. **Edit** covers the name, bio and, if the combatant is yours, the portrait. Open as many as you like to compare them. They stay open as votes and reactions come in, and close when the next round starts. Spectators can open cards and react too.
 
-Small drawings appear on the cards once every combatant in the round has one. Until then, a picture icon marks the cards with a drawing inside.
+Small drawings appear on the closed cards once every combatant in the round has one. Until then, a picture icon marks the cards with a drawing inside.
 
 Blind voting shows only how many players have picked until all human players have picked. The host decides the result. If a save fails, check the current round and your saved pick before trying again.
 
