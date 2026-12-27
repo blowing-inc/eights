@@ -282,6 +282,9 @@ Lineage / Evolution
   bornFrom is required at creation — it is the lineage link that powers
   evolution story display. Never omit it.
 
+  Undoing a round keeps the form it made as a stashed record, but the form leaves
+  the family tree. It is not part of the story unless a round in its game made it.
+
   Evolution uniqueness: the proposed variant name must not already exist in the
   combatants table (case-insensitive). Evolution must produce a novel entry.
 
