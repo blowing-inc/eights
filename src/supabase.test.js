@@ -5,6 +5,7 @@ vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({ rpc, from, functions: { invoke } }),
 }))
 
+import { startDraft } from './gameLogic.js'
 import { adminExportData, getCombatantGroupIds, sset, updateRoom } from './supabase.js'
 
 afterEach(() => {
@@ -63,6 +64,16 @@ describe('changing a room that others are changing', () => {
     reads({ _revision: 1, chat: [] }, { _revision: 2, chat: [], over: true })
     rpc.mockResolvedValueOnce(clash)
     await expect(updateRoom('ABC', room => room.over ? null : say('mine')(room))).resolves.toBeNull()
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(alarm).not.toHaveBeenCalled()
+  })
+
+  it('leaves the host in the lobby when the other player leaves as the game starts', async () => {
+    const alarm = listen()
+    const host = { id: 'host' }
+    reads({ _revision: 1, phase: 'lobby', players: [host, { id: 'guest' }] }, { _revision: 2, phase: 'lobby', players: [host] })
+    rpc.mockResolvedValueOnce(clash)
+    await expect(updateRoom('ABC', room => startDraft(room, null))).resolves.toBeNull()
     expect(rpc).toHaveBeenCalledTimes(1)
     expect(alarm).not.toHaveBeenCalled()
   })

@@ -22,7 +22,7 @@ import {
   uid, ownerLabel, slotMatchesPrevWinner, areAllPrevWinnersPlaced,
   getUnplacedWinners, prepareDraftLock, findConflictingDraftSlots, isDraftComplete,
   getReadyPlayerCount, canForceStart, DEV_ROSTER_NAMES, DEV_ROSTER_BIOS,
-  normalizeRoomSettings,
+  normalizeRoomSettings, startWithReadyPlayers,
 } from '../gameLogic.js'
 import { getSeriesEvolutionNominees } from '../awards.js'
 import { buildActiveFormMap } from '../lineage.js'
@@ -333,8 +333,8 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
     setForceStarting(true)
     let updated
     try {
-      // Drafts are still saving while the host starts without them.
-      updated = await updateRoom(room.id, r => r.phase === 'draft' ? { ...r, phase: 'battle' } : null)
+      // Drafts are still saving while the host starts without them, and a ready player can be removed.
+      updated = await updateRoom(room.id, startWithReadyPlayers)
     } catch { return }
     finally { setForceStarting(false) }
     if (!updated) return

@@ -309,6 +309,28 @@ export function isDraftComplete(players, combatants, rosterSize = 8) {
   return players.filter(p => !p.isBot).every(p => (combatants[p.id] || []).length === rosterSize)
 }
 
+/** The fewest players a game can start with, whether everyone drafted or the host starts without some. */
+export const MIN_PLAYERS = 2
+
+/**
+ * Returns the lobby room moved on to the draft, or null when it can no longer start:
+ * it already left the lobby, or too few players are still seated.
+ */
+export function startDraft(room, tone) {
+  if (room.phase !== 'lobby' || room.players.length < MIN_PLAYERS) return null
+  return { ...room, phase: 'draft', tone }
+}
+
+/**
+ * Returns the draft room moved on to the rounds without the players who have not locked in,
+ * or null when it already moved on or too few rosters are still locked.
+ */
+export function startWithReadyPlayers(room) {
+  const { rosterSize } = normalizeRoomSettings(room.settings)
+  if (room.phase !== 'draft' || getReadyPlayerCount(room.players, room.combatants, rosterSize) < MIN_PLAYERS) return null
+  return { ...room, phase: 'battle' }
+}
+
 /** How many real players have submitted their full roster. */
 export function getReadyPlayerCount(players, combatants, rosterSize = 8) {
   return players.filter(p => !p.isBot && (combatants[p.id] || []).length === rosterSize).length
@@ -319,7 +341,7 @@ export function getReadyPlayerCount(players, combatants, rosterSize = 8) {
  * Requires: is host, at least 2 ready, and at least 1 still not ready.
  */
 export function canForceStart(isHost, readyCount, totalRealPlayers) {
-  return isHost && readyCount >= 2 && readyCount < totalRealPlayers
+  return isHost && readyCount >= MIN_PLAYERS && readyCount < totalRealPlayers
 }
 
 // ─── Round logic ──────────────────────────────────────────────────────────────
