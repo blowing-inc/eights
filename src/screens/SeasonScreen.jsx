@@ -7,7 +7,7 @@ import { Disclosure } from '../components/Detail.jsx'
 import { Stepper, Toggle } from '../brackets/BracketsSettings.jsx'
 import { btn, inp, lbl, sectionTitle } from '../styles.js'
 import { createSeason, getSeasons, updateSeason, getSeasonRooms, getAwardsForScope } from '../supabase.js'
-import { uid, computeSeriesStandings, groupRoomsForHistory, computeSeasonToneDisplay } from '../gameLogic.js'
+import { uid, computeSeriesStandings, countSeasonSeries, groupRoomsForHistory, seasonGames, computeSeasonToneDisplay } from '../gameLogic.js'
 import { AWARD_TYPE_LABELS } from '../awards.js'
 import VotingPanel from '../components/VotingPanel.jsx'
 
@@ -50,7 +50,7 @@ function StandingsTable({ rooms }) {
 
 export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartSeries }) {
   const [season, setSeason] = useState(initialSeason)
-  const [seasonRooms, setSeasonRooms] = useState(null)
+  const [foundRooms, setFoundRooms] = useState(null)
   const [closing, setClosing] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
   const [seasonAwards, setSeasonAwards] = useState(null)
@@ -64,19 +64,20 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
   const [savingTone,   setSavingTone]   = useState(false)
 
   useEffect(() => {
-    getSeasonRooms(season.id).then(rooms => {
-      setSeasonRooms(rooms)
+    getSeasonRooms(season.id).then(found => {
+      const rooms = seasonGames(found)
+      setFoundRooms(found)
       // Auto-close when last series has ended
       if (
         season.status === 'active' &&
-        playerId === season.owner_id && season.series_played >= season.series_count &&
+        playerId === season.owner_id && countSeasonSeries(rooms) >= season.series_count &&
         rooms.length > 0 &&
         rooms.every(r => r.phase === 'ended')
       ) {
         updateSeason(season.id, { status: 'ended' }).then(setSeason).catch(error => setAwardError(error.message))
       }
     })
-  }, [season.id, season.status, season.series_played, season.series_count, season.owner_id, playerId])
+  }, [season.id, season.status, season.series_count, season.owner_id, playerId])
 
   useEffect(() => {
     if (season.status !== 'ended') return
@@ -120,6 +121,10 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
     }
   }
 
+  const seasonRooms = foundRooms && seasonGames(foundRooms)
+  // The stored count includes rooms that were canceled later. Use it only when no rooms were read,
+  // because a failed read also returns an empty list.
+  const seriesPlayed = foundRooms?.length ? countSeasonSeries(foundRooms) : season.series_played
   const hasRooms    = seasonRooms !== null && seasonRooms.length > 0
   const allEnded    = hasRooms && seasonRooms.every(r => r.phase === 'ended')
   const anyActive   = hasRooms && seasonRooms.some(r => r.phase !== 'ended')
@@ -127,7 +132,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
   const standaloneItems = seasonRooms ? groupRoomsForHistory(seasonRooms).filter(i => i.type === 'standalone') : []
 
   const canStartFirst = isOwner && season.status === 'active' && !hasRooms
-  const canStartNext  = isOwner && season.status === 'active' && allEnded && season.series_played < season.series_count
+  const canStartNext  = isOwner && season.status === 'active' && allEnded && seriesPlayed < season.series_count
   const canCloseEarly = isOwner && season.status === 'active' && (allEnded || !hasRooms)
 
   const firstDate = seasonRooms && hasRooms
@@ -144,7 +149,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: '1rem', flexWrap: 'wrap' }}>
         <StatusBadge status={season.status} />
         <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>
-          {season.series_played} / {season.series_count} series played
+          {seriesPlayed} / {season.series_count} series played
         </span>
         {firstDate && (
           <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>
@@ -237,7 +242,7 @@ export function SeasonDetail({ season: initialSeason, playerId, onBack, onStartS
       {canStartNext && (
         <div style={{ marginBottom: '1rem' }}>
           <button style={btn('primary')} onClick={() => onStartSeries(season)}>
-            Start next series ({season.series_played + 1} of {season.series_count})
+            Start next series ({seriesPlayed + 1} of {season.series_count})
           </button>
         </div>
       )}

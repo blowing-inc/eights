@@ -5,7 +5,8 @@ import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import Pill from '../components/Pill.jsx'
 import ShareLinkButton from '../components/ShareLinkButton.jsx'
 import SpectatorList from '../components/SpectatorList.jsx'
-import { createRoomInvitation, deleteRoomInvitation, getRoomInvitations, searchUsers } from '../supabase.js'
+import { createRoomInvitation, deleteRoomInvitation, searchUsers } from '../supabase.js'
+import { usePendingInvitations } from '../hooks/usePendingInvitations.js'
 import { useUnsavedWork } from '../navigation.js'
 import { Button, Confirm, Problem, count } from './Bits.jsx'
 import { playlistProblem } from '../bracketRules.js'
@@ -14,13 +15,12 @@ import { playerArenaSlots, shareLabel } from './bracketLayout.js'
 import { useActions } from './useActions.js'
 
 function Invitations({ view, playerId }) {
-  const [pending, setPending] = useState([])
+  const [pending, setPending] = usePendingInvitations(view.id, view.players, true)
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [found, setFound] = useState(null)
-  const [failed, setFailed] = useState(false)
-  const seats = view.players.length
-  useEffect(() => { getRoomInvitations(view.id).then(setPending) }, [view.id, seats])
+  const [failure, setFailure] = useState(null) // 'send' | 'cancel' | null
+  const [isSending, setIsSending] = useState(false)
   useEffect(() => {
     if (!query.trim()) return
     let active = true
@@ -31,13 +31,16 @@ function Invitations({ view, playerId }) {
   const options = (query.trim() && found || []).filter(user => !taken.has(user.id))
 
   async function invite(user) {
+    setIsSending(true)
     const id = await createRoomInvitation(view.id, user.id, user.username, playerId)
-    setFailed(!id)
-    if (id) { setPending([...pending, { id, invitee_id: user.id, invitee_name: user.username }]); setQuery('') }
+    setIsSending(false)
+    setFailure(id ? null : 'send')
+    if (id) { setPending(known => [...known, { id, invitee_id: user.id, invitee_name: user.username }]); setQuery('') }
   }
   async function cancel(id) {
-    await deleteRoomInvitation(id)
-    setPending(pending.filter(p => p.id !== id))
+    const isCanceled = await deleteRoomInvitation(id)
+    setFailure(isCanceled ? null : 'cancel')
+    if (isCanceled) setPending(known => known.filter(p => p.id !== id))
   }
 
   return <>
@@ -45,13 +48,13 @@ function Invitations({ view, playerId }) {
       <span className="bk-person">{p.invitee_name}</span><Pill>invited</Pill>
       <Button kind="quiet" aria-label={'Cancel the invitation for ' + p.invitee_name} onClick={() => cancel(p.id)}><X /></Button>
     </li>)}</ul>}
+    {failure && <p role="alert" className="bk-error">Could not {failure} the invitation. Try again.</p>}
     {!isOpen ? <Button onClick={() => setIsOpen(true)}>Invite a player</Button> : <div className="bk-panel">
       <label className="bk-field">Registered player
         <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search by username…" autoFocus />
       </label>
       {query.trim() && found && !options.length && <p className="bk-note">No registered players found.</p>}
-      {options.map(user => <Button key={user.id} onClick={() => invite(user)}>Invite {user.username}</Button>)}
-      {failed && <p role="alert" className="bk-error">Could not send the invitation. Try again.</p>}
+      {options.map(user => <Button key={user.id} disabled={isSending} onClick={() => invite(user)}>Invite {user.username}</Button>)}
       <div className="bk-row"><Button kind="quiet" onClick={() => { setIsOpen(false); setQuery('') }}>Done</Button></div>
     </div>}
   </>

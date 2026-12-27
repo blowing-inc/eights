@@ -131,6 +131,25 @@ export function buildStoryFromLineageTree(combatants) {
 }
 
 /**
+ * Leaves out forms whose round was undone. Undo keeps the form as a stashed record, but the
+ * game no longer has a round that made it. A form stays when it is published, or when its
+ * game is not in `rooms`, since nothing then shows that it was undone.
+ *
+ * @param {object[]} combatants  Rows with id, status and lineage
+ * @param {{ id: string, rounds: object[]|null }[]} rooms  The games those forms were born in
+ * @returns {object[]}
+ */
+export function withoutUndoneForms(combatants, rooms) {
+  const madeIn = new Map(rooms.map(room => [
+    room.id, new Set((room.rounds || []).flatMap(round => [round.evolution?.toId, round.merge?.toId])),
+  ]))
+  return combatants.filter(c => {
+    const made = c.status === 'stashed' && madeIn.get(c.lineage?.bornFrom?.gameCode)
+    return !made || made.has(c.id)
+  })
+}
+
+/**
  * Translates a prevWinners map so that any winner who has since evolved is
  * replaced by their current active form.
  *

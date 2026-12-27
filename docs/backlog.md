@@ -336,7 +336,8 @@ alongside combatant evolution and draw/merge before the host advances to the
 next round. Host-only. Independent of combatant evolution — both can happen in
 the same post-round moment.
 
-- The evolved form replaces the arena going forward from the next round.
+- The evolved form replaces the arena going forward from the next round, or only
+  its own slot in a playlist.
   Previous rounds keep their snapshot. Forward only — never retroactive.
 - The original and all variants remain permanently selectable in The Archive.
   No heritage enforcement — evolved arenas are not required anywhere.
