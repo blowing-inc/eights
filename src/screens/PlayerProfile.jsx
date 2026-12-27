@@ -7,6 +7,8 @@ import { Career } from '../components/Career.jsx'
 import { btn, inp, tab, sectionTitle } from '../styles.js'
 import { getUserProfile, getPlayerRoomStats, getPlayerCombatants, getPlayerRooms, setFavoriteCombatant, getAwardsForPlayer } from '../supabase.js'
 import { AWARD_TYPE_LABELS } from '../awards.js'
+import { moveList } from '../pageMotion.js'
+import { useListTop } from '../hooks/useListTop.js'
 
 const PROFILE_SORTS = [
   { key: 'wins',   label: 'Wins',   asc: false },
@@ -29,7 +31,10 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
   const [savingFav, setSavingFav] = useState(null)
   const [games,     setGames]     = useState([])
   const [awards,    setAwards]    = useState([])
+  const [shownPage, setShownPage] = useState(page)
+  const list = useListTop(shownPage)
   const searchTimer = useRef(null)
+  const latest = useRef(0)
 
   useEffect(() => {
     getUserProfile(profileId).then(setProfile)
@@ -39,13 +44,18 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
   }, [profileId])
 
   function loadCombatants(q, s, p) {
+    clearTimeout(searchTimer.current) // this read has the latest words already
     setCombLoading(true)
+    const request = ++latest.current
     const def = PROFILE_SORTS.find(x => x.key === s)
     getPlayerCombatants({ ownerId: profileId, query: q, sort: s, ascending: def?.asc ?? false, page: p, pageSize: 20 })
-      .then(({ items, total }) => { setCombatants(items); setCombTotal(total); setCombLoading(false); setLoading(false) })
+      .then(({ items, total }) => {
+        // A slow reply to an older search must not replace a newer one.
+        if (request === latest.current) moveList(() => { setCombatants(items); setShownPage(p); setCombTotal(total); setCombLoading(false); setLoading(false) })
+      })
   }
 
-  useEffect(() => { loadCombatants(query, sort, page) }, [profileId, sort, page]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { loadCombatants(query, sort, page); return () => clearTimeout(searchTimer.current) }, [profileId, sort, page]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleQuery(v) {
     setQuery(v); setPage(0)
@@ -141,13 +151,13 @@ export default function PlayerProfile({ profileId, playerId, onBack, onViewComba
         ))}
       </div>
 
-      {(loading || combLoading) && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
+      {(loading || combLoading) && !combatants.length && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
       {!combLoading && combatants.length === 0 && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>No published combatants yet.</p>}
-      <div className="card-grid">
-      {!combLoading && combatants.map(c => {
+      <div ref={list} className="card-grid" aria-busy={combLoading}>
+      {combatants.map(c => {
         const isFav = profile?.favorite_combatant_id === c.id
         return (
-          <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 14px', background: isFav ? 'var(--color-background-info)' : 'var(--surface-card)', border: isFav ? '1px solid var(--color-border-info)' : '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
+          <div key={c.id} data-entry={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 14px', background: isFav ? 'var(--color-background-info)' : 'var(--surface-card)', border: isFav ? '1px solid var(--color-border-info)' : '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
             <button onClick={() => onViewCombatant(c)} style={{ flex: 1, textAlign: 'left', background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)' }}>{isFav ? '⭐ ' : ''}{c.name}</span>
