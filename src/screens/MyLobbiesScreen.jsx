@@ -40,7 +40,7 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
 
         return (
           <div key={isInvite ? `inv-${r.invitation.id}` : r.id} style={{ padding: '14px 16px', background: 'var(--surface-card)', border: borderStyle, borderRadius: 'var(--border-radius-lg)', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 8px', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: 2, color: 'var(--color-text-primary)' }}>{r.code}</span>
                 {isBracket(r) && <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Brackets</span>}
@@ -67,7 +67,7 @@ export default function MyLobbiesScreen({ lobbies, playerId, onBack, onEnter, on
                       <span style={{ color: isMe ? 'var(--color-text-info)' : 'var(--color-text-primary)' }}>
                         {p.name}{isMe ? ' (you)' : ''}{p.id === r.host ? ' · host' : ''}
                       </span>
-                      <span style={{ marginLeft: 'auto', fontSize: 'var(--text-xs)', color: ready ? 'var(--color-text-success)' : 'var(--color-text-tertiary)' }}>
+                      <span className="keep-whole" style={{ marginLeft: 'auto', fontSize: 'var(--text-xs)', color: ready ? 'var(--color-text-success)' : 'var(--color-text-tertiary)' }}>
                         {r.phase === 'lobby' ? 'waiting' : bracketPhase || r.phase === 'battle' || roomScreen(r.phase) === 'vote' ? 'in game' : ready ? 'ready ✓' : 'working…'}
                       </span>
                     </div>

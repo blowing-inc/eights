@@ -25,7 +25,7 @@ Start here, then add whatever the diff shows is affected.
 | Voting, matchup or results UI | `matchup.pw.js`, `results.pw.js`, `round-editor.pw.js`, affected smoke tests | Visual and accessibility `-g matchup`. `resilience.live.js` for saves or live updates |
 | Navigation, `App.jsx`, joining, unsaved work | `roomNavigation.test.js`, `navigation.pw.js`, `workshop.pw.js` | `results.pw.js` for leaving a finished game. `resilience.live.js` for rejoining |
 | Workshop, sign-in, registration | `identity.test.js`, `workshop.pw.js`, `navigation.pw.js` | `test:stack` for identity, ownership or session changes |
-| Shared CSS or components | Lint for JSX, full `test:visual` and `test:a11y` | `workshop.pw.js` and `game.live.js`, which keep their own screenshots |
+| Shared CSS or components | Lint for JSX, full `test:visual` and `test:a11y`, `long-text.pw.js` | `workshop.pw.js` and `game.live.js`, which keep their own screenshots |
 | Portraits in Eights | Portrait unit tests, `portraits.pw.js`, `draw-first.pw.js` | `test:portraits` for saving, ownership or the Edge Function |
 | Portrait editor build | `npm test -- portrait-editor`, `portrait-editor.pw.js` | `test:portraits` for messages or the file format |
 | `supabase.js`, sessions, room saves, host authority | Matching unit tests, `test:stack`, `resilience.live.js` | Full `test:playthrough` |

@@ -66,7 +66,16 @@ export function layoutIssues() {
   const range = document.createRange()
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement
-    if (!node.textContent.trim() || isBehind(parent) || parent.closest('button,input,textarea,select,a,[role=button],style,script') ||
+    if (!node.textContent.trim() || isBehind(parent)) continue
+    // Long words may break anywhere. A short one that breaks was squeezed by its neighbor.
+    if (parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
+      for (const { 0: word, index } of node.textContent.matchAll(/(?<!\S)[\p{L}\p{N}]{2,9}(?!\S)/gu)) {
+        range.setStart(node, index)
+        range.setEnd(node, index + word.length)
+        if (new Set(Array.from(range.getClientRects(), r => Math.round(r.top))).size > 1) issues.add('Broken word · ' + word)
+      }
+    }
+    if (parent.closest('button,input,textarea,select,a,[role=button],style,script') ||
         !parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
     range.selectNodeContents(node)
     // Clipped text is not drawn outside its box, or the box around it.
