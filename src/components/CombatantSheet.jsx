@@ -6,6 +6,7 @@ import LivePortrait from './LivePortrait.jsx'
 import { BioHistory, Disclosure, EditButton, HeadToHead, RecordStats } from './Detail.jsx'
 import { btn, inp, lbl, sectionTitle } from '../styles.js'
 import { getCombatant, updateGlobalCombatant, getLineageTree, getCombatantRoundHistory, getGroupsForCombatants } from '../supabase.js'
+import { joinNames } from '../gameLogic.js'
 import { buildStoryFromLineageTree } from '../lineage.js'
 
 // This sheet is part of startup and most combatants have no bracket record, so the record waits.
@@ -92,13 +93,6 @@ function InRoomView({ combatant: c, loading }) {
       {c.ownerName && <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 8 }}>by {c.ownerName}</p>}
     </div>
   )
-}
-
-function joinNames(names) {
-  if (!names || names.length === 0) return 'unknown'
-  if (names.length === 1) return names[0]
-  if (names.length === 2) return `${names[0]} and ${names[1]}`
-  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`
 }
 
 // ── Full global view (mirrors GlobalCombatantDetail content, sans Screen wrapper) ──
