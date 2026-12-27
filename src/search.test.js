@@ -29,8 +29,18 @@ describe('search patterns', () => {
 })
 
 describe('finding a username', () => {
-  const finds = data => {
-    const ilike = vi.fn().mockResolvedValue({ data, error: null })
+  // Answers like the API: the matches after the last id read, up to its own row cap.
+  const finds = (rows, cap = 1000) => {
+    const ilike = vi.fn(() => {
+      let after = null
+      const query = {
+        order: () => query,
+        limit: () => query,
+        gt: (_, id) => { after = id; return query },
+        then: (done, failed) => Promise.resolve({ data: rows.filter(row => after === null || row.id > after).slice(0, cap), error: null }).then(done, failed),
+      }
+      return query
+    })
     from.mockReturnValue({ select: () => ({ ilike }) })
     return ilike
   }
@@ -47,5 +57,25 @@ describe('finding a username', () => {
     const ilike = finds([])
     await expect(lookupUser('mr_t')).resolves.toBeNull()
     expect(ilike).toHaveBeenCalledWith('username', 'mr\\_t')
+  })
+
+  it('finds a name that the wildcard pushed to the second page', async () => {
+    const star = { id: 'c', username: '*' }
+    const ilike = finds([{ id: 'a', username: 'Ana' }, { id: 'b', username: 'Bo' }, star, { id: 'd', username: 'Dee' }], 2)
+    await expect(lookupUser('*')).resolves.toBe(star)
+    expect(ilike).toHaveBeenCalledTimes(2)
+  })
+
+  it('fails when the pages stop advancing, and never calls the name free', async () => {
+    const stuck = Promise.resolve({ data: [{ id: 'a', username: 'Ana' }], error: null })
+    const query = { order: () => query, limit: () => query, gt: () => query, then: (...next) => stuck.then(...next) }
+    from.mockReturnValue({ select: () => ({ ilike: () => query }) })
+    await expect(lookupUser('*')).rejects.toThrow('did not advance')
+  })
+
+  it('reads to the end before calling a name free', async () => {
+    const ilike = finds([{ id: 'a', username: 'Ana' }, { id: 'b', username: 'Bo' }, { id: 'c', username: 'Cy' }], 2)
+    await expect(lookupUser('*')).resolves.toBeNull()
+    expect(ilike).toHaveBeenCalledTimes(3)
   })
 })

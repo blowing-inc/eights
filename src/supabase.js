@@ -346,15 +346,24 @@ export function trackRoomPresence(roomId, userId, role, callbacks) {
 
 // ─── User accounts ───────────────────────────────────────────────────────────
 
+const USER_PAGE_SIZE = 1000
 
 // Returns { id, username, needs_reset } or null — does NOT return pin
 export async function lookupUser(username) {
-  const { data, error } = await supabase
-    .from('users').select('id, username, needs_reset')
-    .ilike('username', matching(username))
-  if (error) throw error
-  // A * in the username can still find other players.
-  return data.find(user => user.username.toLowerCase() === username.toLowerCase()) ?? null
+  // A * in the username still matches other players, and there can be more of them than one
+  // reply holds. Read every match in a fixed order until this exact name turns up.
+  for (let lastId = null; ;) {
+    let q = supabase.from('users').select('id, username, needs_reset')
+      .ilike('username', matching(username)).order('id', { ascending: true }).limit(USER_PAGE_SIZE)
+    if (lastId !== null) q = q.gt('id', lastId)
+    const { data, error } = await q
+    if (error) throw error
+    const found = data.find(user => user.username.toLowerCase() === username.toLowerCase())
+    if (found || !data.length) return found ?? null
+    // Without this a reply that ignores the cursor would be read forever.
+    if (data.at(-1).id === lastId) throw new Error('Username lookup did not advance')
+    lastId = data.at(-1).id
+  }
 }
 
 // Admin: assign a new PIN through the authenticated admin action.
