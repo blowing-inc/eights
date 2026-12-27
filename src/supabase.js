@@ -4,6 +4,7 @@ import { classicPlayerCareer, computeCombatantRivalries, computeCombatantStory }
 import { createClient } from '@supabase/supabase-js'
 import { markCatchUp } from './catchUp.js'
 import { createSessionFetch } from './sessionFetch.js'
+import { anyContaining, containing, matching } from './search.js'
 import { readRoomPages } from './roomPages.js'
 
 const sortByUpdatedDesc = rows => [...rows].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''))
@@ -345,14 +346,24 @@ export function trackRoomPresence(roomId, userId, role, callbacks) {
 
 // ─── User accounts ───────────────────────────────────────────────────────────
 
+const USER_PAGE_SIZE = 1000
 
 // Returns { id, username, needs_reset } or null — does NOT return pin
 export async function lookupUser(username) {
-  const { data, error } = await supabase
-    .from('users').select('id, username, needs_reset')
-    .ilike('username', username).maybeSingle()
-  if (error) throw error
-  return data ?? null
+  // A * in the username still matches other players, and there can be more of them than one
+  // reply holds. Read every match in a fixed order until this exact name turns up.
+  for (let lastId = null; ;) {
+    let q = supabase.from('users').select('id, username, needs_reset')
+      .ilike('username', matching(username)).order('id', { ascending: true }).limit(USER_PAGE_SIZE)
+    if (lastId !== null) q = q.gt('id', lastId)
+    const { data, error } = await q
+    if (error) throw error
+    const found = data.find(user => user.username.toLowerCase() === username.toLowerCase())
+    if (found || !data.length) return found ?? null
+    // Without this a reply that ignores the cursor would be read forever.
+    if (data.at(-1).id === lastId) throw new Error('Username lookup did not advance')
+    lastId = data.at(-1).id
+  }
 }
 
 // Admin: assign a new PIN through the authenticated admin action.
@@ -380,7 +391,7 @@ export async function searchUsers({ query = '', sort = 'username', ascending = t
     const to   = from + pageSize - 1
     let q = supabase.from('users')
       .select('id, username, favorite_combatant_name, created_at', { count: 'exact' })
-    if (query.trim()) q = q.ilike('username', `%${query.trim()}%`)
+    if (query.trim()) q = q.ilike('username', containing(query.trim()))
     const { data, error, count } = await q.order(sort, { ascending }).range(from, to)
     if (error) { console.error('searchUsers error', error); return { items: [], total: 0 } }
     return { items: data || [], total: count || 0 }
@@ -495,7 +506,7 @@ export async function getPlayerCombatants({ ownerId, query = '', sort = 'wins', 
     let q = supabase.from('combatants')
       .select('id, name, bio, wins, losses, reactions_heart, reactions_angry, reactions_cry', { count: 'exact' })
       .eq('owner_id', ownerId).eq('status', 'published')
-    if (query.trim()) q = q.ilike('name', `%${query.trim()}%`)
+    if (query.trim()) q = q.ilike('name', containing(query.trim()))
     const { data, error, count } = await q.order(sort, { ascending }).range(from, to)
     if (error) { console.error('getPlayerCombatants error', error); return { items: [], total: 0 } }
     return { items: data || [], total: count || 0 }
@@ -591,7 +602,7 @@ export async function searchCombatants(query, limit = 8) {
   try {
     const { data, error } = await supabase
       .from('combatants').select('id, name, bio, wins, losses, owner_name')
-      .ilike('name', `%${query}%`)
+      .ilike('name', containing(query))
       .eq('status', 'published')
       .order('wins', { ascending: false })
       .limit(limit)
@@ -854,7 +865,7 @@ export async function adminSearchAllCombatants(query = '') {
       .select('id, name, bio, wins, losses, reactions_heart, reactions_angry, reactions_cry, owner_id, owner_name, status')
       .order('updated_at', { ascending: false })
       .limit(50)
-    if (query.trim()) q = q.ilike('name', `%${query.trim()}%`)
+    if (query.trim()) q = q.ilike('name', containing(query.trim()))
     const { data, error } = await q
     if (error) { console.error('adminSearchAllCombatants error', error); return [] }
     return data || []
@@ -984,7 +995,7 @@ export async function searchCast(query, { sort = 'wins', ascending = false, page
     const to   = from + pageSize - 1
     let q = supabase.from('combatants').select('*', { count: 'exact' })
       .eq('status', 'published')
-      .or(`name.ilike.%${query}%,bio.ilike.%${query}%,owner_name.ilike.%${query}%`)
+      .or(anyContaining(['name', 'bio', 'owner_name'], query))
     if (baseOnly) q = q.is('lineage', null)
     if (tag)      q = q.contains('tags', [tag])
     const { data, error, count } = await q.order(sort, { ascending }).range(from, to)
@@ -1683,7 +1694,7 @@ export async function listPublishedArenas({ query = '', tag = null, pool = null,
       .eq('status', 'published')
     if (tag)          q = q.contains('tags', [tag])
     if (pool && pool !== 'weighted-liked') q = q.contains('pools', [pool])
-    if (query.trim()) q = q.or(`name.ilike.%${query.trim()}%,bio.ilike.%${query.trim()}%`)
+    if (query.trim()) q = q.or(anyContaining(['name', 'bio'], query.trim()))
     q = q
       .order('last_played_at', { ascending: false, nullsFirst: false })
       .order('created_at',     { ascending: false })
