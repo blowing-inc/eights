@@ -1,17 +1,21 @@
 import { useState } from 'react'
 import './Portrait.css'
 
+// Tracks portrait URLs already decoded in this tab so remounting across screens
+// (such as VoteScreen -> BattleScreen) shows them immediately without re-rendering.
+const loadedUrls = new Set()
+
 // One square portrait. The box keeps its size with no image, a slow image or a
 // failed one, and the previous image stays until the next has loaded.
 // image is { src, label?, otherSrc? } as returned by usePortrait.
 // size is in pixels, or '100%' to fill a box sized by the stylesheet.
 export default function Portrait({ name, image, size = 88, alt = '' }) {
   const [showsOther, setShowsOther] = useState(false)
-  const [shown, setShown] = useState(null)
-  const [failed, setFailed] = useState(null)
   const canSwitch = Boolean(image?.otherSrc)
   const src = canSwitch && showsOther ? image.otherSrc : image?.src
   const label = canSwitch && showsOther ? 'Now' : image?.label
+  const [shown, setShown] = useState(() => (src && loadedUrls.has(src) ? src : null))
+  const [failed, setFailed] = useState(null)
 
   // The next image loads above the current one, then becomes the current one.
   const layers = src ? [...new Set([shown, src])].filter(layer => layer && layer !== failed) : []
@@ -23,7 +27,7 @@ export default function Portrait({ name, image, size = 88, alt = '' }) {
     </svg>
     {layers.map(layer => <img key={layer} src={layer} alt={layer === src ? alt : ''} width={size} height={size}
       loading="lazy" decoding="async" data-loaded={layer === shown}
-      onLoad={() => setShown(layer)} onError={() => setFailed(layer)} />)}
+      onLoad={() => { loadedUrls.add(layer); setShown(layer) }} onError={() => { loadedUrls.delete(layer); setFailed(layer) }} />)}
     {canSwitch ? <button type="button" className="portrait-time"
       aria-label={label + '. Show ' + name + (showsOther ? ' as they looked then' : ' as they look now')}
       onClick={event => { event.stopPropagation(); setShowsOther(!showsOther) }}><span>{label} ⇄</span></button>
