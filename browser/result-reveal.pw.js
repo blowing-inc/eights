@@ -238,6 +238,8 @@ test.describe('on Full', () => {
     await expect(button(page, /^Vote for/)).toHaveCount(3)
     await table.live(page)
     await expect(page.locator('.matchup')).toHaveAttribute('data-motion', 'full')
+    await settled(page) // the new round comes up by itself, in page-motion.pw.js
+    await forget(page)
     land(table, 'winner', 6)
     await settled(page)
     expect(await moved(page)).toHaveLength(3)
@@ -264,6 +266,56 @@ test.describe('on Full', () => {
     await page.getByRole('radio', { name: 'Off' }).click({ force: true })
     await expect.poll(running).toBe(0)
     expect(await stuck()).toBe(0)
+  })
+
+  test('the winner stays closed until travel finishes, and interrupting snaps it open without unfolding', async ({ page }) => {
+    const table = await sit(page)
+    await page.evaluate(() => {
+      window.hold = true
+      window.unfolded = []
+      new MutationObserver(changes => changes.forEach(({ target }) => {
+        if (target.dataset?.combatant && target.hasAttribute('data-moving')) window.unfolded.push(target.dataset.combatant)
+      })).observe(document.body, { subtree: true, attributeFilter: ['data-moving'] })
+    })
+    land(table)
+    await expect(outcome(page)).toContainText('Moss wins')
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))))
+    await expect(card(page, 'Moss')).toHaveAttribute('data-open', 'false')
+    await expect(page.locator('[data-moving]')).toHaveCount(0)
+    expect(await card(page, 'Moss').evaluate(el => el.getAnimations().length > 0 && el.getAnimations().every(a => a.playState === 'paused'))).toBe(true)
+    expect(await page.evaluate(() => window.unfolded)).toEqual([])
+    await page.evaluate(() => { window.hold = false; document.getAnimations().forEach(a => a.play()) })
+    await settled(page)
+    await expect(card(page, 'Moss')).toHaveAttribute('data-open', 'true')
+    expect(await page.evaluate(() => window.unfolded)).toEqual(['f0'])
+    table.update((round, room) => { delete round.winner; delete round.resolvedAt; room.phase = 'vote' })
+    await expect(button(page, /^Vote for/)).toHaveCount(3)
+    await page.evaluate(() => { window.hold = true; window.unfolded = [] })
+    land(table, 'winner', 6)
+    await expect(outcome(page)).toContainText('Moss wins')
+    await expect(card(page, 'Moss')).toHaveAttribute('data-open', 'false')
+    await page.locator('.coverflow-names button', { hasText: 'Nova' }).click()
+    await expect(card(page, 'Nova')).toHaveAttribute('data-open', 'true')
+    await expect(card(page, 'Moss')).toHaveAttribute('data-open', 'true')
+    await expect(page.locator('[data-moving]')).toHaveCount(0)
+    expect(await page.evaluate(() => window.unfolded)).toEqual([])
+  })
+
+  test('undoing back to an earlier decided round clears the removed winner from the status region', async ({ page }) => {
+    const { rounds: [first] } = buildRoom({ count: 3 })
+    const round1 = { ...first, id: 'r1', number: 1, winner: first.combatants[1], resolvedAt: 1 }
+    const round2 = { id: 'r2', number: 2, createdAt: 2, combatants: first.combatants, picks: {}, arena: null }
+    const table = await sit(page, { rounds: [round1, round2], currentRound: 2 })
+    land(table, 'winner', 5)
+    await expect(outcome(page)).toContainText('Moss wins')
+    const status = page.locator('p.sr-only[role=status]')
+    await expect(status).toHaveText('Moss wins')
+    table.update(round => { round.chat = [{ playerName: 'Sage', text: 'Close one.' }] })
+    await expect(page.locator('.round-sidebar')).toContainText('Close one.')
+    await expect(status).toHaveText('Moss wins')
+    table.update((_, room) => { room.rounds = [round1]; room.currentRound = 1; room.phase = 'battle' })
+    await expect(outcome(page)).toContainText('Nova wins')
+    await expect(status).toHaveText('')
   })
 
   test('closing the new form while it arrives leaves everything in place', async ({ page }) => {
@@ -375,9 +427,10 @@ test.describe('on Full', () => {
     await table.update({ ...buildBracket({ decided: 5, live: true, as: 'p1' }), _revision: 50 }) // an undo opens the same round
     await expect(page.locator('.matchup-vote')).toHaveCount(2)
     await expect(said).toHaveText('')
-    await forget(page)
     await table.update(buildBracket({ decided: 14, live: true, as: 'p1' }))
     await expect(page.getByRole('heading', { name: /15 of 15/ })).toBeVisible()
+    await settled(page)
+    await forget(page)
     await table.update(buildBracket({ decided: 15, as: 'p1', phase: 'review', championship: { champions: [], runnerUp: null, awards: [] } }))
     await expect(page.getByRole('region', { name: 'Champion', exact: true })).toBeVisible()
     await settled(page)

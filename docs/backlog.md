@@ -582,8 +582,8 @@ A league gives friends a competitive history across seasons. Players can join, s
 
 For [#33](https://github.com/blowing-inc/eights/issues/33), make the records useful while the league is active. Start with a question friends might ask at the table. Who finally beat the combatant everyone was trying to trap?
 
-- Candidate records include debut and return seasons, appearances, career round wins, longest winning streak, traps survived and head-to-head results. Link memorable runs to the rounds in The Chronicles. A draw can break a streak without anyone defeating the combatant.
-- Keep the current streak distinct from a career best. Before combining records across evolutions, decide which totals belong to a form and which span its lineage. Count each appearance once within a total.
+- The combatant page already tells the debut, best run and how it ended, for one form at a time (`computeCombatantStory`). Candidate records for a league include debut and return seasons, appearances, career round wins and traps survived.
+- Before combining records across evolutions, decide which totals belong to a form and which span its lineage. Count each appearance once within a total.
 - **Captain** is a possible house rule. Each player can bring back one favorite as Captain for the season. The group decides whether a good run earns another season. If shown, use only a subtle gold border or lettering on the name. No ceremony, eligibility checks, automatic renewal or restrictions on other returning picks.
 - **Tenure** is what friends jokingly call a combatant they collectively consider a lock. Leave it entirely to the table. No title, threshold, ballot or gameplay advantage.
 
