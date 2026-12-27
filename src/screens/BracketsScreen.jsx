@@ -30,5 +30,7 @@ export default function BracketsScreen({ room, playerId, setRoom, spectating, on
     }
   }
 
+  // The effect above is leaving. A canceled lobby has no bracket for the ended screen to show.
+  if (room.cancelledAt) return null
   return <BracketsRoom {...table} view={view} act={send} api={api} playerId={playerId} onHome={onHome} />
 }

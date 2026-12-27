@@ -165,7 +165,7 @@ Blind voting shows only how many players have picked until all human players hav
 
 ### Arenas
 
-When a game uses arenas, each round snapshots its arena (name, description, and optional house rules) below the matchup. Editing an arena later does not rewrite past rounds. Players can like or dislike an arena after playing in it. If **Arena evolution** is enabled, the host can evolve the current arena after a round resolves; previous rounds keep the form that was played and future rounds use the new form.
+When a game uses arenas, each round snapshots its arena (name, description, and optional house rules) below the matchup. Editing an arena later does not rewrite past rounds. Players can like or dislike an arena after playing in it. If **Arena evolution** is enabled, the host can evolve the current arena after a round resolves; previous rounds keep the form that was played and future rounds use the new form. In a playlist, the new form takes only that arena's place, so the other arenas still get their turn.
 
 ### Draws and merges
 
@@ -231,6 +231,8 @@ After the final, read the whole bracket back. Run any award votes you like, then
 **End early** keeps the story without a champion. The host can open it from The Chronicles, choose **Return to the table** and reopen it. **Next Game** starts a new bracket with the same settings.
 
 ### Careers
+
+Open any combatant in The Cast for its **Story**: its debut, its longest run of wins and who ended it. Tap a line to see the round. Classic and published brackets both count.
 
 A combatant's page and a player's profile show overall, Classic and Brackets results side by side, with the stage reached in every bracket. Earlier forms of a champion are marked **Part of the champion's lineage**.
 
