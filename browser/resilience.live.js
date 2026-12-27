@@ -263,21 +263,23 @@ test('everyone joins, drafts, locks, chats and reacts at the same moment', async
   // Holds everyone's save until all of them are on the way, so all but one are refused.
   async function together(group, act) {
     const release = Promise.withResolvers()
-    const replies = group.map(page => page.waitForResponse(save))
+    let requests
     try {
-      await Promise.all(group.map(async page => {
+      requests = await Promise.all(group.map(async page => {
         await page.route(save, async route => {
           await release.promise
           await route.continue()
         }, { times: 1 })
         const sent = page.waitForRequest(save)
         await act(page)
-        await sent
+        return sent
       }))
     } finally {
       release.resolve()
     }
-    expect((await Promise.all(replies)).filter(reply => reply.ok())).toHaveLength(1)
+    // Ask each held request for its own reply. A page can still be receiving the reply to an earlier save.
+    const replies = await Promise.all(requests.map(request => request.response()))
+    expect(replies.filter(reply => reply.ok())).toHaveLength(1)
   }
   const id = page => table.actor(page).id
   const names = page => ['Newt', 'Lynx', 'Crow'].map(animal => table.actor(page).name + ' ' + animal)
