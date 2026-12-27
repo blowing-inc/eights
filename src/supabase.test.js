@@ -5,7 +5,7 @@ vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({ rpc, from, functions: { invoke } }),
 }))
 
-import { adminExportData, getCombatantGroupIds, sset } from './supabase.js'
+import { adminExportData, getCombatantGroupIds, getCombatantRecord, getCombatantRoundHistory, sset } from './supabase.js'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -46,6 +46,31 @@ describe('combatant groups', () => {
     await expect(getCombatantGroupIds('moss')).resolves.toBeNull()
     reads(Promise.reject(new Error('offline')))
     await expect(getCombatantGroupIds('moss')).resolves.toBeNull()
+  })
+})
+
+describe('combatant record', () => {
+  const reads = result => {
+    const query = { select: () => query, order: () => query, limit: async () => result }
+    from.mockReturnValue(query)
+  }
+
+  it('reads the rooms once for head-to-head and the story', async () => {
+    const [a, b] = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]
+    reads({ data: [{ data: { code: 'X', rounds: [{ number: 1, combatants: [a, b], winner: a }] } }], error: null })
+    const { rivalries, story } = await getCombatantRecord('a')
+    expect(rivalries).toEqual([{ opponentName: 'B', wins: 1, losses: 0, draws: 0 }])
+    expect(story.debut.opponents).toEqual(['B'])
+    expect(from).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells a failed read from an empty history', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    reads({ data: [], error: null })
+    await expect(getCombatantRecord('a')).resolves.toEqual({ rivalries: [], story: null })
+    reads({ data: null, error: new Error('offline') })
+    await expect(getCombatantRecord('a')).resolves.toBeNull()
+    await expect(getCombatantRoundHistory('a')).resolves.toEqual([])
   })
 })
 

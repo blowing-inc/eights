@@ -306,6 +306,16 @@ Achievement Superlatives
   card — visible on the combatant detail page only. Specific superlatives
   defined once the stat system has enough data to draw from.
 
+Story
+  A combatant's career in a few lines on its detail page: its debut, its best
+  run, how that run ended and any current run. Worked out from round records on
+  each visit. Never stored.
+
+    Debut — the first round with a result.
+    Run   — two or more round wins in a row, across Classic and Brackets games.
+            A shared win counts. A draw or a loss ends it. A run belongs to one
+            form and does not carry on through its evolutions.
+
 ---
 
 ## Tags

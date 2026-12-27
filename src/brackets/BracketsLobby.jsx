@@ -110,7 +110,7 @@ export default function BracketsLobby({ view, act, api, playerId, presentIds, is
     <section className="bk-stack lobby-players" aria-label="Players">
       <h3>Players ({view.players.length})</h3>
       <ConnectionStatus players={view.players} presentIds={presentIds} isHost={isHost} roomCode={view.code} />
-      <ul className="bk-people">{view.players.map(p => <li key={p.id}>
+      <ul className="bk-people">{view.players.map(p => <li key={p.id} data-seat={p.id}>
         <AvatarWithHover player={p} onViewProfile={p.isBot ? null : onViewPlayer} />
         <span className="bk-person">{p.name}</span>
         {p.isBot && <Pill>bot</Pill>}
