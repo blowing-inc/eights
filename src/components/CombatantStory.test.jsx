@@ -36,6 +36,13 @@ describe('CombatantStory', () => {
     expect(html).toContain('Still going')
     expect(html.match(/<button/g)).toHaveLength(2)
   })
+  it('leaves out a date it does not have', () => {
+    const undated = { ...run(null), last: moment(4, { at: null }) }
+    const html = render({ debut: moment(1, { at: null }), best: undated, current: null })
+    expect(html).toContain('<small>MOON round 1</small>')
+    expect(html).toContain('<small>Mar 1, 2026 · from MOON round 1</small>')
+    expect(html).not.toContain('Invalid Date')
+  })
   it('adds a current run apart from the best', () => {
     const html = render({ debut: moment(1), best: run(moment(5, { result: 'loss', winners: ['Moss'] })), current: { ...run(null), length: 2 } })
     expect(html).toContain('Won 3 in a row')

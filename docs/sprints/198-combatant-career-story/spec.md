@@ -16,7 +16,8 @@ Spec for [#198](https://github.com/blowing-inc/eights/issues/198). The issue hol
 
 **Order**
 - Rounds in one game stay in round order. A bracket round repaired after a correction gets a new resolve time, which must not move it after the rounds that followed.
-- Across games, order by when rounds were resolved, so two games played side by side interleave. A round with no resolve time uses its start time, then the game's.
+- Across games, order by when rounds were resolved, so two games played side by side interleave. A round with no resolve time uses its start time, then the game's. A round with no time at all stays in its place within its game and moves no other round.
+- The date shown is the round's own, or its game's. The order uses a separate key, so a round never shows another round's date. A round with no date shows none.
 - Use the server's time. Older rounds without one use the time from the player's device.
 
 **How a run ended**

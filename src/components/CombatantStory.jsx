@@ -24,8 +24,9 @@ const place = ({ room, round }) => `${room.code || room.id} round ${round.number
 
 // A run opens where it began. Its end has a row of its own.
 function runRow(label, { length, first, last }) {
-  const [from, to] = [day(first.at), day(last.at)]
-  return { label, line: `Won ${length} in a row`, moment: first, detail: [from === to ? from : from + ' to ' + to, 'from ' + place(first)] }
+  // Either end can lack a date, and both can fall on one day.
+  const days = [...new Set([day(first.at), day(last.at)])].filter(Boolean)
+  return { label, line: `Won ${length} in a row`, moment: first, detail: [days.join(' to '), 'from ' + place(first)] }
 }
 
 // The first round, the best run and how it ended, and any run still being built.

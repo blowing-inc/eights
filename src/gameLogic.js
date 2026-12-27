@@ -1207,24 +1207,33 @@ export function computeCombatantRivalries(rooms, combatantId) {
 }
 
 // One form's scored rounds in the order they happened.
+//   at     when the round itself was resolved, for display. Falls back to its game's date, else null.
+//   order  the sort key. Never shown, because it can borrow another round's time.
 function careerRounds(rooms, combatantId) {
   const career = []
   for (const room of (rooms || []).filter(countsTowardCareer)) {
+    const resolved = (room.rounds || []).filter(round => round?.winner || round?.draw || round?.merge)
+    // Prefer the server's time. resolvedAt comes from a player's device.
+    const times = resolved.map(round => round.serverResolvedAt ?? round.resolvedAt ?? round.createdAt ?? null)
+    // A bracket round repaired after a correction takes a new time. It still came before the rounds
+    // that followed, so no round sorts after a later round of its game. A missing time moves nothing.
+    const orders = []
     let next = Infinity
-    const played = []
-    for (const round of [...(room.rounds || [])].reverse()) {
-      if (!round?.winner && !round?.draw && !round?.merge) continue
-      // A bracket round repaired after a correction takes a new time. It still came before the rounds that followed.
-      // Prefer the server's time. resolvedAt comes from a player's device.
-      next = Math.min(next, round.serverResolvedAt ?? round.resolvedAt ?? round.createdAt ?? room.createdAt ?? 0)
-      if (!round.combatants?.some(c => c.id === combatantId)) continue
-      const result = roundResultFor(round, combatantId)
-      if (!result) continue
-      played.unshift({ room, round, result, at: next })
+    for (let i = resolved.length - 1; i >= 0; i--) {
+      if (times[i] !== null) next = Math.min(next, times[i])
+      orders[i] = next
     }
-    career.push(...played)
+    // An undated round with no dated round after it stays with the round before it.
+    for (let i = 0; i < resolved.length; i++) {
+      if (orders[i] === Infinity) orders[i] = orders[i - 1] ?? room.createdAt ?? 0
+    }
+    resolved.forEach((round, i) => {
+      if (!round.combatants?.some(c => c.id === combatantId)) return
+      const result = roundResultFor(round, combatantId)
+      if (result) career.push({ room, round, result, at: times[i] ?? room.createdAt ?? null, order: orders[i] })
+    })
   }
-  return career.sort((a, b) => a.at - b.at)
+  return career.sort((a, b) => a.order - b.order)
 }
 
 /**
@@ -1232,7 +1241,8 @@ function careerRounds(rooms, combatantId) {
  * Returns null when it has no scored rounds.
  *
  * A moment is { room, round, result, at, opponents, winners, tied }, with names from the
- * round's own snapshot. winners is empty when nobody won.
+ * round's own snapshot. winners is empty when nobody won. at is the round's own time, or its
+ * game's, or null. It is for display only, since rounds are not always ordered by it.
  *   debut    the first scored round
  *   best     { length, first, last, end } or null below two wins. The earlier run wins a tie.
  *            end is the round that broke it, or null while it is still going.
@@ -1255,7 +1265,7 @@ export function computeCombatantStory(rooms, combatantId) {
     }
   }
 
-  function moment({ round, ...entry }) {
+  function moment({ round, order: _order, ...entry }) {
     const others = [...new Map(round.combatants.map(c => [c.id, c])).values()].filter(c => c.id !== combatantId)
     const named = result => others.filter(c => roundResultFor(round, c.id) === result).map(c => c.name)
     return { ...entry, round, opponents: others.map(c => c.name), winners: named('win'), tied: named('draw') }

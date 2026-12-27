@@ -2786,7 +2786,8 @@ describe('computeCombatantStory', () => {
   it('keeps a repaired round before the rounds that followed it', () => {
     const cup = { ...game('CUP', fight(1, 90, 'a'), fight(2, 20, 'a'), fight(3, 30, 'b')), mode: 'brackets', phase: 'ended', endedReason: 'published' }
     const { debut, best } = story(cup, game('X', fight(1, 40, 'a')))
-    expect(debut).toMatchObject({ at: 20 })
+    // Each round still shows its own time.
+    expect([debut, best.last].map(m => m.at)).toEqual([90, 20])
     expect([debut, best.first, best.last, best.end].map(where)).toEqual(['CUP1', 'CUP1', 'CUP2', 'CUP3'])
   })
 
@@ -2800,7 +2801,23 @@ describe('computeCombatantStory', () => {
     const untimed = { ...game('X', fight(1, undefined, 'a')), createdAt: 5 }
     const started = game('Y', { ...fight(1, undefined, 'a'), createdAt: 3 })
     expect(where(story(untimed, started).debut)).toBe('Y1')
-    expect(story({ code: 'Z', rounds: [fight(1, undefined, 'a')] }).debut.at).toBe(0)
+    expect(story(untimed).debut.at).toBe(5)
+    expect(story({ code: 'Z', rounds: [fight(1, undefined, 'a')] }).debut.at).toBeNull()
+  })
+
+  it('keeps a known date when a later round of the game has none', () => {
+    const legacy = { code: 'OLD', rounds: [fight(1, 50, 'a'), fight(2, undefined, 'a'), fight(3, undefined, 'b')] }
+    const { debut, best } = story(game('X', fight(1, 10, 'b')), legacy)
+    expect([where(debut), where(best.first), where(best.last), where(best.end)]).toEqual(['X1', 'OLD1', 'OLD2', 'OLD3'])
+    expect([best.first.at, best.last.at, best.end.at]).toEqual([50, null, null])
+    expect(best.first).not.toHaveProperty('order')
+  })
+
+  it('places an undated round before the dated rounds that followed it', () => {
+    const mixed = { code: 'MIX', createdAt: 1, rounds: [fight(1, undefined, 'a'), fight(2, 30, 'a')] }
+    const { best } = story(mixed, game('X', fight(1, 20, 'b')), game('Y', fight(1, 40, 'a')))
+    expect([best.first, best.last].map(where)).toEqual(['MIX1', 'Y1'])
+    expect(best.first.at).toBe(1)
   })
 
   it('ignores dev games and unpublished brackets', () => {
