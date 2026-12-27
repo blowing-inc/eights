@@ -277,6 +277,7 @@ button.matchup-change:hover { border-color: currentColor; }
 .matchup-card[data-moving] [data-moves] {
   transform: translate(calc(var(--left) * var(--x)), calc(var(--left) * var(--y))) scale(calc(1 - var(--left) * (1 - var(--scale))));
   transform-origin: 0 0;
+  will-change: transform;
 }
 .matchup-card[data-moving] .matchup-bio { clip-path: inset(0 0 calc(var(--left) * var(--cut))); }
 /* This text and picture have no place on the closed card, so they appear once there is room. */
@@ -312,10 +313,11 @@ button.matchup-change:hover { border-color: currentColor; }
   transform: var(--place);
 }
 .matchup[data-motion=full]:not([data-dragging]) .matchup-card { transition: transform .5s cubic-bezier(.25, 0, .1, 1); }
-.matchup[data-motion=full] :is(.matchup-card::before, .matchup-name) { transition: background-color .5s, color .5s; }
+.matchup[data-coverflow][data-motion=full] .matchup-card { will-change: transform; backface-visibility: hidden; }
 .matchup[data-dragging] { cursor: grabbing; user-select: none; }
 .matchup[data-coverflow] .matchup-card[data-open=false] { grid-template-rows: auto auto; }
 .matchup[data-coverflow] .matchup-card::before { box-shadow: var(--shadow-front); }
+.matchup[data-coverflow] .matchup-card[data-aside]::before { box-shadow: var(--shadow-aside); }
 .matchup-card[data-aside]:not([data-result])::before { background: var(--surface-back); }
 .matchup-card[data-aside] .matchup-name { color: var(--color-text-secondary); }
 /* A card at the side is one target: it comes forward. */
