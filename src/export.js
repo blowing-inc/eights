@@ -395,14 +395,17 @@ export function formatSeriesAsText(rooms) {
     lines.push('COMBATANT LINEAGE')
     lines.push(`${'─'.repeat(60)}`)
 
+    const children = {}
+    for (const { fromId, toId } of changes) (children[fromId] ||= []).push(toId)
+
     rootIds.forEach(rootId => {
-      // The chain follows a merger from any parent. A story keeps only its own forms, so a
-      // merger carried on by another parent is left out, along with all that came of it.
-      // The games are in order, so one pass finds every form.
-      const own = new Set([rootId])
-      for (const { fromId, toId } of changes) if (own.has(fromId)) own.add(toId)
-      const story = buildChainEvolutionStory(rooms, rootId).filter(node => own.has(node.combatantId))
-      if (story.length < 2) return
+      // The chain names every form and the moment that made it. It follows a merger from
+      // any parent and lists forms in the order they appeared, so the tree comes from
+      // `changes`: each form sits under the one it came from, and a merged form only
+      // under its primary parent.
+      const chain = buildChainEvolutionStory(rooms, rootId)
+      if (!chain.length) return
+      const told = new Map(chain.map(node => [node.combatantId, node]))
 
       // Find the owner name from the roster of the first game
       const ownerName = (() => {
@@ -415,24 +418,22 @@ export function formatSeriesAsText(rooms) {
       })()
 
       lines.push('')
-      lines.push(`  ${story[0].name}  (by ${ownerName})`)
+      lines.push(`  ${chain[0].name}  (by ${ownerName})`)
 
-      story.forEach((node, i) => {
-        const indent = '    ' + '  '.repeat(i)
-        if (i === 0) {
-          lines.push(`${indent}Gen 0: ${node.name}`)
-        } else {
-          const bf = node.bornFrom
-          if (bf) {
-            const gameLabel = (() => {
-              const room = rooms.find(r => r.code === bf.gameCode)
-              return room ? `Game ${room.seriesIndex || '?'}` : bf.gameCode
-            })()
-            lines.push(`${indent.slice(2)}    ${origin(bf, gameLabel)}`)
-          }
-          lines.push(`${indent}Gen ${i}: ${node.name}`)
+      function tell(id, depth) {
+        const node = told.get(id)
+        if (!node) return
+        told.delete(id) // each form is told once
+        const indent = '    ' + '  '.repeat(depth)
+        const bf = depth > 0 && node.bornFrom
+        if (bf) {
+          const room = rooms.find(r => r.code === bf.gameCode)
+          lines.push(`${indent}  ${origin(bf, room ? `Game ${room.seriesIndex || '?'}` : bf.gameCode)}`)
         }
-      })
+        lines.push(`${indent}Gen ${depth}: ${node.name}`)
+        for (const child of children[id] || []) tell(child, depth + 1)
+      }
+      tell(rootId, 0)
     })
 
     lines.push('')

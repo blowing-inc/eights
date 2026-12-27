@@ -101,6 +101,25 @@ describe('Classic draws and mergers as text', () => {
     expect(lineage.match(/Gen \d: The Sun/g)).toHaveLength(1)
   })
 
+  it('puts each form under the form it came from when the primary parent returns', () => {
+    const won = (id, number, winner, loser, to) => ({ id, number, combatants: [winner, loser], winner,
+      evolution: { fromId: winner.id, fromName: winner.name, toId: to.id, toName: to.name } })
+    const form = card('mothlamp', 'Mothlamp', 'ana', 'Ana')
+    const second = game('TWO', 2, [won('r3', 1, moth, toast, card('moth2', 'Moth II', 'ana', 'Ana')), won('r4', 2, form, kraken, card('sun', 'The Sun', 'ana', 'Ana'))])
+    const lineage = formatSeriesAsText([game('ONE', 1, [{ ...merged, number: 1 }], { ana: [moth], bo: [lamp] }), second]).split('COMBATANT LINEAGE')[1]
+    expect(lineage).toContain([
+      '  Moth  (by Ana)',
+      '    Gen 0: Moth',
+      '        ⚡ Lamp and Moth merged in Game 1 R1 →',
+      '      Gen 1: Mothlamp',
+      '          ⚡ Beat Kraken in Game 2 R2 →',
+      '        Gen 2: The Sun',
+      '        ⚡ Beat Toast in Game 2 R1 →',
+      '      Gen 1: Moth II',
+    ].join('\n'))
+    expect(lineage.match(/Gen \d: /g)).toHaveLength(4)
+  })
+
   it('says who merged into a form, and counts its draws', () => {
     const form = { id: 'mothlamp', name: 'Mothlamp', owner_name: 'Ana', wins: 1, losses: 0, draws: 2,
       lineage: { generation: 1, bornFrom: { type: 'merge', parentNames: ['Lamp', 'Moth'], opponentName: null, gameCode: 'ONE', roundNumber: 2 } } }
