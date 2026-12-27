@@ -9,7 +9,7 @@ import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import TagInput from '../components/TagInput.jsx'
 import { btn, inp, sectionTitle } from '../styles.js'
 import { sset, updateRoom, leaveLobby, subscribeToRoom, trackRoomPresence, searchUsers, createRoomInvitation, deleteRoomInvitation, getRoomInvitations, getSeason } from '../supabase.js'
-import { normalizeRoomSettings, resolveTone, kickPlayerFromRoom } from '../gameLogic.js'
+import { MIN_PLAYERS, normalizeRoomSettings, resolveTone, kickPlayerFromRoom, startDraft } from '../gameLogic.js'
 
 function ToneSection({ isHost, toneEnabled, toneTags, tonePremise, seasonTone, onToggle, onTagsChange, onPremiseChange }) {
   if (!isHost) {
@@ -231,8 +231,9 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
       : null
     const gameWithTone = { settings: { ...room.settings, tone: gameTone } }
     const resolved = resolveTone(gameWithTone, season)
-    // Someone may be joining as the host starts. They get a seat in the draft too.
-    const updated = await updateRoom(room.id, r => r.phase === 'lobby' ? { ...r, phase: 'draft', tone: resolved } : null)
+    // Someone may be joining as the host starts, and they get a seat in the draft too.
+    // Someone may also be leaving, so each attempt checks that enough players remain.
+    const updated = await updateRoom(room.id, r => startDraft(r, resolved))
     if (!updated) return
     setRoom(updated); onStart()
   }
@@ -457,7 +458,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
               </div>
             </div>
           ) : (
-            <button style={btn('primary')} onClick={handleStartClick} disabled={room.players.length < 2}>Start game</button>
+            <button style={btn('primary')} onClick={handleStartClick} disabled={room.players.length < MIN_PLAYERS}>Start game</button>
           )}
 
           {!confirmCancel
@@ -469,7 +470,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
         </>
       ) : (
         <>
-          {isAssistant ? <button style={btn('primary')} onClick={startGame} disabled={room.players.length < 2 || leaveState === 'saving'}>Start game</button>
+          {isAssistant ? <button style={btn('primary')} onClick={startGame} disabled={room.players.length < MIN_PLAYERS || leaveState === 'saving'}>Start game</button>
             : <p style={{ textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: 14 }}>Waiting for host to start…</p>}
           {leaveState === 'error' && <p role="alert">Couldn’t leave the room. Check your connection and try again.</p>}
           <button style={{ ...btn('ghost'), width: '100%', marginTop: 10 }} disabled={leaveState === 'saving'} onClick={handleLeave}>
