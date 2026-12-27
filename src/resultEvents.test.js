@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isUndecided, newResult, resultKey, tableChange } from './resultEvents.js'
+import { currentResultKey, isUndecided, newResult, resultKey, tableChange } from './resultEvents.js'
 
 const a = { id: 'a' }, b = { id: 'b' }
 const deal = (extra = {}) => ({ id: 'r1', number: 1, combatants: [a, b], ...extra })
@@ -114,5 +114,44 @@ describe('tableChange', () => {
     expect(tableChange(bracket({ phase: 'opening' }), bracket({ phase: 'play' }))).toEqual({ kind: 'step', isNewRound: false })
     const decided = { status: 'resolved', winner: a }
     expect(tableChange(bracket({ phase: 'play' }, decided), bracket({ phase: 'play' }, { ...decided, status: 'affected' }))).toEqual({ kind: 'undo' })
+  })
+})
+
+describe('currentResultKey', () => {
+  it('returns null when nothing is decided on the table', () => {
+    expect(currentResultKey(null)).toBeNull()
+    expect(currentResultKey(live)).toBeNull()
+    expect(currentResultKey(room(null))).toBeNull()
+    expect(currentResultKey(room(deal({ winner: a, status: 'affected' }), { mode: 'brackets' }))).toBeNull()
+  })
+  it('stays stable across unrelated updates and changed resolvedAt', () => {
+    const key = currentResultKey(won)
+    expect(key).not.toBeNull()
+    expect(currentResultKey(room(deal({ winner: a, resolvedAt: 9, chat: ['hi'], playerReactions: { p: { a: 'heart' } } })))).toBe(key)
+  })
+  it('changes on undo, room change, replacement, draw shape, merge, evolution, or revote', () => {
+    const key = currentResultKey(won)
+    const round1 = deal({ winner: b, resolvedAt: 1 })
+    const round2 = deal({ id: 'r2', number: 2, winner: a, resolvedAt: 5 })
+    const twoRounds = { id: 'R', phase: 'battle', currentRound: 2, rounds: [round1, round2] }
+    const undoneToRound1 = { id: 'R', phase: 'battle', currentRound: 1, rounds: [round1] }
+    expect(currentResultKey(undoneToRound1)).not.toBe(currentResultKey(twoRounds))
+    expect(currentResultKey(room(deal({ winner: a }), { id: 'R2' }))).not.toBe(key)
+    expect(currentResultKey(room(deal({ winner: b })))).not.toBe(key)
+    expect(currentResultKey(room(deal({ winner: { id: 'a', name: 'Renamed' } })))).not.toBe(key)
+    const drawAll = currentResultKey(room(deal({ draw: true })))
+    const drawPartial = currentResultKey(room(deal({ draw: { combatantIds: ['a'] } })))
+    const drawAdvance = currentResultKey(room(deal({ draw: { combatantIds: ['a', 'b'] }, drawOutcome: 'all_advance' })))
+    expect(new Set([drawAll, drawPartial, drawAdvance]).size).toBe(3)
+    const merged = currentResultKey(room(deal({ draw: { combatantIds: ['a', 'b'] }, merge: { toId: 'm1', toName: 'Blend' } })))
+    const mergedRenamed = currentResultKey(room(deal({ draw: { combatantIds: ['a', 'b'] }, merge: { toId: 'm1', toName: 'Blend 2' } })))
+    expect(merged).not.toBe(mergedRenamed)
+    const evolved = currentResultKey(room(deal({ winner: a, evolution: { toId: 'e1', toName: 'Apex' } })))
+    const evolvedRenamed = currentResultKey(room(deal({ winner: a, evolution: { toId: 'e1', toName: 'Apex 2' } })))
+    expect(evolved).not.toBe(key)
+    expect(evolved).not.toBe(evolvedRenamed)
+    const vote1 = currentResultKey(room(deal({ winner: a, voteNumber: 1, status: 'resolved' }), { mode: 'brackets' }))
+    const vote2 = currentResultKey(room(deal({ winner: a, voteNumber: 2, status: 'resolved' }), { mode: 'brackets' }))
+    expect(vote1).not.toBe(vote2)
   })
 })

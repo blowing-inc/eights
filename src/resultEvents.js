@@ -10,11 +10,33 @@ const hasResult = (room, round) => isBracket(room) ? isResolved(round) && round.
 // voteNumber. resolvedAt can come from a player's device, so it is only ever compared.
 export const resultKey = round => [round.id, round.voteNumber, round.resolvedAt, round.merge?.toId].filter(Boolean).join(':')
 
-// True once the round on the table has nothing decided, as after an undo.
-export function isUndecided(room) {
+// Identifies the currently displayed resolved result on the table (room, round, and
+// outcome), or null when nothing is decided. Keeps status announcements stable across
+// unrelated updates (chat, reactions, portraits) while clearing on undo, replacement,
+// correction, or room change.
+export function currentResultKey(room) {
   const round = room?.rounds?.find(r => r.number === room.currentRound)
-  return !round || !hasResult(room, round)
+  if (!round || !hasResult(room, round)) return null
+  const draw = round.draw
+    ? `${round.drawOutcome || 'draw'}:${round.draw === true ? 'all' : round.draw.combatantIds.join(',')}`
+    : ''
+  return [
+    room.id,
+    room.currentRound,
+    round.id,
+    round.voteNumber ?? '',
+    round.winner?.id ?? '',
+    round.winner?.name ?? '',
+    draw,
+    round.merge?.toId ?? '',
+    round.merge?.toName ?? '',
+    round.evolution?.toId ?? '',
+    round.evolution?.toName ?? '',
+  ].join(':')
 }
+
+// True once the round on the table has nothing decided, as after an undo.
+export const isUndecided = room => currentResultKey(room) === null
 
 function resultKind(round) {
   if (round.merge) return 'merge'

@@ -98,11 +98,12 @@ function clear(card, details) {
 // Moves one card between closed and open. `open` stays the truth and changes on
 // the tap. This only decides what the change looks like, and `isClosing` keeps the
 // details mounted until they are out of sight. `level` comes from useReadyMotion.
-export function useCardMotion(open, level) {
+export function useCardMotion(open, level, layoutKey) {
   const cardRef = useRef(null)
   const detailsRef = useRef(null)
   const movement = useRef(null)
   const shownOpen = useRef(open)
+  const lastLayoutKey = useRef(layoutKey)
   const [wasOpen, setWasOpen] = useState(open)
   const [isClosing, setIsClosing] = useState(false)
   // During the render that closes the card. An effect would be too late to keep
@@ -131,11 +132,17 @@ export function useCardMotion(open, level) {
     const card = cardRef.current, details = detailsRef.current
     const isMoving = movement.current && card.hasAttribute('data-moving')
     if (open === shownOpen.current) {
-      if (isMoving) measure(card) // a late portrait or a new vote can change the height
-      else if (!movement.current && !isClosing) clear(card, details)
+      if (isMoving && layoutKey !== lastLayoutKey.current) {
+        lastLayoutKey.current = layoutKey
+        measure(card) // a late portrait or a new vote can change the height
+      } else if (!movement.current && !isClosing) {
+        lastLayoutKey.current = layoutKey
+        clear(card, details)
+      }
       return
     }
     shownOpen.current = open
+    lastLayoutKey.current = layoutKey
     if (level !== 'full') settle()
     if (!level || (level === 'reduced' && !open)) return clear(card, details)
 
@@ -172,7 +179,7 @@ export function useCardMotion(open, level) {
     movement.current = current
     const end = () => { if (movement.current === current) settle() }
     animation.finished.then(end, end) // a movement the browser cancels must not leave the card half open
-  })
+  }, [open, level, isClosing, layoutKey, settle])
 
   // A new setting ends the movement at once, and so does leaving.
   useLayoutEffect(() => settle, [level, settle])

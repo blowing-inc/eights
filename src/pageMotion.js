@@ -7,7 +7,7 @@
 import { flushSync } from 'react-dom'
 import { currentMotion } from './hooks/useMotionSetting.js'
 import { pageArrives, placeChanges, reducedFade } from './motionPresets.js'
-import { canMove, drawAt, endMoves, middle, play, restOf } from './moves.js'
+import { canMove, drawAt, endMoves, middle, placeOf, play, restsOf } from './moves.js'
 import { revealResult } from './resultReveal.js'
 
 const RISE = 18 // pixels a new matchup comes up by
@@ -62,12 +62,12 @@ const moveSeats = update => change(update, () => ({ places: placesOf('[data-seat
 
 const placesOfCards = () => placesOf('[data-combatant]', 'combatant')
 function rise(elements, level) {
+  const { rests, coverflowMetrics } = restsOf(elements.filter(element => element.hasAttribute('data-combatant')))
   for (const element of elements) {
     if (level === 'reduced') { fadeIn(element, reducedFade); continue }
     fadeIn(element, placeChanges)
-    const isCard = element.hasAttribute('data-combatant')
-    const rest = isCard && restOf(element)
-    play(element, { transform: isCard ? [drawAt(rest, middle(rest), rest.top + RISE), 'var(--place)'] : [`translate3d(0px, ${RISE}px, 0px)`, 'translate3d(0px, 0px, 0px)'] }, placeChanges)
+    const rest = rests.get(element)
+    play(element, { transform: rest ? [drawAt(rest, middle(rest), rest.top + RISE), placeOf(element, rest, coverflowMetrics)] : [`translate3d(0px, ${RISE}px, 0px)`, 'translate3d(0px, 0px, 0px)'] }, placeChanges)
   }
 }
 
@@ -84,11 +84,12 @@ const moveBack = update => change(update, placesOfCards, (places, level) => {
   const cards = all('[data-combatant]')
   if (!cards.some(card => places.has(card.dataset.combatant))) return
   if (level === 'reduced') return rise(cards, level)
+  const { rests, coverflowMetrics } = restsOf(cards)
   for (const card of cards) {
     const from = places.get(card.dataset.combatant)
     if (!from) { fadeIn(card, placeChanges); continue }
-    const rest = restOf(card)
-    play(card, { transform: [drawAt(rest, middle(from), from.top, Math.max(0.6, Math.min(1, from.width / rest.width))), 'var(--place)'] }, placeChanges)
+    const rest = rests.get(card)
+    play(card, { transform: [drawAt(rest, middle(from), from.top, Math.max(0.6, Math.min(1, from.width / rest.width))), placeOf(card, rest, coverflowMetrics)] }, placeChanges)
   }
 })
 

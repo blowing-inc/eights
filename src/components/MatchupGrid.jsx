@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import AvatarWithHover from './AvatarWithHover.jsx'
 import Pill from './Pill.jsx'
 import Portrait from './Portrait.jsx'
@@ -7,7 +7,7 @@ import { getEphemeralBadges, tallyReactions } from '../gameLogic.js'
 import { useCardMotion, useReadyMotion } from '../hooks/useCardMotion.js'
 import { combatantResult, coverflowOrder, coverflowPlace, matchupColumns, matchupDepth, mergedCombatant, portraitTreatment } from '../matchup.js'
 import { endMoves } from '../moves.js'
-import { isResultRevealing } from '../resultReveal.js'
+import { isResultRevealing, whenRevealEnds } from '../resultReveal.js'
 import { usePortraits } from '../portraitStore.js'
 
 const REACTIONS = [['heart', '❤️', 'love'], ['angry', '😡', 'anger'], ['cry', '😂', 'laughter']]
@@ -23,7 +23,11 @@ const BADGES = {
 // opens the card. An open card is the closed one grown: the same picture, larger.
 function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open, onToggle, owner, anonymous, pickers, votesHidden,
   isResolved, picked, voteDisabled, onVote, reactions, playerId, onReact, onRecord, onEdit, onDraw, groups, onViewPlayer, motion, place, isFront }) {
-  const { cardRef, detailsRef, isClosing } = useCardMotion(open, motion)
+  const badges = getEphemeralBadges(c)
+  const form = result?.change
+  const picks = votesHidden ? '' : pickers?.join(', ')
+  const layoutKey = `${Boolean(treatment === 'all' || (open && image))}|${picks || ''}|${c.name}|${c.bio || ''}|${result?.label || ''}|${form?.toName || ''}`
+  const { cardRef, detailsRef, isClosing } = useCardMotion(open, motion, layoutKey)
   // A closing card is laid out as open until it is out of sight.
   const isShown = open || isClosing
   const detailsId = useId()
@@ -34,26 +38,23 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
   // Only a card right beside the front one shows enough to be worth a stop on the keyboard.
   // The names below the cards reach every one.
   const isBuried = Boolean(place?.past)
-  const badges = getEphemeralBadges(c)
-  const form = result?.change
   const shared = c.coOwnerNames?.length > 0
   const maker = owner?.name || c.ownerName
   const by = !anonymous && maker && [maker, shared && c.coOwnerNames.join(', ')].filter(Boolean).join(' with ')
   const hasProfile = owner && !owner.isBot
-  const picks = votesHidden ? '' : pickers?.join(', ')
   const became = form?.toName && <>{'fromIds' in form ? 'Merged into' : 'Evolved into'} <strong>{form.toName}</strong></>
 
   const hasDrawing = treatment === 'some' && !open && image
   // Too small a picture to label. An open card labels the large one.
   const when = treatment === 'all' && image?.label
-  const isPictured = treatment === 'all' || (isShown && image)
+  const showPicture = treatment === 'all' || (isShown && image)
   return <li ref={cardRef} className="matchup-card" data-combatant={c.id} data-front={isFront || undefined} data-aside={isAside || undefined}
     style={place && { '--turn': place.turn, '--past': place.past, zIndex: place.layer }} onClick={isAside ? event => event.target === event.currentTarget && onToggle() : undefined}
     data-open={isShown} data-picked={picked} data-result={result?.tone}>
     {picked && <span className="matchup-pick" aria-hidden="true">✓ Your pick</span>}
     <div className="matchup-head" onClick={onVote ? undefined : onToggle}>
       <div className="matchup-head-row">
-        {isPictured && <div className="matchup-art" inert={isAside} data-moves data-appears={treatment !== 'all' || undefined}><Portrait name={c.name} image={isShown ? image : image && { src: image.src }} alt={isShown ? 'Portrait of ' + c.name : ''} size="100%" /></div>}
+        {showPicture && <div className="matchup-art" inert={isAside} data-moves data-appears={treatment !== 'all' || undefined}><Portrait name={c.name} image={isShown ? image : image && { src: image.src }} alt={isShown ? 'Portrait of ' + c.name : ''} size="100%" /></div>}
         <div className="matchup-title">
           {/* Named here, or the heading would read as the button's "Vote for". */}
           <h3 aria-label={c.name}>{onVote ? <button type="button" className="matchup-name matchup-vote" aria-pressed={picked} disabled={voteDisabled} onClick={onVote}
@@ -109,12 +110,24 @@ function MatchupCard({ combatant: c, image, result, onShowForm, treatment, open,
   </li>
 }
 
-// Cards that start open, except on a live result, where they open as they travel.
+// Cards that start open, except on a live result, where they unfold after the 3D flight
+// settles so height animations do not fight the reveal on the main thread.
 function useOpensOnArrival(open, closed) {
   const [wasRevealing] = useState(isResultRevealing)
   const [value, setValue] = useState(wasRevealing ? closed : open)
-  useEffect(() => { if (wasRevealing) setValue(open) }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  return [value, setValue]
+  const [unfoldMode, setUnfoldMode] = useState(wasRevealing ? 'front' : 'normal')
+  const set = useCallback(next => {
+    setUnfoldMode('normal')
+    setValue(next)
+  }, [])
+  useEffect(() => {
+    if (!wasRevealing) return
+    return whenRevealEnds(interrupted => {
+      if (interrupted) setUnfoldMode('none')
+      setValue(open)
+    })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return [value, set, unfoldMode]
 }
 
 // A swipe is for touch. A mouse drag still selects text, and has the names to click.
@@ -127,7 +140,7 @@ const SWIPE_CARD = 160 // how far a finger travels to bring the next card forwar
 function Coverflow({ combatants, frontId, startsOpen, motion, treatment, children }) {
   const order = coverflowOrder(combatants, frontId)
   const [chosenId, setChosenId] = useState(frontId)
-  const [isOpen, setIsOpen] = useOpensOnArrival(startsOpen, false)
+  const [isOpen, setIsOpen, unfoldMode] = useOpensOnArrival(startsOpen, false)
   const [drag, setDrag] = useState(null)
   const swipe = useRef(null)
   const focusId = order.some(c => c.id === chosenId) ? chosenId : frontId // a correction can replace a combatant
@@ -168,8 +181,13 @@ function Coverflow({ combatants, frontId, startsOpen, motion, treatment, childre
       {/* Read out with the winner first, wherever each card stands. */}
       {[order.find(c => c.id === frontId), ...combatants.filter(c => c.id !== frontId)].map(c => children(c, {
         place: coverflowPlace(order.indexOf(c) - position),
-        // Mostly out of sight behind another card, so it opens at once and costs a slow phone nothing.
-        ...(Math.abs(order.indexOf(c) - focus) > 1 && { motion: undefined }),
+        // Interrupted reveals snap open without extra motion; after a natural reveal only
+        // the front winner card unfolds; normal toggles animate the nearest three cards.
+        ...(unfoldMode === 'none'
+          ? { motion: undefined }
+          : unfoldMode === 'front'
+            ? c.id !== focusId && { motion: undefined }
+            : Math.abs(order.indexOf(c) - focus) > 1 && { motion: undefined }),
         isFront: c.id === frontId,
         open: isOpen,
         onToggle: () => c.id === focusId ? (endMoves(), setIsOpen(!isOpen)) : bringForward(c.id),
@@ -199,7 +217,7 @@ export default function MatchupGrid({ combatants, players, playerId, anonymous, 
   // The new form is drawn after its round, so it has no picture from then to compare with.
   const merged = mergedCombatant(round)
   // A new form arrives whole. Opening on the way would push its parents around as they move.
-  const [openIds, setOpenIds] = useOpensOnArrival(startOpen, merged ? startOpen : [])
+  const [openIds, setOpenIds, unfoldMode] = useOpensOnArrival(startOpen, merged ? startOpen : [])
   const [mergedImage] = usePortraits(merged ? [merged.id] : [])
   const motion = useReadyMotion()
   const rows = matchupDepth(combatants, round)
@@ -212,7 +230,7 @@ export default function MatchupGrid({ combatants, players, playerId, anonymous, 
       reactions={reactions} playerId={playerId} onReact={onReact && (emoji => onReact(c.id, emoji))}
       onRecord={onRecord && (() => onRecord(c.id === merged?.id ? { id: c.id } : c))} onEdit={canEdit?.(c) ? () => onEdit(c) : undefined}
       onDraw={onDraw && playerId && c.ownerId === playerId ? () => onDraw(c) : undefined}
-      groups={groups[c.id]} onViewPlayer={onViewPlayer} motion={motion} {...own} />
+      groups={groups[c.id]} onViewPlayer={onViewPlayer} motion={unfoldMode === 'none' ? undefined : motion} {...own} />
   const [front] = rows
   if (!isListed && front.depth === 'front' && front.combatants.length === 1) {
     const frontId = front.combatants[0].id
