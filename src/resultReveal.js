@@ -25,6 +25,7 @@ const cards = () => [...document.querySelectorAll('[data-combatant]')]
 const moving = new Set()
 const endListeners = new Set()
 let stopWatching = null
+let isSettingUp = false
 let isEnding = false
 function finishReveal(interrupted) {
   if (!endListeners.size) return
@@ -35,7 +36,7 @@ function finishReveal(interrupted) {
 // Runs once the current reveal finishes (or right away if none is running).
 // Passed `true` when interrupted by endReveal so callers can snap open without extra motion.
 export function whenRevealEnds(fn) {
-  if (!moving.size) {
+  if (!isSettingUp && !moving.size) {
     fn(false)
     return () => {}
   }
@@ -164,20 +165,26 @@ export function revealResult(result, update) {
   const level = result ? currentMotion() : 'off'
   if (level === 'off' || !canPlay()) return update()
   const places = new Map(cards().map(card => [card.dataset.combatant, card.getBoundingClientRect()]))
-  isRevealing = level === 'full'
-  try { flushSync(update) } finally { isRevealing = false }
-  const currentCards = cards()
-  const arrivals = document.querySelectorAll('[data-arrives]')
-  if (level === 'reduced') {
-    for (const element of [...currentCards, ...arrivals]) play(element, { opacity: [0, 1] }, reducedFade)
-    return
+  isSettingUp = true
+  try {
+    isRevealing = level === 'full'
+    try { flushSync(update) } finally { isRevealing = false }
+    const currentCards = cards()
+    const arrivals = document.querySelectorAll('[data-arrives]')
+    if (level === 'reduced') {
+      for (const element of [...currentCards, ...arrivals]) play(element, { opacity: [0, 1] }, reducedFade)
+      return
+    }
+    const { rests, coverflowMetrics } = restsOf(currentCards)
+    const hasMerged = result.kind === 'merge' && mergeCards(result.round, places, rests, coverflowMetrics)
+    if (!hasMerged) for (const card of currentCards) {
+      const from = places.get(card.dataset.combatant)
+      if (from) moveCard(card, from, rests.get(card), coverflowMetrics, result.kind)
+      else play(card, { opacity: [0, 1] }, resultArrives)
+    }
+    for (const element of arrivals) play(element, { opacity: [0, 1] }, resultArrives)
+  } finally {
+    isSettingUp = false
+    if (!moving.size) flushSync(() => finishReveal(false))
   }
-  const { rests, coverflowMetrics } = restsOf(currentCards)
-  const hasMerged = result.kind === 'merge' && mergeCards(result.round, places, rests, coverflowMetrics)
-  if (!hasMerged) for (const card of currentCards) {
-    const from = places.get(card.dataset.combatant)
-    if (from) moveCard(card, from, rests.get(card), coverflowMetrics, result.kind)
-    else play(card, { opacity: [0, 1] }, resultArrives)
-  }
-  for (const element of arrivals) play(element, { opacity: [0, 1] }, resultArrives)
 }
