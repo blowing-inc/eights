@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { playerColor, uid } from './gameLogic.js'
 import { normalizeBracketSettings } from './bracketRules.js'
+import { isCatchUp, markCatchUp } from './catchUp.js'
 import { addPortraits } from './portraitStore.js'
 import {
   getPlayerRecentCombatants, getPlayerStashedCombatants, getPlaylistPickerOptions, getPlaylistSizes, getWorkshopArenas,
@@ -87,6 +88,7 @@ export function useBracket(room, playerId, setRoom) {
   const latest = useRef(room)
   useEffect(() => { latest.current = room }, [room])
   const reading = useRef(null)
+  const catchingUp = useRef(false)
   // A slow reply must not bring back a game the player has already left.
   const isOpen = useRef(false)
   useEffect(() => {
@@ -99,6 +101,9 @@ export function useBracket(room, playerId, setRoom) {
     // Join the read already on its way. Anything that changes after it starts sends its own signal.
     reading.current ??= sget('room:' + latest.current.id).then(next => {
       reading.current = null
+      // A read that also serves a reconnect counts as catching up.
+      if (catchingUp.current) markCatchUp(next)
+      catchingUp.current = false
       if (isCurrent(next, latest.current)) show(next)
       return next
     })
@@ -106,6 +111,7 @@ export function useBracket(room, playerId, setRoom) {
   }, [show])
 
   useEffect(() => subscribeToRoom(latest.current, async row => {
+    if (isCatchUp(row)) catchingUp.current = true
     const next = await refresh()
     // That read may have started before this change was saved.
     if (next && next._revision < row._revision) refresh()

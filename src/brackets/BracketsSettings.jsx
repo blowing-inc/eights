@@ -122,7 +122,7 @@ export default function BracketsSettings({ value: settings, onChange, api, disab
   </div>
 }
 
-function Toggle({ label, hint, value, onChange, disabled }) {
+export function Toggle({ label, hint, value, onChange, disabled }) {
   return <div className="bk-setting">
     <div><span>{label}</span><small>{hint}</small></div>
     <button type="button" className="setting-switch" role="switch" aria-label={label} aria-checked={Boolean(value)} disabled={disabled} onClick={() => onChange(!value)} />

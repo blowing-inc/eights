@@ -2,6 +2,7 @@ import { bracketHeadline, isBracket } from './bracketStory.js'
 import { activeSeat, LIVE_PHASES } from './roomNavigation.js'
 import { classicPlayerCareer, computeCombatantRivalries } from './gameLogic.js'
 import { createClient } from '@supabase/supabase-js'
+import { markCatchUp } from './catchUp.js'
 import { createSessionFetch } from './sessionFetch.js'
 import { readRoomPages } from './roomPages.js'
 
@@ -294,7 +295,7 @@ export function subscribeToRoom(room, onUpdate, onConfirm) {
       if (!active || status !== 'SUBSCRIBED') return
       const read = await sget('room:' + roomId)
       if (active && read?._revision === revision) onConfirm?.(read)
-      else deliver(read)
+      else { markCatchUp(read); deliver(read) }
     })
   return () => {
     active = false

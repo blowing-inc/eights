@@ -1,7 +1,8 @@
+import { Eye, Link2 } from 'lucide-react'
 import { useState } from 'react'
 import { btn } from '../styles.js'
 
-export default function ShareLinkButton({ code, spectate, style }) {
+export default function ShareLinkButton({ code, spectate }) {
   const [copied, setCopied] = useState(false)
   function share() {
     const url = `${window.location.origin}${window.location.pathname}?${spectate ? 'spectate' : 'join'}=${code}`
@@ -12,8 +13,8 @@ export default function ShareLinkButton({ code, spectate, style }) {
     }
   }
   return (
-    <button onClick={share} style={{ ...btn('ghost'), width: '100%', marginBottom: '1.5rem', fontSize: 13, ...style }}>
-      {copied ? 'Link copied!' : spectate ? '👁 Share spectator link' : '🔗 Share join link'}
+    <button onClick={share} style={{ ...btn(), padding: '11px 8px', fontSize: 'var(--text-sm)', fontWeight: 500 }}>
+      {copied ? 'Link copied!' : spectate ? <><Eye /> Share spectator link</> : <><Link2 /> Share join link</>}
     </button>
   )
 }

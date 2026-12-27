@@ -24,7 +24,7 @@ test('a table builds a bracket and crowns a champion', async ({ table }) => {
   await bracket.enter(viewer, true)
   await expect(host.getByRole('heading', { name: 'Players (2)' })).toBeVisible({ timeout: 15_000 })
   // A draft never starts from a lobby that has changed since the host last saw it.
-  await expect(button(host, '👁 1')).toBeVisible({ timeout: 15_000 })
+  await expect(button(host, '1 watching')).toBeVisible({ timeout: 15_000 })
   await button(host, 'Start Draft').click()
 
   // Everyone gets two combatants and one arena.

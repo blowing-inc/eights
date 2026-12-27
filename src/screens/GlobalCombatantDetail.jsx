@@ -1,11 +1,12 @@
-import { Download } from 'lucide-react'
+import { Download, Pencil } from 'lucide-react'
 import { confirmLeave, useUnsavedWork } from '../navigation.js'
 import { useState, useEffect, useRef } from 'react'
 import Screen from '../components/Screen.jsx'
 import TagChips from '../components/TagChips.jsx'
 import TagInput from '../components/TagInput.jsx'
 import { CombatantCareer } from '../components/Career.jsx'
-import { btn, inp, lbl } from '../styles.js'
+import { BioHistory, Disclosure, EditButton, HeadToHead, RecordStats } from '../components/Detail.jsx'
+import { btn, inp, lbl, sectionTitle } from '../styles.js'
 import LivePortrait from '../components/LivePortrait.jsx'
 import { getCombatant, updateGlobalCombatant, getLineageTree, getCombatantRoundHistory, sget, superHostSetEntityTags, superHostInductHoF, superHostRemoveHoF, superHostEditHofNote, setCombatantGroups, getCombatantGroupIds, listPublishedGroups, getAwardsForCombatant } from '../supabase.js'
 import { computeSuperlatives, AWARD_TYPE_LABELS } from '../awards.js'
@@ -18,6 +19,28 @@ function joinNames(names) {
   if (names.length === 1) return names[0]
   if (names.length === 2) return `${names[0]} and ${names[1]}`
   return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`
+}
+
+// What made this form: who it beat, or who merged into it. rooms is null while games load.
+function BornFrom({ bornFrom, rooms, onViewRoom }) {
+  const { type, gameCode, roundNumber, parentNames, opponentName } = bornFrom
+  const room = rooms?.[gameCode]
+  const merge = type === 'merge' ? room?.rounds?.find(r => r.number === roundNumber)?.merge : null
+  const owners = [...new Set([merge?.primaryOwnerName, ...(merge?.coOwnerNames || [])].filter(Boolean))]
+  return (
+    <div className="born-from">
+      <p>
+        ⚡ {type === 'merge'
+          ? <><strong>{joinNames(parentNames)}</strong> merged</>
+          : <>Beat <strong>{opponentName || 'an opponent'}</strong></>}
+        {gameCode && <> in <span title={rooms && !room ? 'Game no longer in database' : undefined}>{gameCode} R{roundNumber}</span></>}
+        {owners.length > 0 && <>, by {owners.join(', ')}</>}
+      </p>
+      {merge?.mergeNote && <p><em>"{merge.mergeNote}"</em></p>}
+      {/* Holds its place while the games load, so coming back lands on the same spot. */}
+      {gameCode && (room || !rooms) && <button type="button" disabled={!room} title="View game summary" onClick={() => onViewRoom(room, roundNumber)}>See the round<span className="sr-only">, {gameCode} round {roundNumber}</span></button>}
+    </div>
+  )
 }
 
 // Renders a lineage tree (handles both linear chains and branching).
@@ -113,12 +136,12 @@ function LineageSection({ title, story, rawTree, currentId, onViewCombatant, onV
             {node.name}
           </span>
           {isCurrent && (
-            <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '0.5px solid var(--color-border-info)', borderRadius: 99 }}>
+            <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '1px solid var(--color-border-info)', borderRadius: 99, whiteSpace: 'nowrap' }}>
               this form
             </span>
           )}
           {!isCurrent && children.length === 0 && (
-            <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-secondary)', color: 'var(--color-text-tertiary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 99 }}>
+            <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--surface-card)', color: 'var(--color-text-tertiary)', border: '1px solid var(--color-border-tertiary)', borderRadius: 99 }}>
               latest
             </span>
           )}
@@ -135,71 +158,7 @@ function LineageSection({ title, story, rawTree, currentId, onViewCombatant, onV
                 )}
                 {/* Evolution / merge event */}
                 {child.bornFrom && (
-                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, padding: '4px 0', fontSize: 11, color: 'var(--color-text-tertiary)', fontStyle: 'italic' }}>
-                    {child.bornFrom.type === 'merge' ? (
-                      <>
-                        <span>⚡</span>
-                        <strong style={{ fontStyle: 'normal', color: 'var(--color-text-secondary)' }}>{joinNames(child.bornFrom.parentNames)}</strong>
-                        <span>merged</span>
-                        {child.bornFrom.gameCode && (() => {
-                          const code      = child.bornFrom.gameCode
-                          const roomData  = validRooms?.[code]
-                          const exists    = roomData != null
-                          const gone      = validRooms !== null && roomData === null
-                          const mergeRound = exists ? (roomData.rounds || []).find(r => r.number === child.bornFrom.roundNumber) : null
-                          const mergeNote  = mergeRound?.merge?.mergeNote || null
-                          const allOwners  = [
-                            mergeRound?.merge?.primaryOwnerName,
-                            ...(mergeRound?.merge?.coOwnerNames || []),
-                          ].filter(Boolean)
-                          const uniqueOwners = [...new Set(allOwners)]
-                          return (
-                            <>
-                              <span
-                                onClick={exists ? e => { e.stopPropagation(); onViewRoom(roomData, child.bornFrom.roundNumber) } : undefined}
-                                title={gone ? 'Game no longer in database' : exists ? 'View game summary' : undefined}
-                                style={{ fontStyle: 'normal', padding: '1px 5px', background: gone ? 'transparent' : 'var(--color-background-tertiary)', border: `0.5px solid ${gone ? 'var(--color-border-tertiary)' : 'var(--color-border-secondary)'}`, borderRadius: 4, fontSize: 10, color: gone ? 'var(--color-text-tertiary)' : 'var(--color-text-secondary)', letterSpacing: '0.03em', cursor: exists ? 'pointer' : 'default', textDecoration: exists ? 'underline dotted' : 'none' }}
-                              >
-                                {code} R{child.bornFrom.roundNumber}{exists ? ' ↗' : gone ? ' –' : ''}
-                              </span>
-                              {uniqueOwners.length > 0 && (
-                                <span style={{ fontStyle: 'normal', color: 'var(--color-text-tertiary)' }}>
-                                  · by {uniqueOwners.join(', ')}
-                                </span>
-                              )}
-                              {mergeNote && (
-                                <span style={{ display: 'block', width: '100%', marginTop: 2, fontStyle: 'italic', color: 'var(--color-text-tertiary)' }}>
-                                  "{mergeNote}"
-                                </span>
-                              )}
-                            </>
-                          )
-                        })()}
-                        <span>→</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>⚡ beat</span>
-                        <strong style={{ fontStyle: 'normal', color: 'var(--color-text-secondary)' }}>{child.bornFrom.opponentName || 'an opponent'}</strong>
-                        {child.bornFrom.gameCode && (() => {
-                          const code     = child.bornFrom.gameCode
-                          const roomData = validRooms?.[code]
-                          const exists   = roomData != null
-                          const gone     = validRooms !== null && roomData === null
-                          return (
-                            <span
-                              onClick={exists ? e => { e.stopPropagation(); onViewRoom(roomData, child.bornFrom.roundNumber) } : undefined}
-                              title={gone ? 'Game no longer in database' : exists ? 'View game summary' : undefined}
-                              style={{ fontStyle: 'normal', padding: '1px 5px', background: gone ? 'transparent' : 'var(--color-background-tertiary)', border: `0.5px solid ${gone ? 'var(--color-border-tertiary)' : 'var(--color-border-secondary)'}`, borderRadius: 4, fontSize: 10, color: gone ? 'var(--color-text-tertiary)' : 'var(--color-text-secondary)', letterSpacing: '0.03em', cursor: exists ? 'pointer' : 'default', textDecoration: exists ? 'underline dotted' : 'none' }}
-                            >
-                              {code} R{child.bornFrom.roundNumber}{exists ? ' ↗' : gone ? ' –' : ''}
-                            </span>
-                          )
-                        })()}
-                        <span>→</span>
-                      </>
-                    )}
-                  </div>
+                  <BornFrom bornFrom={child.bornFrom} rooms={validRooms} onViewRoom={onViewRoom} />
                 )}
                 {renderNode(child)}
               </div>
@@ -214,8 +173,8 @@ function LineageSection({ title, story, rawTree, currentId, onViewCombatant, onV
   if (!root) return null
 
   return (
-    <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
-      <h3 style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+    <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-lg)', border: '1px solid var(--color-border-tertiary)' }}>
+      <h3 style={{ ...sectionTitle, margin: '0 0 12px' }}>
         {title}
       </h3>
       {renderNode(root)}
@@ -440,29 +399,65 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
   if (roomOverlay) return <GameSummaryScreen {...roomOverlay} onClose={() => setRoomOverlay(null)} />
 
   return (
-    <Screen title={c.name} onBack={onBack}>
+    <Screen wide="form" title={c.name} onBack={onBack}>
+      <div className="detail">
+      <div>
 
       {/* ── Identity ─────────────────────────────────────────────────────── */}
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginBottom: '1rem', overflowWrap: 'anywhere' }}>
         <LivePortrait combatantId={c.id} name={c.name} alt={'Portrait of ' + c.name} size={128} />
         <div style={{ flex: '1 1 170px', minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 2 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>{c.name}</h2>
-            {c.hall_of_fame && (
-              <span title={c.inducted_by ? `Inducted by ${c.inducted_by}` : undefined} style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 99, flexShrink: 0 }}>Hall of Fame</span>
-            )}
-          </div>
-          <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0 }}>
+          {c.hall_of_fame && (
+            <span className="badge" data-tone="warning" title={c.inducted_by ? `Inducted by ${c.inducted_by}` : undefined} style={{ marginBottom: 6 }}>Hall of Fame</span>
+          )}
+          <p style={{ fontSize: 'var(--text-md)', color: 'var(--color-text-secondary)', margin: 0 }}>
             Created by {c.owner_name || 'unknown'}
             {c.source === 'created' && <span style={{ color: 'var(--color-text-tertiary)', marginLeft: 6 }}>· Made in The Workshop</span>}
             {isVariant && <span style={{ color: 'var(--color-text-info)', marginLeft: 6 }}>· gen {c.lineage.generation}</span>}
           </p>
-          {canEdit && onDraw && <button type="button" onClick={() => onDraw(c)} style={{ ...btn('ghost'), marginTop: 8, padding: '8px 14px', fontSize: 13 }}>✏️ Draw portrait</button>}
+          {canEdit && onDraw && <button type="button" onClick={() => onDraw(c)} style={{ ...btn('ghost'), marginTop: 8, padding: '8px 14px', fontSize: 13 }}><Pencil /> Draw portrait</button>}
         </div>
-        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-          <button onClick={exportText} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }}><Download /> Text</button>
-          <button onClick={exportJson} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }}><Download /> JSON</button>
+      </div>
+
+      {/* ── Bio ──────────────────────────────────────────────────────────── */}
+      <div style={{ marginBottom: '1.5rem' }}>
+        <div className="section-head">
+          <h3 style={{ ...sectionTitle, margin: 0 }}>Bio</h3>
+          {canEdit && !editMode && <EditButton onClick={startEdit} />}
         </div>
+        {saveError && <p role="alert">{saveError}</p>}
+        {editMode ? (
+          <>
+            <label style={lbl}>Name</label>
+            <input style={inp()} value={editName} onChange={e => setEditName(e.target.value)} placeholder="Name" />
+            <label style={lbl}>Bio</label>
+            <textarea style={{ ...inp(), width: '100%', resize: 'vertical', height: 80 }} value={editBio} onChange={e => setEditBio(e.target.value)} placeholder="Bio (optional)" />
+            <label style={{ ...lbl, marginTop: 4 }}>Tags</label>
+            <TagInput value={editTags} onChange={setEditTags} />
+            {confirmPending && (
+              <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '8px 0 0', padding: '8px 10px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-md)', border: '1px solid var(--color-border-secondary)' }}>
+                This combatant is published — edits become part of the permanent record.
+              </p>
+            )}
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              <button style={btn('primary')} onClick={saveEdit} disabled={saving || !editName.trim()}>
+                {saving ? 'Saving…' : confirmPending ? 'Confirm save' : 'Save'}
+              </button>
+              <button style={btn()} onClick={confirmPending ? () => setConfirmPending(false) : cancelEdit}>
+                {confirmPending ? 'Go back' : 'Cancel'}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p style={{ color: c.bio ? 'var(--color-text-primary)' : 'var(--color-text-tertiary)', fontSize: 'var(--text-md)', lineHeight: 1.5, margin: 0 }}>{c.bio || 'No bio yet.'}</p>
+            {(c.tags || []).length > 0 && (
+              <div style={{ marginTop: 8 }}>
+                <TagChips tags={c.tags} />
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       {/* ── Lineage — story first ────────────────────────────────────────── */}
@@ -487,49 +482,15 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
         />
       )}
 
-      {/* ── Stats ────────────────────────────────────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8, marginBottom: '1.5rem' }}>
-        {[['Wins', c.wins || 0, 'var(--color-text-success)'], ['Losses', c.losses || 0, 'var(--color-text-danger)'], ['Draws', c.draws || 0, 'var(--color-text-secondary)'], ['Rounds', totalRounds, 'var(--color-text-tertiary)']].map(([label, val, color]) => (
-          <div key={label} style={{ padding: 12, background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', textAlign: 'center' }}>
-            <div style={{ fontSize: 20, fontWeight: 500, color }}>{val}</div>
-            <div style={{ fontSize: 11, color: 'var(--color-text-secondary)' }}>{label}</div>
-          </div>
-        ))}
-      </div>
-
       <CombatantCareer combatant={c} onViewRoom={async id => {
         const room = await sget('room:' + id)
         if (room) setRoomOverlay({ room, returnTo: window.scrollY })
       }} />
 
-      {/* ── Superlatives ─────────────────────────────────────────────────── */}
-      {(() => {
-        const sup = computeSuperlatives(c, h2hRows)
-        return sup.length > 0 ? (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: '1.5rem' }}>
-            {sup.map(({ label, tooltip }) => (
-              <span key={label} title={tooltip} style={{ fontSize: 12, padding: '3px 10px', background: 'var(--color-background-secondary)', color: 'var(--color-text-secondary)', border: '0.5px solid var(--color-border-secondary)', borderRadius: 99, cursor: 'help' }}>
-                {label}
-              </span>
-            ))}
-          </div>
-        ) : null
-      })()}
-
-      {(c.reactions_heart > 0 || c.reactions_angry > 0 || c.reactions_cry > 0) && (
-        <div style={{ display: 'flex', gap: 8, marginBottom: '1.5rem' }}>
-          {[['❤️', c.reactions_heart], ['😡', c.reactions_angry], ['😂', c.reactions_cry]].filter(([, n]) => n > 0).map(([icon, count]) => (
-            <div key={icon} style={{ padding: '5px 12px', background: 'var(--color-background-secondary)', borderRadius: 99, border: '0.5px solid var(--color-border-tertiary)', fontSize: 13, color: 'var(--color-text-secondary)' }}>
-              {icon} {count}
-            </div>
-          ))}
-        </div>
-      )}
-
       {/* ── MVP record ───────────────────────────────────────────────────── */}
       {(c.mvp_record || []).length > 0 && (
-        <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
-          <h3 style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 10px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+        <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-lg)', border: '1px solid var(--color-border-tertiary)' }}>
+          <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>
             MVP
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -552,13 +513,13 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
           byLayer[a.layer].push(a)
         }
         return (
-          <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
-            <h3 style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 10px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+          <div style={{ marginBottom: '1.5rem', padding: '14px 16px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-lg)', border: '1px solid var(--color-border-tertiary)' }}>
+            <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>
               Awards
             </h3>
             {LAYER_ORDER.filter(l => byLayer[l]).map(layer => (
               <div key={layer} style={{ marginBottom: 10 }}>
-                <div style={{ fontSize: 11, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 5 }}>{layer}</div>
+                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-tertiary)', textTransform: 'capitalize', marginBottom: 5 }}>{layer}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {byLayer[layer].map(a => (
                     <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 13 }}>
@@ -578,119 +539,55 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
         )
       })()}
 
-      {/* ── Bio ──────────────────────────────────────────────────────────── */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <h3 style={{ fontSize: 14, fontWeight: 400, color: 'var(--color-text-secondary)', margin: 0 }}>Bio</h3>
-          {canEdit && !editMode && <button onClick={startEdit} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12 }}>Edit</button>}
-        </div>
-        {saveError && <p role="alert">{saveError}</p>}
-        {editMode ? (
-          <>
-            <label style={lbl}>Name</label>
-            <input style={inp()} value={editName} onChange={e => setEditName(e.target.value)} placeholder="Name" />
-            <label style={lbl}>Bio</label>
-            <textarea style={{ ...inp(), width: '100%', resize: 'vertical', height: 80 }} value={editBio} onChange={e => setEditBio(e.target.value)} placeholder="Bio (optional)" />
-            <label style={{ ...lbl, marginTop: 4 }}>Tags</label>
-            <TagInput value={editTags} onChange={setEditTags} />
-            {confirmPending && (
-              <p style={{ fontSize: 12, color: 'var(--color-text-secondary)', margin: '8px 0 0', padding: '8px 10px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-secondary)' }}>
-                This combatant is published — edits become part of the permanent record.
-              </p>
-            )}
-            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-              <button style={btn('primary')} onClick={saveEdit} disabled={saving || !editName.trim()}>
-                {saving ? 'Saving…' : confirmPending ? 'Confirm save' : 'Save'}
-              </button>
-              <button style={btn()} onClick={confirmPending ? () => setConfirmPending(false) : cancelEdit}>
-                {confirmPending ? 'Go back' : 'Cancel'}
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p style={{ color: c.bio ? 'var(--color-text-primary)' : 'var(--color-text-tertiary)', fontSize: 14, margin: 0 }}>{c.bio || 'No bio yet.'}</p>
-            {(c.tags || []).length > 0 && (
-              <div style={{ marginTop: 8 }}>
-                <TagChips tags={c.tags} />
-              </div>
-            )}
-          </>
-        )}
       </div>
+      <aside aria-label="Record">
+      {/* ── Stats ────────────────────────────────────────────────────────── */}
+      <RecordStats record={c} />
+
+      {/* ── Superlatives ─────────────────────────────────────────────────── */}
+      {(() => {
+        const sup = computeSuperlatives(c, h2hRows)
+        return sup.length > 0 ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: '1.5rem' }}>
+            {sup.map(({ label, tooltip }) => (
+              <span key={label} title={tooltip} style={{ fontSize: 12, padding: '3px 10px', background: 'var(--surface-card)', color: 'var(--color-text-secondary)', border: '1px solid var(--color-border-secondary)', borderRadius: 99, cursor: 'help' }}>
+                {label}
+              </span>
+            ))}
+          </div>
+        ) : null
+      })()}
+
+      {(c.reactions_heart > 0 || c.reactions_angry > 0 || c.reactions_cry > 0) && (
+        <div style={{ display: 'flex', gap: 8, marginBottom: '1.5rem' }}>
+          {[['❤️', c.reactions_heart], ['😡', c.reactions_angry], ['😂', c.reactions_cry]].filter(([, n]) => n > 0).map(([icon, count]) => (
+            <div key={icon} style={{ padding: '5px 12px', background: 'var(--surface-card)', borderRadius: 99, border: '1px solid var(--color-border-tertiary)', fontSize: 13, color: 'var(--color-text-secondary)' }}>
+              {icon} {count}
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* ── Head-to-head ─────────────────────────────────────────────────── */}
       {totalRounds > 0 && (
-        <div style={{ marginBottom: '1.5rem' }}>
-          <button onClick={toggleH2h}
-            style={{ ...btn('ghost'), width: '100%', textAlign: 'left', fontSize: 13, marginBottom: h2hOpen ? 8 : 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>Head-to-head</span>
-            <span>{h2hOpen ? '↑' : '↓'}</span>
-          </button>
-          {h2hOpen && (
-            h2hRows === null
-              ? <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0 }}>Loading…</p>
-              : h2hRows.length === 0
-                ? <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0 }}>No recorded matchups.</p>
-                : (
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                    <thead>
-                      <tr>
-                        <th style={{ textAlign: 'left', fontWeight: 400, color: 'var(--color-text-tertiary)', paddingBottom: 4, paddingRight: 8 }}>Opponent</th>
-                        <th style={{ textAlign: 'right', fontWeight: 400, color: 'var(--color-text-tertiary)', paddingBottom: 4, paddingRight: 8 }}>W</th>
-                        <th style={{ textAlign: 'right', fontWeight: 400, color: 'var(--color-text-tertiary)', paddingBottom: 4 }}>L</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {h2hRows.map((row, i) => (
-                        <tr key={row.opponentName + i} style={{ borderTop: i > 0 ? '0.5px solid var(--color-border-tertiary)' : 'none' }}>
-                          <td style={{ paddingTop: 5, paddingBottom: 5, paddingRight: 8, color: 'var(--color-text-primary)' }}>{row.opponentName}</td>
-                          <td style={{ textAlign: 'right', paddingRight: 8, color: 'var(--color-text-success)', fontWeight: 500 }}>{row.wins}</td>
-                          <td style={{ textAlign: 'right', color: 'var(--color-text-tertiary)' }}>{row.losses}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )
-          )}
-        </div>
+        <Disclosure label="Head-to-head" open={h2hOpen} onToggle={toggleH2h}><HeadToHead rows={h2hRows} /></Disclosure>
       )}
 
       {/* ── Bio history ──────────────────────────────────────────────────── */}
       {history.length > 0 && (
-        <div>
-          <button onClick={() => setHistoryOpen(o => !o)}
-            style={{ ...btn('ghost'), width: '100%', textAlign: 'left', fontSize: 13, marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>Bio history ({history.length})</span>
-            <span>{historyOpen ? '↑' : '↓'}</span>
-          </button>
-          {historyOpen && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {[...history].reverse().map((h, i) => (
-                <div key={i} style={{ padding: '10px 12px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                    <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-primary)' }}>{h.name}</span>
-                    <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)' }}>{new Date(h.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                  </div>
-                  {h.bio && <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: 0, lineHeight: 1.4 }}>{h.bio}</p>}
-                  <p style={{ fontSize: 11, color: 'var(--color-text-tertiary)', margin: '4px 0 0' }}>by {h.updatedBy}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <Disclosure label={`Bio history (${history.length})`} open={historyOpen} onToggle={() => setHistoryOpen(o => !o)}><BioHistory history={history} /></Disclosure>
       )}
 
       {/* ── Super Host panel ─────────────────────────────────────────────── */}
       {isSuperHost && c.status === 'published' && (
-        <div style={{ marginTop: '1.5rem', borderTop: '0.5px solid var(--color-border-tertiary)', paddingTop: '1.5rem' }}>
-          <h3 style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Super Host</h3>
+        <div style={{ marginTop: '1.5rem', borderTop: '1px solid var(--color-border-tertiary)', paddingTop: '1.5rem' }}>
+          <h3 style={{ ...sectionTitle, margin: '0 0 12px' }}>Super Host</h3>
 
           {/* Tags */}
           <div style={{ marginBottom: '1rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <div className="section-head">
               <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>Tags</span>
-              {!shTagEdit && <button onClick={() => { setShTagEdit(true); setShEditTags(c.tags || []) }} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12 }}>Edit</button>}
+              {!shTagEdit && <EditButton onClick={() => { setShTagEdit(true); setShEditTags(c.tags || []) }}>Edit</EditButton>}
             </div>
             {shTagEdit ? (
               <>
@@ -701,15 +598,15 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
                 </div>
               </>
             ) : (
-              <TagChips tags={c.tags || []} />
+              (c.tags || []).length === 0 && <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)', margin: 0 }}>No tags</p>
             )}
           </div>
 
           {/* Group membership */}
           <div style={{ marginBottom: '1rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <div className="section-head">
               <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>Groups</span>
-              {!shGroupOpen && <button onClick={shOpenGroups} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12 }}>Manage</button>}
+              {!shGroupOpen && <EditButton onClick={shOpenGroups}>Manage</EditButton>}
             </div>
             {shGroupOpen && (
               shAllGroups === null
@@ -748,15 +645,15 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
 
           {/* Hall of Fame */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <div className="section-head">
               <span style={{ fontSize: 13, color: 'var(--color-text-secondary)' }}>Hall of Fame</span>
               <div style={{ display: 'flex', gap: 6 }}>
                 {c.hall_of_fame && !shNoteEdit && (
-                  <button onClick={() => { setShNoteEdit(true); setShNoteVal(c.induction_note || '') }} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12 }}>Edit note</button>
+                  <EditButton onClick={() => { setShNoteEdit(true); setShNoteVal(c.induction_note || '') }}>Edit note</EditButton>
                 )}
                 {c.hall_of_fame
-                  ? <button onClick={shRemoveHof} disabled={shHofSaving} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12 }}>{shHofSaving ? '…' : 'Remove'}</button>
-                  : !shHofOpen && <button onClick={() => setShHofOpen(true)} style={{ ...btn('ghost'), padding: '2px 8px', fontSize: 12 }}>Induct</button>
+                  ? <EditButton onClick={shRemoveHof} disabled={shHofSaving}>{shHofSaving ? '…' : 'Remove'}</EditButton>
+                  : !shHofOpen && <EditButton onClick={() => setShHofOpen(true)}>Induct</EditButton>
                 }
               </div>
             </div>
@@ -808,6 +705,14 @@ export default function GlobalCombatantDetail({ combatant: init, playerId, playe
           </div>
         </div>
       )}
+
+      <div className="detail-export">
+        <span>Download this record</span>
+        <EditButton onClick={exportText}><Download /> Text</EditButton>
+        <EditButton onClick={exportJson}><Download /> JSON</EditButton>
+      </div>
+      </aside>
+      </div>
     </Screen>
   )
 }

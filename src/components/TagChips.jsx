@@ -9,15 +9,7 @@ export default function TagChips({ tags = [], onRemove, onFilter }) {
       {tags.map(tag => (
         <span
           key={tag}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: 2,
-            padding: '2px 7px',
-            background: 'var(--color-background-tertiary)',
-            border: '0.5px solid var(--color-border-tertiary)',
-            borderRadius: 99,
-            fontSize: 11,
-            color: 'var(--color-text-secondary)',
-          }}
+          className="tag-chip"
         >
           <span
             onClick={onFilter ? () => onFilter(tag) : undefined}
@@ -28,11 +20,6 @@ export default function TagChips({ tags = [], onRemove, onFilter }) {
           {onRemove && (
             <button
               aria-label={`Remove tag ${tag}`} onClick={() => onRemove(tag)}
-              style={{
-                background: 'none', border: 'none', padding: '0 0 0 3px',
-                cursor: 'pointer', color: 'var(--color-text-tertiary)',
-                fontSize: 12, lineHeight: 1, display: 'flex', alignItems: 'center',
-              }}
             >
               <X />
             </button>

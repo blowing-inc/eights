@@ -9,6 +9,7 @@ Use these terms for the friends-only game. The layer model describes the intende
 - **Recovery link** — A host-issued, one-use link for a connected guest who has gone offline. It expires after an hour and restores the entire guest identity. The issuing host can revoke pending links and sessions recovered through that game. Registration closes other guest sessions.
 - **Spectator** — A viewer who can react during deliberation. Watching gives no draft, vote or host rights. A spectator link does not restore a guest.
 - **Admin** — A separate verified administrative session. Admins grant or revoke Super Host status, correct records, set replacement PINs and consolidate guest histories into a registered account.
+- **Motion** — A setting in the account menu: Full, Reduced or Off. Each device keeps its own, for guests and accounts alike. It is not a room setting and never affects the game. Until a player chooses, it follows the device's reduced-motion preference.
 - **Draft** — Each player's roster in progress. In Classic the UI conceals other drafts and can hide ordinary picks, but room data is readable through the API. In Brackets the server withholds them. Individual award votes have separate database access rules.
 
 ---

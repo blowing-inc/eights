@@ -10,6 +10,46 @@ export function matchupColumns(count) {
   return { phone: 2, wide: count <= 4 ? 2 : 3 }
 }
 
+// The combatant a merger made, read from the round alone. Null without one, and for
+// early records that never stored who it became.
+export function mergedCombatant(round) {
+  const merge = round?.merge
+  if (!merge?.toId) return null
+  // One player can own several parents. Two players can also share a name, so compare ids.
+  const ids = merge.coOwnerIds || []
+  const coOwnerNames = (merge.coOwnerNames || []).filter((_, i) => !ids[i] || (ids[i] !== merge.primaryOwnerId && ids.indexOf(ids[i]) === i))
+  return { id: merge.toId, name: merge.toName, bio: merge.toBio, ownerId: merge.primaryOwnerId, ownerName: merge.primaryOwnerName, coOwnerNames }
+}
+
+// Who stands in front once a round has ended. Everyone else sinks back behind them.
+// A merger puts who it made in front, then its parents, then anyone left out of it.
+// Nobody does while it is live, or when every combatant came out the same.
+export function matchupDepth(combatants, round) {
+  const front = round ? combatants.filter(c => combatantResult(round, c.id)) : []
+  const merged = mergedCombatant(round)
+  if (merged) return [{ depth: 'merged', combatants: [merged] }, { depth: 'parents', combatants: front },
+    { depth: 'back', combatants: combatants.filter(c => !front.includes(c)) }].filter(row => row.combatants.length)
+  if (!front.length || front.length === combatants.length) return [{ combatants }]
+  return [{ depth: 'front', combatants: front }, { depth: 'back', combatants: combatants.filter(c => !front.includes(c)) }]
+}
+
+// The order cards stand in when one winner takes the front: the winner in the middle,
+// everyone else in round order at its sides.
+export function coverflowOrder(combatants, frontId) {
+  const others = combatants.filter(c => c.id !== frontId)
+  const half = Math.floor(others.length / 2)
+  return [...others.slice(0, half), combatants.find(c => c.id === frontId), ...others.slice(half)]
+}
+
+// Where a card stands, from how many places it is from the front. Fractions are a drag.
+//   turn   -1 to 1, how far it has turned away to the left or right
+//   past   places beyond that first turned one, also signed
+//   layer  stacking order, highest in front
+export function coverflowPlace(offset) {
+  const turn = Math.max(-1, Math.min(1, offset))
+  return { turn, past: offset - turn, layer: 50 - Math.round(Math.abs(offset) * 2) }
+}
+
 // One collapsed-card treatment for the whole matchup, so cards stay comparable.
 // images holds one entry per combatant, empty where nothing is submitted.
 export function portraitTreatment(images) {
@@ -70,6 +110,7 @@ export function tiedCombatants(round) {
 // losers intentionally return null while roundResultFor returns 'loss'.
 export function combatantResult(round, id) {
   const result = roundResultFor(round, id)
+  if (round.merge?.toId === id) return { tone: 'win', label: '⚡ New form' }
   if (!result || result === 'loss') return null
   if (round.winner) return { tone: 'win', label: '🏆 Winner', change: round.evolution }
   if (round.merge) return { tone: 'win', label: '⚡ Merged', change: round.merge }

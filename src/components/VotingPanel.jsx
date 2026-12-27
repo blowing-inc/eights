@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { btn } from '../styles.js'
+import { btn, sectionTitle } from '../styles.js'
 import { getAwardWithBallot, subscribeToAward, submitBallot } from '../supabase.js'
 
 // Each panel is keyed by award ID. Realtime is a signal to fetch a consistent
@@ -69,7 +69,7 @@ export default function VotingPanel({ awardId, label, playerId, isHost, onPendin
   const totalVoters = voters.length
 
   return (
-    <div role="group" aria-label={label + ' ballot'} style={{ padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-tertiary)' }}>
+    <div role="group" aria-label={label + ' ballot'} style={{ padding: '14px 16px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-lg)', border: '1px solid var(--color-border-tertiary)' }}>
 
       {retry}
       {error && <p role="alert">{error}</p>}
@@ -94,7 +94,7 @@ export default function VotingPanel({ awardId, label, playerId, isHost, onPendin
                 fontSize: 11, padding: '2px 8px', borderRadius: 99,
                 background:   didLockIn ? 'var(--color-background-success)' : 'var(--color-background-tertiary)',
                 color:        didLockIn ? 'var(--color-text-success)'       : 'var(--color-text-tertiary)',
-                border:       didLockIn ? '0.5px solid var(--color-border-success)' : '0.5px solid var(--color-border-tertiary)',
+                border:       didLockIn ? '1px solid var(--color-border-success)' : '1px solid var(--color-border-tertiary)',
                 fontWeight:   didLockIn ? 500 : 400,
               }}
             >
@@ -170,8 +170,8 @@ function VotingResult({ award, label }) {
   const isCoAward = award.co_award
 
   return (
-    <div style={{ padding: '14px 16px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-lg)', border: '0.5px solid var(--color-border-success)' }}>
-      <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-success)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
+    <div style={{ padding: '14px 16px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-lg)', border: '1px solid var(--color-border-success)' }}>
+      <div style={{ ...sectionTitle, marginBottom: 6, color: 'var(--color-text-success)' }}>
         {isCoAward ? `${label} — co-award` : label}
       </div>
       <div style={{ fontSize: 16, fontWeight: 500, color: 'var(--color-text-primary)' }}>

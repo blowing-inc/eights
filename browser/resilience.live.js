@@ -313,6 +313,7 @@ test('a bio holds the reveal through resolution and refresh for players and spec
   for (const page of [host, viewer]) {
     await button(page, 'Review').click()
     const dialog = page.getByRole('dialog', { name: 'Game review' })
+    await dialog.getByRole('button', { name: 'Bring Pip Owl to the front' }).press('Enter') // lost, so it stands at the side
     await dialog.getByRole('button', { name: 'More about Pip Owl', exact: true }).click()
     await expect(page.getByText(/Pip Fox/)).toHaveCount(0)
     await dialog.getByRole('button', { name: 'View stats for Pip Owl' }).click()

@@ -1,6 +1,6 @@
 ﻿import { describe, it, expect, beforeEach } from 'vitest'
 import {
-  arenaText, computeCombatantRivalries, initials, playerColor, COLORS, classicPlayerCareer,
+  arenaText, describeDuration, computeCombatantRivalries, initials, playerColor, COLORS, classicPlayerCareer,
   BOT_COMBATANTS, BOT_BIOS, makeBotCombatants, makeBots,
   totalRoundsFor, matchupForRound,
   applyWinner, undoRound,
@@ -2816,4 +2816,12 @@ describe('duplicate combatant ID backstop', () => {
     expect(undone.p2[0]).toMatchObject({ wins: 0, losses: 0, battles: [] })
     expect(undone.p3[0]).toMatchObject({ wins: 0, losses: 0, battles: [] })
   })
+})
+
+describe('describeDuration', () => {
+  it.each([
+    [0, ''], [NaN, ''], [-5 * 60000, ''], [20 * 1000, ''],
+    [12 * 60000, '12m'], [60 * 60000, '1h'], [65 * 60000, '1h 5m'],
+    [24 * 60 * 60000, '1 day'], [55447 * 60000, '39 days'],
+  ])('describes %s ms as "%s"', (ms, text) => expect(describeDuration(ms)).toBe(text))
 })

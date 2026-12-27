@@ -1,7 +1,8 @@
 import { canOfferContinuation, findActiveContinuation, roomScreen } from '../roomNavigation.js'
+import { Eye } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import Screen from '../components/Screen.jsx'
-import { btn, inp, lbl } from '../styles.js'
+import { btn, inp, lbl, sectionTitle, tab } from '../styles.js'
 import { sget, sset, getPublicLobbies } from '../supabase.js'
 import { playerColor } from '../gameLogic.js'
 import { isBracket } from '../bracketStory.js'
@@ -179,27 +180,29 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
   }
 
   return (
-    <Screen title="Join room" onBack={onBack}>
-      <label htmlFor="join-name" style={lbl}>Your name</label>
-      <input id="join-name" style={{ ...inp(), opacity: lockedName ? 0.65 : 1 }} value={name} onChange={e => { if (!lockedName) setName(e.target.value) }} placeholder="Enter your name" autoFocus={!lockedName} readOnly={lockedName} />
-      {lockedName
-        ? <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '-8px 0 8px' }}>Logged in — name set by account.</p>
-        : onLogin && (
-          <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '-8px 0 8px' }}>
-            Playing as guest. <button onClick={onLogin} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-info)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>Log in or create account</button>
+    <Screen wide="form" title="Join room" onBack={onBack}>
+      <div className="join-columns">
+      <div>
+      {lockedName ? <p className="screen-intro">Playing as <strong>{name}</strong>.</p> : <>
+        <label htmlFor="join-name" style={lbl}>Your name</label>
+        <input id="join-name" style={inp()} value={name} onChange={e => setName(e.target.value)} placeholder="Enter your name" autoFocus />
+        {onLogin && (
+          <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-tertiary)', margin: '-4px 0 0' }}>
+            Playing as guest. <button onClick={onLogin} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-info)', fontSize: 'inherit', cursor: 'pointer', textDecoration: 'underline' }}>Log in or create account</button>
             {isGuest && openLobbies.length > 0 && (
-              <> · <button onClick={onLobbies} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-info)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>{openLobbies.length} open game{openLobbies.length !== 1 ? 's' : ''} →</button></>
+              <> · <button onClick={onLobbies} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-info)', fontSize: 'inherit', cursor: 'pointer', textDecoration: 'underline' }}>{openLobbies.length} open game{openLobbies.length !== 1 ? 's' : ''}</button></>
             )}
           </p>
         )}
+      </>}
       <label htmlFor="join-code" style={{ ...lbl, marginTop: 16 }}>Room code</label>
-      <input id="join-code" style={{ ...inp(), textTransform: 'uppercase', letterSpacing: 4, fontSize: 22 }} value={code} onChange={e => { setCode(e.target.value.toUpperCase()); setSpectateRoom(null); setEndedRoom(null); setError('') }} placeholder="XXXX" maxLength={4} onKeyDown={e => e.key === 'Enter' && join()} autoFocus={lockedName} />
+      <input id="join-code" style={{ ...inp(), textTransform: 'uppercase', letterSpacing: 6, fontSize: 28, fontWeight: 600, textAlign: 'center' }} value={code} onChange={e => { setCode(e.target.value.toUpperCase()); setSpectateRoom(null); setEndedRoom(null); setError('') }} placeholder="XXXX" maxLength={4} onKeyDown={e => e.key === 'Enter' && join()} autoFocus={lockedName} />
 
       {error && <p role="alert" style={{ color: 'var(--color-text-danger)', fontSize: 13, margin: '8px 0 0' }}>{error}</p>}
 
       {/* Game has ended — offer summary and (when eligible) the continuation */}
       {endedRoom ? (
-        <div role="status" style={{ marginTop: 12, padding: '12px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
+        <div role="status" style={{ marginTop: 12, padding: '12px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 12px' }}>
             {endedRoom.nextRoom
               ? 'This game has ended. The series continued in a new game.'
@@ -220,12 +223,12 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
           <button style={btn()} onClick={() => setEndedRoom(null)} disabled={loading}>Back</button>
         </div>
       ) : spectateRoom ? (
-        <div style={{ marginTop: 12, padding: '12px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
+        <div style={{ marginTop: 12, padding: '12px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
           <p style={{ fontSize: 13, color: 'var(--color-text-secondary)', margin: '0 0 12px' }}>
             {spectateMode ? 'You\'ve been invited to watch this game as a spectator.' : 'That game has already started. You can watch as a spectator.'}
           </p>
           <button style={{ ...btn('primary'), marginBottom: 8 }} onClick={spectate} disabled={!name.trim() || loading}>
-            {loading ? 'Joining…' : '👁 Watch as spectator'}
+            {loading ? 'Joining…' : <><Eye /> Watch as spectator</>}
           </button>
           <button style={btn()} onClick={() => setSpectateRoom(null)} disabled={loading}>Back</button>
         </div>
@@ -235,17 +238,20 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
         </button>
       )}
 
+      </div>
+
       {/* ── Open lobbies ──────────────────────────────────────────────────── */}
-      <div style={{ marginTop: 28 }}>
+      <div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: 0 }}>Open lobbies</h3>
+          <h3 style={{ ...sectionTitle, margin: 0 }}>Open lobbies</h3>
           {sortedLobbies.length > 1 && (
             <div style={{ display: 'flex', gap: 4 }}>
               {SORTS.map(({ key, label }) => (
                 <button
                   key={key}
                   onClick={() => setSort(key)}
-                  style={{ fontSize: 11, padding: '2px 8px', borderRadius: 99, border: sort === key ? 'none' : '0.5px solid var(--color-border-secondary)', background: sort === key ? 'var(--color-text-info)' : 'var(--color-background-tertiary)', color: sort === key ? '#fff' : 'var(--color-text-secondary)', cursor: 'pointer' }}
+                  aria-pressed={sort === key}
+                  style={{ ...tab(sort === key), padding: '6px 10px' }}
                 >
                   {label}
                 </button>
@@ -264,16 +270,17 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
         ) : sortedLobbies.length === 0 ? (
           <p role="status" style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0 }}>No open lobbies right now.</p>
         ) : (
-          <div style={{ border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
+          <div style={{ border: '1px solid var(--color-border-secondary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
             {sortedLobbies.map((lobby, i) => (
               <button
                 key={lobby.code}
+                aria-pressed={code === lobby.code}
                 onClick={() => pickLobby(lobby.code)}
-                style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 14px', background: code === lobby.code ? 'var(--color-background-selected, var(--color-background-secondary))' : i % 2 === 0 ? 'var(--color-background-secondary)' : 'var(--color-background-primary)', border: 'none', borderTop: i === 0 ? 'none' : '0.5px solid var(--color-border-tertiary)', cursor: 'pointer' }}
+                style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', background: code === lobby.code ? 'var(--surface-picked)' : 'var(--surface-card)', boxShadow: code === lobby.code ? 'inset 0 0 0 2px var(--color-accent)' : 'none', outlineOffset: -3, border: 'none', borderTop: i === 0 ? 'none' : '1px solid var(--color-border-tertiary)', cursor: 'pointer' }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)' }}>
+                    <div style={{ fontSize: 'var(--text-md)', fontWeight: 600, color: 'var(--color-text-primary)' }}>
                       {lobby.hostName}
                       {lobby.hostId === playerId ? ' · Your room' : lobby.hasSeat ? ' · Already joined' : ''}
                       {lobby.timesPlayedWithHost > 0 && (
@@ -293,6 +300,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
             ))}
           </div>
         )}
+      </div>
       </div>
     </Screen>
   )

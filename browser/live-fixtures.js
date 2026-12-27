@@ -1,5 +1,6 @@
 import { expect, test as base } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
+import { motion } from './motion.js'
 
 export const api = createClient('http://supabase_kong_' + process.env.EIGHTS_STACK + ':8000', process.env.SUPABASE_ANON_KEY)
 export async function ok(request) {
@@ -13,13 +14,15 @@ const card = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 // Voting and opening a card are separate controls on a live matchup.
 export const pick = (page, name) => page.getByRole('button', { name: new RegExp('^(Vote for|Your pick:) ' + card(name) + '$') })
 export async function openCard(page, name) {
+  const side = page.locator('.matchup').getByRole('button', { name: 'Bring ' + name + ' to the front', exact: true })
+  if (await side.count()) await side.press('Enter')
   const toggle = page.locator('.matchup').getByRole('button', { name: 'More about ' + name, exact: true })
   if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
 }
 // Other games can publish enough fighters to push a form off the first page.
 export async function findCastForm(page, name) {
   await page.getByPlaceholder(/Search by name/).fill(name)
-  await expect(page.getByRole('button').filter({ hasText: name }).filter({ hasText: /^#1\D/ })).toBeVisible()
+  await expect(page.getByRole('button').filter({ hasText: name }).filter({ hasText: /#1\D/ })).toBeVisible()
   await expect(text(page, name)).toBeVisible()
 }
 
@@ -36,7 +39,6 @@ export const test = base.extend({
     // `as` opens another device for someone already seated.
     async function seat({ username, guestName, phone, superHost, as } = {}) {
       let actor = actors.get(as)
-      const storageState = { cookies: [], origins: [] }
       if (username || guestName) {
         const { token, id } = await ok(api.rpc('eights_guest_session'))
         if (username) await ok(api.rpc('eights_register', { p_token: token, p_username: username, p_pin: '12345' }))
@@ -46,7 +48,7 @@ export const test = base.extend({
         }
         actor = { id, token, name: username || guestName, isGuest: !username }
       }
-      if (actor) storageState.origins.push({ origin: baseURL, localStorage: [{ name: 'eights_session_token', value: actor.token }] })
+      const storageState = motion('off', actor && [{ name: 'eights_session_token', value: actor.token }])
       const page = await browser.newPage({ baseURL, storageState, ...(phone && {
         viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark',
       }) })

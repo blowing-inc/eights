@@ -1,11 +1,12 @@
 import { roomScreen } from '../roomNavigation.js'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { markCatchUp } from '../catchUp.js'
 import { sget, supabase } from '../supabase.js'
 
-// inRound places it in the page above a round. manageSlot is that round's
-// sidebar element for controls the host rarely needs. Assistance stays up top.
-export default function RoomAuthority({ room, playerId, setRoom, spectating, onNavigate, onLeave, onAuthorityChange, inRound, manageSlot }) {
+// manageSlot is the page's own place for controls the host rarely needs, such as a
+// round's sidebar or the end of the lobby. Assistance stays above the page.
+export default function RoomAuthority({ room, playerId, setRoom, spectating, onNavigate, onLeave, onAuthorityChange, manageSlot }) {
   const [open, setOpen] = useState(false)
   const [target, setTarget] = useState('')
   const [error, setError] = useState('')
@@ -47,6 +48,7 @@ export default function RoomAuthority({ room, playerId, setRoom, spectating, onN
             return
           }
           if (latest._revision > revision.current) {
+            markCatchUp(latest)
             setRoom(latest)
             onNavigate(roomScreen(latest.phase))
           }
@@ -102,7 +104,7 @@ export default function RoomAuthority({ room, playerId, setRoom, spectating, onN
   if (sessionEnded) return <div role="alert" style={{ padding: 12 }}>
     This session ended. Reload to sign in or ask the host for a new guest link. <button onClick={() => window.location.reload()}>Reload</button>
   </div>
-  if (offline) return <div role="status" className={inRound ? 'room-authority in-round' : undefined} style={inRound ? undefined : { padding: '0 1rem', textAlign: 'center' }}>Checking the host connection…</div>
+  if (offline) return <div role="status" className="room-authority">Checking the host connection…</div>
   const actingHost = (room.players || []).find(player => player.id === status?.acting_host_id)
   const canClaim = !spectating && !isHost && status?.can_claim && status.host_id === room.host
   if (!actingHost && !canClaim && !(isHost && candidates.length) && !error) return null
@@ -134,7 +136,7 @@ export default function RoomAuthority({ room, playerId, setRoom, spectating, onN
 
   return <>
     {aside && createPortal(<>{manage}{problem}</>, manageSlot)}
-    {(actingHost || canClaim || !aside) && <div className={inRound ? 'room-authority in-round' : 'room-authority'}>
+    {(actingHost || canClaim || !aside) && <div className="room-authority">
       {actingHost && <p role="status">{actingHost.name} is temporarily acting for {room.players.find(p => p.id === room.host)?.name || 'the absent host'}.</p>}
       {canClaim && <button disabled={busy} onClick={claim}>Assist absent host</button>}
       {!aside && manage}

@@ -5,6 +5,7 @@ import { expect } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { api, button, capture, ok, openCard, pick, seed, test, text } from './live-fixtures.js'
 import { bracketTable, career } from './bracket-live.js'
+import { motion } from './motion.js'
 
 // Runs against the isolated stack with Storage and the real portraits function.
 const url = 'http://supabase_kong_' + process.env.EIGHTS_STACK + ':8000'
@@ -22,7 +23,7 @@ const isOpen = page => expect(page.locator('iframe[title="Eights Portrait Editor
 async function openEditor(page, name) {
   await openCard(page, name)
   await button(page, 'View stats for ' + name).click()
-  await button(page, '✏️ Draw portrait').click()
+  await button(page, 'Draw portrait').click()
 }
 // Real touch events, as a finger would send them.
 async function stroke(page, points) {
@@ -174,7 +175,7 @@ test('a drawing moves between devices, and a newer save is never overwritten sil
   await button(artist, 'Keep drawing').click()
 
   const second = await browser.newPage({ baseURL, viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true,
-    storageState: { cookies: [], origins: [{ origin: baseURL, localStorage: [{ name: 'eights_session_token', value: owner.token }] }] } })
+    storageState: motion('off', [{ name: 'eights_session_token', value: owner.token }]) })
   try {
     await game.enter(second)
     await openEditor(second, name)
@@ -205,7 +206,7 @@ test('a drawing moves between devices, and a newer save is never overwritten sil
     expect([x.data[3], x.data[x.data.length - 1], x.data[(256 * 512 + 256) * 4 + 3]]).toEqual([0, 0, 255])
 
     // Reloading the newer one discards the local changes.
-    await button(second, '✏️ Draw portrait').click()
+    await button(second, 'Draw portrait').click()
     await isOpen(second)
     await button(artist, 'Keep drawing').click()
     await finish(artist, 'Save for later', 'Saved for later')
@@ -268,7 +269,7 @@ test('lost replies, stopped saves and a lost tab never lose or repeat work', asy
   const restored = await pixels(artist, '/storage/v1/object/public/portraits/' + images[1].image_path)
   expect(restored.data.slice((256 * 512 + 256) * 4, (256 * 512 + 256) * 4 + 3)).toEqual([99, 200, 242])
   await done(artist)
-  await button(artist, '✏️ Draw portrait').click()
+  await button(artist, 'Draw portrait').click()
   await isOpen(artist) // nothing left to restore
 })
 
@@ -355,7 +356,7 @@ test('a combatant drawn before it is created keeps its image and layers', async 
   await page.goto('/')
   await button(page, /The Workshop/).click()
   await button(page, '+ New combatant').click()
-  await opened(page, '✏️ Draw portrait').click()
+  await opened(page, 'Draw portrait').click()
   await isOpen(page)
   await drawFace(page)
   await tool(page, 'Done').tap()
@@ -374,7 +375,7 @@ test('a combatant drawn before it is created keeps its image and layers', async 
 
   // The form opens the same layers. Canceling leaves the saved drawing as it was.
   await button(page, 'Edit').click()
-  await opened(page, '✏️ Draw portrait').click()
+  await opened(page, 'Draw portrait').click()
   await isOpen(page)
   await tool(page, 'Sky').tap()
   await tool(page, 'Fill').tap()
@@ -387,7 +388,7 @@ test('a combatant drawn before it is created keeps its image and layers', async 
   expect((await ask(table.actor(page), id)).version).toBe(1)
 
   await button(page, 'Edit').click()
-  await opened(page, '✏️ Draw portrait').click()
+  await opened(page, 'Draw portrait').click()
   await isOpen(page)
   await tool(page, 'Sky').tap()
   await tool(page, 'Fill').tap()

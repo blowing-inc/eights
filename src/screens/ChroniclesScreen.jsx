@@ -1,11 +1,12 @@
-import { ChevronDown, ChevronUp, Download } from 'lucide-react'
+import { ChartColumn, ChevronDown, ChevronUp, Download, Link2 } from 'lucide-react'
 import { PageBack } from '../components/PageHeader.jsx'
 import { useBrowseState } from '../navigation.js'
 import { useState, useEffect } from 'react'
+import Screen from '../components/Screen.jsx'
 import ContextStrip from '../components/ContextStrip.jsx'
 import RoundHistory from '../components/RoundHistory.jsx'
 import { ChatCard, RoundLayout } from '../components/RoundLayout.jsx'
-import { btn, tab } from '../styles.js'
+import { btn, tab, sectionTitle } from '../styles.js'
 import { totalRoundsFor, groupRoomsForHistory, computeSeriesStandings, computeSeasonToneDisplay } from '../gameLogic.js'
 import { roundOutcome } from '../narrative.js'
 import { AWARD_TYPE_LABELS } from '../awards.js'
@@ -51,9 +52,9 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
 
         {rosterPlayers.length > 1 && (
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-            <button onClick={() => setRosterPlayer(null)} style={tab(rosterPlayer === null)}>All</button>
+            <button onClick={() => setRosterPlayer(null)} aria-pressed={rosterPlayer === null} style={tab(rosterPlayer === null)}>All</button>
             {rosterPlayers.map(p => (
-              <button key={p.id} onClick={() => setRosterPlayer(p.id)} style={tab(rosterPlayer === p.id)}>{p.name}</button>
+              <button key={p.id} onClick={() => setRosterPlayer(p.id)} aria-pressed={rosterPlayer === p.id} style={tab(rosterPlayer === p.id)}>{p.name}</button>
             ))}
           </div>
         )}
@@ -64,7 +65,7 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
                 const owner = (room.players || []).find(p => p.id === c.ownerId)
                 return (
                   <div key={c.id} style={{ display: 'flex', alignItems: 'stretch', gap: 0 }}>
-                    <button onClick={() => setViewCombatant(c)} style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', textAlign: 'left', padding: '12px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md) 0 0 var(--border-radius-md)', cursor: 'pointer' }}>
+                    <button onClick={() => setViewCombatant(c)} style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', textAlign: 'left', padding: '12px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md) 0 0 var(--border-radius-md)', cursor: 'pointer' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)' }}>{c.name}</span>
                         <span style={{ fontSize: 12, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap', marginLeft: 8 }}>{c.wins}W – {c.losses}L{c.draws > 0 ? ` – ${c.draws}D` : ''}</span>
@@ -72,7 +73,7 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
                       <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginTop: 2 }}>by {owner?.name || c.ownerName}</div>
                     </button>
                     <button aria-label={'View stats for ' + c.name} onClick={() => showSheet(c)} title={c.name}
-                      style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderLeft: 'none', borderRadius: '0 var(--border-radius-md) var(--border-radius-md) 0', padding: '0 10px', fontSize: 13, cursor: 'pointer', color: 'var(--color-text-tertiary)' }}>📊</button>
+                      style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderLeft: 'none', borderRadius: '0 var(--border-radius-md) var(--border-radius-md) 0', padding: '0 10px', fontSize: 13, cursor: 'pointer', color: 'var(--color-text-tertiary)' }}><ChartColumn /></button>
                   </div>
                 )
               })
@@ -83,8 +84,8 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
                 const isLoss   = c.losses > 0
                 const isDraw   = !isWin && !isLoss && (c.draws || 0) > 0
                 const played   = isWin || isLoss || isDraw
-                const bg       = played ? (isWin ? 'var(--color-background-success)' : isLoss ? 'var(--color-background-danger)' : 'var(--color-background-secondary)') : 'var(--color-background-secondary)'
-                const border   = `0.5px solid ${played ? (isWin ? 'var(--color-border-success)' : isLoss ? 'var(--color-border-danger)' : 'var(--color-border-tertiary)') : 'var(--color-border-tertiary)'}`
+                const bg       = played ? (isWin ? 'var(--color-background-success)' : isLoss ? 'var(--color-background-danger)' : 'var(--surface-control)') : 'var(--surface-control)'
+                const border   = `1px solid ${played ? (isWin ? 'var(--color-border-success)' : isLoss ? 'var(--color-border-danger)' : 'var(--color-border-tertiary)') : 'var(--color-border-tertiary)'}`
                 return (
                   <div key={c.id} style={{ display: 'flex', alignItems: 'stretch', gap: 0 }}>
                     <button onClick={() => setViewCombatant(c)} style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', textAlign: 'left', padding: '12px 14px', background: bg, border, borderRadius: 'var(--border-radius-md) 0 0 var(--border-radius-md)', cursor: 'pointer' }}>
@@ -101,7 +102,7 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
                       {c.bio && <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginTop: 2, paddingLeft: 60 }}>{c.bio}</div>}
                     </button>
                     <button aria-label={'View stats for ' + c.name} onClick={() => showSheet(c)} title={c.name}
-                      style={{ background: bg, border, borderLeft: 'none', borderRadius: '0 var(--border-radius-md) var(--border-radius-md) 0', padding: '0 10px', fontSize: 13, cursor: 'pointer', color: 'var(--color-text-tertiary)' }}>📊</button>
+                      style={{ background: bg, border, borderLeft: 'none', borderRadius: '0 var(--border-radius-md) var(--border-radius-md) 0', padding: '0 10px', fontSize: 13, cursor: 'pointer', color: 'var(--color-text-tertiary)' }}><ChartColumn /></button>
                   </div>
                 )
               })
@@ -120,7 +121,7 @@ export function ChroniclesRoomDetail({ room: source, showSheet, onBack, setViewC
     <div className="round-tools">
       <button type="button" className="round-button" onClick={() => downloadFile(`eights-${room.code}-${new Date(room.createdAt).toISOString().slice(0,10)}.json`, JSON.stringify(room, null, 2), 'application/json')}><Download /> JSON</button>
       <button type="button" className="round-button" onClick={() => downloadFile(`eights-${room.code}-${new Date(room.createdAt).toISOString().slice(0,10)}.txt`, formatRoomAsText(room))}><Download /> Plain text</button>
-      <button type="button" className="round-button" onClick={copyShareLink}>{linkCopied ? '✓ Copied' : '🔗 Share'}</button>
+      <button type="button" className="round-button" onClick={copyShareLink}>{linkCopied ? '✓ Copied' : <><Link2 /> Share</>}</button>
     </div>
 
     {canReopen && <div className="round-notice" data-tone="info">
@@ -154,11 +155,11 @@ function RoomRow({ room, onSelect, playerId }) {
   const dateStr = new Date(room.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
   const isHost = playerId && room.host === playerId
   return (
-    <button onClick={() => onSelect(room)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '14px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)', marginBottom: 10, cursor: 'pointer' }}>
+    <button onClick={() => onSelect(room)} style={{ textAlign: 'left', padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-lg)', cursor: 'pointer' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--color-text-primary)', letterSpacing: 1 }}>{room.code}</span>
-          {isHost && <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-tertiary)', color: 'var(--color-text-tertiary)', borderRadius: 99, border: '0.5px solid var(--color-border-tertiary)' }}>host</span>}
+          {isHost && <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-tertiary)', color: 'var(--color-text-tertiary)', borderRadius: 99, border: '1px solid var(--color-border-tertiary)' }}>host</span>}
         </div>
         <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>{dateStr}</span>
       </div>
@@ -170,7 +171,7 @@ function RoomRow({ room, onSelect, playerId }) {
         {isBracket(room) && <span style={{ fontSize: 12, color: 'var(--color-text-secondary)' }}>Brackets, field of {room.settings.fieldSize}</span>}
         <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>{completedRounds.length} round{completedRounds.length !== 1 ? 's' : ''} played</span>
         {room.seriesIndex && <span style={{ fontSize: 12, color: 'var(--color-text-info)' }}>Game {room.seriesIndex}</span>}
-        {room.devMode && <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', borderRadius: 99, border: '0.5px solid var(--color-border-warning)' }}>dev</span>}
+        {room.devMode && <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-warning)', color: 'var(--color-text-warning)', borderRadius: 99, border: '1px solid var(--color-border-warning)' }}>dev</span>}
       </div>
     </button>
   )
@@ -180,8 +181,8 @@ function StandingsTable({ rooms }) {
   const rows = computeSeriesStandings(rooms)
   if (rows.length === 0) return null
   return (
-    <div style={{ padding: '12px 16px', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
-      <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-tertiary)', marginBottom: 8 }}>Series standings</div>
+    <div style={{ padding: '12px 16px' }}>
+      <div style={{ ...sectionTitle, marginBottom: 8 }}>Series standings</div>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
         <thead>
           <tr>
@@ -194,7 +195,7 @@ function StandingsTable({ rooms }) {
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.playerId} style={{ borderTop: i > 0 ? '0.5px solid var(--color-border-tertiary)' : 'none' }}>
+            <tr key={r.playerId} style={{ borderTop: i > 0 ? '1px solid var(--color-border-tertiary)' : 'none' }}>
               <td style={{ paddingTop: 5, paddingBottom: 5, paddingRight: 8, color: 'var(--color-text-primary)' }}>{r.playerName}</td>
               <td style={{ textAlign: 'right', paddingRight: 8, color: 'var(--color-text-success)', fontWeight: 500 }}>{r.wins}</td>
               <td style={{ textAlign: 'right', paddingRight: 8, color: 'var(--color-text-secondary)' }}>{r.draws}</td>
@@ -238,11 +239,11 @@ function SeriesRow({ item, onSelect, playerId }) {
   const resolvedAwards = (awards || []).filter(a => a.awarded_at)
 
   return (
-    <div style={{ marginBottom: 10 }}>
-      <div style={{ padding: '14px 16px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-info)', borderRadius: expanded ? 'var(--border-radius-lg) var(--border-radius-lg) 0 0' : 'var(--border-radius-lg)' }}>
+    <div style={expanded ? { gridColumn: '1 / -1' } : undefined}>
+      <div style={{ padding: '14px 16px', background: 'var(--surface-card)', border: '1px solid var(--color-border-info)', borderRadius: expanded ? 'var(--border-radius-lg) var(--border-radius-lg) 0 0' : 'var(--border-radius-lg)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', borderRadius: 99, border: '0.5px solid var(--color-border-info)', fontWeight: 500 }}>Series</span>
+            <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', borderRadius: 99, border: '1px solid var(--color-border-info)', fontWeight: 500 }}>Series</span>
             <span style={{ fontSize: 16, fontWeight: 500, color: 'var(--color-text-primary)' }}>{rooms.length} games</span>
           </div>
           <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)' }}>
@@ -262,12 +263,13 @@ function SeriesRow({ item, onSelect, playerId }) {
         </div>
       </div>
       {expanded && (
-        <div style={{ background: 'var(--color-background-tertiary)', border: '0.5px solid var(--color-border-info)', borderTop: 'none', borderRadius: '0 0 var(--border-radius-lg) var(--border-radius-lg)', overflow: 'hidden' }}>
+        <div style={{ background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-info)', borderTop: 'none', borderRadius: '0 0 var(--border-radius-lg) var(--border-radius-lg)', overflow: 'hidden' }}>
+          <div className="series-facts">
           <StandingsTable rooms={rooms} />
           {awards === false && <p role="alert">Could not load awards. Reopen this series to retry.</p>}
           {resolvedAwards.length > 0 && (
-            <div style={{ padding: '12px 16px', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
-              <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-tertiary)', marginBottom: 8 }}>Series awards</div>
+            <div style={{ padding: '12px 16px' }}>
+              <div style={{ ...sectionTitle, marginBottom: 8 }}>Series awards</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                 {resolvedAwards.map(a => (
                   <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 13 }}>
@@ -288,14 +290,14 @@ function SeriesRow({ item, onSelect, playerId }) {
             const display = computeSeasonToneDisplay(rooms)
             if (!display) return null
             return (
-              <div style={{ padding: '10px 16px', borderBottom: '0.5px solid var(--color-border-tertiary)' }}>
-                <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--color-text-tertiary)', marginBottom: 7 }}>Tone</div>
+              <div style={{ padding: '12px 16px' }}>
+                <div style={{ ...sectionTitle, marginBottom: 7 }}>Tone</div>
                 {display.type === 'varied'
                   ? <span style={{ fontSize: 13, color: 'var(--color-text-secondary)', fontStyle: 'italic' }}>So Many Tones</span>
                   : <>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: display.premise ? 6 : 0 }}>
                         {display.tags.map(t => (
-                          <span key={t} style={{ fontSize: 12, padding: '2px 8px', borderRadius: 99, background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-secondary)' }}>{t}</span>
+                          <span key={t} style={{ fontSize: 12, padding: '2px 8px', borderRadius: 99, background: 'var(--surface-card)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-secondary)' }}>{t}</span>
                         ))}
                       </div>
                       {display.premise && (
@@ -306,7 +308,8 @@ function SeriesRow({ item, onSelect, playerId }) {
               </div>
             )
           })()}
-          <div style={{ padding: '0 12px 4px' }}>
+          </div>
+          <div className="card-grid" style={{ padding: 12 }}>
             {rooms.map(r => <RoomRow key={r.id} room={r} onSelect={onSelect} playerId={playerId} />)}
           </div>
         </div>
@@ -335,26 +338,20 @@ export default function ChroniclesScreen({ onBack, onSelect, playerId, onSeasons
   const items = rooms ? groupRoomsForHistory(rooms) : []
 
   return (
-    <div style={{ padding: '1rem', maxWidth: 500, margin: '0 auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: '1.5rem' }}>
-        <PageBack onClick={onBack} />
-        <h2 style={{ fontSize: 22, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>The Chronicles</h2>
-        {onSeasons && (
-          <button onClick={onSeasons} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12, marginLeft: 'auto' }}>
-            Seasons ↗
-          </button>
-        )}
-      </div>
-
+    <Screen wide title="The Chronicles" onBack={onBack} right={onSeasons && (
+      <button onClick={onSeasons} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }}>Seasons</button>
+    )}>
       {rooms === null && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
       {rooms !== null && rooms.length === 0 && (
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>No games found. Play a session first!</p>
       )}
+      <div className="card-grid">
       {items.map(item =>
         item.type === 'series'
           ? <SeriesRow key={item.seriesId} item={item} onSelect={onSelect} playerId={playerId} />
           : <RoomRow   key={item.room.id}  room={item.room} onSelect={onSelect} playerId={playerId} />
       )}
-    </div>
+      </div>
+    </Screen>
   )
 }

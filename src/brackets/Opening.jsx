@@ -75,9 +75,9 @@ export default function Opening({ view, act, onReplay, onOpenRound, manageRef })
         {isTree && first && <Button kind="primary" disabled={Boolean(busy)} onClick={() => run('start_round', { roundId: first.id })}>{busy ? 'Starting…' : 'Start ' + roundName(first, settings.fieldSize)}</Button>}
       </div>
       {roll}
-      {!isTree && <Confirm kind="quiet" label="Skip the opening for everyone" question="Skip ahead to the bracket?" yes="Skip for everyone" disabled={Boolean(busy)} onConfirm={() => run('skip_opening')}>
+      {!isTree && <Confirm kind="plain" label="Skip the opening for everyone" question="Skip ahead to the bracket?" yes="Skip for everyone" disabled={Boolean(busy)} onConfirm={() => run('skip_opening')}>
         <p className="bk-note">Anyone can still replay the opening later.</p></Confirm>}
-      <EndEarly kind="quiet" run={run} busy={busy}>The field is kept as it was shuffled.</EndEarly>
+      <EndEarly kind="danger" run={run} busy={busy}>The field is kept as it was shuffled.</EndEarly>
       <div className="round-manage" ref={manageRef} />
     </div> : <p className="round-hint">{isTree ? 'Waiting for the host to start the first round.' : 'The host is making the introductions.'}</p>}
   </div>

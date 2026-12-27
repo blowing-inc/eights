@@ -1195,3 +1195,14 @@ export function computeCombatantRivalries(rooms, combatantId) {
   return Object.values(record)
     .sort((a, b) => (b.wins + b.losses + b.draws) - (a.wins + a.losses + a.draws))
 }
+
+// How long a round took, in the largest units that still say something: 12m, 1h 5m, 3 days.
+// A remote table can leave a round open for days. Under a minute is not worth a mention.
+export function describeDuration(ms) {
+  const minutes = Math.round(ms / 60000)
+  if (!(minutes > 0)) return ''
+  if (minutes < 60) return `${minutes}m`
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ''}`
+  const days = Math.round(minutes / (24 * 60))
+  return `${days} day${days === 1 ? '' : 's'}`
+}

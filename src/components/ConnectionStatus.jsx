@@ -124,7 +124,7 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
         <div key={activePlayer.id} role="group" aria-label="Rejoin options" style={{
           position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 50,
           background: 'var(--color-background-secondary)',
-          border: '0.5px solid var(--color-border-tertiary)',
+          border: '1px solid var(--color-border-tertiary)',
           borderRadius: 'var(--border-radius-md)',
           padding: '10px 14px',
           minWidth: 220,
@@ -145,7 +145,7 @@ export default function ConnectionStatus({ players, presentIds, isHost, roomCode
               display: 'block', width: '100%', textAlign: 'left',
               padding: '7px 10px', fontSize: 13,
               background: copied ? 'var(--color-background-success)' : 'var(--color-background-tertiary)',
-              border: '0.5px solid var(--color-border-tertiary)',
+              border: '1px solid var(--color-border-tertiary)',
               borderRadius: 'var(--border-radius-sm)',
               color: copied ? 'var(--color-text-success)' : 'var(--color-text-primary)',
               cursor: 'pointer',

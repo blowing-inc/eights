@@ -1,12 +1,11 @@
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronRight, Lock } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { inp } from '../styles.js'
 import { searchCombatants, getPlayerRecentCombatants } from '../supabase.js'
 
 const sectionHeader = (extra = {}) => ({
   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-  width: '100%', padding: '5px 12px 4px', fontSize: 10,
-  textTransform: 'uppercase', letterSpacing: '0.07em',
+  width: '100%', padding: '5px 12px 4px', fontSize: 'var(--text-xs)', fontWeight: 600,
   background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left',
   ...extra,
 })
@@ -72,19 +71,19 @@ export default function FighterAutocomplete({ value, onChange, onSelect, placeho
         onClick={event => { if (!event.detail) { onSelect(f); setOpen(false) } }}
         style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 12px',
           background: isPinned ? 'var(--color-background-success)' : isStashed ? 'var(--color-background-tertiary)' : 'transparent',
-          border: 'none', borderTop: '0.5px solid var(--color-border-tertiary)', cursor: 'pointer' }}>
+          border: 'none', borderTop: '1px solid var(--color-border-tertiary)', cursor: 'pointer' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ fontSize: 14, fontWeight: 500, color: isPinned ? 'var(--color-text-success)' : 'var(--color-text-primary)' }}>
             {f.name}
           </span>
           {isStashed && (
-            <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 99, background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)', flexShrink: 0 }}>
-              🔒 stashed
+            <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 99, background: 'var(--color-background-secondary)', border: '1px solid var(--color-border-secondary)', color: 'var(--color-text-tertiary)', flexShrink: 0 }}>
+              <Lock /> stashed
             </span>
           )}
         </div>
         {f._evolvedFrom && (
-          <div style={{ fontSize: 10, color: 'var(--color-text-info)', marginTop: 1 }}>↗ evolved from {f._evolvedFrom}</div>
+          <div style={{ fontSize: 10, color: 'var(--color-text-info)', marginTop: 1 }}>Evolved from {f._evolvedFrom}</div>
         )}
         <div style={{ fontSize: 11, color: isPinned ? 'var(--color-text-success)' : 'var(--color-text-tertiary)', marginTop: 1 }}>
           {describe ? describe(f) : <>{f.wins}W – {f.losses}L · {f.owner_name || ''}{f.bio ? ` · ${f.bio.slice(0, 40)}${f.bio.length > 40 ? '…' : ''}` : ''}</>}
@@ -107,7 +106,7 @@ export default function FighterAutocomplete({ value, onChange, onSelect, placeho
       />
       {open && hasAny && (
         <div style={{ position: 'absolute', top: 'calc(100% + 2px)', left: 0, right: 0,
-          background: 'var(--color-background-primary)', border: '0.5px solid var(--color-border-secondary)',
+          background: 'var(--color-background-primary)', border: '1px solid var(--color-border-secondary)',
           borderRadius: 'var(--border-radius-md)', zIndex: 200, overflow: 'hidden',
           boxShadow: '0 6px 18px rgba(0,0,0,0.18)' }}>
 
@@ -132,10 +131,10 @@ export default function FighterAutocomplete({ value, onChange, onSelect, placeho
                 aria-expanded={stashOpen} onMouseDown={e => { e.preventDefault(); setStashOpen(v => !v) }}
                 style={sectionHeader({
                   color: 'var(--color-text-tertiary)',
-                  borderTop: resolvedPinned.length > 0 ? '0.5px solid var(--color-border-tertiary)' : 'none',
+                  borderTop: resolvedPinned.length > 0 ? '1px solid var(--color-border-tertiary)' : 'none',
                 })}
               >
-                <span>🔒 Your stash ({resolvedStashed.length})</span>
+                <span><Lock /> Your stash ({resolvedStashed.length})</span>
                 {stashOpen ? <ChevronDown /> : <ChevronRight />}
               </button>
               {stashOpen && resolvedStashed.map(f => renderItem(f, { isStashed: true }))}
@@ -146,9 +145,8 @@ export default function FighterAutocomplete({ value, onChange, onSelect, placeho
           {resolvedDb.length > 0 && (
             <>
               {!value.trim() && (
-                <div style={{ padding: '5px 12px 3px', fontSize: 10, color: 'var(--color-text-tertiary)',
-                  textTransform: 'uppercase', letterSpacing: '0.07em',
-                  borderTop: (resolvedPinned.length > 0 || resolvedStashed.length > 0) ? '0.5px solid var(--color-border-tertiary)' : 'none' }}>
+                <div style={{ padding: '5px 12px 4px', fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--color-text-tertiary)',
+                  borderTop: (resolvedPinned.length > 0 || resolvedStashed.length > 0) ? '1px solid var(--color-border-tertiary)' : 'none' }}>
                   Your recent fighters
                 </div>
               )}

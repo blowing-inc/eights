@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { btn, inp } from '../../styles.js'
+import { btn, inp, lbl, sectionTitle } from '../../styles.js'
 import { listUsers, adminResetUser, adminSetSuperHost, slist, adminMergeUsers, getCombatantsByOwnerId, adminLinkGuestToUser } from '../../supabase.js'
 import { planMerge, applyMergeToRoom } from '../../adminLogic.js'
 import { guestHistoryRooms } from '../../supabase.js'
@@ -34,10 +34,10 @@ function PinResetSection() {
 
   return (
     <>
-      <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 10px' }}>Reset PIN</h3>
+      <h3 style={{ ...sectionTitle, margin: '0 0 10px' }}>Reset PIN</h3>
       {msg && <Notice msg={msg} />}
       <input
-        style={{ ...inp(), marginBottom: '1rem' }}
+        style={{ ...inp(), maxWidth: 500, marginBottom: '1rem' }}
         placeholder="Search by username…"
         value={search}
         onChange={e => setSearch(e.target.value)}
@@ -47,17 +47,19 @@ function PinResetSection() {
           {users.length === 0 ? 'No registered users yet.' : 'No users match that search.'}
         </p>
       )}
+      <div className="card-grid">
       {filtered.map(u => (
-        <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8 }}>
+        <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
           <span style={{ flex: 1, fontSize: 15, color: 'var(--color-text-primary)' }}>{u.username}</span>
           {resetTarget === u.id && <input aria-label={`New PIN for ${u.username}`} type="password" inputMode="numeric" maxLength={5} value={newPin} onChange={e => setNewPin(e.target.value.replace(/\D/g, ''))} placeholder="5-digit PIN" style={{ ...inp(), width: 110, margin: 0 }} />}
           <button onClick={() => resetTarget === u.id ? doReset(u.username) : (setResetTarget(u.id), setNewPin(''))} disabled={!!resetting || (resetTarget === u.id && newPin.length !== 5)}
-            style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }}>
+            style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>
             {resetting === u.username ? '…' : resetTarget === u.id ? 'Set PIN' : 'Reset PIN'}
           </button>
-          {resetTarget === u.id && <button onClick={() => { setResetTarget(null); setNewPin('') }} disabled={!!resetting} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }}>Cancel</button>}
+          {resetTarget === u.id && <button onClick={() => { setResetTarget(null); setNewPin('') }} disabled={!!resetting} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13 }}>Cancel</button>}
         </div>
       ))}
+      </div>
     </>
   )
 }
@@ -104,18 +106,18 @@ function MergeSection() {
 
   return (
     <>
-      <div style={{ borderTop: '0.5px solid var(--color-border-tertiary)', marginTop: '1.5rem', paddingTop: '1.5rem' }}>
-        <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 4px' }}>Merge accounts</h3>
-        <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
+      <div style={{ borderTop: '1px solid var(--color-border-tertiary)', marginTop: '2rem', paddingTop: '2rem' }}>
+        <h3 style={{ ...sectionTitle, margin: '0 0 4px' }}>Merge accounts</h3>
+        <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)', margin: '0 0 16px', maxWidth: '70ch' }}>
           Transfers all room history and combatants from one account to another, then deletes the source account. Irreversible.
         </p>
 
         {msg && <Notice msg={msg} />}
         {error && <p style={{ fontSize: 13, color: 'var(--color-text-danger)', margin: '0 0 10px' }}>{error}</p>}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 16, maxWidth: 500 }}>
           <div>
-            <label htmlFor="merge-keep" style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 4 }}>Keep (destination)</label>
+            <label htmlFor="merge-keep" style={lbl}>Keep (destination)</label>
             <select id="merge-keep"
               value={keepId}
               onChange={e => { setKeepId(e.target.value); setPreview(null) }}
@@ -128,7 +130,7 @@ function MergeSection() {
             </select>
           </div>
           <div>
-            <label htmlFor="merge-drop" style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 4 }}>Drop (source, will be deleted)</label>
+            <label htmlFor="merge-drop" style={lbl}>Drop (source, will be deleted)</label>
             <select id="merge-drop"
               value={dropId}
               onChange={e => { setDropId(e.target.value); setPreview(null) }}
@@ -144,13 +146,13 @@ function MergeSection() {
 
         {!preview && (
           <button onClick={buildPreview} disabled={!keepId || !dropId || loading}
-            style={{ ...btn('ghost'), padding: '7px 16px', fontSize: 13, width: 'auto' }}>
+            style={{ ...btn(), padding: '9px 16px', fontSize: 13, width: 'auto' }}>
             {loading ? 'Checking…' : 'Preview merge'}
           </button>
         )}
 
         {preview && (
-          <div style={{ padding: '12px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', marginTop: 8 }}>
+          <div style={{ padding: '12px 14px', background: 'var(--color-background-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', marginTop: 8 }}>
             <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: '0 0 4px', fontWeight: 500 }}>
               Merge preview
             </p>
@@ -219,18 +221,18 @@ function GuestSection() {
   }
 
   return (
-    <div style={{ borderTop: '0.5px solid var(--color-border-tertiary)', marginTop: '1.5rem', paddingTop: '1.5rem' }}>
-      <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 4px' }}>Re-attribute guest history</h3>
-      <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
+    <div style={{ borderTop: '1px solid var(--color-border-tertiary)', marginTop: '2rem', paddingTop: '2rem' }}>
+      <h3 style={{ ...sectionTitle, margin: '0 0 4px' }}>Re-attribute guest history</h3>
+      <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)', margin: '0 0 16px', maxWidth: '70ch' }}>
         Find the guest's player ID in Inspector. Confirming transfers game history, combatants, arenas, groups, playlists, seasons and leagues, then retires the guest. Repeat for each guest ID belonging to the same account.
       </p>
 
       {msg   && <Notice msg={msg} />}
       {error && <p style={{ fontSize: 13, color: 'var(--color-text-danger)', margin: '0 0 10px' }}>{error}</p>}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 16, maxWidth: 500 }}>
         <div>
-          <label htmlFor="link-guest" style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 4 }}>Guest ID (from Inspector)</label>
+          <label htmlFor="link-guest" style={lbl}>Guest ID (from Inspector)</label>
           <input id="link-guest"
             style={{ ...inp(), margin: 0, fontFamily: 'monospace' }}
             placeholder="e.g. abc1234"
@@ -240,7 +242,7 @@ function GuestSection() {
           />
         </div>
         <div>
-          <label htmlFor="link-account" style={{ fontSize: 12, color: 'var(--color-text-secondary)', display: 'block', marginBottom: 4 }}>Destination account</label>
+          <label htmlFor="link-account" style={lbl}>Destination account</label>
           <select id="link-account"
             value={destId}
             disabled={loading || linking}
@@ -255,13 +257,13 @@ function GuestSection() {
 
       {!preview && (
         <button onClick={buildPreview} disabled={!guestId.trim() || !destId || loading}
-          style={{ ...btn('ghost'), padding: '7px 16px', fontSize: 13, width: 'auto' }}>
+          style={{ ...btn(), padding: '9px 16px', fontSize: 13, width: 'auto' }}>
           {loading ? 'Looking up…' : 'Preview'}
         </button>
       )}
 
       {preview && (
-        <div style={{ padding: '12px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', marginTop: 8 }}>
+        <div style={{ padding: '12px 14px', background: 'var(--color-background-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)', marginTop: 8 }}>
           <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: '0 0 4px', fontWeight: 500 }}>Preview</p>
           <p style={{ fontSize: 12, color: 'var(--color-text-warning)', margin: '0 0 10px' }}>
             Guest ID <code style={{ fontFamily: 'monospace' }}>{guestId.trim()}</code>:{' '}
@@ -316,15 +318,15 @@ function SuperHostSection() {
   )
 
   return (
-    <div style={{ borderTop: '0.5px solid var(--color-border-tertiary)', marginTop: '1.5rem', paddingTop: '1.5rem' }}>
-      <h3 style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '0 0 4px' }}>Super Hosts</h3>
-      <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>
+    <div style={{ borderTop: '1px solid var(--color-border-tertiary)', marginTop: '2rem', paddingTop: '2rem' }}>
+      <h3 style={{ ...sectionTitle, margin: '0 0 4px' }}>Super Hosts</h3>
+      <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)', margin: '0 0 16px', maxWidth: '70ch' }}>
         Trusted users who can edit tags on any entity, manage group memberships, curate arena pools, merge tags globally, and induct combatants into the Hall of Fame.
       </p>
       {msg && <Notice msg={msg} />}
       {error && <p style={{ fontSize: 13, color: 'var(--color-text-danger)', margin: '0 0 10px' }}>{error}</p>}
       <input
-        style={{ ...inp(), marginBottom: '1rem' }}
+        style={{ ...inp(), maxWidth: 500, marginBottom: '1rem' }}
         placeholder="Search by username…"
         value={search}
         onChange={e => setSearch(e.target.value)}
@@ -334,18 +336,20 @@ function SuperHostSection() {
           {users.length === 0 ? 'No registered users yet.' : 'No users match that search.'}
         </p>
       )}
+      <div className="card-grid">
       {filtered.map(u => (
-        <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', marginBottom: 8 }}>
+        <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
           <span style={{ flex: 1, fontSize: 15, color: 'var(--color-text-primary)' }}>{u.username}</span>
           {u.is_super_host && (
-            <span style={{ fontSize: 11, padding: '2px 7px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', borderRadius: 99, border: '0.5px solid var(--color-border-info)' }}>Super Host</span>
+            <span className="badge" data-tone="info">Super Host</span>
           )}
           <button onClick={() => toggle(u)} disabled={saving === u.id}
-            style={{ ...btn(u.is_super_host ? 'ghost' : 'primary'), padding: '4px 10px', fontSize: 12 }}>
+            style={{ ...btn(), width: 'auto', padding: '7px 12px', fontSize: 13 }}>
             {saving === u.id ? '…' : u.is_super_host ? 'Revoke' : 'Grant'}
           </button>
         </div>
       ))}
+      </div>
     </div>
   )
 }
@@ -365,7 +369,7 @@ export default function UsersTab() {
 
 function Notice({ msg }) {
   return (
-    <div style={{ padding: '8px 12px', background: 'var(--color-background-success)', border: '0.5px solid var(--color-border-success)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem', fontSize: 13, color: 'var(--color-text-success)' }}>
+    <div style={{ padding: '8px 12px', background: 'var(--color-background-success)', border: '1px solid var(--color-border-success)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem', fontSize: 13, color: 'var(--color-text-success)' }}>
       {msg}
     </div>
   )

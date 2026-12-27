@@ -1,3 +1,4 @@
+import { Pencil } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import DrawPortrait from '../components/DrawPortrait.jsx'
 import FighterAutocomplete from '../components/FighterAutocomplete.jsx'
@@ -126,7 +127,7 @@ export default function Assignment({ slot, view, act, api, playerId, holding, st
       <p className="bk-note">{hint}</p>
       <Problem problem={problem} onDismiss={dismiss} />
       <div className="bk-row">
-        {slot.kind === 'combatant' && isOwn && <button type="button" className="round-button" aria-label={'Draw ' + entry.name} onClick={() => onDraw(entry)}>✏️ Draw</button>}
+        {slot.kind === 'combatant' && isOwn && <button type="button" className="round-button" aria-label={'Draw ' + entry.name} onClick={() => onDraw(entry)}><Pencil /> Draw</button>}
         {slot.status === 'submitted' && <button type="button" className="round-button" disabled={Boolean(busy)} onClick={() => run('reopen_slot', { slotId: slot.slotId })}>Change it</button>}
       </div>
     </> : <SlotForm key={slot.slotId + slot.status} {...{ slot, title, view, act, api, playerId, holding, stash, register }} />}

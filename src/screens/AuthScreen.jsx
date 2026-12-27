@@ -45,25 +45,25 @@ export default function AuthScreen({ identity, onLogin, onBack }) {
   if (mode === 'lookup') {
     return (
       <Screen title="Log in / Register" onBack={onBack}>
-        <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, margin: '-0.5rem 0 1.5rem' }}>Enter a username to log in or create an account.</p>
+        <p className="screen-intro">Enter a username to log in or create an account.</p>
         <label htmlFor="username" style={lbl}>Username</label>
         <input id="username" aria-label="Username" readOnly={loading} style={inp()} value={username} onChange={e => setUsername(e.target.value)} placeholder="Your username" autoFocus onKeyDown={e => e.key === 'Enter' && lookup()} />
         {error && <p role="alert" style={{ color: 'var(--color-text-danger)', fontSize: 13, margin: '-8px 0 8px' }}>{error}</p>}
-        <button style={btn('primary')} onClick={lookup} disabled={!username.trim() || loading}>{loading ? 'Checking…' : 'Continue →'}</button>
+        <button style={btn('primary')} onClick={lookup} disabled={!username.trim() || loading}>{loading ? 'Checking…' : 'Continue'}</button>
       </Screen>
     )
   }
 
   const headings  = { login: 'Enter your PIN', register: 'Choose a PIN' }
   const subtexts  = {
-    login:    'Enter your 5-digit PIN.',
+    login:    `Welcome back, ${username.trim()}. It has five digits.`,
     register: `Creating "${username.trim()}". Choose a 5-digit PIN.`,
   }
 
   return (
     <Screen title={headings[mode]} onBack={() => { setMode('lookup'); setPin(''); setError('') }}>
-      <p style={{ color: 'var(--color-text-secondary)', fontSize: 14, margin: '-0.5rem 0 1.5rem', textAlign: 'center' }}>{subtexts[mode]}</p>
-      {error && <p role="alert" style={{ color: 'var(--color-text-danger)', fontSize: 13, textAlign: 'center', margin: '-8px 0 16px' }}>{error}</p>}
+      <p className="screen-intro">{subtexts[mode]}</p>
+      {error && <p role="alert" style={{ color: 'var(--color-text-danger)', fontSize: 13, margin: '0 0 16px' }}>{error}</p>}
       {loading ? <p style={{ textAlign: 'center', color: 'var(--color-text-secondary)', marginTop: '2rem' }}>Please wait…</p> : <PinKeypad pin={pin} onChange={setPin} />}
     </Screen>
   )

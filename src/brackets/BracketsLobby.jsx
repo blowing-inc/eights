@@ -86,7 +86,7 @@ export function AssignmentForecast({ settings, players }) {
   </p>
 }
 
-export default function BracketsLobby({ view, act, api, playerId, presentIds, isGuest, onLogin, onViewPlayer }) {
+export default function BracketsLobby({ view, act, api, playerId, presentIds, isGuest, onLogin, onViewPlayer, manageRef }) {
   const { run, busy, problem, dismiss } = useActions(act)
   const { isHost, canHost, role } = view.you
   const missing = playlistProblem(view.settings)?.kind === 'missing'
@@ -96,15 +96,18 @@ export default function BracketsLobby({ view, act, api, playerId, presentIds, is
   }
   const tooSmall = problem?.code === 'playlist_small'
 
-  return <div className="bk-page">
+  return <div className="bk-page bk-lobby">
     <header className="bk-head"><h2>Room {view.code}</h2><SpectatorList spectators={view.spectators} />
       <p>Build the field together. The combatants compete and the table decides.</p></header>
+    <div className="lobby">
+    <div className="bk-stack">
     <div className="bk-code" aria-label={'Room code ' + view.code.split('').join(' ')}>{view.code}</div>
-    <div>
-      <ShareLinkButton code={view.code} style={{ marginBottom: 8 }} />
-      {view.settings.spectatorsAllowed && <ShareLinkButton code={view.code} spectate style={{ marginBottom: 0 }} />}
+    <div className="share-links">
+      <ShareLinkButton code={view.code} />
+      {view.settings.spectatorsAllowed && <ShareLinkButton code={view.code} spectate />}
     </div>
-    <section className="bk-stack" aria-label="Players">
+    </div>
+    <section className="bk-stack lobby-players" aria-label="Players">
       <h3>Players ({view.players.length})</h3>
       <ConnectionStatus players={view.players} presentIds={presentIds} isHost={isHost} roomCode={view.code} />
       <ul className="bk-people">{view.players.map(p => <li key={p.id}>
@@ -119,6 +122,7 @@ export default function BracketsLobby({ view, act, api, playerId, presentIds, is
       {isHost && <Invitations view={view} playerId={playerId} />}
     </section>
 
+    <div className="bk-stack">
     <SettingsPanel view={view} api={api} run={run} busy={busy} />
     <AssignmentForecast settings={view.settings} players={view.players.length} />
 
@@ -138,6 +142,9 @@ export default function BracketsLobby({ view, act, api, playerId, presentIds, is
     <div className="bk-row">
       {isHost && <Confirm label="Cancel room" question="Remove this room?" yes="Yes, cancel it" onConfirm={() => run('cancel_room')} />}
       {!isHost && role === 'player' && <Button disabled={Boolean(busy)} onClick={() => run('leave_lobby')}>Leave room</Button>}
+    </div>
+    <div className="round-manage" ref={manageRef} />
+    </div>
     </div>
   </div>
 }

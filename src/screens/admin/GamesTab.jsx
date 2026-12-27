@@ -1,6 +1,6 @@
 import { RefreshCw } from 'lucide-react'
 import { useState, useEffect } from 'react'
-import { btn } from '../../styles.js'
+import { btn, tab } from '../../styles.js'
 import { ConfirmPanel } from '../../components/ConfirmPrompt.jsx'
 import { isBracket, isPublished } from '../../bracketStory.js'
 import { slist, adminEndGame, adminDeleteGame, adminReopenBracket } from '../../supabase.js'
@@ -62,7 +62,7 @@ export default function GamesTab() {
       <div style={{ display: 'flex', gap: 8, marginBottom: '1rem', alignItems: 'center' }}>
         <FilterBtn label="Active" active={filter === 'active'} onClick={() => setFilter('active')} />
         <FilterBtn label="All"    active={filter === 'all'}    onClick={() => setFilter('all')} />
-        <button onClick={load} style={{ ...btn('ghost'), padding: '5px 12px', fontSize: 12, width: 'auto', marginLeft: 'auto' }}><RefreshCw /> Refresh</button>
+        <button onClick={load} style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, width: 'auto', marginLeft: 'auto' }}><RefreshCw /> Refresh</button>
       </div>
 
       {rooms === null && <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>Loading…</p>}
@@ -70,7 +70,7 @@ export default function GamesTab() {
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 14 }}>No {filter === 'active' ? 'active' : ''} games found.</p>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="card-grid">
         {displayed.map(r => {
           const isActive  = ACTIVE_PHASES.includes(r.phase)
           const isWorking = working === r.id
@@ -78,7 +78,7 @@ export default function GamesTab() {
           const date      = r.createdAt ? new Date(r.createdAt).toLocaleDateString() : ''
 
           return (
-            <div key={r.id} style={{ background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
+            <div key={r.id} style={{ background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', overflow: 'hidden' }}>
               <div style={{ padding: '10px 14px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
                   <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-text-primary)', letterSpacing: 2 }}>{r.code}</span>
@@ -92,18 +92,18 @@ export default function GamesTab() {
                 <div style={{ padding: '0 14px 10px', display: 'flex', gap: 8 }}>
                   {isActive && (
                     <button onClick={() => { setConfirmId(r.id); setMsg('') }} disabled={isWorking}
-                      style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)', width: 'auto' }}>
+                      style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, color: 'var(--color-text-danger)', borderColor: 'var(--color-border-danger)', width: 'auto' }}>
                       End game
                     </button>
                   )}
                   {isBracket(r) && r.phase === 'ended' && !r.cancelledAt && (
                     <button onClick={() => { setConfirmId('reopen-' + r.id); setMsg('') }} disabled={isWorking}
-                      style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12, width: 'auto' }}>
+                      style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, width: 'auto' }}>
                       Reopen
                     </button>
                   )}
                   <button onClick={() => { setConfirmId('delete-' + r.id); setMsg('') }} disabled={isWorking}
-                    style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12, width: 'auto' }}>
+                    style={{ ...btn('ghost'), padding: '7px 12px', fontSize: 13, width: 'auto' }}>
                     Delete
                   </button>
                 </div>
@@ -153,7 +153,7 @@ export default function GamesTab() {
 function PhasePill({ phase }) {
   const active = ACTIVE_PHASES.includes(phase)
   return (
-    <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 99, border: '0.5px solid',
+    <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 99, border: '1px solid',
       ...(active
         ? { background: 'var(--color-background-info)', color: 'var(--color-text-info)', borderColor: 'var(--color-border-info)' }
         : { background: 'var(--color-background-tertiary)', color: 'var(--color-text-tertiary)', borderColor: 'var(--color-border-tertiary)' }) }}>
@@ -164,7 +164,7 @@ function PhasePill({ phase }) {
 
 function FilterBtn({ label, active, onClick }) {
   return (
-    <button onClick={onClick} style={{ ...btn(active ? 'primary' : 'ghost'), padding: '5px 14px', fontSize: 13, width: 'auto', flex: 'none' }}>
+    <button onClick={onClick} aria-pressed={active} style={{ ...tab(active), flex: 'none' }}>
       {label}
     </button>
   )
@@ -172,7 +172,7 @@ function FilterBtn({ label, active, onClick }) {
 
 function Notice({ msg }) {
   return (
-    <div style={{ padding: '8px 12px', background: 'var(--color-background-success)', border: '0.5px solid var(--color-border-success)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem', fontSize: 13, color: 'var(--color-text-success)' }}>
+    <div style={{ padding: '8px 12px', background: 'var(--color-background-success)', border: '1px solid var(--color-border-success)', borderRadius: 'var(--border-radius-md)', marginBottom: '1rem', fontSize: 13, color: 'var(--color-text-success)' }}>
       {msg}
     </div>
   )

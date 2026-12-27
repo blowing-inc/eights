@@ -1,4 +1,4 @@
-import { FlaskConical, X } from 'lucide-react'
+import { FlaskConical, Lock, X } from 'lucide-react'
 import { PageBack } from '../components/PageHeader.jsx'
 import { useUnsavedWork } from '../navigation.js'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
@@ -15,7 +15,7 @@ import PortraitEditor from '../components/PortraitSheet.jsx'
 import { draftSlot, heldPortraits, useHeldPortraits } from '../heldPortraits.js'
 import OwnCombatants from '../components/OwnCombatants.jsx'
 import CombatantStatsPill from '../components/CombatantStatsPill.jsx'
-import { btn, inp } from '../styles.js'
+import { btn, inp, sectionTitle } from '../styles.js'
 import { sget, sset, trackRoomPresence, removeDraftPlayer, upsertGlobalCombatant, subscribeToRoom, getHeritageChain, getCombatantsByIds, getPlayerStashedCombatants, createWorkshopCombatant, openRoomBallot } from '../supabase.js'
 import VotingPanel from '../components/VotingPanel.jsx'
 import {
@@ -27,7 +27,16 @@ import {
 import { getSeriesEvolutionNominees } from '../awards.js'
 import { buildActiveFormMap } from '../lineage.js'
 
-export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, holding, isGuest, onLogin, onBack, onHome, onEndSeries }) {
+function DraftSaveStatus({ status }) {
+  const text = { fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)' }
+  if (status === 'saving') return <span style={text}>Saving…</span>
+  if (status === 'failed') return <span role="alert">Draft not saved. Edit to retry.</span>
+  if (status === 'saved') return <span role="status" style={{ ...text, color: 'var(--color-text-success)' }}>Draft saved ✓</span>
+  if (status === 'restored') return <span role="status" style={{ ...text, color: 'var(--color-text-info)' }}>Draft restored</span>
+  return null
+}
+
+export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, holding, isGuest, onLogin, onBack, onHome, onEndSeries, manageRef }) {
   const { rosterSize, arenaMode, arenaConfig } = normalizeRoomSettings(room.settings)
   // substitutions: { [originalId]: combatant } — active-form overrides for heritage games
   const [substitutions, setSubstitutions] = useState({})
@@ -387,8 +396,8 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
               />
             )
           : isSeriesOwner && (
-              <div style={{ marginBottom: 12, padding: '12px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
-                <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Best combatant of the series (optional)</div>
+              <div style={{ marginBottom: 12, padding: '12px 14px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-md)', border: '1px solid var(--color-border-tertiary)' }}>
+                <div style={{ ...sectionTitle, marginBottom: 8 }}>Best combatant of the series (optional)</div>
                 {seriesChain
                   ? <button
                       onClick={() => startSeriesVote('favorite_combatant')}
@@ -417,8 +426,8 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                 />
               )
             : isSeriesOwner && seriesChain && seriesEvolutionNominees.length > 0 && (
-                <div style={{ marginBottom: 12, padding: '12px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
-                  <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Best evolution (optional)</div>
+                <div style={{ marginBottom: 12, padding: '12px 14px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-md)', border: '1px solid var(--color-border-tertiary)' }}>
+                  <div style={{ ...sectionTitle, marginBottom: 8 }}>Best evolution (optional)</div>
                   <button
                     onClick={() => startSeriesVote('best_evolution')}
                     disabled={bestEvolutionStarting}
@@ -432,13 +441,14 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
 
         <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {isSeriesOwner
-            ? <button style={btn('primary')} disabled={combatantPending || evolutionPending || bestCombatantStarting || bestEvolutionStarting} onClick={onEndSeries}>Close series →</button>
+            ? <button style={btn('primary')} disabled={combatantPending || evolutionPending || bestCombatantStarting || bestEvolutionStarting} onClick={onEndSeries}>Close series</button>
             : <p style={{ fontSize: 13, color: 'var(--color-text-tertiary)', margin: 0, textAlign: 'center' }}>
                 Waiting for the series owner to close the series…
               </p>
           }
           <PageBack onClick={onHome} home />
         </div>
+        <div className="round-manage" ref={manageRef} />
       </Screen>
     )
   }
@@ -456,7 +466,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         {isGuest && (
           <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 1.5rem' }}>
             Playing as guest — your picks might not follow you if you switch devices.{' '}
-            <button onClick={onLogin} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-info)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>Log in to stay in it →</button>
+            <button onClick={onLogin} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-text-info)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>Log in to stay in it</button>
           </p>
         )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: canForce ? '1.5rem' : 0 }}>
@@ -464,11 +474,11 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
             const done = p.isBot || (room.combatants[p.id] || []).length === rosterSize
             return (
               <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--color-background-secondary)', borderRadius: confirmKick === p.id ? 'var(--border-radius-md) var(--border-radius-md) 0 0' : 'var(--border-radius-md)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--surface-card)', borderRadius: confirmKick === p.id ? 'var(--border-radius-md) var(--border-radius-md) 0 0' : 'var(--border-radius-md)' }}>
                   <AvatarWithHover player={p} onViewProfile={null} />
                   <span style={{ color: 'var(--color-text-primary)', fontSize: 14 }}>{p.name}</span>
                   {p.isBot && <Pill>bot</Pill>}
-                  {confirmKick !== p.id && <span style={{ marginLeft: 'auto', fontSize: 13 }}>{done ? '✓' : '…'}</span>}
+                  {confirmKick !== p.id && <span style={{ marginLeft: 'auto', fontSize: 'var(--text-sm)', color: done ? 'var(--color-text-success)' : 'var(--color-text-secondary)' }}>{done ? 'Locked in ✓' : 'Still drafting'}</span>}
                   {isHost && !p.isBot && p.id !== playerId && confirmKick !== p.id && (
                     <button
                       onClick={() => setConfirmKick(p.id)}
@@ -481,8 +491,8 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                   )}
                 </div>
                 {isHost && confirmKick === p.id && (
-                  <div style={{ display: 'flex', gap: 0, background: 'var(--color-background-danger)', border: '0.5px solid var(--color-border-danger)', borderTop: 'none', borderRadius: '0 0 var(--border-radius-md) var(--border-radius-md)', overflow: 'hidden' }}>
-                    <button onClick={() => kickPlayer(p.id)} style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', borderRight: '0.5px solid var(--color-border-danger)', fontSize: 13, color: 'var(--color-text-danger)', cursor: 'pointer' }}>Yes, remove</button>
+                  <div style={{ display: 'flex', gap: 0, background: 'var(--color-background-danger)', border: '1px solid var(--color-border-danger)', borderTop: 'none', borderRadius: '0 0 var(--border-radius-md) var(--border-radius-md)', overflow: 'hidden' }}>
+                    <button onClick={() => kickPlayer(p.id)} style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', borderRight: '1px solid var(--color-border-danger)', fontSize: 13, color: 'var(--color-text-danger)', cursor: 'pointer' }}>Yes, remove</button>
                     <button onClick={() => setConfirmKick(null)} style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', fontSize: 13, color: 'var(--color-text-secondary)', cursor: 'pointer' }}>Never mind</button>
                   </div>
                 )}
@@ -492,7 +502,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         </div>
         <OwnCombatants room={room} playerId={playerId} onDraw={onDraw} open />
         {canForce && (
-          <div style={{ padding: '12px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
+          <div style={{ padding: '12px 14px', background: 'var(--color-background-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
             <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: '0 0 4px' }}>
               {readyCount} of {realPlayers.length} players are ready. Players who haven't submitted will sit out — their slots won't appear in any round.
             </p>
@@ -503,7 +513,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
             )}
             {!biosRequired && <div style={{ marginBottom: 10 }} />}
             <button onClick={forceStart} disabled={forceStarting} style={{ ...btn('primary'), background: 'var(--color-text-warning)', padding: '8px', fontSize: 13 }}>
-              {forceStarting ? 'Starting…' : `Start with ${readyCount} players →`}
+              {forceStarting ? 'Starting…' : `Start with ${readyCount} players`}
             </button>
           </div>
         )}
@@ -515,26 +525,18 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
             }
           </div>
         )}
+        <div className="round-manage" ref={manageRef} />
       </Screen>
     )
   }
 
   return (
-    <div style={{ padding: '1rem', maxWidth: 500, margin: '0 auto' }}>
+    <Screen wide title="The Fight Card" onBack={onBack} right={<DraftSaveStatus status={saveStatus} />}>
       {room.devMode && <DevBanner />}
       {connections}
-      <PageBack onClick={onBack} />
       <ContextStrip room={room} currentArena={arenaMode === 'single' ? arenaConfig?.arenaSnapshot : null} />
-      <p style={{ fontSize: 11, fontWeight: 500, color: 'var(--color-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.08em', margin: '0 0 4px' }}>The Fight Card</p>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: '0.25rem' }}>
-        <h2 style={{ fontSize: 22, fontWeight: 500, margin: 0, color: 'var(--color-text-primary)' }}>Your {rosterSize} combatants</h2>
-        {saveStatus === 'saving'   && <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)' }}>Saving…</span>}
-        {saveStatus === 'failed' && <span role="alert">Draft not saved. Edit to retry.</span>}
-        {saveStatus === 'saved'    && <span role="status" style={{ fontSize: 11, color: 'var(--color-text-success)' }}>Draft saved ✓</span>}
-        {saveStatus === 'restored' && <span role="status" style={{ fontSize: 11, color: 'var(--color-text-info)' }}>Draft restored ↩</span>}
-      </div>
-      <p style={{ color: 'var(--color-text-secondary)', fontSize: 13, margin: '0 0 1.5rem' }}>
-        Keep them secret — anything goes.{' '}
+      <p className="screen-intro">
+        <strong>Your {rosterSize} combatants.</strong> Keep them secret. Anything goes.{' '}
         {biosRequired ? <span style={{ color: 'var(--color-text-warning)' }}>A bio is required for each combatant.</span> : 'Add an optional bio for each.'}
       </p>
 
@@ -548,8 +550,8 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
       )}
 
       {myPrevWinners.length > 0 && (
-        <div style={{ marginBottom: '1.5rem', padding: '12px 14px', background: 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: '0.5px solid var(--color-border-tertiary)' }}>
-          <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>Champions from last game</div>
+        <div style={{ marginBottom: '1.5rem', padding: '12px 14px', background: 'var(--surface-card)', borderRadius: 'var(--border-radius-md)', border: '1px solid var(--color-border-tertiary)' }}>
+          <div style={{ ...sectionTitle, marginBottom: 8 }}>Champions from last game</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {myPrevWinners.map(w => {
               const placed = !unplacedWinners.find(u => u.id === w.id)
@@ -571,6 +573,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         </div>
       )}
 
+      <div className="card-grid" style={{ marginBottom: 'var(--space-4)' }}>
       {Array(rosterSize).fill(0).map((_, i) => {
         const isPrevWinnerSlot    = myPrevWinners.some(w => slotMatchesPrevWinner(names, globalIds, i, w))
         const isNewCombatant      = names[i].trim() && !isPrevWinnerSlot && !globalIds[i]
@@ -585,7 +588,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         const canStashSlot        = !isGuest && !!names[i].trim() && !isLinkedToPublished && !isPrevWinnerSlot
 
         return (
-          <div key={i} style={{ marginBottom: 16, padding: '12px 14px', background: isPrevWinnerSlot ? 'var(--color-background-success)' : 'var(--color-background-secondary)', borderRadius: 'var(--border-radius-md)', border: (isDuplicate || isConflict) ? '1.5px solid var(--color-border-danger)' : isPrevWinnerSlot ? '1.5px solid var(--color-border-success)' : '0.5px solid var(--color-border-tertiary)' }}>
+          <div key={i} style={{ padding: '12px 14px', background: isPrevWinnerSlot ? 'var(--color-background-success)' : 'var(--surface-card)', borderRadius: 'var(--border-radius-md)', border: (isDuplicate || isConflict) ? '1.5px solid var(--color-border-danger)' : isPrevWinnerSlot ? '1.5px solid var(--color-border-success)' : '1px solid var(--color-border-tertiary)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <span style={{ fontSize: 13, color: 'var(--color-text-secondary)', minWidth: 20 }}>#{i + 1}</span>
               <FighterAutocomplete
@@ -610,13 +613,13 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                 stashedItems={stashedCombatants}
               />
               {isPrevWinnerSlot && globalIds[i] && (
-                <CombatantStatsPill globalId={globalIds[i]} label="🏆 champion" pillStyle={{ background: 'var(--color-background-success)', color: 'var(--color-text-success)', border: '0.5px solid var(--color-border-success)' }} />
+                <CombatantStatsPill globalId={globalIds[i]} label="🏆 champion" pillStyle={{ background: 'var(--color-background-success)', color: 'var(--color-text-success)', border: '1px solid var(--color-border-success)' }} />
               )}
               {isPrevWinnerSlot && !globalIds[i] && (
-                <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-success)', color: 'var(--color-text-success)', borderRadius: 99, border: '0.5px solid var(--color-border-success)', whiteSpace: 'nowrap', flexShrink: 0 }}>🏆 champion</span>
+                <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-success)', color: 'var(--color-text-success)', borderRadius: 99, border: '1px solid var(--color-border-success)', whiteSpace: 'nowrap', flexShrink: 0 }}>🏆 champion</span>
               )}
               {!isPrevWinnerSlot && globalIds[i] && (
-                <CombatantStatsPill globalId={globalIds[i]} label="↩ loaded" pillStyle={{ background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '0.5px solid var(--color-border-info)' }} tooltip="Pulled from an existing record — name and bio are pre-filled from their history." />
+                <CombatantStatsPill globalId={globalIds[i]} label="Loaded" pillStyle={{ background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '1px solid var(--color-border-info)' }} tooltip="Pulled from an existing record — name and bio are pre-filled from their history." />
               )}
               {names[i].trim() && (
                 <button
@@ -642,7 +645,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                 onHold: drawing => heldPortraits.hold(playerId, draftSlot(room.id, i), { ...drawing, base: held[i] ? held[i].base : slotRecords[i] }) }} />}
 
             {confirmClearFor === i && (
-              <div style={{ marginTop: 8, padding: '8px 10px', background: 'var(--color-background-primary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
+              <div style={{ marginTop: 8, padding: '8px 10px', background: 'var(--color-background-primary)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)' }}>
                 <div style={{ fontSize: 12, color: 'var(--color-text-secondary)', marginBottom: 6 }}>{held[i] ? 'Clear this slot and its drawing?' : 'Clear this slot?'}</div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {canStashSlot && (
@@ -650,7 +653,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                       onClick={() => stashSlot(i)}
                       disabled={stashing}
                       style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12, color: 'var(--color-text-info)', borderColor: 'var(--color-border-info)' }}
-                    >{stashing ? 'Stashing…' : '🔒 Stash it'}</button>
+                    >{stashing ? 'Stashing…' : <><Lock /> Stash it</>}</button>
                   )}
                   <button
                     onClick={() => { clearSlotData(i); setConfirmClearFor(null) }}
@@ -670,7 +673,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                 {trap ? (
                   // Trap is set — show label + clear button
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontSize: 12, padding: '3px 8px', background: 'var(--color-background-danger)', color: 'var(--color-text-danger)', border: '0.5px solid var(--color-border-danger)', borderRadius: 99 }}>
+                    <span style={{ fontSize: 12, padding: '3px 8px', background: 'var(--color-background-danger)', color: 'var(--color-text-danger)', border: '1px solid var(--color-border-danger)', borderRadius: 99 }}>
                       🪤 trapping {trap.targetName} ({trap.targetOwnerName})
                     </span>
                     <button
@@ -691,8 +694,8 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
 
                 {/* Trap target picker */}
                 {trapPickerOpen && !trap && (
-                  <div style={{ marginTop: 8, padding: '10px 12px', background: 'var(--color-background-primary)', border: '0.5px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)' }}>
-                    <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--color-text-danger)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                  <div style={{ marginTop: 8, padding: '10px 12px', background: 'var(--color-background-primary)', border: '1px solid var(--color-border-danger)', borderRadius: 'var(--border-radius-md)' }}>
+                    <div style={{ ...sectionTitle, marginBottom: 8, color: 'var(--color-text-danger)' }}>
                       Choose your target
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -705,7 +708,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
                             setTraps(t)
                             setTrapPickerFor(null)
                           }}
-                          style={{ textAlign: 'left', padding: '8px 10px', background: 'var(--color-background-secondary)', border: '0.5px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', cursor: 'pointer' }}
+                          style={{ textAlign: 'left', padding: '8px 10px', background: 'var(--surface-card)', border: '1px solid var(--color-border-tertiary)', borderRadius: 'var(--border-radius-md)', cursor: 'pointer' }}
                         >
                           <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--color-text-primary)' }}>{w.name}</span>
                           <span style={{ fontSize: 12, color: 'var(--color-text-tertiary)', marginLeft: 8 }}>by {w.ownerName}</span>
@@ -720,8 +723,9 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
           </div>
         )
       })}
+      </div>
       {hasDuplicates && (
-        <div style={{ marginBottom: 12, padding: '10px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
+        <div style={{ marginBottom: 12, padding: '10px 14px', background: 'var(--color-background-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
           <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: 0 }}>
             Each combatant must be unique. Remove the duplicate{duplicateNames.size + duplicateIds.size > 1 ? 's' : ''} before locking in.
           </p>
@@ -738,7 +742,7 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
           ? "Reserved as another player's returning champion"
           : 'Already taken by another player in this game'
         return (
-          <div role="alert" style={{ marginBottom: 12, padding: '10px 14px', background: 'var(--color-background-warning)', border: '0.5px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
+          <div role="alert" style={{ marginBottom: 12, padding: '10px 14px', background: 'var(--color-background-warning)', border: '1px solid var(--color-border-warning)', borderRadius: 'var(--border-radius-md)' }}>
             <p style={{ fontSize: 13, color: 'var(--color-text-warning)', margin: 0 }}>
               {conflictNames.length > 0
                 ? `${prefix}: ${conflictNames.join(', ')}. Swap ${conflictNames.length > 1 ? 'those slots' : 'that slot'} before locking in.`
@@ -748,7 +752,8 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
         )
       })()}
       {lockFailed && <p role="alert">Could not confirm your roster lock. Check the room before retrying. An autosave only saves the draft.</p>}
-      <button style={btn('primary')} onClick={submit} disabled={submitting || saveStatus === 'saving' || names.some(n => !n.trim()) || (biosRequired && bios.some(b => !b.trim())) || (myPrevWinners.length > 0 && !allPrevWinnersPlaced) || hasDuplicates || conflictSlots.length > 0}>Lock in my {rosterSize} →</button>
+      <div className="form-actions">
+      <button style={btn('primary')} onClick={submit} disabled={submitting || saveStatus === 'saving' || names.some(n => !n.trim()) || (biosRequired && bios.some(b => !b.trim())) || (myPrevWinners.length > 0 && !allPrevWinnersPlaced) || hasDuplicates || conflictSlots.length > 0}>Lock in my {rosterSize}</button>
       {canClose && (
         <div style={{ marginTop: 12 }}>
           {!confirmCancel
@@ -757,6 +762,8 @@ export default function DraftScreen({ room, playerId, setRoom, onDone, onDraw, h
           }
         </div>
       )}
-    </div>
+      </div>
+      <div className="round-manage" ref={manageRef} />
+    </Screen>
   )
 }
