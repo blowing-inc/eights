@@ -72,6 +72,23 @@ describe('Classic draws and mergers as text', () => {
     expect(text.match(/Gen \d: /g)).toHaveLength(3)
   })
 
+  it('tells a merger of two evolved forms once, and keeps both evolutions', () => {
+    const won = (id, number, winner, loser, to) => ({ id, number, combatants: [winner, loser], winner,
+      evolution: { fromId: winner.id, fromName: winner.name, toId: to.id, toName: to.name } })
+    const a1 = card('a1', 'A1', 'ana', 'Ana'), b1 = card('b1', 'B1', 'bo', 'Bo'), c = card('c', 'C', 'ana', 'Ana')
+    const opening = game('ONE', 1, [won('r1', 1, moth, kraken, a1), won('r2', 2, lamp, toast, b1)], { ana: [moth, toast], bo: [kraken, lamp] })
+    // Bo's form is listed first, and Ana is the primary owner.
+    const merging = { id: 'r3', number: 1, combatants: [b1, a1], winner: null, draw: { combatantIds: ['b1', 'a1'] }, drawOutcome: 'all_advance',
+      merge: { fromIds: ['b1', 'a1'], fromNames: ['B1', 'A1'], toId: 'c', toName: 'C', primaryOwnerId: 'ana', primaryOwnerName: 'Ana' } }
+    const later = game('THREE', 3, [won('r4', 1, c, kraken, card('c2', 'C2', 'ana', 'Ana'))])
+    const lineage = formatSeriesAsText([opening, game('TWO', 2, [merging]), later]).split('COMBATANT LINEAGE')[1]
+    expect(lineage).toMatch(/Moth {2}\(by Ana\)\n.*Gen 0: Moth\n.*Beat Kraken in Game 1 R1 →\n.*Gen 1: A1\n.*B1 and A1 merged in Game 2 R1 →\n.*Gen 2: C\n.*Beat Kraken in Game 3 R1 →\n.*Gen 3: C2/)
+    expect(lineage).toMatch(/Lamp {2}\(by Bo\)\n.*Gen 0: Lamp\n.*Beat Toast in Game 1 R2 →\n.*Gen 1: B1\n/)
+    expect(lineage.match(/Gen \d: C\n/g)).toHaveLength(1)
+    expect(lineage.match(/Gen \d: C2/g)).toHaveLength(1)
+    expect(lineage.match(/merged in/g)).toHaveLength(1)
+  })
+
   it('says who merged into a form, and counts its draws', () => {
     const form = { id: 'mothlamp', name: 'Mothlamp', owner_name: 'Ana', wins: 1, losses: 0, draws: 2,
       lineage: { generation: 1, bornFrom: { type: 'merge', parentNames: ['Lamp', 'Moth'], opponentName: null, gameCode: 'ONE', roundNumber: 2 } } }

@@ -380,11 +380,13 @@ export function formatSeriesAsText(rooms) {
   // Find all lineage roots: combatants that changed but were never themselves
   // the product of a change (i.e. not in any toId set). A merged form belongs to
   // its primary owner's combatant, so it is told once.
+  const primaryParent = {} // merged form's id → the parent whose story carries on through it
   const changes = rooms.flatMap(r => (r.rounds || []).flatMap(({ evolution, merge, combatants }) => {
     if (evolution) return [{ fromId: evolution.fromId, toId: evolution.toId }]
     if (!merge?.fromIds?.length) return []
     const primary = (combatants || []).find(c => merge.fromIds.includes(c.id) && c.ownerId === merge.primaryOwnerId)
-    return [{ fromId: primary?.id ?? merge.fromIds[0], toId: merge.toId }]
+    primaryParent[merge.toId] = primary?.id ?? merge.fromIds[0]
+    return [{ fromId: primaryParent[merge.toId], toId: merge.toId }]
   }))
 
   if (changes.length) {
@@ -396,8 +398,12 @@ export function formatSeriesAsText(rooms) {
     lines.push(`${'─'.repeat(60)}`)
 
     rootIds.forEach(rootId => {
-      const story = buildChainEvolutionStory(rooms, rootId)
-      if (!story.length) return
+      // The chain follows a merger from any parent. Another parent's story ends before it.
+      const chain = buildChainEvolutionStory(rooms, rootId)
+      const leaves = chain.findIndex((node, i) => node.combatantId in primaryParent &&
+        !chain.slice(0, i).some(earlier => earlier.combatantId === primaryParent[node.combatantId]))
+      const story = leaves === -1 ? chain : chain.slice(0, leaves)
+      if (story.length < 2) return
 
       // Find the owner name from the roster of the first game
       const ownerName = (() => {
