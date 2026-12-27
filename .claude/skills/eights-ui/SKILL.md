@@ -38,7 +38,7 @@ Use the variables in `src/index.css`. They follow light and dark by themselves, 
 | Piece | What it is |
 |---|---|
 | `src/components/RoundLayout.jsx` | The page for a round: main column and sidebar |
-| `src/components/MatchupGrid.jsx` | Expandable combatant cards, live and resolved. Key it by round. |
+| `src/components/MatchupGrid.jsx` | Combatant cards that take a vote and expand, live and resolved. Key it by round. |
 | `src/components/RoundRecord.jsx` | A resolved round, shared by live results, spectators, Review, history and Brackets |
 | `src/components/ArenaPanel.jsx` | The arena, read from the round's snapshot |
 | `src/components/CombatantCard.jsx` | A simpler card that must keep working without an editor, a database or animation |
@@ -50,8 +50,8 @@ Display rules such as column counts and who may see a vote are pure functions in
 ## What a screen has to get right
 
 - **Phone first.** Most games are played on a phone at the table. Start at 390px, then 320px, then wide. The round's sidebar appears at 1100px.
-- **Compare at a glance.** Two to six combatants fit together. Vote buttons in a row stay level when a card opens or a reaction arrives.
-- **Separate controls.** Opening a card, voting, reacting and opening a record never trigger each other.
+- **Compare at a glance.** Two to six combatants fit together. An arriving vote, reaction or drawing moves nothing.
+- **No accidental votes.** Tapping a card above its bottom bar picks it, and tapping again takes the pick back. The bar holds the reactions and the expand button, and never votes.
 - **Long and missing content.** Try a long name, a bio with line breaks, no bio, no arena, and none, some and all portraits.
 - **A way out.** Every screen and step has a back or cancel.
 - **Every state.** Loading, empty, failed, waiting on someone, disconnected.
