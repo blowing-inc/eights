@@ -33,6 +33,8 @@ async function start(page, { images = [], url = '/?join=MOON', game = room, page
       }
       const reply = { status: 'ok', response: event === 'phx_join' ? { postgres_changes: changes } : {} }
       socket.send(JSON.stringify(isArray ? [joinRef, ref, topic, 'phx_reply', reply] : { join_ref: joinRef, ref, topic, event: 'phx_reply', payload: reply }))
+      const ready = { extension: 'postgres_changes', status: 'ok', message: 'Subscribed to PostgreSQL', channel: topic.replace('realtime:', '') }
+      if (event === 'phx_join' && changes.length) socket.send(JSON.stringify(isArray ? [null, null, topic, 'system', ready] : { topic, event: 'system', payload: ready, ref: null }))
     })
   })
   await page.route('**/storage/v1/object/public/portraits/*', route => route.fulfill(picture('#e0262b')))

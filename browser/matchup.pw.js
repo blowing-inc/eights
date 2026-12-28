@@ -534,6 +534,19 @@ test('a host confirms, cancels a draw and asks an owner to write an evolution', 
   await owner.context().close()
 })
 
+test('a page opened on an idle server catches up on what it was never sent', async ({ page }) => {
+  const table = createTable(buildRoom({ count: 2 }))
+  table.sleep()
+  await table.seat(page, 'p0')
+  await expect(cards(page)).toHaveCount(2)
+  await page.waitForTimeout(1000) // past the read made on joining
+  table.update((round, room) => { round.winner = round.combatants[0]; room.phase = 'battle' })
+  await page.waitForTimeout(500)
+  await expect(page.getByRole('heading', { name: / wins$/ })).toHaveCount(0)
+  table.wake()
+  await expect(page.getByRole('heading', { name: / wins$/ })).toBeVisible()
+})
+
 test('a spectator keeps the last result when the game ends', async ({ page }) => {
   const table = createTable(buildRoom({ count: 2 }))
   await table.seat(page, 's')

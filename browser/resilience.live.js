@@ -254,12 +254,7 @@ test('everyone joins, drafts, locks, chats and reacts at the same moment', async
   const host = await table.seat({ username: 'Odette' })
   const guests = await Promise.all(['Bram', 'Cass', 'Dov'].map(guestName => table.seat({ guestName, phone: true })))
   const pages = [host, ...guests]
-  // An idle Realtime server says a channel is ready about two seconds before it sends changes.
-  // This test is about saves, so it starts once the changes are flowing.
-  const live = guests[0].waitForEvent('websocket', socket => socket.url().includes('/realtime/')).then(socket =>
-    socket.waitForEvent('framereceived', frame => String(frame.payload).includes('Subscribed to PostgreSQL')))
   const { read } = await seed(table, 'RUSH', [host, guests[0]], 'lobby')
-  await live
   // Holds everyone's save until all of them are on the way, so all but one are refused.
   async function together(group, act) {
     const release = Promise.withResolvers()
