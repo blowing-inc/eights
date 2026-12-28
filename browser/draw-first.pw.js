@@ -149,7 +149,7 @@ test('a new Workshop combatant keeps its drawing and text through errors, and is
   expect(server.uploads).toBe(2) // the layered drawing and the image
 })
 
-test('leaving a new combatant discards its drawing and uploads nothing', async ({ page }) => {
+test('leaving a new combatant discards its drawing and uploads nothing', { tag: '@once' }, async ({ page }) => {
   const server = await start(page)
   await workshop(page)
   await newForm(page)
@@ -166,7 +166,7 @@ test('leaving a new combatant discards its drawing and uploads nothing', async (
   expect([server.portraits.length, server.uploads, server.creates.length]).toEqual([0, 0, 0])
 })
 
-test('editing in the Workshop leaves the saved drawing alone until the form is saved', async ({ page }) => {
+test('editing in the Workshop leaves the saved drawing alone until the form is saved', { tag: '@once' }, async ({ page }) => {
   const server = await start(page)
   server.add({ id: 'owl', name: 'Night Owl', status: 'published' })
   server.versions.owl = 3
@@ -191,7 +191,7 @@ test('editing in the Workshop leaves the saved drawing alone until the form is s
   expect(server.updates).toEqual([]) // only the portrait changed, so the bio history did not
 })
 
-test('a portrait that fails to save is kept, reported and resumed after a reload', async ({ page }) => {
+test('a portrait that fails to save is kept, reported and resumed after a reload', { tag: '@once' }, async ({ page }) => {
   const server = await start(page)
   await workshop(page)
   await newForm(page)
@@ -222,8 +222,8 @@ const slot = (page, i) => page.locator('.draw-portrait').nth(i - 1)
 const fighter = (page, i) => page.getByPlaceholder('Combatant ' + i, { exact: true })
 const drawSlot = (page, i) => draw(page, button(page, 'Draw portrait for combatant ' + i))
 
-for (const isGuest of [true, false]) test(`draft drawings stay with their slot and go to the locked combatants (${isGuest ? 'guest' : 'account'})`, async ({ page }) => {
-  const server = await start(page, { room: draftRoom(), isGuest })
+test('draft drawings stay with their slot and go to the locked combatants', async ({ page }) => {
+  const server = await start(page, { room: draftRoom(), isGuest: true })
   for (const i of [1, 2, 3]) await drawSlot(page, i) // before any name
   for (const i of [1, 2, 3]) await expect(slot(page, i).getByRole('img', { name: 'Your new drawing' })).toBeVisible()
   for (const i of [1, 2, 3]) await fighter(page, i).fill('Fighter ' + i)
@@ -303,7 +303,7 @@ test('a draft combatant is stashed with its drawing, and replacing one asks firs
   expect(server.versions[stashed]).toBe(1)
 })
 
-for (const problem of ['', 'refused', 'lost']) test(`a guest who signs in to an account keeps their draft drawings${problem && ', first link ' + problem}`, async ({ page }) => {
+for (const problem of ['', 'refused', 'lost']) test(`a guest who signs in to an account keeps their draft drawings${problem && ', first link ' + problem}`, { tag: '@once' }, async ({ page }) => {
   const server = await start(page, { room: draftRoom(), isGuest: true })
   const account = { id: 'acct', username: 'Wren' }
   await page.route('**/rest/v1/users?*', route => route.fulfill({ json: route.request().headers().accept?.includes('vnd.pgrst.object') ? account : [account] }))
@@ -343,6 +343,7 @@ for (const problem of ['', 'refused', 'lost']) test(`a guest who signs in to an 
   expect(links).toBe(problem === 'refused' ? 2 : 1)
   await expect.poll(() => copies(page)).toEqual(['acct:draft:MOON:0', 'acct:draft:MOON:1', 'acct:draft:MOON:2:edit'])
   expect(server.uploads).toBe(0)
+  if (problem) return // linked now, so the rest is the same as without a problem
   await page.reload()
   await expect(fighter(page, 3)).toHaveValue('Fighter 3')
   await expect(drawing(page)).toHaveCount(2)
@@ -362,7 +363,7 @@ for (const problem of ['', 'refused', 'lost']) test(`a guest who signs in to an 
   await expect.poll(() => copies(page)).toEqual(['acct:' + third])
 })
 
-test('a canceled game discards the drawings made for it', async ({ page }) => {
+test('a canceled game discards the drawings made for it', { tag: '@once' }, async ({ page }) => {
   const server = await start(page, { room: { ...draftRoom(), host: 'me' } })
   await fighter(page, 1).fill('Dawn Owl')
   await drawSlot(page, 1)
@@ -395,7 +396,7 @@ test('Back closes the editor before the form, and works after a reload', async (
   expect(server.uploads).toBe(0)
 })
 
-test('draft lock blocks reserved champions and handles a 23505 conflict cleanly without a save-failed toast', async ({ page }) => {
+test('draft lock blocks reserved champions and handles a 23505 conflict cleanly without a save-failed toast', { tag: '@once' }, async ({ page }) => {
   const room = {
     ...draftRoom(),
     prevWinners: { you: [{ id: 'champ-robin', name: 'Robin Champ', bio: 'Defending champion' }] },

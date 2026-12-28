@@ -17,7 +17,7 @@ const before = portrait('f0', 5), after = portrait('f0', 20), late = portrait('f
 
 for (const [i, [kind, { title, story, marks: expected }]] of Object.entries(outcomes).entries()) {
   const actor = ['p1', 's', 'p0'][i % 3]
-  test(`${kind}: the table and the record tell the same story`, async ({ page }) => {
+  test(`${kind}: the table and the record tell the same story`, { tag: '@once' }, async ({ page }) => {
     const table = createTable(buildResolved(kind))
     await table.seat(page, actor)
     // Whoever won or tied is read first, then the rest in round order.
@@ -62,7 +62,7 @@ for (const [i, [kind, { title, story, marks: expected }]] of Object.entries(outc
 const sidebarOf = page => page.locator('.round-sidebar')
 
 for (const [role, actor] of [['player', 'p1'], ['host', 'p0'], ['assisting host', 'p1'], ['spectator', 's']]) {
-  test(`${role} keeps hidden owners and picks hidden after the result, and only sees their own actions`, async ({ page }) => {
+  test(`${role} keeps hidden owners and picks hidden after the result, and only sees their own actions`, { tag: '@once' }, async ({ page }) => {
     const table = createTable(buildResolved('winner', { settings: { anonymousCombatants: true, blindVoting: true, arenaEvolutionEnabled: true },
       round: { picks: { p0: 'f0', p2: 'f1' } } }), { actingHost: role === 'assisting host' ? 'p1' : null })
     await table.seat(page, actor)
@@ -115,7 +115,7 @@ test('the host goes on to the next round and everyone follows', async ({ page, b
   await Promise.all([player, spectator].map(seat => seat.context().close()))
 })
 
-test('corrections ask first, cancel cleanly and tell the table', async ({ page, browser }, info) => {
+test('corrections ask first, cancel cleanly and tell the table', { tag: '@once' }, async ({ page, browser }, info) => {
   const table = createTable(buildResolved('merge'))
   const player = await another(browser, info)
   await Promise.all([table.seat(page, 'p0'), table.seat(player, 'p1')])
@@ -288,7 +288,7 @@ test('the last round leads to the MVP ballot, then completion', async ({ page })
 // The saved game and its live update both send the host Home. A browser moves through
 // history a little later, so hold each move long enough for the second to arrive.
 for (const [name, roster, buttons] of [['completing', 1, [/Complete game/]], ['ending', 2, ['End game early', /^Yes/]]]) {
-  test(`${name} a game takes the host and players Home once`, async ({ page, browser }, info) => {
+  test(`${name} a game takes the host and players Home once`, { tag: '@once' }, async ({ page, browser }, info) => {
     const table = createTable(buildResolved('winner', { roster }))
     const player = await another(browser, info), seats = [[page, 'p0'], [player, 'p1']]
     await Promise.all(seats.map(async ([seat, actor]) => {
@@ -435,7 +435,7 @@ test('Hall of Fame badges leave names readable, and a failed save keeps the indu
 })
 
 for (const [kind, tab] of [['combatant'], ['arena', /Arenas/], ['group', /Groups/]]) {
-  test(`a failed Super Host tag save on ${kind === 'arena' ? 'an' : 'a'} ${kind} keeps the tags and can be retried`, async ({ page }) => {
+  test(`a failed Super Host tag save on ${kind === 'arena' ? 'an' : 'a'} ${kind} keeps the tags and can be retried`, { tag: '@once' }, async ({ page }) => {
     const table = createTable(buildResolved('evolution'))
     await table.seat(page, 'p1')
     await goHome(page)
