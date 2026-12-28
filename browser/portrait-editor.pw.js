@@ -336,6 +336,8 @@ test('steady drawing is still copied, and Eights can ask for a copy at once', { 
     await page.mouse.down()
     await page.mouse.move(x + 20, y + 30, { steps: 8 })
     await page.mouse.up()
+    // Give the 100 ms copy retry a gap between strokes, well below the 1.2 s idle delay.
+    await page.waitForTimeout(150)
     strokes++
   }
   expect(await copies()).toEqual([false])
@@ -1218,11 +1220,12 @@ test('Background and Frame are galleries that show the current choice', async ({
   expect(chosen[1]).not.toBe(plain[1])
   // They follow Undo and a reopened drawing too.
   for (let i = 0; i < 2; i++) await tool(page, 'Undo').click()
-  expect([await swatch('Background'), await swatch('Frame')]).toEqual(plain)
+  const swatches = async () => [await swatch('Background'), await swatch('Frame')]
+  await expect.poll(swatches).toEqual(plain)
   for (let i = 0; i < 2; i++) await tool(page, 'Redo').click()
   await submit(page)
   await reopen(page)
-  expect([await swatch('Background'), await swatch('Frame')]).toEqual(chosen)
+  await expect.poll(swatches).toEqual(chosen)
 
   // From the keyboard: open at the current choice, pick another, and Escape returns.
   await tool(page, 'Background').focus()
