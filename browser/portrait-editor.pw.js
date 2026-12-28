@@ -1395,7 +1395,13 @@ test('a finger scrolls the layer list, taps a layer and drags it by its grip', a
   await expect(selected).toHaveText('Layer 6') // scrolling picks nothing
   await layerRow(page, 'Layer 3').locator('.kl-layer__label').tap()
   await expect(selected).toHaveText('Layer 3')
-  const grip = await layerRow(page, 'Layer 3').getByTitle('Drag to reorder').boundingBox()
+  const handle = layerRow(page, 'Layer 3').getByTitle('Drag to reorder')
+  // Selecting a layer can replace its row before the grip has a layout box.
+  let grip
+  await expect.poll(async () => {
+    grip = await handle.boundingBox()
+    return grip
+  }).not.toBeNull()
   await swipe(grip.x + grip.width / 2, grip.y + grip.height / 2, -36)
   await expect(selected).toHaveText('Layer 3')
   const order = await layers(page)
