@@ -69,7 +69,7 @@ Use separate browser profiles for the local rehearsal. Tabs in one profile share
 
 ### Live playthrough
 
-- [ ] Have B and C join at the same time. If a conflict appears, retry with the same code. Check one seat per person. Draft simultaneously, refresh after **Draft saved**, then lock in. Distinguish an autosave from a successful lock.
+- [ ] Have B and C join at the same time. Both should sit down without an alarm. Check one seat per person. Draft simultaneously, refresh after **Draft saved**, then lock in. Distinguish an autosave from a successful lock.
 - [ ] In round one, vote together and let the spectator react. Interrupt one device's connection during a save. Confirm the warning, reconnect and check the saved state before retrying. Have A delegate a winning evolution.
 - [ ] In round two, close all of A's game tabs. Before 60 seconds from the last heartbeat no helper should be able to act. After the next status refresh B chooses **Assist absent host**. Check that only one helper wins, the spectator sees the notice and the helper cannot end or transfer. Let B resolve the round.
 - [ ] Return A through **My open lobbies**. Verify B loses control. Have C go offline. A sends C a private **Copy rejoin link**. Redeem once in the unused profile, try reuse, then revoke access. Check the recovered profile loses writes and C's original browser still works.

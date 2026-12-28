@@ -8,8 +8,8 @@ import { RoundResult } from '../components/RoundRecord.jsx'
 import DevBanner from '../components/DevBanner.jsx'
 import SpectatorList from '../components/SpectatorList.jsx'
 import { btn, sectionTitle } from '../styles.js'
-import { getGroupsForCombatants, sget, sset, subscribeToRoom } from '../supabase.js'
-import { totalRoundsFor, normalizeRoomSettings, toggleReaction } from '../gameLogic.js'
+import { getGroupsForCombatants, updateRoom, subscribeToRoom } from '../supabase.js'
+import { totalRoundsFor, normalizeRoomSettings, toggleReaction, changeOpenRound } from '../gameLogic.js'
 import { civilWars, sprungTrap, votingStatus } from '../matchup.js'
 
 export default function SpectateScreen({ room, review, showSheet, playerId, setRoom, onHome }) {
@@ -31,14 +31,12 @@ export default function SpectateScreen({ room, review, showSheet, playerId, setR
   // ── Reactions (spectators can react the same way players do) ─────────────────
   async function castReaction(combatantId, emoji) {
     if (!inVote || !round) return
-    const r = await sget('room:' + room.id)
-    if (!r) return
-    const rd = { ...r.rounds[r.currentRound - 1] }
-    rd.playerReactions = toggleReaction(rd.playerReactions, playerId, combatantId, emoji)
-    const rounds = [...r.rounds]; rounds[r.currentRound - 1] = rd
-    const updated = { ...r, rounds }
-    await sset('room:' + r.id, updated)
-    setRoom(updated)
+    try {
+      const updated = await updateRoom(room.id, r => changeOpenRound(r, round.id, rd => ({
+        ...rd, playerReactions: toggleReaction(rd.playerReactions, playerId, combatantId, emoji),
+      })))
+      if (updated) setRoom(updated)
+    } catch { /* A failed save raises the shared alarm. The reaction stays as it was. */ }
   }
 
   // ── Phase views ───────────────────────────────────────────────────────────────

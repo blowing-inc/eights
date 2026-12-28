@@ -529,7 +529,8 @@ test('a host confirms, cancels a draw and asks an owner to write an evolution', 
   await expect.poll(() => table.round().winner?.id).toBe('f1')
   expect(table.room.phase).toBe('battle')
   expect(table.round().evolutionPending).toBeUndefined()
-  expect(table.round().picks).toEqual({ p0: 'f1', p1: 'f1' })
+  // The owner never voted, and declining must not vote for them.
+  expect(table.round().picks).toEqual({ p0: 'f1' })
   await owner.context().close()
 })
 

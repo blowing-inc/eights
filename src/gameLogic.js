@@ -328,6 +328,28 @@ export function isDraftComplete(players, combatants, rosterSize = 8) {
   return players.filter(p => !p.isBot).every(p => (combatants[p.id] || []).length === rosterSize)
 }
 
+/** The fewest players a game can start with, whether everyone drafted or the host starts without some. */
+export const MIN_PLAYERS = 2
+
+/**
+ * Returns the lobby room moved on to the draft, or null when it can no longer start:
+ * it already left the lobby, or too few players are still seated.
+ */
+export function startDraft(room, tone) {
+  if (room.phase !== 'lobby' || room.players.length < MIN_PLAYERS) return null
+  return { ...room, phase: 'draft', tone }
+}
+
+/**
+ * Returns the draft room moved on to the rounds without the players who have not locked in,
+ * or null when it already moved on or too few rosters are still locked.
+ */
+export function startWithReadyPlayers(room) {
+  const { rosterSize } = normalizeRoomSettings(room.settings)
+  if (room.phase !== 'draft' || getReadyPlayerCount(room.players, room.combatants, rosterSize) < MIN_PLAYERS) return null
+  return { ...room, phase: 'battle' }
+}
+
 /** How many real players have submitted their full roster. */
 export function getReadyPlayerCount(players, combatants, rosterSize = 8) {
   return players.filter(p => !p.isBot && (combatants[p.id] || []).length === rosterSize).length
@@ -338,10 +360,23 @@ export function getReadyPlayerCount(players, combatants, rosterSize = 8) {
  * Requires: is host, at least 2 ready, and at least 1 still not ready.
  */
 export function canForceStart(isHost, readyCount, totalRealPlayers) {
-  return isHost && readyCount >= 2 && readyCount < totalRealPlayers
+  return isHost && readyCount >= MIN_PLAYERS && readyCount < totalRealPlayers
 }
 
 // ─── Round logic ──────────────────────────────────────────────────────────────
+
+/** Whether the room is still voting on this round. False once it has a result or the table has moved on. */
+export function isRoundOpen(room, roundId) {
+  const round = room?.rounds?.[room.currentRound - 1]
+  return Boolean(round) && round.id === roundId && !round.winner && !round.draw && ['voting', 'vote'].includes(room.phase)
+}
+
+/** Returns the room with `change` applied to this round, or null if the round is no longer open. */
+export function changeOpenRound(room, roundId, change) {
+  if (!isRoundOpen(room, roundId)) return null
+  const idx = room.currentRound - 1
+  return { ...room, rounds: room.rounds.map((round, i) => i === idx ? change(round) : round) }
+}
 
 /**
  * Whether the host can undo the last round.
@@ -685,16 +720,15 @@ export function applyMerge(room, round) {
  *   newName        — name of the evolved form
  *   variantBio     — bio for the evolved form (may be empty string)
  *   authorId       — id of the player who wrote the evolution
- *   pickerPlayerId — id of the player whose pick to record (typically the host)
  *
- * Returns a new round object with winner, evolution, resolvedAt, and picks set.
- * evolutionPending is removed from the returned object.
+ * Returns a new round object with winner, evolution and resolvedAt set.
+ * evolutionPending is removed from the returned object. Everyone's pick stays as they cast it.
  *
  * Throws if required fields are missing or if winnerId is not found in round.combatants.
  * bornFrom is the lineage link that powers buildChainEvolutionStory — the caller
  * must supply it via the globalWinner Supabase fetch; it is not derived here.
  */
-export function buildEvolutionRound(round, winnerId, newId, newName, variantBio, authorId, pickerPlayerId) {
+export function buildEvolutionRound(round, winnerId, newId, newName, variantBio, authorId) {
   if (!winnerId) throw new Error('buildEvolutionRound: winnerId is required')
   if (!newId)    throw new Error('buildEvolutionRound: newId is required')
   if (!newName?.trim()) throw new Error('buildEvolutionRound: newName is required')
@@ -718,11 +752,22 @@ export function buildEvolutionRound(round, winnerId, newId, newName, variantBio,
     winner,
     evolution,
     resolvedAt: Date.now(),
-    picks: { ...(round.picks || {}), [pickerPlayerId]: winnerId },
   }
   delete finalRound.evolutionPending
 
   return finalRound
+}
+
+/**
+ * Whether a new form may not use this name, given the combatants found under it.
+ * Undoing a round keeps the form it created as an unpublished record. That record does not
+ * hold its name in the same game, or a host who undoes a slip could never write it again.
+ */
+export function isNameTaken(name, holders, room) {
+  const wanted = name.trim().toLowerCase()
+  const formsInPlay = new Set((room.rounds || []).flatMap(rd => [rd.evolution?.toId, rd.merge?.toId]))
+  const isUndone = c => c.status === 'stashed' && c.lineage?.bornFrom?.gameCode === room.code && !formsInPlay.has(c.id)
+  return holders.some(c => c.name.trim().toLowerCase() === wanted && !isUndone(c))
 }
 
 // ─── Reaction tallying ────────────────────────────────────────────────────────

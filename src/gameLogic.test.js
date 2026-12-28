@@ -11,7 +11,7 @@ import {
   slotMatchesPrevWinner, areAllPrevWinnersPlaced, getUnplacedWinners,
   buildCombatantFromDraft, prepareDraftLock, findConflictingDraftSlots, isDraftComplete,
   getReadyPlayerCount, canForceStart,
-  canUndoLastRound, canEditCombatant,
+  canUndoLastRound, canEditCombatant, changeOpenRound, startDraft, startWithReadyPlayers,
   extractPreviousWinners,
   normalizeRoomSettings,
   resolveTone,
@@ -28,6 +28,7 @@ import {
   combatantIdsInGame,
   replacePlayerIdInRoom,
   buildEvolutionRound,
+  isNameTaken,
   getEphemeralBadges,
   getCombatantsToPublish,
   getUndoGlobalStats,
@@ -971,6 +972,66 @@ describe('canForceStart', () => {
 
   it('returns false when nobody is ready', () => {
     expect(canForceStart(true, 0, 3)).toBe(false)
+  })
+})
+
+// --- startDraft and startWithReadyPlayers -------------------------------------
+
+describe('startDraft', () => {
+  const lobby = { phase: 'lobby', players: [{ id: 'p1' }, { id: 'p2' }], tone: null }
+
+  it('moves a lobby with enough players to the draft and keeps everyone seated', () => {
+    const late = { ...lobby, players: [...lobby.players, { id: 'p3' }] }
+    expect(startDraft(late, { tags: ['odd'] })).toEqual({ ...late, phase: 'draft', tone: { tags: ['odd'] } })
+  })
+
+  it.each([
+    ['the other player left', { ...lobby, players: [{ id: 'p1' }] }],
+    ['the game already started', { ...lobby, phase: 'draft' }],
+    ['the room was cancelled', { ...lobby, phase: 'ended' }],
+  ])('returns null when %s', (_, room) => {
+    expect(startDraft(room, null)).toBeNull()
+  })
+})
+
+describe('startWithReadyPlayers', () => {
+  const roster = ['a', 'b'].map(id => ({ id }))
+  const draft = { phase: 'draft', settings: { rosterSize: 2 }, players: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }], combatants: { p1: roster, p2: roster } }
+
+  it('starts the rounds when two rosters are locked', () => {
+    expect(startWithReadyPlayers(draft)).toEqual({ ...draft, phase: 'battle' })
+  })
+
+  it.each([
+    ['a ready player was removed', { ...draft, players: draft.players.slice(1) }],
+    ['a roster is incomplete', { ...draft, combatants: { p1: roster, p2: roster.slice(1) } }],
+    ['the rounds already started', { ...draft, phase: 'battle' }],
+  ])('returns null when %s', (_, room) => {
+    expect(startWithReadyPlayers(room)).toBeNull()
+  })
+})
+
+// --- changeOpenRound ----------------------------------------------------------
+
+describe('changeOpenRound', () => {
+  const open = { phase: 'voting', currentRound: 2, rounds: [{ id: 'r1', winner: { id: 'c1' } }, { id: 'r2', winner: null, chat: ['hi'] }] }
+  const mark = round => ({ ...round, marked: true })
+
+  it('changes only the round on the table and leaves the given room alone', () => {
+    const before = structuredClone(open)
+    expect(changeOpenRound(open, 'r2', mark)).toEqual({ ...open, rounds: [open.rounds[0], { ...open.rounds[1], marked: true }] })
+    expect(open).toEqual(before)
+  })
+
+  it.each([
+    ['the table moved on to another round', open, 'r1'],
+    ['the round has a winner', { ...open, rounds: [open.rounds[0], { id: 'r2', winner: { id: 'c1' } }] }, 'r2'],
+    ['the round was drawn', { ...open, rounds: [open.rounds[0], { id: 'r2', draw: { combatantIds: [] } }] }, 'r2'],
+    ['the game left the vote', { ...open, phase: 'ended' }, 'r2'],
+    ['the round was undone', { ...open, currentRound: 0, rounds: [] }, 'r2'],
+    ['the room is missing', null, 'r2'],
+  ])('returns null when %s', (_, room, id) => {
+    expect(changeOpenRound(room, id, mark)).toBeNull()
   })
 })
 
@@ -2139,12 +2200,12 @@ describe('buildEvolutionRound', () => {
   }
 
   it('returns a round with winner set to the winning combatant', () => {
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', 'Upgraded.', 'p1', 'p1')
+    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', 'Upgraded.', 'p1')
     expect(result.winner).toEqual(winner)
   })
 
   it('builds the evolution object with all required fields', () => {
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', 'Upgraded.', 'p1', 'p1')
+    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', 'Upgraded.', 'p1')
     expect(result.evolution).toEqual({
       fromId:    'c1',
       fromName:  'Titan',
@@ -2157,38 +2218,31 @@ describe('buildEvolutionRound', () => {
     })
   })
 
-  it('records the picker\'s vote in picks', () => {
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', 'Upgraded.', 'p1', 'p1')
-    expect(result.picks['p1']).toBe('c1')
-  })
-
-  it('preserves existing picks from other players', () => {
-    const round = makeRound({ picks: { p2: 'c2' } })
-    const result = buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
-    expect(result.picks['p2']).toBe('c2')
-    expect(result.picks['p1']).toBe('c1')
+  it('leaves every vote as it was cast, including the writer\'s vote against their own winner', () => {
+    const round = makeRound({ picks: { p1: 'c2', p2: 'c1' } })
+    expect(buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1').picks).toEqual({ p1: 'c2', p2: 'c1' })
   })
 
   it('sets resolvedAt to a recent timestamp', () => {
     const before = Date.now()
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
+    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1')
     expect(result.resolvedAt).toBeGreaterThanOrEqual(before)
     expect(result.resolvedAt).toBeLessThanOrEqual(Date.now())
   })
 
   it('removes evolutionPending from the returned round', () => {
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
+    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1')
     expect(result.evolutionPending).toBeUndefined()
   })
 
   it('defaults variantBio to empty string when falsy', () => {
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
+    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1')
     expect(result.evolution.toBio).toBe('')
   })
 
   it('preserves all other round fields', () => {
     const round = makeRound({ number: 3, playerReactions: { p1: { c1: 'heart' } } })
-    const result = buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
+    const result = buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1')
     expect(result.number).toBe(3)
     expect(result.playerReactions).toEqual({ p1: { c1: 'heart' } })
   })
@@ -2196,28 +2250,52 @@ describe('buildEvolutionRound', () => {
   it('does not mutate the input round', () => {
     const round    = makeRound()
     const original = JSON.parse(JSON.stringify(round))
-    buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
+    buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1')
     expect(round).toEqual(original)
   })
 
   it('throws when winnerId is not found in round.combatants', () => {
-    expect(() => buildEvolutionRound(makeRound(), 'c99', 'v1', 'Titan Prime', '', 'p1', 'p1'))
+    expect(() => buildEvolutionRound(makeRound(), 'c99', 'v1', 'Titan Prime', '', 'p1'))
       .toThrow('not found in round.combatants')
   })
 
   it('throws when winnerId is missing', () => {
-    expect(() => buildEvolutionRound(makeRound(), '', 'v1', 'Titan Prime', '', 'p1', 'p1'))
+    expect(() => buildEvolutionRound(makeRound(), '', 'v1', 'Titan Prime', '', 'p1'))
       .toThrow('winnerId is required')
   })
 
   it('throws when newId is missing', () => {
-    expect(() => buildEvolutionRound(makeRound(), 'c1', '', 'Titan Prime', '', 'p1', 'p1'))
+    expect(() => buildEvolutionRound(makeRound(), 'c1', '', 'Titan Prime', '', 'p1'))
       .toThrow('newId is required')
   })
 
   it('throws when newName is blank', () => {
-    expect(() => buildEvolutionRound(makeRound(), 'c1', 'v1', '   ', '', 'p1', 'p1'))
+    expect(() => buildEvolutionRound(makeRound(), 'c1', 'v1', '   ', '', 'p1'))
       .toThrow('newName is required')
+  })
+})
+
+describe('isNameTaken', () => {
+  const room = { code: 'GAME', rounds: [{ evolution: { toId: 'kept' } }, { merge: { toId: 'merged' } }, {}] }
+  const undone = { id: 'undone', name: 'Moth King', status: 'stashed', lineage: { bornFrom: { gameCode: 'GAME' } } }
+
+  it('is free when nobody has it, or only an undone form from this game does', () => {
+    expect(isNameTaken('Moth King', [], room)).toBe(false)
+    expect(isNameTaken(' moth king ', [undone, { ...undone, id: 'undone-again' }], room)).toBe(false)
+  })
+
+  it.each([
+    ['a published combatant', { status: 'published' }],
+    ['an evolution this game still uses', { id: 'kept' }],
+    ['a merge this game still uses', { id: 'merged' }],
+    ['an unpublished form from another game', { lineage: { bornFrom: { gameCode: 'ELSE' } } }],
+    ['a stashed original', { lineage: null }],
+  ])('is taken by %s', (_, change) => {
+    expect(isNameTaken('MOTH KING', [undone, { ...undone, ...change }], room)).toBe(true)
+  })
+
+  it('ignores names that only match a wildcard in the search', () => {
+    expect(isNameTaken('M%', [{ ...undone, status: 'published' }], room)).toBe(false)
   })
 })
 
