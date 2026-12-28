@@ -6,6 +6,7 @@ import LivePortrait from './LivePortrait.jsx'
 import { BioHistory, Disclosure, EditButton, HeadToHead, RecordStats } from './Detail.jsx'
 import { btn, inp, lbl, sectionTitle } from '../styles.js'
 import { getCombatant, updateGlobalCombatant, getLineageTree, getCombatantRoundHistory, getGroupsForCombatants } from '../supabase.js'
+import { joinNames } from '../gameLogic.js'
 import { buildStoryFromLineageTree } from '../lineage.js'
 
 // This sheet is part of startup and most combatants have no bracket record, so the record waits.
@@ -94,13 +95,6 @@ function InRoomView({ combatant: c, loading }) {
   )
 }
 
-function joinNames(names) {
-  if (!names || names.length === 0) return 'unknown'
-  if (names.length === 1) return names[0]
-  if (names.length === 2) return `${names[0]} and ${names[1]}`
-  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`
-}
-
 // ── Full global view (mirrors GlobalCombatantDetail content, sans Screen wrapper) ──
 
 function LineageSection({ title, story, rawTree, currentId, onViewCombatant }) {
@@ -155,8 +149,8 @@ function LineageSection({ title, story, rawTree, currentId, onViewCombatant }) {
           <span style={{ fontSize: 14, fontWeight: isCurrent ? 500 : 400, color: isCurrent ? 'var(--color-text-primary)' : canTap ? 'var(--color-text-primary)' : 'var(--color-text-secondary)', textDecoration: canTap ? 'underline' : 'none', textDecorationColor: 'var(--color-border-tertiary)' }}>
             {node.name}
           </span>
-          {isCurrent && <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '1px solid var(--color-border-info)', borderRadius: 99 }}>this form</span>}
-          {!isCurrent && children.length === 0 && <span style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-secondary)', color: 'var(--color-text-tertiary)', border: '1px solid var(--color-border-tertiary)', borderRadius: 99 }}>latest</span>}
+          {isCurrent && <span className="keep-whole" style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-info)', color: 'var(--color-text-info)', border: '1px solid var(--color-border-info)', borderRadius: 99 }}>this form</span>}
+          {!isCurrent && children.length === 0 && <span className="keep-whole" style={{ fontSize: 11, padding: '2px 6px', background: 'var(--color-background-secondary)', color: 'var(--color-text-tertiary)', border: '1px solid var(--color-border-tertiary)', borderRadius: 99 }}>latest</span>}
         </div>
         {children.map(child => renderNode(child, depth + 1))}
       </div>

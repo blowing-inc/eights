@@ -8,8 +8,9 @@ import SpectatorList from '../components/SpectatorList.jsx'
 import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import TagInput from '../components/TagInput.jsx'
 import { btn, inp, sectionTitle } from '../styles.js'
-import { sset, leaveLobby, subscribeToRoom, trackRoomPresence, searchUsers, createRoomInvitation, deleteRoomInvitation, getRoomInvitations, getSeason } from '../supabase.js'
-import { normalizeRoomSettings, resolveTone, kickPlayerFromRoom } from '../gameLogic.js'
+import { sset, updateRoom, leaveLobby, subscribeToRoom, trackRoomPresence, searchUsers, createRoomInvitation, deleteRoomInvitation, getSeason } from '../supabase.js'
+import { MIN_PLAYERS, normalizeRoomSettings, resolveTone, kickPlayerFromRoom, startDraft } from '../gameLogic.js'
+import { usePendingInvitations } from '../hooks/usePendingInvitations.js'
 
 function ToneSection({ isHost, toneEnabled, toneTags, tonePremise, seasonTone, onToggle, onTagsChange, onPremiseChange }) {
   if (!isHost) {
@@ -157,8 +158,6 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   const [toneTags, setToneTags]       = useState(() => room.settings?.tone?.tags || [])
   const [tonePremise, setTonePremise] = useState(() => room.settings?.tone?.premise || '')
 
-  // Pending invitations (host-only view)
-  const [pendingInvitees, setPendingInvitees] = useState([])
   const [cancelInviteId, setCancelInviteId] = useState(null)
 
   // Invite panel state
@@ -167,9 +166,13 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   const [inviteResults, setInviteResults] = useState([])
   const [inviteSearching, setInviteSearching] = useState(false)
   const [inviteSending, setInviteSending] = useState(null) // inviteeId being sent
+  const [inviteFailure, setInviteFailure] = useState(null) // 'send' | 'cancel' | null
   const inviteInputRef = useRef(null)
 
   const isHost = room.host === playerId
+
+  // Pending invitations (host-only view)
+  const [pendingInvitees, setPendingInvitees] = usePendingInvitations(room.id, room.players, isHost)
 
   useEffect(() => {
     return subscribeToRoom(room, r => {
@@ -196,12 +199,6 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
     if (!room.seasonId) return
     getSeason(room.seasonId).then(setSeason)
   }, [room.seasonId])
-
-  // Load pending invitees for host; refresh when player count changes (catches accepts)
-  useEffect(() => {
-    if (!isHost) return
-    getRoomInvitations(room.id).then(setPendingInvitees)
-  }, [room.id, room.players?.length, isHost])
 
   // Debounced user search for the invite panel
   useEffect(() => {
@@ -231,8 +228,10 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
       : null
     const gameWithTone = { settings: { ...room.settings, tone: gameTone } }
     const resolved = resolveTone(gameWithTone, season)
-    const updated = { ...room, phase: 'draft', tone: resolved }
-    await sset('room:' + room.id, updated)
+    // Someone may be joining as the host starts, and they get a seat in the draft too.
+    // Someone may also be leaving, so each attempt checks that enough players remain.
+    const updated = await updateRoom(room.id, r => startDraft(r, resolved))
+    if (!updated) return
     setRoom(updated); onStart()
   }
 
@@ -272,6 +271,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   async function sendInvite(user) {
     setInviteSending(user.id)
     const id = await createRoomInvitation(room.id, user.id, user.username, playerId)
+    setInviteFailure(id ? null : 'send')
     if (id) {
       setPendingInvitees(prev => [...prev, { id, invitee_id: user.id, invitee_name: user.username }])
       setInviteResults(prev => prev.filter(u => u.id !== user.id))
@@ -281,13 +281,15 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
   }
 
   async function cancelInvite(invitationId) {
-    await deleteRoomInvitation(invitationId)
-    setPendingInvitees(prev => prev.filter(p => p.id !== invitationId))
+    const isCanceled = await deleteRoomInvitation(invitationId)
+    setInviteFailure(isCanceled ? null : 'cancel')
+    if (isCanceled) setPendingInvitees(prev => prev.filter(p => p.id !== invitationId))
     setCancelInviteId(null)
   }
 
   function closeInvitePanel() {
     setInviteOpen(false)
+    setInviteFailure(null)
     setInviteQuery('')
     setInviteResults([])
   }
@@ -310,11 +312,11 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {/* Joined players */}
         {room.players.map(p => (
-          <div key={p.id} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+          <div key={p.id} data-seat={p.id} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'var(--surface-card)', borderRadius: confirmKick === p.id ? 'var(--border-radius-md) var(--border-radius-md) 0 0' : 'var(--border-radius-md)' }}>
               <AvatarWithHover player={p} onViewProfile={!p.isBot ? onViewPlayer : null} />
               <span style={{ color: 'var(--color-text-primary)', fontSize: 15 }}>{p.name}</span>
-              {p.id === room.host && <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--color-text-tertiary)', background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-tertiary)', padding: '2px 6px', borderRadius: 99 }}>host</span>}
+              {p.id === room.host && <span className="keep-whole" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--color-text-tertiary)', background: 'var(--color-background-tertiary)', border: '1px solid var(--color-border-tertiary)', padding: '2px 6px', borderRadius: 99 }}>host</span>}
               {isHost && p.id !== room.host && p.id !== confirmKick && (
                 <button
                   onClick={() => setConfirmKick(p.id)}
@@ -361,6 +363,8 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
             )}
           </div>
         ))}
+
+        {isHost && inviteFailure && <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--color-text-danger)' }}>Could not {inviteFailure} the invitation. Try again.</p>}
 
         {/* Invite panel (host only) */}
         {isHost && !inviteOpen && (
@@ -456,7 +460,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
               </div>
             </div>
           ) : (
-            <button style={btn('primary')} onClick={handleStartClick} disabled={room.players.length < 2}>Start game</button>
+            <button style={btn('primary')} onClick={handleStartClick} disabled={room.players.length < MIN_PLAYERS}>Start game</button>
           )}
 
           {!confirmCancel
@@ -468,7 +472,7 @@ export default function LobbyScreen({ room, playerId, setRoom, isGuest, isAssist
         </>
       ) : (
         <>
-          {isAssistant ? <button style={btn('primary')} onClick={startGame} disabled={room.players.length < 2 || leaveState === 'saving'}>Start game</button>
+          {isAssistant ? <button style={btn('primary')} onClick={startGame} disabled={room.players.length < MIN_PLAYERS || leaveState === 'saving'}>Start game</button>
             : <p style={{ textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: 14 }}>Waiting for host to start…</p>}
           {leaveState === 'error' && <p role="alert">Couldn’t leave the room. Check your connection and try again.</p>}
           <button style={{ ...btn('ghost'), width: '100%', marginTop: 10 }} disabled={leaveState === 'saving'} onClick={handleLeave}>

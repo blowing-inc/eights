@@ -1,13 +1,15 @@
 import { activeSeat, gameScreen, roomScreen } from './roomNavigation.js'
 import { Suspense, lazy, useCallback, useRef, useState, useEffect, useEffectEvent } from 'react'
-import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, useScrollRestore } from './navigation.js'
-import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, updateSeason } from './supabase.js'
+import { confirmLeave, keepUnsavedWork, useNavigation, useRecord, useScrollRestore, usePageArrival } from './navigation.js'
+import { acceptInvitation } from './invitations.js'
+import { getSeason, getArena, getCombatant, getRoomsByIds, getActiveRoomsForPlayer, sget, sset, endSeriesDraft, continueSeries, getPendingInvitationsForPlayer, updateRoomInvitationStatus, settleRoomInvitations, updateSeason, getSeasonRooms } from './supabase.js'
 import { isBracket } from './bracketStory.js'
 import { isCatchUp } from './catchUp.js'
-import { currentResultKey, newResult } from './resultEvents.js'
-import { revealResult } from './resultReveal.js'
+import { useWarmMotion } from './hooks/useCardMotion.js'
+import { currentResultKey, tableChange } from './resultEvents.js'
+import { moveTable } from './pageMotion.js'
 import { roundOutcome } from './narrative.js'
-import { makeBots, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
+import { makeBots, countSeasonSeries, makeBotCombatants, playerColor, prepareNextGame } from './gameLogic.js'
 
 // Screens
 import HomeScreen from './screens/HomeScreen.jsx'
@@ -152,7 +154,7 @@ function RestoreRoom({ entry, playerId, onReady, onHome }) {
   useEffect(() => {
     if (canOpen) ready(game, seat)
   }, [game, seat, canOpen])
-  if (game === undefined || canOpen) return <p>Reopening game...</p>
+  if (game === undefined || canOpen) return <p className="page-status" role="status">Reopening game...</p>
   return <div role="alert">This seat is unavailable or the game has ended.
     <button onClick={() => window.location.reload()}>Try again</button>
     <button onClick={onHome}>Home</button>
@@ -178,7 +180,7 @@ export default function App({ initialActor, identity }) {
   // The newest room, readable between renders. Leaving a game forgets it, so returning
   // to one is a first look and never a new result.
   const latestRoom = useRef(null)
-  const { entry, open, replace, home, back, leave, finishForm, sheet, showSheet } = useNavigation(start, next => {
+  const { entry, arrival, open, replace, home, back, leave, finishForm, sheet, showSheet } = useNavigation(start, next => {
     setAssistance(null)
     latestRoom.current = null
     updateRoom(null)
@@ -186,6 +188,8 @@ export default function App({ initialActor, identity }) {
     if (next.page === 'home' || next.page === 'lobbies') refreshLobbies()
   })
   useScrollRestore(entry)
+  usePageArrival(entry, arrival)
+  useWarmMotion()
   const [requestedScreen, setScreen] = useState('lobby')
 
   const [guestId, setGuestId] = useState(initialActor.id)
@@ -264,8 +268,9 @@ export default function App({ initialActor, identity }) {
     const next = typeof value === 'function' ? value(current) : value
     if (current && next && current.id === next.id && current._revision > next._revision) return
     latestRoom.current = next
-    const result = newResult(current, next)
-    revealResult(isCatchUp(next) ? null : result, () => {
+    const change = tableChange(current, next)
+    const result = change?.result
+    moveTable(isCatchUp(next) ? null : change, () => {
       updateRoom(next)
       if (result) setAnnouncement({ key: currentResultKey(next), text: roundOutcome(result.round).title })
       else setAnnouncement(prev => (prev.key && prev.key === currentResultKey(next) ? prev : NO_ANNOUNCEMENT))
@@ -301,6 +306,7 @@ export default function App({ initialActor, identity }) {
       const linked = isBracket(stored) ? await sget('room:' + stored.id, { throwOnError: true }) : stored
       // Before the game is shown, which would settle or discard the account's drawings for it.
       await heldPortraits.transfer(guestId, accountId, linked)
+      settleRoomInvitations(linked.id, accountId)
       setRetryRoom(null)
       setIdentityError('')
       setRoom(linked)
@@ -417,24 +423,20 @@ export default function App({ initialActor, identity }) {
     enterGame(latest)
   }
 
-  async function handleAcceptInvitation(roomEntry, invitation) {
-    const r = await sget('room:' + roomEntry.id)
-    if (!r || r.phase !== 'lobby') {
-      // Room ended or game already started — decline the stale invite and refresh
-      await updateRoomInvitationStatus(invitation.id, 'declined')
+  async function handleAcceptInvitation(invitation) {
+    setIdentityError('')
+    try {
+      enterGame(await acceptInvitation(invitation, { id: playerId, name: effectiveName }))
+    } catch (error) {
+      setIdentityError(error.message)
       await refreshLobbies()
-      return
     }
-    const count = (r.players || []).length
-    const newPlayer = { id: playerId, name: effectiveName, color: playerColor(count), ready: false, isGuest: false }
-    const updated = { ...r, players: [...(r.players || []), newPlayer] }
-    await sset('room:' + r.id, updated)
-    await updateRoomInvitationStatus(invitation.id, 'accepted')
-    enterGame(updated)
   }
 
   async function handleDeclineInvitation(invitation) {
-    await updateRoomInvitationStatus(invitation.id, 'declined')
+    setIdentityError('')
+    if (!await updateRoomInvitationStatus(invitation.id, 'declined'))
+      setIdentityError('Could not decline the invitation. Check your connection and try again.')
     await refreshLobbies()
   }
 
@@ -450,7 +452,9 @@ export default function App({ initialActor, identity }) {
   async function handleSeasonRoomCreated(r, pendingSeason) {
     if (pendingSeason) {
       try {
-        await updateSeason(pendingSeason.id, { series_played: pendingSeason.series_played + 1 })
+        // A failed read returns no rooms, not even the one just created.
+        const rooms = await getSeasonRooms(pendingSeason.id)
+        await updateSeason(pendingSeason.id, { series_played: rooms.length ? countSeasonSeries([...rooms, r]) : pendingSeason.series_played + 1 })
       } catch {
         setIdentityError('Room created, but the season count could not be updated. Check the season before starting another series.')
       }
@@ -557,7 +561,7 @@ export default function App({ initialActor, identity }) {
   else if (screen === 'create')
     content = createRoom()
   else if (screen === 'join')
-    content = <JoinRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} initialCode={entry.id || ''} spectateMode={!!entry.watching} onJoined={r => enterGame(r)} onSpectated={r => enterGame(r, true)} onViewSummary={r => open('summary', r.id, r)} onBack={back} onLogin={goAuth} openLobbies={openLobbies} onLobbies={() => open('lobbies')} />
+    content = <JoinRoom playerId={playerId} playerName={effectiveName} setPlayerName={setPlayerName} lockedName={!isGuest} isGuest={isGuest} initialCode={entry.id || ''} spectateMode={!!entry.watching} onJoined={r => { if (!isGuest) settleRoomInvitations(r.id, playerId); enterGame(r) }} onSpectated={r => enterGame(r, true)} onViewSummary={r => open('summary', r.id, r)} onBack={back} onLogin={goAuth} openLobbies={openLobbies} onLobbies={() => open('lobbies')} />
   else if (inRoom && isBracket(room))
     content = <BracketsScreen key={room.id} room={room} playerId={playerId} setRoom={setRoom} spectating={screen === 'spectate'} isGuest={isGuest}
       holding={holding} sheet={sheet} showSheet={showSheet} onCloseSheet={back} manageRef={setManageSlot} onDraw={draw} onLogin={goAuth} onHome={goHome} onBack={leave}

@@ -12,6 +12,12 @@ import { buildActiveFormMap, applyActiveFormMap } from './lineage.js'
 
 export function uid() { return Math.random().toString(36).slice(2, 9) }
 
+export function joinNames(names) {
+  if (!names || names.length === 0) return 'unknown'
+  if (names.length <= 2) return names.join(' and ')
+  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`
+}
+
 export function initials(name) {
   return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)
 }
@@ -94,6 +100,19 @@ export function buildArenaSnapshot(arena) {
     houseRules:  arena.rules || null,
     tags:        arena.tags  || [],
   }
+}
+
+/**
+ * The arena a playlist delivers for a round. An evolved arena takes over only its own
+ * slot, so the rest of the playlist still plays and the new form waits for its next turn.
+ */
+export function playlistArena(arenas, rounds, roundNumber) {
+  if (!arenas?.length) return null
+  const slot = number => (number - 1) % arenas.length
+  return (rounds || [])
+    .filter(round => round.arenaEvolution && round.number < roundNumber && slot(round.number) === slot(roundNumber))
+    // Matching the arena keeps an edited playlist from giving a slot another arena's new form.
+    .reduce((arena, round) => round.arena?.id === arena.id ? round.arenaEvolution.snapshot : arena, arenas[slot(roundNumber)])
 }
 
 // ─── Dev helpers ─────────────────────────────────────────────────────────────
@@ -309,6 +328,28 @@ export function isDraftComplete(players, combatants, rosterSize = 8) {
   return players.filter(p => !p.isBot).every(p => (combatants[p.id] || []).length === rosterSize)
 }
 
+/** The fewest players a game can start with, whether everyone drafted or the host starts without some. */
+export const MIN_PLAYERS = 2
+
+/**
+ * Returns the lobby room moved on to the draft, or null when it can no longer start:
+ * it already left the lobby, or too few players are still seated.
+ */
+export function startDraft(room, tone) {
+  if (room.phase !== 'lobby' || room.players.length < MIN_PLAYERS) return null
+  return { ...room, phase: 'draft', tone }
+}
+
+/**
+ * Returns the draft room moved on to the rounds without the players who have not locked in,
+ * or null when it already moved on or too few rosters are still locked.
+ */
+export function startWithReadyPlayers(room) {
+  const { rosterSize } = normalizeRoomSettings(room.settings)
+  if (room.phase !== 'draft' || getReadyPlayerCount(room.players, room.combatants, rosterSize) < MIN_PLAYERS) return null
+  return { ...room, phase: 'battle' }
+}
+
 /** How many real players have submitted their full roster. */
 export function getReadyPlayerCount(players, combatants, rosterSize = 8) {
   return players.filter(p => !p.isBot && (combatants[p.id] || []).length === rosterSize).length
@@ -319,10 +360,23 @@ export function getReadyPlayerCount(players, combatants, rosterSize = 8) {
  * Requires: is host, at least 2 ready, and at least 1 still not ready.
  */
 export function canForceStart(isHost, readyCount, totalRealPlayers) {
-  return isHost && readyCount >= 2 && readyCount < totalRealPlayers
+  return isHost && readyCount >= MIN_PLAYERS && readyCount < totalRealPlayers
 }
 
 // ─── Round logic ──────────────────────────────────────────────────────────────
+
+/** Whether the room is still voting on this round. False once it has a result or the table has moved on. */
+export function isRoundOpen(room, roundId) {
+  const round = room?.rounds?.[room.currentRound - 1]
+  return Boolean(round) && round.id === roundId && !round.winner && !round.draw && ['voting', 'vote'].includes(room.phase)
+}
+
+/** Returns the room with `change` applied to this round, or null if the round is no longer open. */
+export function changeOpenRound(room, roundId, change) {
+  if (!isRoundOpen(room, roundId)) return null
+  const idx = room.currentRound - 1
+  return { ...room, rounds: room.rounds.map((round, i) => i === idx ? change(round) : round) }
+}
 
 /**
  * Whether the host can undo the last round.
@@ -666,16 +720,15 @@ export function applyMerge(room, round) {
  *   newName        — name of the evolved form
  *   variantBio     — bio for the evolved form (may be empty string)
  *   authorId       — id of the player who wrote the evolution
- *   pickerPlayerId — id of the player whose pick to record (typically the host)
  *
- * Returns a new round object with winner, evolution, resolvedAt, and picks set.
- * evolutionPending is removed from the returned object.
+ * Returns a new round object with winner, evolution and resolvedAt set.
+ * evolutionPending is removed from the returned object. Everyone's pick stays as they cast it.
  *
  * Throws if required fields are missing or if winnerId is not found in round.combatants.
  * bornFrom is the lineage link that powers buildChainEvolutionStory — the caller
  * must supply it via the globalWinner Supabase fetch; it is not derived here.
  */
-export function buildEvolutionRound(round, winnerId, newId, newName, variantBio, authorId, pickerPlayerId) {
+export function buildEvolutionRound(round, winnerId, newId, newName, variantBio, authorId) {
   if (!winnerId) throw new Error('buildEvolutionRound: winnerId is required')
   if (!newId)    throw new Error('buildEvolutionRound: newId is required')
   if (!newName?.trim()) throw new Error('buildEvolutionRound: newName is required')
@@ -699,11 +752,22 @@ export function buildEvolutionRound(round, winnerId, newId, newName, variantBio,
     winner,
     evolution,
     resolvedAt: Date.now(),
-    picks: { ...(round.picks || {}), [pickerPlayerId]: winnerId },
   }
   delete finalRound.evolutionPending
 
   return finalRound
+}
+
+/**
+ * Whether a new form may not use this name, given the combatants found under it.
+ * Undoing a round keeps the form it created as an unpublished record. That record does not
+ * hold its name in the same game, or a host who undoes a slip could never write it again.
+ */
+export function isNameTaken(name, holders, room) {
+  const wanted = name.trim().toLowerCase()
+  const formsInPlay = new Set((room.rounds || []).flatMap(rd => [rd.evolution?.toId, rd.merge?.toId]))
+  const isUndone = c => c.status === 'stashed' && c.lineage?.bornFrom?.gameCode === room.code && !formsInPlay.has(c.id)
+  return holders.some(c => c.name.trim().toLowerCase() === wanted && !isUndone(c))
 }
 
 // ─── Reaction tallying ────────────────────────────────────────────────────────
@@ -847,6 +911,8 @@ export function prepareNextGame(completedRoom, { newRoomCode, hostId, now = Date
     ...(completedRoom.seasonId && { seasonId: completedRoom.seasonId }),
     createdAt: now, prevWinners,
     ...(completedRoom.settings  && { settings:  completedRoom.settings }),
+    // Only the lobby resolves the tone, and later games in a series skip the lobby.
+    ...(completedRoom.tone      && { tone:      completedRoom.tone }),
     ...(completedRoom.devMode   && { devMode:   true }),
   }
 
@@ -985,7 +1051,8 @@ export function computeSeriesStandings(rooms) {
   const standings = {}  // { [playerId]: { playerName, wins, losses, draws, games } }
 
   for (const room of (rooms || [])) {
-    if (room.devMode) continue
+    // A canceled draft was never played, including the one left behind when a series ends.
+    if (room.devMode || room.cancelledAt) continue
     // Register every real player who participated
     for (const p of (room.players || []).filter(p => !p.isBot)) {
       if (!standings[p.id]) standings[p.id] = { playerName: p.name, wins: 0, losses: 0, draws: 0, games: 0 }
@@ -1008,6 +1075,20 @@ export function computeSeriesStandings(rooms) {
   return Object.entries(standings)
     .map(([playerId, s]) => ({ playerId, ...s }))
     .sort((a, b) => b.wins - a.wins || a.losses - b.losses)
+}
+
+// ─── Season progress ─────────────────────────────────────────────────────────
+
+/**
+ * The games that count toward a season. A canceled room or draft was never played,
+ * so it uses up none of the season's series.
+ */
+export function seasonGames(rooms) {
+  return (rooms || []).filter(room => !room.devMode && !room.cancelledAt)
+}
+
+export function countSeasonSeries(rooms) {
+  return new Set(seasonGames(rooms).map(room => room.seriesId || room.id)).size
 }
 
 // ─── History grouping ─────────────────────────────────────────────────────────
@@ -1162,6 +1243,12 @@ export function arenaText(arena) {
   }
 }
 
+// Dev games never count, and a bracket counts only once its championship is published.
+function countsTowardCareer(room) {
+  if (!room || room.devMode) return false
+  return room.mode !== 'brackets' || (room.phase === 'ended' && room.endedReason === 'published')
+}
+
 const RIVALRY_RANK = { win: 2, draw: 1, loss: 0 }
 
 /**
@@ -1172,9 +1259,7 @@ const RIVALRY_RANK = { win: 2, draw: 1, loss: 0 }
  */
 export function computeCombatantRivalries(rooms, combatantId) {
   const record = {}
-  for (const room of rooms || []) {
-    if (!room || room.devMode) continue
-    if (room.mode === 'brackets' && !(room.phase === 'ended' && room.endedReason === 'published')) continue
+  for (const room of (rooms || []).filter(countsTowardCareer)) {
     for (const round of room.rounds || []) {
       const combatants = round?.combatants || []
       if (!combatants.some(c => c.id === combatantId)) continue
@@ -1194,6 +1279,77 @@ export function computeCombatantRivalries(rooms, combatantId) {
   }
   return Object.values(record)
     .sort((a, b) => (b.wins + b.losses + b.draws) - (a.wins + a.losses + a.draws))
+}
+
+// One form's scored rounds in the order they happened.
+//   at     when the round itself was resolved, for display. Falls back to its game's date, else null.
+//   order  the sort key. Never shown, because it can borrow another round's time.
+function careerRounds(rooms, combatantId) {
+  const career = []
+  for (const room of (rooms || []).filter(countsTowardCareer)) {
+    const resolved = (room.rounds || []).filter(round => round?.winner || round?.draw || round?.merge)
+    // Prefer the server's time. resolvedAt comes from a player's device.
+    const times = resolved.map(round => round.serverResolvedAt ?? round.resolvedAt ?? round.createdAt ?? null)
+    // A bracket round repaired after a correction takes a new time. It still came before the rounds
+    // that followed, so no round sorts after a later round of its game. A missing time moves nothing.
+    const orders = []
+    let next = Infinity
+    for (let i = resolved.length - 1; i >= 0; i--) {
+      if (times[i] !== null) next = Math.min(next, times[i])
+      orders[i] = next
+    }
+    // An undated round with no dated round after it stays with the round before it.
+    for (let i = 0; i < resolved.length; i++) {
+      if (orders[i] === Infinity) orders[i] = orders[i - 1] ?? room.createdAt ?? 0
+    }
+    resolved.forEach((round, i) => {
+      if (!round.combatants?.some(c => c.id === combatantId)) return
+      const result = roundResultFor(round, combatantId)
+      if (result) career.push({ room, round, result, at: times[i] ?? room.createdAt ?? null, order: orders[i] })
+    })
+  }
+  return career.sort((a, b) => a.order - b.order)
+}
+
+/**
+ * One form's debut, longest run of round wins and current run, across Classic and Brackets.
+ * Returns null when it has no scored rounds.
+ *
+ * A moment is { room, round, result, at, opponents, winners, tied }, with names from the
+ * round's own snapshot. winners is empty when nobody won. at is the round's own time, or its
+ * game's, or null. It is for display only, since rounds are not always ordered by it.
+ *   debut    the first scored round
+ *   best     { length, first, last, end } or null below two wins. The earlier run wins a tie.
+ *            end is the round that broke it, or null while it is still going.
+ *   current  the same shape, or null when it is the best run or below two wins
+ */
+export function computeCombatantStory(rooms, combatantId) {
+  const career = careerRounds(rooms, combatantId)
+  if (!career.length) return null
+
+  const runs = []
+  let run = null
+  for (const entry of career) {
+    if (entry.result === 'win') {
+      if (!run) runs.push(run = { length: 0, first: entry, end: null })
+      run.length++
+      run.last = entry
+    } else if (run) {
+      run.end = entry
+      run = null
+    }
+  }
+
+  function moment({ round, order: _order, ...entry }) {
+    const others = [...new Map(round.combatants.map(c => [c.id, c])).values()].filter(c => c.id !== combatantId)
+    const named = result => others.filter(c => roundResultFor(round, c.id) === result).map(c => c.name)
+    return { ...entry, round, opponents: others.map(c => c.name), winners: named('win'), tied: named('draw') }
+  }
+  const tell = r => r && r.length >= 2
+    ? { length: r.length, first: moment(r.first), last: moment(r.last), end: r.end && moment(r.end) }
+    : null
+  const best = runs.reduce((longest, r) => !longest || r.length > longest.length ? r : longest, null)
+  return { debut: moment(career[0]), best: tell(best), current: run === best ? null : tell(run) }
 }
 
 // How long a round took, in the largest units that still say something: 12m, 1h 5m, 3 days.

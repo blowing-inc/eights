@@ -1,12 +1,15 @@
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { subscribeToRoom, supabase } from './supabase.js'
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ removeChannel: vi.fn() }) }))
 
+afterEach(() => vi.useRealTimers())
+
 function connect(onConfirm) {
-  let push, status
+  let status
+  const handlers = {}
   const channel = {
-    on(_event, _filter, handler) { push = handler; return this },
+    on(event, _filter, handler) { handlers[event] = handler; return this },
     subscribe(handler) { status = handler; return this },
   }
   const read = vi.fn()
@@ -14,9 +17,14 @@ function connect(onConfirm) {
   supabase.from = () => ({ select() { return this }, eq() { return this }, maybeSingle: read })
   const received = []
   const stop = subscribeToRoom({ id: 'TEST', _revision: 5 }, room => received.push(room._revision), onConfirm)
-  const send = revision => push({ new: { data: { _revision: revision } } })
-  const reconnect = () => status('SUBSCRIBED')
-  return { read, received, send, reconnect, stop }
+  const send = revision => handlers.postgres_changes({ new: { data: { _revision: revision } } })
+  const join = () => status('SUBSCRIBED')
+  const flow = async () => {
+    handlers.system({ extension: 'postgres_changes', status: 'ok' })
+    for (let i = 0; i < 10; i++) await null // the read settles without timers
+  }
+  const reconnect = () => { join(); return flow() }
+  return { read, received, send, join, flow, reconnect, stop }
 }
 
 it('ignores delayed previous-round updates and duplicate revisions', () => {
@@ -56,4 +64,30 @@ it('completes a just-saved result without treating it as a new revision', async 
   await reconnect()
   expect(confirm).toHaveBeenCalledOnce()
   expect(received).toEqual([6])
+})
+
+it('reads again when an idle server starts sending changes late', async () => {
+  vi.useFakeTimers()
+  const { read, received, join, flow } = connect()
+  const snapshot = revision => ({ data: { data: { _revision: revision } } })
+  read.mockResolvedValueOnce(snapshot(5)).mockResolvedValueOnce(snapshot(7))
+  join()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(read).toHaveBeenCalledTimes(1) // it does not wait for a server that never answers
+  expect(received).toEqual([])
+  await flow()
+  expect(received).toEqual([7]) // saved after the first read and never sent
+})
+
+it('reads once when changes flow straight away, and not at all after leaving', async () => {
+  vi.useFakeTimers()
+  const table = connect()
+  table.read.mockResolvedValue({ data: { data: { _revision: 5 } } })
+  await table.reconnect()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(table.read).toHaveBeenCalledTimes(1)
+  table.join()
+  table.stop()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(table.read).toHaveBeenCalledTimes(1)
 })

@@ -122,6 +122,8 @@ export async function serveBracket(page, view, { answer = (_action, _payload, cu
     const changes = (payload?.config?.postgres_changes || []).map((change, i) => ({ id: i + 1, ...change }))
     const reply = { status: 'ok', response: event === 'phx_join' ? { postgres_changes: changes } : {} }
     socket.send(JSON.stringify(isArray ? [joinRef, ref, topic, 'phx_reply', reply] : { join_ref: joinRef, ref, topic, event: 'phx_reply', payload: reply }))
+    const ready = { extension: 'postgres_changes', status: 'ok', message: 'Subscribed to PostgreSQL', channel: topic.replace('realtime:', '') }
+    if (changes.length) socket.send(JSON.stringify(isArray ? [null, null, topic, 'system', ready] : { topic, event: 'system', payload: ready, ref: null }))
     // Everyone but Kit is at the table.
     if (event === 'phx_join' && payload.config?.presence?.key !== undefined) {
       const here = Object.fromEntries(view.players.filter(p => p.name !== 'Kit').map(p => [p.id, { metas: [{ phx_ref: p.id, userId: p.id }] }]))

@@ -104,6 +104,16 @@ function GroupPicker({ selectedIds, onChange, ownerId }) {
   )
 }
 
+// Saving replaces the whole list, so a form that could not read it offers this instead.
+function LoadFailed({ children, onRetry }) {
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <p role="alert" style={{ fontSize: 13, margin: '0 0 8px' }}>{children} Try again before saving.</p>
+      <button onClick={onRetry} style={{ ...btn(), width: 'auto', padding: '7px 14px', fontSize: 13 }}>Try again</button>
+    </div>
+  )
+}
+
 // ─── Combatant form ───────────────────────────────────────────────────────────
 
 function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
@@ -250,12 +260,7 @@ function CombatantForm({ existing, onSave, onCancel, currentUser, holding }) {
       <label style={lbl}>Groups</label>
       {groupLoad === 'ready' && <GroupPicker selectedIds={groupIds} onChange={setGroupIds} ownerId={currentUser.id} />}
       {groupLoad === 'loading' && <p role="status" style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>Loading groups…</p>}
-      {groupLoad === 'failed' && (
-        <div style={{ marginBottom: 12 }}>
-          <p role="alert" style={{ fontSize: 13, margin: '0 0 8px' }}>Could not load this combatant's groups. Try again before saving.</p>
-          <button onClick={() => { setGroupLoad('loading'); setGroupAttempt(n => n + 1) }} style={{ ...btn(), width: 'auto', padding: '7px 14px', fontSize: 13 }}>Try again</button>
-        </div>
-      )}
+      {groupLoad === 'failed' && <LoadFailed onRetry={() => { setGroupLoad('loading'); setGroupAttempt(n => n + 1) }}>Could not load this combatant's groups.</LoadFailed>}
 
       {!isEdit && (
         <div style={{ marginBottom: 16 }}>
@@ -645,7 +650,8 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
   const [name,        setName]        = useState(existing?.name   || '')
   const [tags,        setTags]        = useState(existing?.tags   || [])
   const [slots,       setSlots]       = useState([])         // [{ arena_id, arenaName, arenaBio, arenaStatus }]
-  const [slotsLoaded, setSlotsLoaded] = useState(!isEdit)    // new form has nothing to load
+  const [slotLoad,    setSlotLoad]    = useState(isEdit ? 'loading' : 'ready')  // or 'failed'
+  const [slotAttempt, setSlotAttempt] = useState(0)
   const [status,      setStatus]      = useState(existing?.status || 'stashed')
   const [saving,      setSaving]      = useState(false)
   const [confirm,     setConfirm]     = useState(false)
@@ -667,14 +673,16 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
   // Load existing slots when editing
   useEffect(() => {
     if (!existing?.id) return
+    let active = true
     getPlaylistWithSlots(existing.id).then(full => {
-      if (!full) return
-      const loaded = full.slots || []
-      setSlots(loaded)
-      initialSlotIdsRef.current = loaded.map(s => s.arena_id)
-      setSlotsLoaded(true)
+      if (!active) return
+      if (!full) { setSlotLoad('failed'); return }
+      setSlots(full.slots)
+      initialSlotIdsRef.current = full.slots.map(s => s.arena_id)
+      setSlotLoad('ready')
     })
-  }, [existing?.id])
+    return () => { active = false }
+  }, [existing?.id, slotAttempt])
 
   const initialSlotIds = initialSlotIdsRef.current || []
   const currentSlotIds = slots.map(s => s.arena_id)
@@ -749,14 +757,12 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
       />
 
       <label style={lbl}>Arena slots</label>
-      {isEdit && !slotsLoaded ? (
-        <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>Loading slots…</p>
-      ) : (
-        <SlotList slots={slots} onRemove={removeSlot} onMoveUp={moveUp} onMoveDown={moveDown} />
-      )}
+      {slotLoad === 'ready' && <SlotList slots={slots} onRemove={removeSlot} onMoveUp={moveUp} onMoveDown={moveDown} />}
+      {slotLoad === 'loading' && <p role="status" style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>Loading slots…</p>}
+      {slotLoad === 'failed' && <LoadFailed onRetry={() => { setSlotLoad('loading'); setSlotAttempt(n => n + 1) }}>Could not load this playlist's arenas.</LoadFailed>}
 
-      {/* Arena picker */}
-      {showPicker ? (
+      {/* Arena picker. It waits for the saved slots, which replace the list when they arrive. */}
+      {slotLoad !== 'ready' ? null : showPicker ? (
         <div style={{ marginBottom: 12 }}>
           <input
             style={{ ...inp(), margin: '0 0 6px' }}
@@ -846,7 +852,7 @@ function PlaylistForm({ existing, onSave, onCancel, currentUser }) {
 
       {!confirm && (
         <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={handleSave} disabled={saving || !hasChanges || (isEdit && !slotsLoaded)} style={{ ...btn('primary'), width: 'auto', minHeight: 44, padding: '9px 20px' }}>
+          <button onClick={handleSave} disabled={saving || !hasChanges || slotLoad !== 'ready'} style={{ ...btn('primary'), width: 'auto', minHeight: 44, padding: '9px 20px' }}>
             {saving ? 'Saving…' : isEdit ? 'Save' : status === 'published' ? 'Create & publish' : 'Add to stash'}
           </button>
           <button onClick={onCancel} style={{ ...btn(), width: 'auto', minHeight: 44, padding: '9px 20px' }}>
@@ -951,7 +957,9 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
   const [combatantsLoaded, setCombatantsLoaded] = useState(false)
   const [combatantSearch,  setCombatantSearch]  = useState('')
   const [showPicker,       setShowPicker]       = useState(false)
-  const [initMemberIds,    setInitMemberIds]    = useState(null)  // null = still loading
+  const [initMemberIds,    setInitMemberIds]    = useState(null)  // null until they load
+  const [membersFailed,    setMembersFailed]    = useState(false)
+  const [memberAttempt,    setMemberAttempt]    = useState(0)
 
   // Load picker options on mount
   useEffect(() => {
@@ -961,8 +969,14 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
   // Load existing member IDs when editing
   useEffect(() => {
     if (!existing?.id) return
-    getGroupCombatantIds(existing.id).then(setInitMemberIds)
-  }, [existing?.id])
+    let active = true
+    getGroupCombatantIds(existing.id).then(ids => {
+      if (!active) return
+      setInitMemberIds(ids)
+      setMembersFailed(!ids)
+    })
+    return () => { active = false }
+  }, [existing?.id, memberAttempt])
 
   // Build member display list once both data sets are ready
   useEffect(() => {
@@ -1056,13 +1070,16 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
       />
 
       <label style={lbl}>Members</label>
-      {isEdit && !membersLoaded ? (
-        <p style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>Loading members…</p>
+      {membersFailed ? (
+        <LoadFailed onRetry={() => { setMembersFailed(false); setMemberAttempt(n => n + 1) }}>Could not load this group's members.</LoadFailed>
+      ) : !membersLoaded ? (
+        <p role="status" style={{ fontSize: 12, color: 'var(--color-text-tertiary)', margin: '0 0 12px' }}>Loading members…</p>
       ) : (
         <MemberList members={members} onRemove={removeMember} />
       )}
 
-      {showPicker ? (
+      {/* The picker waits for the saved members, which replace the list when they arrive. */}
+      {!membersLoaded ? null : showPicker ? (
         <div style={{ marginBottom: 12 }}>
           <input
             style={{ ...inp(), margin: '0 0 6px' }}
@@ -1158,7 +1175,7 @@ function GroupForm({ existing, onSave, onCancel, currentUser }) {
 
       {!confirm && (
         <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={handleSave} disabled={saving || !hasChanges || (isEdit && !membersLoaded)} style={{ ...btn('primary'), width: 'auto', minHeight: 44, padding: '9px 20px' }}>
+          <button onClick={handleSave} disabled={saving || !hasChanges || !membersLoaded} style={{ ...btn('primary'), width: 'auto', minHeight: 44, padding: '9px 20px' }}>
             {saving ? 'Saving…' : isEdit ? 'Save' : status === 'published' ? 'Create & publish' : 'Add to stash'}
           </button>
           <button onClick={onCancel} style={{ ...btn(), width: 'auto', minHeight: 44, padding: '9px 20px' }}>
