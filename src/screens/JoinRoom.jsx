@@ -3,9 +3,10 @@ import { Eye } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import Screen from '../components/Screen.jsx'
 import { btn, inp, lbl, sectionTitle, tab } from '../styles.js'
-import { sget, sset, getPublicLobbies } from '../supabase.js'
+import { sget, updateRoom, getPublicLobbies } from '../supabase.js'
 import { playerColor } from '../gameLogic.js'
 import { isBracket } from '../bracketStory.js'
+import { moveList } from '../pageMotion.js'
 
 const SORTS = [
   { key: 'familiar', label: 'Familiar' },
@@ -73,17 +74,17 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
     return null
   }
 
-  async function saveSeat(room) {
+  // Others may be sitting down at the same moment. `addSeat` returns null once the room has moved on.
+  async function saveSeat(id, addSeat) {
     try {
-      await sset('room:' + room.id, room)
-      return true
-    } catch (reason) {
-      setLoading(false)
-      setError(reason.code === '40001'
-        ? 'The room changed while you were joining. Try again with the same name and code.'
-        : 'Could not join. Check your connection and try again.')
-      return false
+      const saved = await updateRoom(id, addSeat)
+      if (saved) return saved
+      setError('The room changed while you were joining. Try again with the same name and code.')
+    } catch {
+      setError('Could not join. Check your connection and try again.')
     }
+    setLoading(false)
+    return null
   }
 
   async function join(overrideCode) {
@@ -142,10 +143,13 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
     }
 
     // Join as player
-    room.players.push({ id: playerId, name: name.trim(), color: playerColor(room.players.length), ready: false, isGuest })
-    if (!await saveSeat(room)) return
+    const joined = await saveSeat(room.id, r => {
+      if (r.phase !== 'lobby' || r.nextRoomId || r.players.some(p => p.id === playerId && !p.left)) return null
+      return { ...r, players: [...r.players, { id: playerId, name: name.trim(), color: playerColor(r.players.length), ready: false, isGuest }] }
+    })
+    if (!joined) return
     sessionStorage.setItem('eights_pname', name.trim()); setPlayerName(name.trim())
-    setLoading(false); onJoined(room)
+    setLoading(false); onJoined(joined)
   }
 
   async function spectate() {
@@ -163,8 +167,11 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
       setLoading(false); onSpectated(watching); return
     }
     if (!alreadySpectator) {
-      const updated = { ...room, spectators: [...(room.spectators || []), { id: playerId, name: name.trim() }] }
-      if (!await saveSeat(updated)) return
+      const updated = await saveSeat(room.id, r => {
+        if ((isBracket(r) && r.phase !== 'lobby') || (r.spectators || []).some(s => s.id === playerId)) return null
+        return { ...r, spectators: [...(r.spectators || []), { id: playerId, name: name.trim() }] }
+      })
+      if (!updated) return
       sessionStorage.setItem('eights_pname', name.trim()); setPlayerName(name.trim())
       setLoading(false); onSpectated(updated); return
     }
@@ -249,7 +256,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
               {SORTS.map(({ key, label }) => (
                 <button
                   key={key}
-                  onClick={() => setSort(key)}
+                  onClick={() => moveList(() => setSort(key))}
                   aria-pressed={sort === key}
                   style={{ ...tab(sort === key), padding: '6px 10px' }}
                 >
@@ -274,6 +281,7 @@ export default function JoinRoom({ playerId, playerName, setPlayerName, lockedNa
             {sortedLobbies.map((lobby, i) => (
               <button
                 key={lobby.code}
+                data-entry={lobby.code}
                 aria-pressed={code === lobby.code}
                 onClick={() => pickLobby(lobby.code)}
                 style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', background: code === lobby.code ? 'var(--surface-picked)' : 'var(--surface-card)', boxShadow: code === lobby.code ? 'inset 0 0 0 2px var(--color-accent)' : 'none', outlineOffset: -3, border: 'none', borderTop: i === 0 ? 'none' : '1px solid var(--color-border-tertiary)', cursor: 'pointer' }}

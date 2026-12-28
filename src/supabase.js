@@ -1,10 +1,13 @@
 import { bracketHeadline, isBracket } from './bracketStory.js'
 import { activeSeat, LIVE_PHASES } from './roomNavigation.js'
-import { classicPlayerCareer, computeCombatantRivalries } from './gameLogic.js'
+import { classicPlayerCareer, computeCombatantRivalries, computeCombatantStory, isNameTaken } from './gameLogic.js'
 import { createClient } from '@supabase/supabase-js'
 import { markCatchUp } from './catchUp.js'
+import { listen } from './listen.js'
 import { createSessionFetch } from './sessionFetch.js'
+import { anyContaining, containing, matching } from './search.js'
 import { readRoomPages } from './roomPages.js'
+import { withoutUndoneForms } from './lineage.js'
 
 const sortByUpdatedDesc = rows => [...rows].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''))
 
@@ -15,6 +18,11 @@ function fetchAllRoomRows(columns = 'id, data', applyFilter = q => q) {
     return q
   })
 }
+
+// Many combatants share a win count, and the database may order equals differently for each
+// page. The id settles it, so no page repeats a row that another page then leaves out.
+const inPages = (sorted, page, pageSize) =>
+  sorted.order('id').range(page * pageSize, (page + 1) * pageSize - 1)
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -85,11 +93,36 @@ export async function sset(key, val, { quietOnCodes } = {}) {
     if (error) throw error
     val._revision = revision
   } catch (error) {
-    console.error('sset error', error)
+    if (!quietOnCodes?.includes(error?.code)) console.error('sset error', error)
     if (typeof window !== 'undefined' && !quietOnCodes?.includes(error?.code)) {
       window.dispatchEvent(new Event('eights:room-save-failed'))
     }
     throw error
+  }
+}
+
+const ROOM_CHANGED = '40001'
+const SAVE_ATTEMPTS = 8
+
+// Saves one person's change to a room that others are changing too. When someone else saved
+// first, this reads the room again and applies the change to what is there now.
+// `change` gets the latest room and returns the next one, or null when it no longer applies.
+// Resolves to the saved room, or null if nothing was saved. Rejects when the room could not be
+// read or saved. Only use it for changes that still make sense on top of anyone else's.
+export async function updateRoom(id, change, { quietOnCodes = [] } = {}) {
+  for (let attempt = 1; ; attempt++) {
+    const room = await sget('room:' + id, { throwOnError: true })
+    const next = room && await change(room)
+    if (!next) return null
+    const isLast = attempt === SAVE_ATTEMPTS
+    try {
+      await sset('room:' + id, next, { quietOnCodes: isLast ? quietOnCodes : [...quietOnCodes, ROOM_CHANGED] })
+      return next
+    } catch (error) {
+      if (isLast || error?.code !== ROOM_CHANGED) throw error
+    }
+    // Random waits keep the same people from meeting again.
+    await new Promise(resolve => setTimeout(resolve, Math.random() * 150 * attempt))
   }
 }
 
@@ -284,15 +317,14 @@ export function subscribeToRoom(room, onUpdate, onConfirm) {
     revision = next._revision
     onUpdate(next)
   }
-  const channel = supabase
+  const channel = listen(supabase
     .channel('room-' + roomId)
     .on(
       'postgres_changes',
       { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${roomId}` },
       payload => deliver(payload.new?.data)
-    )
-    .subscribe(async status => {
-      if (!active || status !== 'SUBSCRIBED') return
+    ), async () => {
+      if (!active) return
       const read = await sget('room:' + roomId)
       if (active && read?._revision === revision) onConfirm?.(read)
       else { markCatchUp(read); deliver(read) }
@@ -345,14 +377,24 @@ export function trackRoomPresence(roomId, userId, role, callbacks) {
 
 // ─── User accounts ───────────────────────────────────────────────────────────
 
+const USER_PAGE_SIZE = 1000
 
 // Returns { id, username, needs_reset } or null — does NOT return pin
 export async function lookupUser(username) {
-  const { data, error } = await supabase
-    .from('users').select('id, username, needs_reset')
-    .ilike('username', username).maybeSingle()
-  if (error) throw error
-  return data ?? null
+  // A * in the username still matches other players, and there can be more of them than one
+  // reply holds. Read every match in a fixed order until this exact name turns up.
+  for (let lastId = null; ;) {
+    let q = supabase.from('users').select('id, username, needs_reset')
+      .ilike('username', matching(username)).order('id', { ascending: true }).limit(USER_PAGE_SIZE)
+    if (lastId !== null) q = q.gt('id', lastId)
+    const { data, error } = await q
+    if (error) throw error
+    const found = data.find(user => user.username.toLowerCase() === username.toLowerCase())
+    if (found || !data.length) return found ?? null
+    // Without this a reply that ignores the cursor would be read forever.
+    if (data.at(-1).id === lastId) throw new Error('Username lookup did not advance')
+    lastId = data.at(-1).id
+  }
 }
 
 // Admin: assign a new PIN through the authenticated admin action.
@@ -376,12 +418,10 @@ export async function listUsers() {
 // Paginated/searchable players directory (no pins)
 export async function searchUsers({ query = '', sort = 'username', ascending = true, page = 0, pageSize = 20 } = {}) {
   try {
-    const from = page * pageSize
-    const to   = from + pageSize - 1
     let q = supabase.from('users')
       .select('id, username, favorite_combatant_name, created_at', { count: 'exact' })
-    if (query.trim()) q = q.ilike('username', `%${query.trim()}%`)
-    const { data, error, count } = await q.order(sort, { ascending }).range(from, to)
+    if (query.trim()) q = q.ilike('username', containing(query.trim()))
+    const { data, error, count } = await inPages(q.order(sort, { ascending }), page, pageSize)
     if (error) { console.error('searchUsers error', error); return { items: [], total: 0 } }
     return { items: data || [], total: count || 0 }
   } catch (e) { console.error('searchUsers exception', e); return { items: [], total: 0 } }
@@ -490,13 +530,11 @@ export async function listHofCombatants() {
 // Paginated combatants by owner, published only
 export async function getPlayerCombatants({ ownerId, query = '', sort = 'wins', ascending = false, page = 0, pageSize = 20 } = {}) {
   try {
-    const from = page * pageSize
-    const to   = from + pageSize - 1
     let q = supabase.from('combatants')
       .select('id, name, bio, wins, losses, reactions_heart, reactions_angry, reactions_cry', { count: 'exact' })
       .eq('owner_id', ownerId).eq('status', 'published')
-    if (query.trim()) q = q.ilike('name', `%${query.trim()}%`)
-    const { data, error, count } = await q.order(sort, { ascending }).range(from, to)
+    if (query.trim()) q = q.ilike('name', containing(query.trim()))
+    const { data, error, count } = await inPages(q.order(sort, { ascending }), page, pageSize)
     if (error) { console.error('getPlayerCombatants error', error); return { items: [], total: 0 } }
     return { items: data || [], total: count || 0 }
   } catch (e) { console.error('getPlayerCombatants exception', e); return { items: [], total: 0 } }
@@ -511,13 +549,17 @@ export async function getPublishedBrackets() {
   } catch (error) { console.error('getPublishedBrackets error', error); return [] }
 }
 
-// Aggregate head-to-head records for a global combatant across all rooms.
-// Returns rows sorted by total matchups descending.
-export async function getCombatantRoundHistory(combatantId) {
+// A global combatant's head-to-head records (most matchups first) and its story, from one read of every room.
+// Returns null when the read fails, which is not the same as having no history.
+export async function getCombatantRecord(combatantId) {
   try {
-    const data = await fetchAllRoomRows('id, data')
-    return computeCombatantRivalries((data || []).map(row => row.data), combatantId)
-  } catch (e) { console.error('getCombatantRoundHistory exception', e); return [] }
+    const rooms = (await fetchAllRoomRows('id, data')).map(row => row.data)
+    return { rivalries: computeCombatantRivalries(rooms, combatantId), story: computeCombatantStory(rooms, combatantId) }
+  } catch (e) { console.error('getCombatantRecord exception', e); return null }
+}
+
+export async function getCombatantRoundHistory(combatantId) {
+  return (await getCombatantRecord(combatantId))?.rivalries ?? []
 }
 
 // Aggregate stats for a player from all rooms they participated in.
@@ -574,12 +616,17 @@ export async function updateGlobalCombatant(id, updates, version) {
   }
 }
 
-export async function getCombatant(id) {
+// null means no such combatant or, without throwOnError, that it could not be read.
+export async function getCombatant(id, { throwOnError = false } = {}) {
   try {
     const { data, error } = await supabase.from('combatants').select('*').eq('id', id).maybeSingle()
-    if (error) { console.error('getCombatant error', error); return null }
+    if (error) throw error
     return data ?? null
-  } catch (e) { console.error('getCombatant exception', e); return null }
+  } catch (e) {
+    if (throwOnError) throw e
+    console.error('getCombatant error', e)
+    return null
+  }
 }
 
 // Name search for DraftScreen autocomplete — only published (game-complete) fighters
@@ -587,7 +634,7 @@ export async function searchCombatants(query, limit = 8) {
   try {
     const { data, error } = await supabase
       .from('combatants').select('id, name, bio, wins, losses, owner_name')
-      .ilike('name', `%${query}%`)
+      .ilike('name', containing(query))
       .eq('status', 'published')
       .order('wins', { ascending: false })
       .limit(limit)
@@ -649,7 +696,7 @@ export async function createVariantCombatant({ id, name, bio, ownerId, ownerName
 }
 
 // Returns the full lineage tree for a character: root + all variants, oldest first.
-// Includes stashed — lineage display shouldn't hide in-progress forms.
+// Includes stashed — lineage display shouldn't hide in-progress forms. Leaves out forms whose round was undone.
 export async function getLineageTree(rootId) {
   try {
     const { data, error } = await supabase
@@ -658,8 +705,17 @@ export async function getLineageTree(rootId) {
       .or(`id.eq.${rootId},lineage->>rootId.eq.${rootId}`)
       .order('created_at', { ascending: true })
     if (error) { console.error('getLineageTree error', error); return [] }
-    return data || []
+    return await leaveOutUndone(data || [])
   } catch (e) { console.error('getLineageTree exception', e); return [] }
+}
+
+// Undoing a round keeps the form it made as a stashed record. Only the game can tell it from a form in play.
+async function leaveOutUndone(tree) {
+  const codes = [...new Set(tree.filter(c => c.status === 'stashed').map(c => c.lineage?.bornFrom?.gameCode).filter(Boolean))]
+  if (!codes.length) return tree
+  const { data, error } = await supabase.from('rooms').select('id, rounds:data->rounds').in('id', codes)
+  if (error) { console.error('getLineageTree rooms error', error); return tree }
+  return withoutUndoneForms(tree, data || [])
 }
 
 // All published combatants owned by a player — base version for autocomplete.
@@ -677,20 +733,18 @@ export async function getEligibleCombatants(ownerId) {
   } catch (e) { console.error('getEligibleCombatants exception', e); return [] }
 }
 
-// Returns true if a published combatant with this name already exists.
-// Case-insensitive. Used to enforce the novel-entry constraint on evolution.
-export async function checkCombatantNameExists(name) {
+// Returns true if another combatant already has this name. Case-insensitive.
+// Used to enforce the novel-entry constraint on evolutions and merges in this room.
+export async function checkCombatantNameExists(name, room) {
   // Check all combatants, not just published — an unpublished name in a running game
   // must not be reused as an evolution target (both would publish with the same name).
   try {
     const { data, error } = await supabase
       .from('combatants')
-      .select('id')
+      .select('id, name, status, lineage')
       .ilike('name', name.trim())
-      .limit(1)
-      .maybeSingle()
     if (error) { console.error('checkCombatantNameExists error', error); return false }
-    return !!data
+    return isNameTaken(name, data, room)
   } catch (e) { console.error('checkCombatantNameExists exception', e); return false }
 }
 
@@ -777,7 +831,24 @@ export async function updateRoomInvitationStatus(invitationId, status) {
   } catch (e) { console.error('updateRoomInvitationStatus exception', e); return false }
 }
 
-// Pending invitations for a room — for the host's lobby view.
+// One invitation's status, or null when the host has canceled it. Rejects when it could not be read.
+export async function getInvitationStatus(invitationId) {
+  const { data, error } = await supabase.from('room_invitations').select('status').eq('id', invitationId).maybeSingle()
+  if (error) throw error
+  return data?.status ?? null
+}
+
+// A player who sits down has answered every invitation to that room, whichever way they came in.
+// Left open, the invitation would come back if they were removed.
+export async function settleRoomInvitations(roomId, playerId) {
+  try {
+    const { error } = await supabase.from('room_invitations').update({ status: 'accepted' })
+      .eq('room_id', roomId).eq('invitee_id', playerId).eq('status', 'pending')
+    if (error) console.error('settleRoomInvitations error', error)
+  } catch (e) { console.error('settleRoomInvitations exception', e) }
+}
+
+// Pending invitations for a room — for the host's lobby view. Null when they could not be read.
 export async function getRoomInvitations(roomId) {
   try {
     const { data, error } = await supabase
@@ -786,9 +857,9 @@ export async function getRoomInvitations(roomId) {
       .eq('room_id', roomId)
       .eq('status', 'pending')
       .order('invited_at', { ascending: true })
-    if (error) { console.error('getRoomInvitations error', error); return [] }
+    if (error) { console.error('getRoomInvitations error', error); return null }
     return data || []
-  } catch (e) { console.error('getRoomInvitations exception', e); return [] }
+  } catch (e) { console.error('getRoomInvitations exception', e); return null }
 }
 
 // Pending invitations for a player — drives the "Invited" entries in My Open Lobbies.
@@ -833,7 +904,7 @@ export async function adminSearchAllCombatants(query = '') {
       .select('id, name, bio, wins, losses, reactions_heart, reactions_angry, reactions_cry, owner_id, owner_name, status')
       .order('updated_at', { ascending: false })
       .limit(50)
-    if (query.trim()) q = q.ilike('name', `%${query.trim()}%`)
+    if (query.trim()) q = q.ilike('name', containing(query.trim()))
     const { data, error } = await q
     if (error) { console.error('adminSearchAllCombatants error', error); return [] }
     return data || []
@@ -943,12 +1014,10 @@ export async function adminExportData() {
 // tag: when set, filters to combatants whose tags array contains this exact tag.
 export async function listCombatants({ sort = 'wins', ascending = false, page = 0, pageSize = 20, baseOnly = false, tag = null } = {}) {
   try {
-    const from = page * pageSize
-    const to   = from + pageSize - 1
     let q = supabase.from('combatants').select('*', { count: 'exact' }).eq('status', 'published')
     if (baseOnly) q = q.is('lineage', null)
     if (tag)      q = q.contains('tags', [tag])
-    const { data, error, count } = await q.order(sort, { ascending }).range(from, to)
+    const { data, error, count } = await inPages(q.order(sort, { ascending }), page, pageSize)
     if (error) { console.error('listCombatants error', error); return { items: [], total: 0 } }
     return { items: data || [], total: count || 0 }
   } catch (e) { console.error('listCombatants exception', e); return { items: [], total: 0 } }
@@ -959,14 +1028,12 @@ export async function listCombatants({ sort = 'wins', ascending = false, page = 
 // tag: when set, additionally filters to combatants carrying this tag.
 export async function searchCast(query, { sort = 'wins', ascending = false, page = 0, pageSize = 20, baseOnly = false, tag = null } = {}) {
   try {
-    const from = page * pageSize
-    const to   = from + pageSize - 1
     let q = supabase.from('combatants').select('*', { count: 'exact' })
       .eq('status', 'published')
-      .or(`name.ilike.%${query}%,bio.ilike.%${query}%,owner_name.ilike.%${query}%`)
+      .or(anyContaining(['name', 'bio', 'owner_name'], query))
     if (baseOnly) q = q.is('lineage', null)
     if (tag)      q = q.contains('tags', [tag])
-    const { data, error, count } = await q.order(sort, { ascending }).range(from, to)
+    const { data, error, count } = await inPages(q.order(sort, { ascending }), page, pageSize)
     if (error) { console.error('searchCast error', error); return { items: [], total: 0 } }
     return { items: data || [], total: count || 0 }
   } catch (e) { console.error('searchCast exception', e); return { items: [], total: 0 } }
@@ -1187,16 +1254,17 @@ export async function setGroupCombatants(groupId, combatantIds) {
   } catch (e) { console.error('setGroupCombatants exception', e); return false }
 }
 
-// Fetch combatant IDs belonging to a group — used when opening the group edit form.
+// Fetch combatant IDs belonging to a group, for an editor that will replace the whole set.
+// null means the read failed. An empty list means the group has no members.
 export async function getGroupCombatantIds(groupId) {
   try {
     const { data, error } = await supabase
       .from('combatant_groups')
       .select('combatant_id')
       .eq('group_id', groupId)
-    if (error) { console.error('getGroupCombatantIds error', error); return [] }
+    if (error) { console.error('getGroupCombatantIds error', error); return null }
     return (data || []).map(r => r.combatant_id)
-  } catch (e) { console.error('getGroupCombatantIds exception', e); return [] }
+  } catch (e) { console.error('getGroupCombatantIds exception', e); return null }
 }
 
 // Returns combatants available to add to a group: the owner's own combatants (any status)
@@ -1523,13 +1591,15 @@ export async function deleteWorkshopPlaylist(id) {
 
 // Returns a playlist row with its slots joined to arena metadata for the edit form.
 // slots: [{ id, position, arena_id, arenaName, arenaBio, arenaStatus }] ordered by position.
+// null means the playlist or its slots could not be read. The form replaces every slot on save.
 export async function getPlaylistWithSlots(playlistId) {
   try {
     const [playlistRes, slotsRes] = await Promise.all([
       supabase.from('arena_playlists').select('*').eq('id', playlistId).single(),
       supabase.from('arena_playlist_slots').select('id, position, arena_id').eq('playlist_id', playlistId).order('position'),
     ])
-    if (playlistRes.error) { console.error('getPlaylistWithSlots error', playlistRes.error); return null }
+    const error = playlistRes.error || slotsRes.error
+    if (error) { console.error('getPlaylistWithSlots error', error); return null }
     const slots = slotsRes.data || []
     if (!slots.length) return { ...playlistRes.data, slots: [] }
     const { data: arenas } = await supabase.from('arenas').select('id, name, bio, status').in('id', slots.map(s => s.arena_id))
@@ -1662,12 +1732,11 @@ export async function listPublishedArenas({ query = '', tag = null, pool = null,
       .eq('status', 'published')
     if (tag)          q = q.contains('tags', [tag])
     if (pool && pool !== 'weighted-liked') q = q.contains('pools', [pool])
-    if (query.trim()) q = q.or(`name.ilike.%${query.trim()}%,bio.ilike.%${query.trim()}%`)
+    if (query.trim()) q = q.or(anyContaining(['name', 'bio'], query.trim()))
     q = q
       .order('last_played_at', { ascending: false, nullsFirst: false })
       .order('created_at',     { ascending: false })
-      .range(page * pageSize, page * pageSize + pageSize - 1)
-    const { data, count, error } = await q
+    const { data, count, error } = await inPages(q, page, pageSize)
     if (error) { console.error('listPublishedArenas error', error); return { items: [], total: 0 } }
     let items = data || []
     // weighted-liked is computed: filter out arenas with dislikes > likes × ARENA_DISLIKE_RATIO
@@ -1677,16 +1746,21 @@ export async function listPublishedArenas({ query = '', tag = null, pool = null,
 }
 
 // Fetch a single published arena by id (full row for detail page).
-export async function getArena(id) {
+// null means no such arena or, without throwOnError, that it could not be read.
+export async function getArena(id, { throwOnError = false } = {}) {
   try {
     const { data, error } = await supabase
       .from('arenas')
       .select('id, name, bio, bio_history, rules, tags, pools, likes, dislikes, owner_id, owner_name, status, root_id, parent_id, generation, born_from, created_at, updated_at')
       .eq('id', id)
       .maybeSingle()
-    if (error) { console.error('getArena error', error); return null }
+    if (error) throw error
     return data ?? null
-  } catch (e) { console.error('getArena exception', e); return null }
+  } catch (e) {
+    if (throwOnError) throw e
+    console.error('getArena error', e)
+    return null
+  }
 }
 
 // Returns the full lineage tree for an arena: root + all variants, oldest first.
@@ -1874,15 +1948,18 @@ export async function submitBallot(awardId, phase, nomineeId, close = false) {
 // Subscribe to updates on an award row (ballot_state changes, resolution).
 // Returns an unsubscribe function for useEffect cleanup.
 export function subscribeToAward(awardId, onUpdate) {
-  const channel = supabase
+  let active = true
+  const channel = listen(supabase
     .channel('award-' + awardId)
     .on(
       'postgres_changes',
       { event: 'UPDATE', schema: 'public', table: 'awards', filter: `id=eq.${awardId}` },
       payload => { if (payload.new) onUpdate(payload.new) }
-    )
-    .subscribe(status => { if (status === 'SUBSCRIBED') onUpdate() })
-  return () => supabase.removeChannel(channel)
+    ), () => { if (active) onUpdate() })
+  return () => {
+    active = false
+    supabase.removeChannel(channel)
+  }
 }
 
 // Fetch all awards for a given scope (game / series / season / league).

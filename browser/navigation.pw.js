@@ -31,9 +31,11 @@ test.beforeEach(async ({ page }) => {
     return route.fulfill({ json, headers })
   })
   await page.goto('/')
+  // A test that reloads as someone signed in needs the first visit's session saved by then.
+  await page.waitForFunction(() => localStorage.getItem('eights_session_token'))
 })
 
-test('public lobbies distinguish hosting, an existing seat and a new join', async ({ page }) => {
+test('public lobbies distinguish hosting, an existing seat and a new join', { tag: '@once' }, async ({ page }) => {
   const rooms = ['HOST', 'SEAT', 'OPEN'].map((id, i) => {
     const host = { id: i ? 'other' : 'guest', name: i ? 'Robin' : 'Finch' }
     const players = i === 1 ? [host, { id: 'guest', name: 'Finch' }] : [host]
@@ -139,7 +141,7 @@ test('Archive preserves results across detail, reload, Back and Forward', async 
   await expect(heading(page, 'Sparrow 39')).toBeVisible()
   const restored = page.waitForRequest(r => {
     const params = new URL(r.url()).searchParams
-    return params.get('offset') === '20' && params.get('order') === 'losses.desc' && !params.has('lineage')
+    return params.get('offset') === '20' && params.get('order') === 'losses.desc,id.asc' && !params.has('lineage')
   })
   await page.goBack()
   await restored
@@ -390,7 +392,7 @@ test('a waiting player can leave an unstarted room and empty Tone stays hidden',
   await expect(page.getByText(/You were removed/)).toHaveCount(0)
 })
 
-test('Forward cannot recover a removed seat or resubmit a join', async ({ page }) => {
+test('Forward cannot recover a removed seat or resubmit a join', { tag: '@once' }, async ({ page }) => {
   const game = { id: 'NEST', code: 'NEST', phase: 'lobby', host: 'host', _revision: 1,
     players: [{ id: 'host', name: 'Jay' }, { id: 'guest', name: 'Finch' }],
     combatants: {}, settings: {}, rounds: [], createdAt: 12345678 }
@@ -416,7 +418,7 @@ test('Forward cannot recover a removed seat or resubmit a join', async ({ page }
   expect(writes).toEqual([])
 })
 
-test('Closing a tab with an unfinished season can be canceled', async ({ page }) => {
+test('Closing a tab with an unfinished season can be canceled', { tag: '@once' }, async ({ page }) => {
   await button(page, /The Chronicles/).click()
   await button(page, /Seasons/).click()
   await button(page, /New season/).click()
@@ -431,7 +433,7 @@ test('Closing a tab with an unfinished season can be canceled', async ({ page })
   await expect(field).toHaveValue('Midwinter')
 })
 
-test('Admin tabs restore only while the separate session is valid', async ({ page }) => {
+test('Admin tabs restore only while the separate session is valid', { tag: '@once' }, async ({ page }) => {
   const token = btoa(JSON.stringify({ exp: Date.now() + 60000 })) + '.fixture'
   await page.route('**/functions/v1/verify-admin-pin', route => route.fulfill({ json: { token } }))
   await button(page, /Admin/).click()
@@ -450,7 +452,7 @@ test('Admin tabs restore only while the separate session is valid', async ({ pag
   await expect(selected).toHaveCount(0)
 })
 
-test('The admin backup holds what the server sends, and a failure downloads nothing', async ({ page }) => {
+test('The admin backup holds what the server sends, and a failure downloads nothing', { tag: '@once' }, async ({ page }) => {
   const token = btoa(JSON.stringify({ exp: Date.now() + 60000 })) + '.fixture'
   await page.route('**/functions/v1/verify-admin-pin', route => route.fulfill({ json: { token } }))
   const sent = { rooms: [{ id: 'R1' }], combatants: [{ id: 'sent-back', name: 'Withheld by a bracket' }], users: [{ id: 'u1', username: 'ana' }] }
@@ -480,7 +482,7 @@ test('The admin backup holds what the server sends, and a failure downloads noth
   expect(downloads).toBe(0)
 })
 
-test('A failed room creation leaves guest setup editable and guarded', async ({ page }) => {
+test('A failed room creation leaves guest setup editable and guarded', { tag: '@once' }, async ({ page }) => {
   await page.route('**/rpc/eights_save_room_authorized', route => route.fulfill({ status: 503, json: {} }))
   await button(page, 'Create a room').click()
   const name = page.getByLabel('Your name')
@@ -512,7 +514,7 @@ test('A failed username lookup stays on sign-in and the keypad accepts a keyboar
   await expect(page.getByRole('status')).toHaveText('1 of 5 digits entered')
 })
 
-test('Stats refuses an incomplete scan and shows a rejected repair', async ({ page }) => {
+test('Stats refuses an incomplete scan and shows a rejected repair', { tag: '@once' }, async ({ page }) => {
   const token = btoa(JSON.stringify({ exp: Date.now() + 60000 })) + '.fixture'
   await page.evaluate(value => sessionStorage.setItem('adminSession', value), token)
   await button(page, /Admin/).click()
@@ -553,7 +555,7 @@ test('Stats refuses an incomplete scan and shows a rejected repair', async ({ pa
   await expect(page.getByText(/Nothing to fix/)).toBeVisible()
 })
 
-test('Chronicles and downloads hide future draft slots until the reveal', async ({ page }) => {
+test('Chronicles and downloads hide future draft slots until the reveal', { tag: '@once' }, async ({ page }) => {
   const bird = { id: 'bird', ownerId: 'guest', name: 'Snow Goose', trapTarget: { targetId: 'owl', targetName: 'Hidden Owl' } }
   const owl = { id: 'owl', ownerId: 'guest', name: 'Hidden Owl' }
   const game = { id: 'MOON', code: 'MOON', phase: 'battle', createdAt: 12345678, currentRound: 1,
@@ -648,7 +650,7 @@ test('Home still works after choosing to keep unsaved work', async ({ page }) =>
   await expect(button(page, 'Create a room')).toBeVisible()
 })
 
-test('an original changed elsewhere is not overwritten from the Workshop or its own page', async ({ page }) => {
+test('an original changed elsewhere is not overwritten from the Workshop or its own page', { tag: '@once' }, async ({ page }) => {
   const row = { id: 'bird', name: 'Snow Goose', owner_id: 'p', owner_name: 'Finch', bio: 'A traveller.', bio_history: [], text_version: 2, tags: [], status: 'stashed', source: 'created', wins: 0, losses: 0, draws: 0 }
   const saves = []
   await page.route('**/rpc/eights_session', route => route.fulfill({ json: { id: 'p', username: 'Finch' } }))
@@ -684,6 +686,44 @@ test('an original changed elsewhere is not overwritten from the Workshop or its 
   await expect(page.getByRole('alert')).toContainText('changed since you opened it')
   await expect(page.locator('textarea')).toHaveValue('Also blind')
   expect(saves).toEqual([2, 'eq.2'])
+})
+
+test('a canceled room does not use up a season', async ({ page }) => {
+  const season = { id: 'spring', owner_id: 'guest', owner_name: 'Finch', name: 'Spring Cup', status: 'active',
+    series_count: 1, series_played: 1, players: [], votes: {} }
+  const writes = []
+  await page.route('**/rest/v1/seasons?**', route => {
+    if (route.request().method() === 'PATCH') writes.push(route.request().postDataJSON())
+    return route.fulfill({ json: new URL(route.request().url()).searchParams.has('id') ? season : [season] })
+  })
+  await page.route('**/rest/v1/rooms?*', route => route.fulfill({ json: [{ data: {
+    id: 'GONE', code: 'GONE', seasonId: 'spring', phase: 'ended', cancelledAt: 2, createdAt: 1, host: 'guest',
+    players: [{ id: 'guest', name: 'Finch' }], combatants: {}, rounds: [],
+  } }] }))
+  await button(page, /The Chronicles/).click()
+  await button(page, /Seasons/).click()
+  await button(page, /Spring Cup/).click()
+  await expect(page.getByText('0 / 1 series played')).toBeVisible()
+  await expect(button(page, /Start first series/)).toBeVisible()
+  expect(writes).toEqual([])
+})
+
+test('a season closes once its last series has been played', async ({ page }) => {
+  const season = { id: 'spring', owner_id: 'guest', owner_name: 'Finch', name: 'Spring Cup', status: 'active',
+    series_count: 1, series_played: 1, players: [], votes: {} }
+  await page.route('**/rest/v1/seasons?**', route => {
+    if (route.request().method() === 'PATCH') Object.assign(season, route.request().postDataJSON())
+    return route.fulfill({ json: new URL(route.request().url()).searchParams.has('id') ? season : [season] })
+  })
+  await page.route('**/rest/v1/rooms?*', route => route.fulfill({ json: [{ data: {
+    id: 'DONE', code: 'DONE', seasonId: 'spring', phase: 'ended', createdAt: 1, host: 'guest',
+    players: [{ id: 'guest', name: 'Finch' }], combatants: {}, rounds: [],
+  } }] }))
+  await button(page, /The Chronicles/).click()
+  await button(page, /Seasons/).click()
+  await button(page, /Spring Cup/).click()
+  await expect.poll(() => season.status).toBe('ended')
+  await expect(page.getByText('1 / 1 series played')).toBeVisible()
 })
 
 test('a season participant can open the season and see ballots without owner controls', async ({ page }) => {
@@ -728,7 +768,7 @@ test('a season participant can open the season and see ballots without owner con
   }
 })
 
-test('an old link to an ended game offers the summary and eligible continuation', async ({ page }) => {
+test('an old link to an ended game offers the summary and eligible continuation', { tag: '@once' }, async ({ page }) => {
   const rooms = {
     DONE: { id: 'DONE', code: 'DONE', phase: 'ended', createdAt: 12345678, rounds: [], players: [{ id: 'p0', name: 'Robin' }], combatants: {} },
     BEND: { id: 'BEND', code: 'BEND', mode: 'brackets', phase: 'ended', endedReason: 'early', createdAt: 12345678, rounds: [], players: [{ id: 'p0', name: 'Robin' }], settings: { fieldSize: 4, arenaCount: 2 } },
@@ -791,6 +831,23 @@ test('an old link to an ended game offers the summary and eligible continuation'
   await page.getByRole('status').getByRole('button', { name: 'Back' }).click()
   await button(page, 'Join room').click()
   await expect(button(page, 'Join the next game')).toBeVisible()
+})
+
+test('the PIN keypad takes a digit typed the moment it appears', async ({ page }) => {
+  await page.locator('.account-menu > button').click()
+  await page.locator('.account-menu').getByRole('button', { name: /Log in/ }).click()
+  await page.getByLabel('Username').fill('Finch')
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('.pin-key')) return
+      observer.disconnect()
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '1' }))
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+  })
+  await button(page, /Continue/).click()
+  await expect(heading(page, 'Enter your PIN')).toBeVisible()
+  await expect(page.getByText('1 of 5 digits entered')).toBeAttached()
 })
 
 test.describe('the Motion setting', () => {
@@ -897,7 +954,7 @@ test.describe('the Motion setting', () => {
     expect(selected.equals(second)).toBe(false)
   })
 
-  test('an unknown saved value follows the device', async ({ page }) => {
+  test('an unknown saved value follows the device', { tag: '@once' }, async ({ page }) => {
     await page.evaluate(() => localStorage.setItem('eights_motion', 'sideways'))
     await page.reload()
     await account(page).click()

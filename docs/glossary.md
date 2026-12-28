@@ -282,6 +282,9 @@ Lineage / Evolution
   bornFrom is required at creation — it is the lineage link that powers
   evolution story display. Never omit it.
 
+  Undoing a round keeps the form it made as a stashed record, but the form leaves
+  the family tree. It is not part of the story unless a round in its game made it.
+
   Evolution uniqueness: the proposed variant name must not already exist in the
   combatants table (case-insensitive). Evolution must produce a novel entry.
 
@@ -305,6 +308,16 @@ Achievement Superlatives
   Examples: "beat X opponents", "survived Y games". Not displayed on the small
   card — visible on the combatant detail page only. Specific superlatives
   defined once the stat system has enough data to draw from.
+
+Story
+  A combatant's career in a few lines on its detail page: its debut, its best
+  run, how that run ended and any current run. Worked out from round records on
+  each visit. Never stored.
+
+    Debut — the first round with a result.
+    Run   — two or more round wins in a row, across Classic and Brackets games.
+            A shared win counts. A draw or a loss ends it. A run belongs to one
+            form and does not carry on through its evolutions.
 
 ---
 
@@ -372,9 +385,10 @@ Arena Lineage / Evolution
   action available to the host before advancing to the next round, alongside
   combatant evolution and draw/merge.
 
-  The evolved form replaces the arena for all subsequent rounds in the game or
-  playlist slot going forward. Previous rounds keep their snapshot of the form
-  that was active when they were played — forward only, never retroactive.
+  The evolved form replaces the arena for all subsequent rounds in the game. In a
+  playlist it takes only its own slot, so the other arenas still play. Previous
+  rounds keep their snapshot of the form that was active when they were played —
+  forward only, never retroactive.
 
   The original arena and all variants remain independently selectable in The
   Archive at any point. No heritage enforcement — unlike combatants, an evolved

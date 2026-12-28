@@ -61,8 +61,13 @@ class Connection {
       for (const { reject } of this.queue.splice(0)) reject(new Error(this.closed))
     })
     this.child.stdin.on('error', () => {})
-    // A failed start surfaces on the first real call.
-    this.send(`SET statement_timeout = '20s'; ${role ? `SET ROLE ${role};` : ''}`).catch(() => {})
+    this.role = role
+    this.reset()
+  }
+
+  // Leaves nothing of an earlier player behind. A failed start surfaces on the first real call.
+  reset() {
+    this.send(`ROLLBACK; DISCARD ALL; SET statement_timeout = '20s'; ${this.role ? `SET ROLE ${this.role};` : ''}`).catch(() => {})
   }
 
   send(sql) {
@@ -107,8 +112,9 @@ export async function startHarness({ before } = {}) {
   // A developer can lend a running container. CI and everyone else get a fresh one.
   const borrowed = process.env.BRACKETS_CONTAINER
   const labels = process.env.AO_SESSION_ID ? ['--label', `ao.session=${process.env.AO_SESSION_ID}`] : []
-  const container = borrowed ?? run(['run', '--rm', '-d', ...labels, '-e', 'POSTGRES_PASSWORD=local-test-only', 'postgres:17', '-c', 'wal_level=logical'])
-  const connections = []
+  const container = borrowed ?? run(['run', '--rm', '-d', ...labels, '-e', 'POSTGRES_PASSWORD=local-test-only', 'postgres:17', '-c', 'wal_level=logical',
+    '-c', 'fsync=off', '-c', 'synchronous_commit=off']) // thrown away afterwards, so nothing has to reach the disk
+  const connections = [], idle = []
   const database = `brackets_${Date.now()}_${randomUUID().slice(0, 4)}`
   const psql = (input, name = database) => run(['exec', '-i', container, 'psql', '-U', 'postgres', '-d', name, '-v', 'ON_ERROR_STOP=1', '-q', '-At', '-1', '-f', '-'], { input })
   const files = readdirSync(migrations).filter(name => name.endsWith('.sql')).sort()
@@ -119,12 +125,13 @@ export async function startHarness({ before } = {}) {
   }
   const upgrade = () => apply(files.filter(file => file >= before))
   const open = role => {
-    const connection = new Connection(container, database, role)
+    const spare = idle.findIndex(connection => connection.role === role && !connection.closed)
+    const connection = spare < 0 ? new Connection(container, database, role) : idle.splice(spare, 1)[0]
     connections.push(connection)
     return connection
   }
   const stop = () => {
-    connections.forEach(connection => connection.close())
+    for (const connection of [...connections, ...idle]) connection.close()
     if (borrowed) run(['exec', container, 'psql', '-U', 'postgres', '-q', '-c', `DROP DATABASE IF EXISTS ${database} WITH (FORCE)`], { stdio: 'ignore' })
     else run(['rm', '-f', container], { stdio: 'ignore' })
   }
@@ -147,8 +154,8 @@ export async function startHarness({ before } = {}) {
     throw error
   }
   const admin = open()
-  // Every player holds a connection, so a long suite returns them after each check.
-  const release = () => { for (const connection of connections.splice(1)) connection.close() }
+  // Every player holds a connection, and a new one takes a tenth of a second. A check hands its own on to the next.
+  const release = () => { for (const connection of connections.splice(1)) { connection.reset(); idle.push(connection) } }
   const guest = async () => {
     const connection = open('anon')
     const visitor = new Player(connection, { token: null })

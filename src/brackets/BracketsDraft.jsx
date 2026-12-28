@@ -33,9 +33,9 @@ function Table({ view, act, playerId, presentIds, manageRef }) {
     <ConnectionStatus players={view.players.filter(p => !p.left)} presentIds={presentIds} isHost={isHost} roomCode={view.code} />
     <ul className="bk-people">{view.players.map(p => {
       const { assigned = 0, submitted = 0 } = view.draft.players.find(row => row.playerId === p.id) || {}
-      return <li key={p.id}>
+      return <li key={p.id} data-seat={p.id}>
         <span className="bk-person">{p.name} {p.isBot && <Pill>bot</Pill>}</span>
-        <small data-tone={assigned && submitted === assigned ? 'success' : undefined}>
+        <small data-seat-mark={p.id} data-tone={assigned && submitted === assigned ? 'success' : undefined}>
           {p.left ? 'left the draft' : !assigned ? 'ready to vote' : submitted === assigned ? 'all in ✓' : submitted + ' of ' + assigned}</small>
         {isHost && !p.isBot && !p.left && p.id !== playerId && <Confirm kind="quiet" label={<>Remove<span className="sr-only"> {p.name}</span></>} question={'Remove ' + p.name + ' from the draft?'} yes="Remove"
           disabled={Boolean(busy)} onConfirm={() => run('remove_player', { playerId: p.id })}>

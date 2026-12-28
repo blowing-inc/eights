@@ -10,9 +10,10 @@ import ConnectionStatus from '../components/ConnectionStatus.jsx'
 import { ChatCard, RoundHeading, RoundLayout } from '../components/RoundLayout.jsx'
 import { btn } from '../styles.js'
 import OwnCombatants from '../components/OwnCombatants.jsx'
+import { useOneAtATime } from '../hooks/useOneAtATime.js'
 import { overrideReveal, sget, sset, saveArenaVariant, subscribeToRoom, trackRoomPresence, getRandomArenaFromPool, getHeritageChain, getArena, getPlaylistForDelivery, openRoomBallot } from '../supabase.js'
 import ContextStrip from '../components/ContextStrip.jsx'
-import { totalRoundsFor, uid, canUndoLastRound, undoRound, normalizeRoomSettings } from '../gameLogic.js'
+import { totalRoundsFor, uid, canUndoLastRound, undoRound, normalizeRoomSettings, playlistArena } from '../gameLogic.js'
 
 // Only a finished game needs the ballot. Failing to load it must not take the result down.
 const VotingPanel = lazy(() => import('../components/VotingPanel.jsx').catch(() => ({
@@ -67,14 +68,19 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
   const totalRounds = totalRoundsFor(room)
   const canUndo = canUndoLastRound(isHost, room.currentRound, round)
 
-  async function startRound(override = false) {
+  const oneAtATime = useOneAtATime()
+  const startRound = override => oneAtATime(() => saveNewRound(override))
+
+  async function saveNewRound(override = false) {
     const roundNum = room.currentRound + 1
     const matchup = room.players.map(p => (room.combatants[p.id] || [])[roundNum - 1]).filter(Boolean)
 
-    // Attach arena snapshot: evolved override takes precedence over delivery mode config
+    // Attach arena snapshot: an evolved arena stays for the rest of the game, except in a playlist
     const { arenaMode, arenaConfig } = normalizeRoomSettings(room.settings)
     let arena = null
-    if (room.arenaEvolutionOverride) {
+    if (arenaMode === 'playlist' && arenaConfig?.playlistId) {
+      arena = playlistArena(await getPlaylistForDelivery(arenaConfig.playlistId), room.rounds, roundNum)
+    } else if (room.arenaEvolutionOverride) {
       arena = room.arenaEvolutionOverride.snapshot
     } else if (arenaMode === 'single') {
       arena = arenaConfig?.arenaSnapshot || null
@@ -88,11 +94,6 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
         excludeIds = [...new Set([...excludeIds, ...seriesIds])]
       }
       arena = await getRandomArenaFromPool(arenaConfig?.pool || 'standard', excludeIds)
-    } else if (arenaMode === 'playlist' && arenaConfig?.playlistId) {
-      const playlistArenas = await getPlaylistForDelivery(arenaConfig.playlistId)
-      if (playlistArenas.length) {
-        arena = playlistArenas[(roundNum - 1) % playlistArenas.length]
-      }
     }
 
     const newRound = { id: uid(), number: roundNum, combatants: matchup, picks: {}, winner: null, createdAt: Date.now(), arena }
@@ -181,7 +182,10 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
       if (!rd?.arena) return
 
       // Fetch parent from DB for accurate lineage (snapshot doesn't carry root_id/generation)
-      const parentRow = await getArena(rd.arena.id)
+      const parentRow = await getArena(rd.arena.id, { throwOnError: true }).catch(error => {
+        console.error('Could not read the parent of a new arena', error)
+        throw new Error('Could not load the lineage, so nothing was saved. Try again.')
+      })
 
       const newId = uid()
       const hostPlayer = r.players.find(p => p.id === r.host)
@@ -215,7 +219,7 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
       }
       const rounds = [...r.rounds]; rounds[rdIdx] = updatedRound
 
-      // Override applies to all subsequent rounds regardless of delivery mode
+      // Every delivery mode saves the override. Only a playlist ignores it when the next round starts.
       const updated = { ...r, rounds, arenaEvolutionOverride: { id: newId, snapshot: evolvedSnapshot } }
 
       // Classic publishing runs via the publish_completed_game trigger when the
@@ -315,7 +319,7 @@ export default function BattleScreen({ room, review, showSheet, playerId, setRoo
               onCancel={() => { setArenaEvolveFlow(null); setArenaEvolveError(null) }} />
           : <button type="button" className="round-button" onClick={() => { setArenaEvolveFlow({ stage: 'form' }); setArenaEvolveError(null) }}>🏟️ Evolve arena</button>)}
 
-        {confirmUndo && isHost && <ConfirmPanel label="Undo last round" question={`Undo Round ${room.currentRound}?`} yes="Yes, undo it" onConfirm={undoLastRound} onCancel={() => setConfirmUndo(false)}>
+        {confirmUndo && isHost && <ConfirmPanel label="Undo last round" question={`Undo Round ${room.currentRound}?`} yes="Yes, undo it" onConfirm={() => oneAtATime(undoLastRound)} onCancel={() => setConfirmUndo(false)}>
           <p>This will reverse {round.draw ? 'the draw' : `${round.winner?.name}'s win`} and remove that round from the record.
             {room.mvpVote && ' This also removes the MVP ballot, votes and any MVP credit for this game.'}</p>
         </ConfirmPanel>}

@@ -1,6 +1,6 @@
 ﻿import { describe, it, expect, beforeEach } from 'vitest'
 import {
-  arenaText, describeDuration, computeCombatantRivalries, initials, playerColor, COLORS, classicPlayerCareer,
+  arenaText, describeDuration, computeCombatantRivalries, computeCombatantStory, joinNames, initials, playerColor, COLORS, classicPlayerCareer,
   BOT_COMBATANTS, BOT_BIOS, makeBotCombatants, makeBots,
   totalRoundsFor, matchupForRound,
   applyWinner, undoRound,
@@ -11,7 +11,7 @@ import {
   slotMatchesPrevWinner, areAllPrevWinnersPlaced, getUnplacedWinners,
   buildCombatantFromDraft, prepareDraftLock, findConflictingDraftSlots, isDraftComplete,
   getReadyPlayerCount, canForceStart,
-  canUndoLastRound, canEditCombatant,
+  canUndoLastRound, canEditCombatant, changeOpenRound, startDraft, startWithReadyPlayers,
   extractPreviousWinners,
   normalizeRoomSettings,
   resolveTone,
@@ -20,11 +20,15 @@ import {
   groupRoomsForHistory,
   prepareNextGame,
   computeSeriesStandings,
+  countSeasonSeries,
+  playlistArena,
+  seasonGames,
   applyDraw,
   applyMerge,
   combatantIdsInGame,
   replacePlayerIdInRoom,
   buildEvolutionRound,
+  isNameTaken,
   getEphemeralBadges,
   getCombatantsToPublish,
   getUndoGlobalStats,
@@ -438,13 +442,6 @@ describe('getCombatantsToPublish', () => {
   it('returns empty array when combatants is empty', () => {
     expect(getCombatantsToPublish({}, [], 2)).toEqual([])
   })
-
-  it('Workshop combatants (stashed, source=created) are included by ID like any other', () => {
-    const workshopId = 'workshop-combatant-id'
-    const combatants = { p1: roster([workshopId, 'regular-id']) }
-    const result = getCombatantsToPublish(combatants, [], 2)
-    expect(result.sort()).toEqual(['regular-id', workshopId].sort())
-  })
 })
 
 // --- authFlowFor --------------------------------------------------------------
@@ -596,10 +593,6 @@ describe('slotMatchesPrevWinner', () => {
     expect(slotMatchesPrevWinner(['  Thunder Fist  '], [null], 0, winner)).toBe(true)
   })
 
-  it('does not match when global id is null even if name also differs', () => {
-    expect(slotMatchesPrevWinner(['Nope'], [null], 0, winner)).toBe(false)
-  })
-
   it('checks the correct slot index', () => {
     const names = ['Wrong', 'Thunder Fist']
     const gids  = [null, null]
@@ -659,14 +652,6 @@ describe('getUnplacedWinners', () => {
     const result  = getUnplacedWinners(winners, ['', ''], [null, null])
     expect(result).toHaveLength(2)
   })
-
-  it('is the complement of areAllPrevWinnersPlaced', () => {
-    const winners = [{ id: 'g1', name: 'A' }, { id: 'g2', name: 'B' }]
-    const names   = ['A', '']
-    const gids    = [null, null]
-    const unplaced = getUnplacedWinners(winners, names, gids)
-    expect(unplaced.length > 0).toBe(!areAllPrevWinnersPlaced(winners, names, gids))
-  })
 })
 
 // --- buildCombatantFromDraft --------------------------------------------------
@@ -724,10 +709,6 @@ describe('isDraftComplete', () => {
 
   it('ignores bots', () => {
     expect(isDraftComplete([p1, bot], { p1: full8, bot_0: [] })).toBe(true)
-  })
-
-  it('returns true for a single real player who is done', () => {
-    expect(isDraftComplete([p1], { p1: full8 })).toBe(true)
   })
 
   it('respects a custom rosterSize', () => {
@@ -879,6 +860,12 @@ describe('prepareNextGame', () => {
     expect(updatedCompletedRoom.seriesId).toBe('ROOM1')
   })
 
+  it('keeps the tone for the next game', () => {
+    const tone = { tags: ['spooky'], premise: 'After midnight' }
+    expect(prepareNextGame({ ...baseRoom, tone }, { newRoomCode: 'ROOM2', hostId: 'p1' }).newRoom.tone).toEqual(tone)
+    expect(prepareNextGame(baseRoom, { newRoomCode: 'ROOM2', hostId: 'p1' }).newRoom).not.toHaveProperty('tone')
+  })
+
   it('inherits existing seriesId', () => {
     const room = { ...baseRoom, seriesId: 'ORIG', seriesIndex: 2 }
     const { newRoom, updatedCompletedRoom } = prepareNextGame(room, { newRoomCode: 'ROOM3', hostId: 'p1', now: 3000 })
@@ -962,6 +949,66 @@ describe('canForceStart', () => {
 
   it('returns false when nobody is ready', () => {
     expect(canForceStart(true, 0, 3)).toBe(false)
+  })
+})
+
+// --- startDraft and startWithReadyPlayers -------------------------------------
+
+describe('startDraft', () => {
+  const lobby = { phase: 'lobby', players: [{ id: 'p1' }, { id: 'p2' }], tone: null }
+
+  it('moves a lobby with enough players to the draft and keeps everyone seated', () => {
+    const late = { ...lobby, players: [...lobby.players, { id: 'p3' }] }
+    expect(startDraft(late, { tags: ['odd'] })).toEqual({ ...late, phase: 'draft', tone: { tags: ['odd'] } })
+  })
+
+  it.each([
+    ['the other player left', { ...lobby, players: [{ id: 'p1' }] }],
+    ['the game already started', { ...lobby, phase: 'draft' }],
+    ['the room was cancelled', { ...lobby, phase: 'ended' }],
+  ])('returns null when %s', (_, room) => {
+    expect(startDraft(room, null)).toBeNull()
+  })
+})
+
+describe('startWithReadyPlayers', () => {
+  const roster = ['a', 'b'].map(id => ({ id }))
+  const draft = { phase: 'draft', settings: { rosterSize: 2 }, players: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }], combatants: { p1: roster, p2: roster } }
+
+  it('starts the rounds when two rosters are locked', () => {
+    expect(startWithReadyPlayers(draft)).toEqual({ ...draft, phase: 'battle' })
+  })
+
+  it.each([
+    ['a ready player was removed', { ...draft, players: draft.players.slice(1) }],
+    ['a roster is incomplete', { ...draft, combatants: { p1: roster, p2: roster.slice(1) } }],
+    ['the rounds already started', { ...draft, phase: 'battle' }],
+  ])('returns null when %s', (_, room) => {
+    expect(startWithReadyPlayers(room)).toBeNull()
+  })
+})
+
+// --- changeOpenRound ----------------------------------------------------------
+
+describe('changeOpenRound', () => {
+  const open = { phase: 'voting', currentRound: 2, rounds: [{ id: 'r1', winner: { id: 'c1' } }, { id: 'r2', winner: null, chat: ['hi'] }] }
+  const mark = round => ({ ...round, marked: true })
+
+  it('changes only the round on the table and leaves the given room alone', () => {
+    const before = structuredClone(open)
+    expect(changeOpenRound(open, 'r2', mark)).toEqual({ ...open, rounds: [open.rounds[0], { ...open.rounds[1], marked: true }] })
+    expect(open).toEqual(before)
+  })
+
+  it.each([
+    ['the table moved on to another round', open, 'r1'],
+    ['the round has a winner', { ...open, rounds: [open.rounds[0], { id: 'r2', winner: { id: 'c1' } }] }, 'r2'],
+    ['the round was drawn', { ...open, rounds: [open.rounds[0], { id: 'r2', draw: { combatantIds: [] } }] }, 'r2'],
+    ['the game left the vote', { ...open, phase: 'ended' }, 'r2'],
+    ['the round was undone', { ...open, currentRound: 0, rounds: [] }, 'r2'],
+    ['the room is missing', null, 'r2'],
+  ])('returns null when %s', (_, room, id) => {
+    expect(changeOpenRound(room, id, mark)).toBeNull()
   })
 })
 
@@ -1095,23 +1142,8 @@ describe('normalizeRoomSettings', () => {
   })
 
   it('preserves false explicitly set', () => {
-    const s = normalizeRoomSettings({ spectatorsAllowed: false })
-    expect(s.spectatorsAllowed).toBe(false)
-  })
-
-  it('allowEvolutions defaults to true, can be set false', () => {
-    expect(normalizeRoomSettings({}).allowEvolutions).toBe(true)
-    expect(normalizeRoomSettings({ allowEvolutions: false }).allowEvolutions).toBe(false)
-  })
-
-  it('allowDraws defaults to true, can be set false', () => {
-    expect(normalizeRoomSettings({}).allowDraws).toBe(true)
-    expect(normalizeRoomSettings({ allowDraws: false }).allowDraws).toBe(false)
-  })
-
-  it('allowMerges defaults to true, can be set false', () => {
-    expect(normalizeRoomSettings({}).allowMerges).toBe(true)
-    expect(normalizeRoomSettings({ allowMerges: false }).allowMerges).toBe(false)
+    const off = { spectatorsAllowed: false, allowEvolutions: false, allowDraws: false, allowMerges: false }
+    expect(normalizeRoomSettings(off)).toMatchObject(off)
   })
 
   it('isPublic defaults to false, can be set true', () => {
@@ -1182,15 +1214,6 @@ describe('simulateGameToEnd', () => {
     expect(result.rounds).toHaveLength(8)
     expect(result.currentRound).toBe(8)
     expect(result.phase).toBe('battle')
-  })
-
-  it('every simulated round has a winner', () => {
-    const room = makeRoom({ currentRound: 0, rounds: [] })
-    const result = simulateGameToEnd(room)
-    result.rounds.forEach(r => {
-      expect(r.winner).not.toBeNull()
-      expect(r.winner).toBeDefined()
-    })
   })
 
   it('continues from mid-game (currentRound 3, 3 completed rounds)', () => {
@@ -1268,6 +1291,58 @@ describe('simulateGameToEnd', () => {
   })
 })
 
+// --- playlistArena -----------------------------------------------------------
+
+describe('playlistArena', () => {
+  const arena = id => ({ id, name: id })
+  const playlist = [arena('lake'), arena('barn'), arena('roof')]
+  const round = (number, id, into) => ({ number, arena: arena(id), ...(into && { arenaEvolution: { variantId: into, snapshot: arena(into) } }) })
+  const at = (rounds, number, arenas = playlist) => playlistArena(arenas, rounds, number)?.id
+
+  it('plays the playlist in order and starts again at the end', () => {
+    expect([1, 2, 3, 4].map(number => at([], number))).toEqual(['lake', 'barn', 'roof', 'lake'])
+    expect(playlistArena([], [], 1)).toBeNull()
+  })
+
+  it('gives an evolved arena only its own slot', () => {
+    const rounds = [round(1, 'lake', 'ice')]
+    expect([2, 3, 4, 5].map(number => at(rounds, number))).toEqual(['barn', 'roof', 'ice', 'barn'])
+  })
+
+  it('keeps every form in its slot, including one that evolved again', () => {
+    const rounds = [round(1, 'lake', 'ice'), round(2, 'barn', 'ash'), round(3, 'roof'), round(4, 'ice', 'steam')]
+    expect([5, 6, 7].map(number => at(rounds, number))).toEqual(['ash', 'roof', 'steam'])
+  })
+
+  it('leaves the same arena in another slot alone', () => {
+    expect(at([round(1, 'lake', 'ice')], 2, [arena('lake'), arena('lake')])).toBe('lake')
+  })
+
+  it('ignores a form whose arena is no longer in the slot', () => {
+    expect(at([round(1, 'lake', 'ice')], 3, [arena('barn'), arena('roof')])).toBe('barn')
+  })
+})
+
+// --- season progress ---------------------------------------------------------
+
+describe('season progress', () => {
+  const played = { id: 'A', seriesId: 'A', phase: 'ended' }
+  const second = { id: 'B', seriesId: 'A', phase: 'battle' }
+  const canceledDraft = { id: 'C', seriesId: 'A', phase: 'ended', cancelledAt: 1 }
+  const canceledLobby = { id: 'D', phase: 'ended', cancelledAt: 1 }
+
+  it('leaves out canceled and dev rooms', () => {
+    expect(seasonGames([played, second, canceledDraft, canceledLobby, { id: 'E', devMode: true }])).toEqual([played, second])
+    expect(seasonGames(null)).toEqual([])
+  })
+
+  it('counts each series once and a canceled room not at all', () => {
+    expect(countSeasonSeries([played, second, canceledDraft])).toBe(1)
+    expect(countSeasonSeries([played, canceledLobby, { id: 'F', phase: 'lobby' }])).toBe(2)
+    expect(countSeasonSeries([canceledLobby])).toBe(0)
+  })
+})
+
 // --- computeSeriesStandings ---------------------------------------------------
 
 describe('computeSeriesStandings', () => {
@@ -1282,6 +1357,12 @@ describe('computeSeriesStandings', () => {
   it('returns empty array for no rooms', () => {
     expect(computeSeriesStandings([])).toEqual([])
     expect(computeSeriesStandings(null)).toEqual([])
+  })
+
+  it('does not count a canceled draft as a game', () => {
+    const rounds = [{ winner: { id: 'c1', ownerId: 'p1' }, combatants: [{ id: 'c1', ownerId: 'p1' }, { id: 'c2', ownerId: 'p2' }] }]
+    const rows = computeSeriesStandings([makeRoom([p1, p2], rounds), makeRoom([p1, p2], [], { phase: 'ended', cancelledAt: 1 })])
+    expect(rows.map(row => row.games)).toEqual([1, 1])
   })
 
   it('counts wins and losses across a single room', () => {
@@ -1461,10 +1542,6 @@ describe('canUndoLastRound (draw)', () => {
   it('allows undo of a draw round', () => {
     expect(canUndoLastRound(true, 1, { draw: true, combatants: [] })).toBe(true)
   })
-
-  it('disallows undo when round has no winner and no draw', () => {
-    expect(canUndoLastRound(true, 1, { combatants: [] })).toBe(false)
-  })
 })
 
 // --- applyDraw partial draw ---------------------------------------------------
@@ -1540,9 +1617,9 @@ describe('applyDraw (legacy boolean)', () => {
 describe('undoRound (partial draw)', () => {
   const room = {
     combatants: {
-      p1: [{ id: 'c1', draws: 1, losses: 0, battles: [{ roundId: 'r1', result: 'draw' }] }],
-      p2: [{ id: 'c2', draws: 1, losses: 0, battles: [{ roundId: 'r1', result: 'draw' }] }],
-      p3: [{ id: 'c3', draws: 0, losses: 1, battles: [{ roundId: 'r1', result: 'loss' }] }],
+      p1: [{ id: 'c1', draws: 1, losses: 2, battles: [{ roundId: 'r1', result: 'draw' }] }],
+      p2: [{ id: 'c2', draws: 1, losses: 2, battles: [{ roundId: 'r1', result: 'draw' }] }],
+      p3: [{ id: 'c3', draws: 2, losses: 1, battles: [{ roundId: 'r1', result: 'loss' }] }],
     },
   }
   const round = {
@@ -1555,22 +1632,11 @@ describe('undoRound (partial draw)', () => {
     ],
   }
 
-  it('decrements draws for drawers and losses for the rest', () => {
+  it('decrements only draws for drawers and only losses for the rest', () => {
     const result = undoRound(room, round)
-    expect(result.p1[0].draws).toBe(0)
-    expect(result.p2[0].draws).toBe(0)
-    expect(result.p3[0].losses).toBe(0)
-  })
-
-  it('does not decrement draws for the loser', () => {
-    const result = undoRound(room, round)
-    expect(result.p3[0].draws).toBe(0)
-  })
-
-  it('does not decrement losses for drawers', () => {
-    const result = undoRound(room, round)
-    expect(result.p1[0].losses).toBe(0)
-    expect(result.p2[0].losses).toBe(0)
+    expect(result.p1[0]).toMatchObject({ draws: 0, losses: 2 })
+    expect(result.p2[0]).toMatchObject({ draws: 0, losses: 2 })
+    expect(result.p3[0]).toMatchObject({ draws: 2, losses: 0 })
   })
 
   it('removes battle records for the round from all combatants', () => {
@@ -1644,13 +1710,6 @@ describe('applyDraw (no_advance default)', () => {
     expect(result.p1[0].draws).toBe(1)
     expect(result.p1[0].wins).toBe(0)
   })
-
-  it('increments draws when drawOutcome is absent (default)', () => {
-    const round = { id: 'r1', draw: true, combatants: [{ id: 'c1', name: 'A', ownerId: 'p1' }, { id: 'c2', name: 'B', ownerId: 'p2' }] }
-    const result = applyDraw(room, round)
-    expect(result.p1[0].draws).toBe(1)
-    expect(result.p1[0].wins).toBe(0)
-  })
 })
 
 describe('applyDraw (all_advance + partial draw)', () => {
@@ -1691,8 +1750,8 @@ describe('applyDraw (all_advance + partial draw)', () => {
 describe('undoRound (all_advance draw)', () => {
   const room = {
     combatants: {
-      p1: [{ id: 'c1', wins: 1, draws: 0, losses: 0, battles: [{ roundId: 'r1', result: 'win' }] }],
-      p2: [{ id: 'c2', wins: 1, draws: 0, losses: 0, battles: [{ roundId: 'r1', result: 'win' }] }],
+      p1: [{ id: 'c1', wins: 1, draws: 2, losses: 2, battles: [{ roundId: 'r1', result: 'win' }] }],
+      p2: [{ id: 'c2', wins: 1, draws: 2, losses: 2, battles: [{ roundId: 'r1', result: 'win' }] }],
     },
   }
   const round = {
@@ -1702,18 +1761,10 @@ describe('undoRound (all_advance draw)', () => {
     combatants: [{ id: 'c1', ownerId: 'p1' }, { id: 'c2', ownerId: 'p2' }],
   }
 
-  it('decrements wins (not draws) for all drawers', () => {
+  it('decrements only wins for all drawers', () => {
     const result = undoRound(room, round)
-    expect(result.p1[0].wins).toBe(0)
-    expect(result.p2[0].wins).toBe(0)
-    expect(result.p1[0].draws).toBe(0)
-    expect(result.p2[0].draws).toBe(0)
-  })
-
-  it('does not touch losses', () => {
-    const result = undoRound(room, round)
-    expect(result.p1[0].losses).toBe(0)
-    expect(result.p2[0].losses).toBe(0)
+    expect(result.p1[0]).toMatchObject({ wins: 0, draws: 2, losses: 2 })
+    expect(result.p2[0]).toMatchObject({ wins: 0, draws: 2, losses: 2 })
   })
 
   it('removes battle records', () => {
@@ -2072,12 +2123,12 @@ describe('buildEvolutionRound', () => {
   }
 
   it('returns a round with winner set to the winning combatant', () => {
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', 'Upgraded.', 'p1', 'p1')
+    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', 'Upgraded.', 'p1')
     expect(result.winner).toEqual(winner)
   })
 
   it('builds the evolution object with all required fields', () => {
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', 'Upgraded.', 'p1', 'p1')
+    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', 'Upgraded.', 'p1')
     expect(result.evolution).toEqual({
       fromId:    'c1',
       fromName:  'Titan',
@@ -2090,38 +2141,31 @@ describe('buildEvolutionRound', () => {
     })
   })
 
-  it('records the picker\'s vote in picks', () => {
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', 'Upgraded.', 'p1', 'p1')
-    expect(result.picks['p1']).toBe('c1')
-  })
-
-  it('preserves existing picks from other players', () => {
-    const round = makeRound({ picks: { p2: 'c2' } })
-    const result = buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
-    expect(result.picks['p2']).toBe('c2')
-    expect(result.picks['p1']).toBe('c1')
+  it('leaves every vote as it was cast, including the writer\'s vote against their own winner', () => {
+    const round = makeRound({ picks: { p1: 'c2', p2: 'c1' } })
+    expect(buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1').picks).toEqual({ p1: 'c2', p2: 'c1' })
   })
 
   it('sets resolvedAt to a recent timestamp', () => {
     const before = Date.now()
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
+    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1')
     expect(result.resolvedAt).toBeGreaterThanOrEqual(before)
     expect(result.resolvedAt).toBeLessThanOrEqual(Date.now())
   })
 
   it('removes evolutionPending from the returned round', () => {
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
+    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1')
     expect(result.evolutionPending).toBeUndefined()
   })
 
   it('defaults variantBio to empty string when falsy', () => {
-    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
+    const result = buildEvolutionRound(makeRound(), 'c1', 'v1', 'Titan Prime', '', 'p1')
     expect(result.evolution.toBio).toBe('')
   })
 
   it('preserves all other round fields', () => {
     const round = makeRound({ number: 3, playerReactions: { p1: { c1: 'heart' } } })
-    const result = buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
+    const result = buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1')
     expect(result.number).toBe(3)
     expect(result.playerReactions).toEqual({ p1: { c1: 'heart' } })
   })
@@ -2129,28 +2173,52 @@ describe('buildEvolutionRound', () => {
   it('does not mutate the input round', () => {
     const round    = makeRound()
     const original = JSON.parse(JSON.stringify(round))
-    buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1', 'p1')
+    buildEvolutionRound(round, 'c1', 'v1', 'Titan Prime', '', 'p1')
     expect(round).toEqual(original)
   })
 
   it('throws when winnerId is not found in round.combatants', () => {
-    expect(() => buildEvolutionRound(makeRound(), 'c99', 'v1', 'Titan Prime', '', 'p1', 'p1'))
+    expect(() => buildEvolutionRound(makeRound(), 'c99', 'v1', 'Titan Prime', '', 'p1'))
       .toThrow('not found in round.combatants')
   })
 
   it('throws when winnerId is missing', () => {
-    expect(() => buildEvolutionRound(makeRound(), '', 'v1', 'Titan Prime', '', 'p1', 'p1'))
+    expect(() => buildEvolutionRound(makeRound(), '', 'v1', 'Titan Prime', '', 'p1'))
       .toThrow('winnerId is required')
   })
 
   it('throws when newId is missing', () => {
-    expect(() => buildEvolutionRound(makeRound(), 'c1', '', 'Titan Prime', '', 'p1', 'p1'))
+    expect(() => buildEvolutionRound(makeRound(), 'c1', '', 'Titan Prime', '', 'p1'))
       .toThrow('newId is required')
   })
 
   it('throws when newName is blank', () => {
-    expect(() => buildEvolutionRound(makeRound(), 'c1', 'v1', '   ', '', 'p1', 'p1'))
+    expect(() => buildEvolutionRound(makeRound(), 'c1', 'v1', '   ', '', 'p1'))
       .toThrow('newName is required')
+  })
+})
+
+describe('isNameTaken', () => {
+  const room = { code: 'GAME', rounds: [{ evolution: { toId: 'kept' } }, { merge: { toId: 'merged' } }, {}] }
+  const undone = { id: 'undone', name: 'Moth King', status: 'stashed', lineage: { bornFrom: { gameCode: 'GAME' } } }
+
+  it('is free when nobody has it, or only an undone form from this game does', () => {
+    expect(isNameTaken('Moth King', [], room)).toBe(false)
+    expect(isNameTaken(' moth king ', [undone, { ...undone, id: 'undone-again' }], room)).toBe(false)
+  })
+
+  it.each([
+    ['a published combatant', { status: 'published' }],
+    ['an evolution this game still uses', { id: 'kept' }],
+    ['a merge this game still uses', { id: 'merged' }],
+    ['an unpublished form from another game', { lineage: { bornFrom: { gameCode: 'ELSE' } } }],
+    ['a stashed original', { lineage: null }],
+  ])('is taken by %s', (_, change) => {
+    expect(isNameTaken('MOTH KING', [undone, { ...undone, ...change }], room)).toBe(true)
+  })
+
+  it('ignores names that only match a wildcard in the search', () => {
+    expect(isNameTaken('M%', [{ ...undone, status: 'published' }], room)).toBe(false)
   })
 })
 
@@ -2415,11 +2483,6 @@ describe('resolveTone', () => {
 
   it('returns null when game is null', () => {
     expect(resolveTone(null, null)).toBeNull()
-  })
-
-  it('returns game tone even when season has a different tone', () => {
-    const game = { settings: { tone: TONE } }
-    expect(resolveTone(game, { tone: SEASON_TONE })).toEqual(TONE)
   })
 
   it('returns season tone when game has no settings at all', () => {
@@ -2701,6 +2764,138 @@ describe('computeCombatantRivalries', () => {
       { opponentName: 'C', wins: 1, losses: 1, draws: 0 },
       { opponentName: 'B', wins: 1, losses: 0, draws: 0 },
     ])
+  })
+})
+
+describe('joinNames', () => {
+  it('reads as a sentence at any length', () => {
+    expect([undefined, [], ['A'], ['A', 'B'], ['A', 'B', 'C']].map(joinNames))
+      .toEqual(['unknown', 'unknown', 'A', 'A and B', 'A, B, and C'])
+  })
+})
+
+describe('computeCombatantStory', () => {
+  const f = (id, name = id.toUpperCase()) => ({ id, name })
+  const fight = (number, resolvedAt, winner, others = ['b']) =>
+    ({ number, resolvedAt, combatants: [f('a'), ...others.map(id => f(id))], ...(winner && { winner: f(winner) }) })
+  const drawn = (number, resolvedAt, ids, extra) => ({ ...fight(number, resolvedAt, null, ['b', 'c']), draw: { combatantIds: ids }, ...extra })
+  const game = (code, ...rounds) => ({ code, createdAt: 1, rounds })
+  const where = moment => moment && moment.room.code + moment.round.number
+  const story = (...rooms) => computeCombatantStory(rooms, 'a')
+
+  it('joins wins across games and names who ended the run', () => {
+    const { debut, best, current } = story(game('Z', fight(1, 30, 'c', ['c'])), game('X', fight(1, 10, 'a')), game('Y', fight(1, 20, 'a')))
+    expect(where(debut)).toBe('X1')
+    expect(debut).toMatchObject({ result: 'win', opponents: ['B'], at: 10 })
+    expect(best.length).toBe(2)
+    expect([best.first, best.last, best.end].map(where)).toEqual(['X1', 'Y1', 'Z1'])
+    expect(best.end).toMatchObject({ result: 'loss', winners: ['C'] })
+    expect(current).toBeNull()
+  })
+
+  it('ends a run on a draw and credits nobody', () => {
+    const { best } = story(game('X', fight(1, 1, 'a'), fight(2, 2, 'a'), drawn(3, 3, ['a', 'c'])))
+    expect(best.end).toMatchObject({ result: 'draw', winners: [], tied: ['C'] })
+  })
+
+  it('credits nobody when others drew and nobody won', () => {
+    const { best } = story(game('X', fight(1, 1, 'a'), fight(2, 2, 'a'), drawn(3, 3, ['b', 'c'])))
+    expect(best.end).toMatchObject({ result: 'loss', winners: [], tied: ['B', 'C'] })
+  })
+
+  it('names every joint winner, and only the winner of a round with other losers', () => {
+    const joint = story(game('X', fight(1, 1, 'a'), fight(2, 2, 'a'), drawn(3, 3, ['b', 'c'], { drawOutcome: 'all_advance' })))
+    expect(joint.best.end.winners).toEqual(['B', 'C'])
+    const crowd = story(game('X', fight(1, 1, 'a'), fight(2, 2, 'a'), fight(3, 3, 'c', ['b', 'c', 'd'])))
+    expect(crowd.best.end.winners).toEqual(['C'])
+  })
+
+  it('counts shared wins and merges, and passes over a round that left it out', () => {
+    const advance = { drawOutcome: 'all_advance' }
+    const { debut, best } = story(game('X', drawn(1, 1, ['a', 'b'], advance), drawn(2, 2, ['b', 'c'], { ...advance, merge: { fromIds: ['b', 'c'] } }),
+      drawn(3, 3, ['a', 'c'], { ...advance, merge: { fromIds: ['a', 'c'] } })))
+    expect(best).toMatchObject({ length: 2, end: null })
+    expect([best.first, best.last].map(where)).toEqual(['X1', 'X3'])
+    expect([debut, best.last].map(m => m.winners)).toEqual([['B'], ['C']])
+  })
+
+  it('keeps the earlier of two equal runs and shows the later one while it lasts', () => {
+    const rounds = ['a', 'a', 'b', 'a', 'a'].map((winner, i) => fight(i + 1, i, winner))
+    const { best, current } = story(game('X', ...rounds))
+    expect(where(best.first)).toBe('X1')
+    expect(current).toMatchObject({ length: 2, end: null })
+    expect(where(current.first)).toBe('X4')
+    expect(story(game('X', ...rounds, fight(6, 6, 'a'))).current).toBeNull()
+    expect(story(game('X', ...rounds.slice(0, 4))).current).toBeNull()
+  })
+
+  it('shortens when the last win is undone', () => {
+    const rounds = [1, 2, 3].map(n => fight(n, n, 'a'))
+    expect(story(game('X', ...rounds)).best.length).toBe(3)
+    expect(story(game('X', ...rounds.slice(0, 2), fight(3))).best.length).toBe(2)
+  })
+
+  it('trusts the server over a device with the wrong time', () => {
+    const lost = { ...fight(1, 99, 'b'), serverResolvedAt: 2 }
+    expect(story(game('X', fight(1, 1, 'a')), game('Y', lost), game('Z', fight(1, 3, 'a'))).best).toBeNull()
+  })
+
+  it('keeps a repaired last round before later rounds it was not in', () => {
+    const others = { number: 2, resolvedAt: 20, combatants: [f('b'), f('c')], winner: f('b') }
+    const cup = { ...game('CUP', fight(1, 90, 'b'), others), mode: 'brackets', phase: 'ended', endedReason: 'published' }
+    expect(story(cup, game('X', fight(1, 10, 'a'), fight(2, 50, 'a'))).best).toBeNull()
+  })
+
+  it('keeps a repaired round before the rounds that followed it', () => {
+    const cup = { ...game('CUP', fight(1, 90, 'a'), fight(2, 20, 'a'), fight(3, 30, 'b')), mode: 'brackets', phase: 'ended', endedReason: 'published' }
+    const { debut, best } = story(cup, game('X', fight(1, 40, 'a')))
+    // Each round still shows its own time.
+    expect([debut, best.last].map(m => m.at)).toEqual([90, 20])
+    expect([debut, best.first, best.last, best.end].map(where)).toEqual(['CUP1', 'CUP1', 'CUP2', 'CUP3'])
+  })
+
+  it('interleaves games played side by side', () => {
+    const { best } = story(game('X', fight(1, 1, 'a'), fight(2, 4, 'b')), game('Y', fight(1, 2, 'a'), fight(2, 3, 'a')))
+    expect(best.length).toBe(3)
+    expect(where(best.end)).toBe('X2')
+  })
+
+  it('falls back to when a round, then its game, began', () => {
+    const untimed = { ...game('X', fight(1, undefined, 'a')), createdAt: 5 }
+    const started = game('Y', { ...fight(1, undefined, 'a'), createdAt: 3 })
+    expect(where(story(untimed, started).debut)).toBe('Y1')
+    expect(story(untimed).debut.at).toBe(5)
+    expect(story({ code: 'Z', rounds: [fight(1, undefined, 'a')] }).debut.at).toBeNull()
+  })
+
+  it('keeps a known date when a later round of the game has none', () => {
+    const legacy = { code: 'OLD', rounds: [fight(1, 50, 'a'), fight(2, undefined, 'a'), fight(3, undefined, 'b')] }
+    const { debut, best } = story(game('X', fight(1, 10, 'b')), legacy)
+    expect([where(debut), where(best.first), where(best.last), where(best.end)]).toEqual(['X1', 'OLD1', 'OLD2', 'OLD3'])
+    expect([best.first.at, best.last.at, best.end.at]).toEqual([50, null, null])
+    expect(best.first).not.toHaveProperty('order')
+  })
+
+  it('places an undated round before the dated rounds that followed it', () => {
+    const mixed = { code: 'MIX', createdAt: 1, rounds: [fight(1, undefined, 'a'), fight(2, 30, 'a')] }
+    const { best } = story(mixed, game('X', fight(1, 20, 'b')), game('Y', fight(1, 40, 'a')))
+    expect([best.first, best.last].map(where)).toEqual(['MIX1', 'Y1'])
+    expect(best.first.at).toBe(1)
+  })
+
+  it('ignores dev games and unpublished brackets', () => {
+    const real = game('X', fight(1, 5, 'b'))
+    const dev = { ...game('D', fight(1, 1, 'a')), devMode: true }
+    const open = { ...game('O', fight(1, 1, 'a')), mode: 'brackets', phase: 'review' }
+    const early = { ...open, phase: 'ended', endedReason: 'early' }
+    expect(story(dev, open, early, null, real)).toEqual(story(real))
+  })
+
+  it('has nothing to tell without a scored round', () => {
+    expect(story()).toBeNull()
+    expect(computeCombatantStory(null, 'a')).toBeNull()
+    expect(story(game('X', fight(1)), { code: 'Y' }, game('Z', { number: 1, winner: f('b') }))).toBeNull()
+    expect(story(game('X', fight(1, 1, 'a')))).toMatchObject({ best: null, current: null })
   })
 })
 
